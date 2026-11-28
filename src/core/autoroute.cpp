@@ -473,7 +473,7 @@ bool Router::route(const RatsnestLine &line)
     const double gap = nmToMm(linkRules.clearance);
     QList<QRectF> bodies;
     for (const Placement &placement : m_board.placements)
-        bodies.append(placementRect(placement, library));
+        bodies.append(placementBodyRect(placement, library));
     const QList<PadPoint> padsThere = padPoints(m_board, library);
     // Where a pad of a link may go: on the board, its edge clearance off, not
     // under a part, clear of every pad, hole and link pad there is.
