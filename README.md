@@ -17,7 +17,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
 - Schematic: sheets, parts, wires, buses, labels, power symbols, no-connect marks, lock; wire pads placed for off-board parts.
 - Panels: Library, Properties, Nets, ERC, DRC, BOM, Versions.
-- Board: outline, parts on either side, holes, tracks, vias, wire links, ratsnest, lock; wire pads and connector contacts labelled with where their wire goes.
+- Board: outline, parts on either side, holes, tracks, vias, wire links (also by hand), ratsnest, lock; wire pads and connector contacts labelled with where their wire goes.
 - Update board from schematic (F8).
 - Autoplacer: places the parts not yet on the board.
 - Autorouter, also for one-sided boards with wire links.

@@ -400,6 +400,21 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setPen(QPen(copper, nmToMm(track.width), Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(toMm(track.from), toMm(track.to));
     }
+    // The wire link begun, a little see-through: its wire, dashed while it
+    // would be insulated, and its pads.
+    if (const std::optional<WireLink> link = editor->linkPreview()) {
+        QColor wire = paintcolor::silkscreenTop();
+        wire.setAlpha(TRACK_PREVIEW_ALPHA);
+        painter.setPen(QPen(wire, nmToMm(WIRE_LINK_WIRE),
+                            link->insulated ? Qt::DashLine : Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(toMm(link->from), toMm(link->to));
+        QColor copper = boardLayerColor(copperLayer(editor->trackSide()));
+        copper.setAlpha(TRACK_PREVIEW_ALPHA);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(copper);
+        for (const Point &end : {link->from, link->to})
+            painter.drawEllipse(toMm(end), nmToMm(link->size) / 2, nmToMm(link->size) / 2);
+    }
     painter.setPen(pen);
     painter.setBrush(fill);
     // The holes chosen, and the one to place under the cursor.

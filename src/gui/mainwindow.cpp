@@ -664,6 +664,9 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::ViaAndOtherSide, "actionVia",
                    &BoardEditor::viaAndOtherSide)
         ->setShortcut(QKeySequence(Qt::Key_V));
+    addBoardAction(BoardEditor::Action::LayWireLink, "actionWireLink",
+                   &BoardEditor::wireLinkAndOn)
+        ->setShortcut(QKeySequence(Qt::Key_J));
     QAction *placeAction =
         editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::Autoplace));
     placeAction->setObjectName(QStringLiteral("actionAutoplace"));
@@ -2048,8 +2051,9 @@ void MainWindow::createToolBar()
     addModes({{int(BoardEditor::Tool::Hole), placeHole},
               {int(BoardEditor::Tool::Track), put("actionLayTrack", ToolIcon::Track)}},
              m_boardToolActions, m_boardActions);
-    // The via key is only in the menu, and only on the board.
+    // The via and wire link keys are only in the menu, and only on the board.
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionVia")));
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionWireLink")));
     // The layer tracks are laid on: a click goes to the other one, as V
     // does, the arrow chooses one; the picture shows the one chosen in front
     // (see updateTools()).

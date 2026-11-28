@@ -152,6 +152,13 @@ struct Via
 // copper on one side has where a track cannot go.
 // The wire it is made of, across; it lies on the board between the parts.
 constexpr Coord WIRE_LINK_WIRE = 600000;
+// A bare link is level or upright, its length a whole number of
+// WIRE_LINK_PITCH from the shortest to the longest, in nanometres.
+constexpr Coord WIRE_LINK_PITCH = 2540000;
+constexpr Coord WIRE_LINK_SHORTEST = 2 * WIRE_LINK_PITCH;
+constexpr Coord WIRE_LINK_LONGEST = 12 * WIRE_LINK_PITCH;
+// True when a link from 'from' to 'to' may be bare by its shape.
+bool bareLinkShape(const Point &from, const Point &to);
 // The designator prefix of the wire links.
 QString linkPrefix();
 struct WireLink

@@ -185,6 +185,19 @@ class TestBoard : public QObject
     Q_OBJECT
 
 private slots:
+    // A bare link is level or upright, 5.08 to 30.48 mm long in steps of
+    // 2.54 mm.
+    void bareLinkShapes()
+    {
+        const auto at = [](double x, double y) { return Point{mmToNm(x), mmToNm(y)}; };
+        QVERIFY(bareLinkShape(at(0, 0), at(5.08, 0)));
+        QVERIFY(bareLinkShape(at(0, 0), at(0, -30.48)));
+        QVERIFY(!bareLinkShape(at(0, 0), at(2.54, 0)));
+        QVERIFY(!bareLinkShape(at(0, 0), at(33.02, 0)));
+        QVERIFY(!bareLinkShape(at(0, 0), at(6.35, 0)));
+        QVERIFY(!bareLinkShape(at(0, 0), at(5.08, 5.08)));
+    }
+
     void everyFieldSurvivesTheFile()
     {
         const Board board = fullBoard();

@@ -85,6 +85,7 @@ public:
         PadNet,
         LayTrack,
         ViaAndOtherSide,
+        LayWireLink,
         DeleteTracks,
         DeleteAllTracks,
         TrackWidth,
@@ -132,6 +133,11 @@ public:
     // and the track goes on on the other side; else the other side is
     // chosen. Nothing on a board with copper on one side.
     void viaAndOtherSide();
+    // J: while a track is laid, it goes to the cursor and a wire link
+    // starts there; the next click puts its other end, bare when its shape
+    // lets it be (bareLinkShape()), else insulated, and the track goes on
+    // from there, or ends on copper of its net. Esc gives the link up.
+    void wireLinkAndOn();
     // Chooses 'side', as V does when it is the other one.
     void setTrackSide(BoardSide side);
     // While the silkscreen is hidden, parts and their texts are not chosen;
@@ -158,6 +164,9 @@ public:
     // The pieces of the track being laid, from its last point to the
     // cursor; empty when none is.
     QList<Track> trackPreview() const;
+    // The wire link begun by J, from its start to the cursor; none while
+    // none is begun.
+    std::optional<WireLink> linkPreview() const;
     // Where the next hole goes, as it would stand; nothing while not placing.
     std::optional<MountingHole> holeToPlace() const;
     // The outline becomes a rectangle 'width' by 'height' with its top left
@@ -422,6 +431,12 @@ private:
     // is at 'at': the middle of the copper under it on the side, else the
     // grid point.
     Point trackTarget(const QPointF &at) const;
+    // A wire link of the track's net from 'from' to 'to', of the rules'
+    // sizes, bare when its shape lets it be.
+    WireLink newWireLink(const Point &from, const Point &to) const;
+    // The click at 'at', on 'copper' if any, puts the other end of the
+    // wire link begun (m_linkFrom), as one step.
+    void endWireLink(const QPointF &at, const std::optional<CopperPoint> &copper);
     // The pieces from the last point to 'target'.
     QList<Point> trackPieces(const Point &target) const;
     // Lays the pieces to 'target' as tracks, and 'via' with them when
@@ -543,6 +558,9 @@ private:
     // the net, the width and the side of the track, its corner, and where
     // the mouse is.
     std::optional<Point> m_trackFrom;
+    // Where the wire link begun by J starts, while its other end is to be
+    // clicked; the track goes on from that end.
+    std::optional<Point> m_linkFrom;
     QString m_trackNet;
     Coord m_trackWidth = 0;
     BoardSide m_trackSide = BoardSide::Top;

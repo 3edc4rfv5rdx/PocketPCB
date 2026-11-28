@@ -2051,6 +2051,14 @@
         <translation>Проложить дорожку</translation>
     </message>
     <message>
+        <source>Lay wire link</source>
+        <translation>Проложить перемычку</translation>
+    </message>
+    <message>
+        <source>Click where the wire link ends</source>
+        <translation>Щёлкните там, где кончается перемычка</translation>
+    </message>
+    <message>
         <source>Via to the other side</source>
         <translation>Переходное на другую сторону</translation>
     </message>

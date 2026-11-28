@@ -30,13 +30,8 @@ const int ACROSS_GRAIN_COST = 4;
 const int VIA_COST = 60 * STRAIGHT_COST;
 // A wire link, on a board with copper on one side: looked for only when a
 // track finds no way, or goes round further than a link costs (detoured()),
-// then as dear as this many steps; level or upright, its
-// length a whole number of these steps between the least and the most, in
-// nanometres.
+// then as dear as this many steps; of a bare link's shape (bareLinkShape()).
 const int LINK_COST = 40 * STRAIGHT_COST;
-const Coord LINK_PITCH = 2540000;
-const Coord LINK_SHORTEST = 2 * LINK_PITCH;
-const Coord LINK_LONGEST = 12 * LINK_PITCH;
 // What a bare link adds when its wire passes under a part, which it may do
 // under a raised one: as dear as a way round of this many steps.
 const int UNDER_PART_COST = 20 * STRAIGHT_COST;
@@ -572,7 +567,8 @@ bool Router::route(const RatsnestLine &line)
             if (!padFits(at))
                 return jumps;
             const Point from = grid.point(at);
-            for (Coord length = LINK_SHORTEST; length <= LINK_LONGEST; length += LINK_PITCH) {
+            for (Coord length = WIRE_LINK_SHORTEST; length <= WIRE_LINK_LONGEST;
+                 length += WIRE_LINK_PITCH) {
                 if (length % m_step != 0)
                     continue;
                 const int cells = int(length / m_step);
@@ -619,7 +615,7 @@ bool Router::route(const RatsnestLine &line)
                 return jumps;
             for (const GridNode &to : landings) {
                 const double length = QLineF(from, toMm(grid.point(to))).length();
-                if (length < nmToMm(LINK_SHORTEST) || length > nmToMm(SOFT_LONGEST))
+                if (length < nmToMm(WIRE_LINK_SHORTEST) || length > nmToMm(SOFT_LONGEST))
                     continue;
                 const int steps = int(std::ceil(length / nmToMm(m_step)));
                 jumps.append(GridJump{to, SOFT_COST + steps * DIAGONAL_COST});
@@ -673,11 +669,9 @@ bool Router::route(const RatsnestLine &line)
             link.net = line.net;
             link.drill = boardRules.linkDrill;
             link.size = boardRules.linkSize;
-            // Bare when it could be: level or upright, of a bare one's length.
-            const Point way = link.to - link.from;
-            const Coord length = std::max(std::llabs(way.x), std::llabs(way.y));
-            link.insulated = (way.x != 0 && way.y != 0) || length > LINK_LONGEST
-                             || length % LINK_PITCH != 0 || !linkClear(link.from, link.to);
+            // Bare when it could be: of a bare one's shape, clear.
+            link.insulated =
+                !bareLinkShape(link.from, link.to) || !linkClear(link.from, link.to);
             link.autorouted = true;
             m_board.links.append(link);
             markLink(link);

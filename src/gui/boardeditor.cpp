@@ -134,6 +134,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Lay track");
     case Action::ViaAndOtherSide:
         return tr("Via to the other side");
+    case Action::LayWireLink:
+        return tr("Lay wire link");
     case Action::DeleteTracks:
         return tr("Delete tracks");
     case Action::DeleteAllTracks:
@@ -192,6 +194,7 @@ void BoardEditor::setActive(bool active)
     m_active = active;
     m_tool = Tool::Select;
     m_trackFrom.reset();
+    m_linkFrom.reset();
     m_hoverTimer.stop();
     m_pendingNet.clear();
     setHoveredNet(QString());
@@ -206,6 +209,7 @@ void BoardEditor::chooseSelectTool()
 {
     m_tool = Tool::Select;
     m_trackFrom.reset();
+    m_linkFrom.reset();
     m_outlinePoints.clear();
     m_cutting = false;
     emit changed();
@@ -278,6 +282,7 @@ void BoardEditor::viaAndOtherSide()
         return;
     }
     const BoardSide other = trackSide() == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
+    m_linkFrom.reset();
     if (m_tool == Tool::Track && m_trackFrom) {
         const NetClass *netClass = trackClass(m_document->design(), m_trackNet);
         const Rules &rules = m_document->design().project.rules;
@@ -298,6 +303,72 @@ void BoardEditor::viaAndOtherSide()
     if (m_tool == Tool::Track && m_trackFrom)
         noteLaid();
     emit message(sideName(other));
+    emit changed();
+}
+
+void BoardEditor::wireLinkAndOn()
+{
+    if (!m_active)
+        return;
+    if (m_tool != Tool::Track || !m_trackFrom) {
+        emit message(tr("Start a track on a pad or a track"));
+        return;
+    }
+    if (m_linkFrom)
+        return;
+    const Point target = trackTarget(m_mouseAt);
+    if (target != *m_trackFrom) {
+        layTrack(target, Action::LayTrack, std::nullopt);
+        m_trackFrom = target;
+        noteLaid();
+    }
+    m_linkFrom = target;
+    emit message(tr("Click where the wire link ends"));
+    emit changed();
+}
+
+std::optional<WireLink> BoardEditor::linkPreview() const
+{
+    if (!m_active || m_tool != Tool::Track || !m_trackFrom || !m_linkFrom)
+        return std::nullopt;
+    return newWireLink(*m_linkFrom, trackTarget(m_mouseAt));
+}
+
+WireLink BoardEditor::newWireLink(const Point &from, const Point &to) const
+{
+    const Rules &rules = m_document->design().project.rules;
+    WireLink link;
+    link.id = newObjectId();
+    link.from = from;
+    link.to = to;
+    link.net = m_trackNet;
+    link.drill = rules.linkDrill;
+    link.size = rules.linkSize;
+    link.insulated = !bareLinkShape(from, to);
+    return link;
+}
+
+void BoardEditor::endWireLink(const QPointF &at, const std::optional<CopperPoint> &copper)
+{
+    const Design &design = m_document->design();
+    const bool ending = copper && copper->on(trackSide());
+    const Point end = trackTarget(at);
+    if (end == *m_linkFrom)
+        return;
+    const WireLink link = newWireLink(*m_linkFrom, end);
+    Board board = design.board;
+    board.links.append(link);
+    m_layingStep = true;
+    applyBoard(Action::LayWireLink, withLinkDesignators(board, design.schematic), {link.id});
+    m_layingStep = false;
+    m_linkFrom.reset();
+    // On copper of its own side the track ends; else it goes on from there.
+    if (ending) {
+        m_trackFrom.reset();
+    } else {
+        m_trackFrom = end;
+        noteLaid();
+    }
     emit changed();
 }
 
@@ -327,7 +398,7 @@ QList<Point> BoardEditor::trackPieces(const Point &target) const
 QList<Track> BoardEditor::trackPreview() const
 {
     QList<Track> preview;
-    if (!m_active || m_tool != Tool::Track || !m_trackFrom)
+    if (!m_active || m_tool != Tool::Track || !m_trackFrom || m_linkFrom)
         return preview;
     const QList<Point> points = trackPieces(trackTarget(m_mouseAt));
     for (int i = 1; i < points.size(); ++i) {
@@ -397,6 +468,8 @@ void BoardEditor::laidChanged()
     const Design &design = m_document->design();
     while (!m_laid.isEmpty() && m_laid.last().design != design)
         m_laid.removeLast();
+    // A link begun is given up: the step it started from is undone.
+    m_linkFrom.reset();
     if (m_laid.isEmpty()) {
         m_trackFrom.reset();
     } else {
@@ -432,6 +505,10 @@ void BoardEditor::trackClick(const QPointF &at)
     const bool ending = copper && copper->on(trackSide());
     if (ending && !copper->net.isEmpty() && !m_trackNet.isEmpty() && copper->net != m_trackNet) {
         emit message(tr("The copper there is on another net"));
+        return;
+    }
+    if (m_linkFrom) {
+        endWireLink(at, copper);
         return;
     }
     const Point target = trackTarget(at);
@@ -1348,6 +1425,7 @@ void BoardEditor::doubleClick(const QPointF &at)
     // The first click of the two laid the track there: it ends.
     if (m_tool == Tool::Track) {
         m_trackFrom.reset();
+        m_linkFrom.reset();
         emit changed();
         return;
     }
@@ -1951,6 +2029,9 @@ void BoardEditor::cancel()
         dropDrag();
     } else if (!m_outlinePoints.isEmpty()) {
         m_outlinePoints.clear();
+    } else if (m_linkFrom) {
+        // The wire link begun is given up; the track goes on.
+        m_linkFrom.reset();
     } else if (m_trackFrom) {
         // The track begun stops where it was last laid to.
         m_trackFrom.reset();

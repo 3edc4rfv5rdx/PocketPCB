@@ -1,5 +1,8 @@
 #include "board.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 namespace ppcb {
 
 BoardLayer copperLayer(BoardSide side)
@@ -608,6 +611,14 @@ bool BoardFile::write(const QString &path, const Board &board, QString &error)
     QJsonObject root = boardToJson(board);
     writeHeader(root, FILE_TYPE_BOARD);
     return JsonFile::write(path, root, error);
+}
+
+bool bareLinkShape(const Point &from, const Point &to)
+{
+    const Point way = to - from;
+    const Coord length = std::max(std::llabs(way.x), std::llabs(way.y));
+    return (way.x == 0 || way.y == 0) && length >= WIRE_LINK_SHORTEST
+           && length <= WIRE_LINK_LONGEST && length % WIRE_LINK_PITCH == 0;
 }
 
 QString linkPrefix()
