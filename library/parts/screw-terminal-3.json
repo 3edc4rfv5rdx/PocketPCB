@@ -8,6 +8,6 @@
   "value": "",
   "connector": true,
   "noValue": true,
-  "group": "connectors",
+  "group": "terminals",
   "name": {"en": "Screw terminal, 3 contacts", "uk": "Гвинтова клема, 3 контакти", "ru": "Винтовой клеммник, 3 контакта"}
 }

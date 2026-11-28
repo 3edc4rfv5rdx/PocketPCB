@@ -191,6 +191,17 @@ private slots:
         QVERIFY(keys.contains(QStringLiteral("resistors")));
         QVERIFY(!keys.contains(QLatin1String(LINK_GROUP)));
         QCOMPARE(keys.first(), QStringLiteral("resistors"));
+        QVERIFY(!keys.contains(QLatin1String(MATING_GROUP)));
+    }
+
+    // The library panel's plugs, sockets and terminals are one group of
+    // connectors in the bill of materials.
+    void connectorGroupsAreOneInTheBom()
+    {
+        for (const char *key : {"plugs", "sockets", "terminals", "connectors"})
+            QCOMPARE(bomGroup(QLatin1String(key)), QStringLiteral("connectors"));
+        QCOMPARE(bomGroup(QStringLiteral("chip-packages")), QStringLiteral("chips"));
+        QCOMPARE(bomGroup(QStringLiteral("resistors")), QStringLiteral("resistors"));
     }
 };
 

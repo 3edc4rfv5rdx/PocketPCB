@@ -8,6 +8,6 @@
   "value": "",
   "connector": false,
   "noValue": true,
-  "group": "connectors",
+  "group": "terminals",
   "name": {"en": "Wire link", "uk": "Перемичка дротяна", "ru": "Перемычка проволочная"}
 }

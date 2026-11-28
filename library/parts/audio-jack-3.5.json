@@ -8,6 +8,6 @@
   "value": "",
   "connector": false,
   "noValue": true,
-  "group": "connectors",
+  "group": "sockets",
   "name": {"en": "Audio jack 3.5", "uk": "Аудіогніздо 3.5", "ru": "Аудиогнездо 3.5"}
 }

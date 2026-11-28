@@ -82,7 +82,7 @@ extern const char MATING_GROUP[];
 int partGroupRank(const QString &key);
 // The group the bill of materials puts a part of group 'key' under: the
 // same key, but "chips" for the empty chip packages, which only become
-// chips once placed.
+// chips once placed, and "connectors" for plugs, sockets and terminals.
 QString bomGroup(const QString &key);
 // The keys of the program's groups a part may be put under, in the order
 // of the library panel; LINK_GROUP and MATING_GROUP, which no part has,

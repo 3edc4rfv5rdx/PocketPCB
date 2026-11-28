@@ -8,6 +8,6 @@
   "value": "",
   "connector": false,
   "noValue": true,
-  "group": "connectors",
+  "group": "sockets",
   "name": {"en": "Dupont housing 1×6", "uk": "Корпус Dupont 1×6", "ru": "Корпус Dupont 1×6"}
 }

@@ -8,6 +8,6 @@
   "value": "",
   "connector": true,
   "noValue": true,
-  "group": "connectors",
+  "group": "terminals",
   "name": {"en": "Wire pad", "uk": "Площадка під провід", "ru": "Площадка под провод"}
 }

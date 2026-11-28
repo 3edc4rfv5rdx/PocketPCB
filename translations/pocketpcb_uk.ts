@@ -528,6 +528,18 @@
         <translation>Кварцові резонатори</translation>
     </message>
     <message>
+        <source>Plugs</source>
+        <translation>Вилки</translation>
+    </message>
+    <message>
+        <source>Sockets</source>
+        <translation>Розетки</translation>
+    </message>
+    <message>
+        <source>Terminals and pads</source>
+        <translation>Клеми та площадки</translation>
+    </message>
+    <message>
         <source>Connectors</source>
         <translation>З'єднувачі</translation>
     </message>

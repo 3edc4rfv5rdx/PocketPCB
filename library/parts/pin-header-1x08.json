@@ -4,11 +4,11 @@
   "symbol": "conn-1x08",
   "footprints": ["pin-header-1x08"],
   "prefix": "J",
-  "prefixGost": "X",
+  "prefixGost": "XP",
   "value": "",
   "connector": true,
   "mating": "dupont-housing-1x08",
   "noValue": true,
-  "group": "connectors",
+  "group": "plugs",
   "name": {"en": "Pin header 1×8", "uk": "Штирьовий роз’єм 1×8", "ru": "Штыревой разъём 1×8"}
 }

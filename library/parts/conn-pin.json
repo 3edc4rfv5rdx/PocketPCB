@@ -4,10 +4,10 @@
   "symbol": "conn-pin",
   "footprints": ["wire-pad", "pin-header-1x01"],
   "prefix": "J",
-  "prefixGost": "X",
+  "prefixGost": "XP",
   "value": "",
   "connector": true,
   "noValue": true,
-  "group": "connectors",
+  "group": "plugs",
   "name": {"en": "Connector pin", "uk": "Штир роз’єму", "ru": "Штырь разъёма"}
 }

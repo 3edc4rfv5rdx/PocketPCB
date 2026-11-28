@@ -8,6 +8,6 @@
   "value": "",
   "connector": false,
   "noValue": true,
-  "group": "connectors",
+  "group": "terminals",
   "name": {"en": "Test point", "uk": "Контрольна точка", "ru": "Контрольная точка"}
 }

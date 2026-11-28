@@ -49,6 +49,11 @@ const struct
     {"crystals", QT_TRANSLATE_NOOP("ppcb::Part", "Crystals")},
     {"relays", QT_TRANSLATE_NOOP("ppcb::Part", "Relays")},
     {"switches", QT_TRANSLATE_NOOP("ppcb::Part", "Switches and buttons")},
+    {"plugs", QT_TRANSLATE_NOOP("ppcb::Part", "Plugs")},
+    {"sockets", QT_TRANSLATE_NOOP("ppcb::Part", "Sockets")},
+    {"terminals", QT_TRANSLATE_NOOP("ppcb::Part", "Terminals and pads")},
+    // Connectors of none of the three above; the bill of materials puts
+    // those three here too.
     {"connectors", QT_TRANSLATE_NOOP("ppcb::Part", "Connectors")},
     {"fuses", QT_TRANSLATE_NOOP("ppcb::Part", "Fuses and protection")},
     {"indicators", QT_TRANSLATE_NOOP("ppcb::Part", "Lamps and indicators")},
@@ -71,6 +76,9 @@ const struct
     const char *bomKey;
 } BOM_MERGED_GROUPS[] = {
     {"chip-packages", "chips"},
+    {"plugs", "connectors"},
+    {"sockets", "connectors"},
+    {"terminals", "connectors"},
 };
 const char OTHER_GROUP_NAME[] = QT_TRANSLATE_NOOP("ppcb::Part", "Other");
 

@@ -8,6 +8,6 @@
   "value": "",
   "connector": false,
   "noValue": true,
-  "group": "connectors",
+  "group": "sockets",
   "name": {"en": "IDC socket 2×10", "uk": "Розетка IDC 2×10", "ru": "Розетка IDC 2×10"}
 }
