@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Relay coil drawn lying, 10 by 4 mm, its leads from the long sides
 - F: Connectors in the library split into plugs, sockets, and terminals and pads; plugs marked XP after GOST
 - N: ERC warns of an off-board pin on a net that reaches the board whose wire leads to no connector or wire pad
 - N: A part may name its mating part, listed in the BOM with each connector; pin headers name Dupont housings and IDC sockets

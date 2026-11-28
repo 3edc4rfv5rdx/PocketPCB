@@ -2,21 +2,21 @@
   "type": "pocketpcb-symbol",
   "format": 1,
   "graphics": [
-    {"kind": "rect", "from": [-9.62, -5.08], "to": [-5.62, 5.08]},
-    {"kind": "line", "from": [-5.62, 0], "to": [-0.39, 0], "dashed": true},
+    {"kind": "rect", "from": [-15.24, -2], "to": [-5.08, 2]},
+    {"kind": "line", "from": [-5.08, 0], "to": [-0.39, 0], "dashed": true},
     {"kind": "line", "from": [2.54, 5.08], "to": [-2.54, -3.72]},
     {"kind": "line", "from": [-2.54, -5.08], "to": [-2.54, -3.72]},
     {"kind": "line", "from": [7.62, -5.08], "to": [7.62, -3.81]}
   ],
   "pins": [
-    {"number": "1", "at": [-7.62, -10.16], "side": "up", "length": 5.08},
-    {"number": "2", "at": [-7.62, 10.16], "side": "down", "length": 5.08},
+    {"number": "1", "at": [-10.16, -10.16], "side": "up", "length": 8.16},
+    {"number": "2", "at": [-10.16, 10.16], "side": "down", "length": 8.16},
     {"number": "NC", "name": "NC", "at": [-2.54, -10.16], "side": "up", "length": 5.08},
     {"number": "NO", "name": "NO", "at": [7.62, -10.16], "side": "up", "length": 5.08},
     {"number": "COM", "name": "COM", "at": [2.54, 10.16], "side": "down", "length": 5.08}
   ],
-  "refAt": [-12.7, -2.54],
-  "valueAt": [-12.7, 2.54],
+  "refAt": [-20.32, -2.54],
+  "valueAt": [-20.32, 2.54],
   "showPinNumbers": false,
   "showPinNames": false
 }
