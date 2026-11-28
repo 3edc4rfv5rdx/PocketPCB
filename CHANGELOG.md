@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.17.445 (2026-11-28)
 - F: The autorouter tries each wire link it laid again without one, keeping the board when that costs less
 - F: An insulated wire link is drawn 0.6 mm across
 - N: A wire link is dragged whole by a pad, the tracks on its pads stretching after it
