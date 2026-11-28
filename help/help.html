@@ -537,7 +537,9 @@ choice.</p>
     part only when a short way round does not avoid it. Where
     that cannot go either, it lays an insulated one, drawn as a double line, any way and up to 150 mm long.</li>
   <li>When a connection finds no way, the autorouter takes up tracks it laid itself that are in the way and lays
-    them again. A track it laid counts as laid by hand once you drag it or change its width or side.</li>
+    them again. At the end it tries each wire link it laid again without one, taking up its own tracks in the way,
+    and keeps that when the board comes out cheaper: a short connection laid first no longer pushes a longer one onto a
+    link. A track it laid counts as laid by hand once you drag it or change its width or side.</li>
   <li><kbd>Esc</kbd> or Stop in its box stops it, keeping what is laid. The whole run is one step of
     <kbd>Ctrl+Z</kbd>; at the end a box shows the connections there were, those routed and unrouted, the vias,
     the wire links and the time.</li>

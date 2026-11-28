@@ -704,6 +704,9 @@ namespace {
 // times that may be done in a run for each connection there was at first.
 const int RIP_UPS_PER_LINE = 2;
 const int RIP_UPS_PER_CONNECTION = 3;
+// How many times the wire links laid are gone over, each laid again
+// without one where that leaves the board better (withFewerLinks()).
+const int LINK_RETRY_ROUNDS = 3;
 
 QString lineKey(const RatsnestLine &line)
 {
@@ -921,6 +924,137 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     return after;
 }
 
+// The connections of 'board' still to lay, of the nets 'nets' (of every
+// net when it is empty), with both ends on the board of 'router'.
+QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const Library &library,
+                              const QSet<QString> &nets)
+{
+    QList<RatsnestLine> lines;
+    for (const RatsnestLine &line : ratsnest(board, library)) {
+        if ((nets.isEmpty() || nets.contains(line.net)) && router.onBoard(line.from)
+            && router.onBoard(line.to))
+            lines.append(line);
+    }
+    return lines;
+}
+
+// Each connection still to lay on 'working' laid once, the shortest first,
+// without taking any up: the board, and how many found no way.
+std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets, bool links,
+                               const std::function<bool()> &keepGoing)
+{
+    Router router(working, links, keepGoing);
+    QList<RatsnestLine> failed;
+    for (;;) {
+        QList<RatsnestLine> lines;
+        for (const RatsnestLine &line : waitingOn(router, router.board(), working.library, nets)) {
+            if (!failed.contains(line))
+                lines.append(line);
+        }
+        if (lines.isEmpty() || !keepGoing())
+            break;
+        const auto length = [](const RatsnestLine &line) {
+            return QLineF(toMm(line.from), toMm(line.to)).length();
+        };
+        const RatsnestLine line = *std::min_element(
+            lines.cbegin(), lines.cend(),
+            [&length](const RatsnestLine &a, const RatsnestLine &b) { return length(a) < length(b); });
+        if (!router.route(line))
+            failed.append(line);
+    }
+    return {router.board(), int(failed.size())};
+}
+
+// What the copper of 'board' not on 'before' costs, as the router counts
+// it, in millimetres of track: the length of the tracks and of the wire
+// links, and each link and via as the steps of 'step' millimetres it is
+// as dear as besides.
+double costAdded(const Board &before, const Board &board, double step)
+{
+    double cost = 0;
+    for (const Track &track : board.tracks) {
+        if (findById(before.tracks, track.id) == nullptr)
+            cost += QLineF(toMm(track.from), toMm(track.to)).length();
+    }
+    for (const WireLink &link : board.links) {
+        if (findById(before.links, link.id) == nullptr)
+            cost += QLineF(toMm(link.from), toMm(link.to)).length()
+                    + step * LINK_COST / STRAIGHT_COST;
+    }
+    for (const Via &via : board.vias) {
+        if (findById(before.vias, via.id) == nullptr)
+            cost += step * VIA_COST / STRAIGHT_COST;
+    }
+    return cost;
+}
+
+// 'current', laid by the autorouter on 'working' with 'unrouted'
+// connections left, with each wire link it laid tried again: its connection
+// (the link and the runs of the tracks on its pads) taken up and laid with
+// no link, taking up the autorouter's tracks in its way (ripUp()), and what
+// was taken up laid again after. A try is kept when it leaves fewer
+// connections unrouted, or as many for less (costAdded() on the grid of
+// 'step' millimetres): a short connection laid first round the way of a
+// longer one gives that way back, but no link goes for a far way round.
+std::pair<Board, int> withFewerLinks(const Design &working, const Board &current, int unrouted,
+                                     const QSet<QString> &nets, double step,
+                                     const std::function<bool()> &keepGoing)
+{
+    Board best = current;
+    int bestUnrouted = unrouted;
+    for (int round = 0; round < LINK_RETRY_ROUNDS; ++round) {
+        bool better = false;
+        const QSet<ObjectId> laid = autoroutedOf(best, nets);
+        for (const WireLink &link : best.links) {
+            if (!laid.contains(link.id) || !keepGoing())
+                continue;
+            QSet<ObjectId> gone{link.id};
+            for (const Track &track : best.tracks) {
+                if (laid.contains(track.id)
+                    && (track.from == link.from || track.to == link.from || track.from == link.to
+                        || track.to == link.to))
+                    gone.unite(trackRun(best, working.library, track.id));
+            }
+            gone.intersect(laid);
+            Design trial = working;
+            trial.board = withoutTracks(best, gone);
+            // The connections of its net that came back, laid with no link.
+            const QList<RatsnestLine> before = ratsnest(best, working.library);
+            bool laidAll = true;
+            for (const RatsnestLine &line : ratsnest(trial.board, working.library)) {
+                if (line.net != link.net || before.contains(line))
+                    continue;
+                if (const std::optional<Board> taken =
+                        ripUp(trial, trial.board, line, nets, false, keepGoing)) {
+                    trial.board = *taken;
+                    continue;
+                }
+                Router plain(trial, false, keepGoing);
+                if (!plain.route(line)) {
+                    laidAll = false;
+                    break;
+                }
+                trial.board = plain.board();
+            }
+            if (!laidAll)
+                continue;
+            const auto [after, afterUnrouted] = laidOnce(trial, nets, true, keepGoing);
+            if (afterUnrouted < bestUnrouted
+                || (afterUnrouted == bestUnrouted
+                    && costAdded(working.board, after, step)
+                           < costAdded(working.board, best, step))) {
+                best = after;
+                bestUnrouted = afterUnrouted;
+                better = true;
+                break;
+            }
+        }
+        if (!better)
+            break;
+    }
+    return {best, bestUnrouted};
+}
+
 } // namespace
 
 AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
@@ -934,8 +1068,11 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     int done = 0;
     int total = 0;
     bool stop = false;
+    // The wire links tried again at the end (withFewerLinks()) count as one
+    // more, so that the whole is not reached before that is done too.
+    const int finishing = links ? 1 : 0;
     const std::function<bool()> keepGoing = [&]() {
-        stop = stop || (progress && !progress(done, total));
+        stop = stop || (progress && !progress(done, total + finishing));
         return !stop;
     };
     std::optional<Router> router;
@@ -1017,6 +1154,20 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     if (best && !result.stopped && int(failed.size()) > bestFailed) {
         working.board = *best;
         router.emplace(working, links, keepGoing);
+    }
+    // The wire links laid tried again without, on a board of one side.
+    if (links && !result.stopped) {
+        const int unrouted = int(waiting(none).size());
+        const Board fewer =
+            withFewerLinks(design, router->board(), unrouted, nets, nmToMm(router->step()),
+                           keepGoing)
+                .first;
+        if (stop) {
+            result.stopped = true;
+        } else if (fewer != router->board()) {
+            working.board = fewer;
+            router.emplace(working, links, keepGoing);
+        }
     }
     // The tracks laid put in the middle of the room they run in.
     QSet<ObjectId> laid;
