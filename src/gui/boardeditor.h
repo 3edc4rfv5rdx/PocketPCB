@@ -88,6 +88,7 @@ public:
         DeleteTracks,
         DeleteAllTracks,
         TrackWidth,
+        Autoplace,
         Autoroute,
         MoveTrack,
         SpreadTracks,
@@ -262,6 +263,9 @@ public:
     QSet<QString> chosenNets() const;
     // 'board', laid by the autorouter, made the board as one step.
     void applyRouted(const Board &board);
+    // 'board', its parts placed by the autoplacer, made the board as one
+    // step.
+    void applyPlaced(const Board &board);
 
     // What a short right click at 'at' is on, choosing it as a click
     // would, unless it is chosen already: a placement (also by one of its

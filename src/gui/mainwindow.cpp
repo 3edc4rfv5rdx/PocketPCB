@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 
 #include "alerts.h"
+#include "autoplace.h"
 #include "autoroute.h"
 #include "boardeditor.h"
 #include "boardprintdialog.h"
@@ -22,6 +23,7 @@
 #include "netlist.h"
 #include "paint.h"
 #include "netspanel.h"
+#include "outline.h"
 #include "projectpropertiesdialog.h"
 #include "propertiespanel.h"
 #include "ratsnest.h"
@@ -662,6 +664,10 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::ViaAndOtherSide, "actionVia",
                    &BoardEditor::viaAndOtherSide)
         ->setShortcut(QKeySequence(Qt::Key_V));
+    QAction *placeAction =
+        editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::Autoplace));
+    placeAction->setObjectName(QStringLiteral("actionAutoplace"));
+    connect(placeAction, &QAction::triggered, this, &MainWindow::placeParts);
     QAction *routeAll = editMenu->addAction(tr("Route all"));
     routeAll->setObjectName(QStringLiteral("actionRouteAll"));
     connect(routeAll, &QAction::triggered, this, [this] { routeBoard(false); });
@@ -2062,6 +2068,9 @@ void MainWindow::createToolBar()
     });
     layerButton->setMenu(layerMenu);
     layerButton->setPopupMode(QToolButton::MenuButtonPopup);
+    // The autoplacer, before the autorouter.
+    put("actionAutoplace", ToolIcon::Autoplace);
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionAutoplace")));
     // The autorouter: the button lays every net, its arrow chooses which.
     QAction *autoroute =
         new QAction(BoardEditor::actionName(BoardEditor::Action::Autoroute), this);
@@ -2257,6 +2266,41 @@ void MainWindow::makeRectangleBoard()
     RectangleBoardDialog dialog(width, height, m_canvas->gridStep(), this);
     if (dialog.exec() == QDialog::Accepted)
         m_boardEditor->makeRectangleBoard(dialog.boardWidth(), dialog.boardHeight());
+}
+
+void MainWindow::placeParts()
+{
+    if (!m_boardEditor->isActive())
+        return;
+    const Design &design = m_document->design();
+    if (design.board.outline.isEmpty()
+        || outlineProblem(design.board.outline) != OutlineProblem::None) {
+        showStatus(tr("Draw the board outline first"));
+        return;
+    }
+    const QSet<ObjectId> chosen = m_boardEditor->chosenPlacements();
+    if (partsToPlace(design, chosen).isEmpty()) {
+        showStatus(tr("No parts to place"));
+        return;
+    }
+    const QString title = BoardEditor::actionName(BoardEditor::Action::Autoplace);
+    QProgressDialog box(title, tr("Stop"), 0, 0, this);
+    box.setWindowModality(Qt::WindowModal);
+    box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
+    const AutoplaceResult result = autoplaced(design, chosen, [&box](int done, int total) {
+        box.setMaximum(total);
+        box.setValue(done);
+        QCoreApplication::processEvents();
+        return !box.wasCanceled();
+    });
+    box.reset();
+    m_boardEditor->applyPlaced(result.board);
+    QString text = tr("Placed") + QStringLiteral(": %1").arg(result.placed);
+    if (result.left > 0)
+        text += QStringLiteral(", ") + tr("no room") + QStringLiteral(": %1").arg(result.left);
+    if (result.stopped)
+        text = tr("Placing stopped") + QStringLiteral(". ") + text;
+    showStatus(text);
 }
 
 void MainWindow::routeBoard(bool chosen)

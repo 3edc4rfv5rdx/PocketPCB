@@ -188,6 +188,15 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         dot(painter, {19, 5}, color);
         break;
     }
+    case ToolIcon::Autoplace:
+        // A board with two parts in it, and an arrow bringing a third in
+        // from the right.
+        painter.drawRect(QRectF(3, 3, 12, 18));
+        painter.drawRect(QRectF(6, 6, 6, 4));
+        painter.drawRect(QRectF(6, 14, 6, 4));
+        painter.drawLine(QPointF(21, 12), QPointF(15, 12));
+        painter.drawPolyline(polygon({{18, 9}, {15, 12}, {18, 15}}));
+        break;
     case ToolIcon::Autoroute: {
         // A track from pad to pad laid round a square in its way.
         painter.drawRect(QRectF(9, 9, 8, 8));

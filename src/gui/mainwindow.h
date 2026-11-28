@@ -199,6 +199,10 @@ private:
     void chooseSelectTool();
     // Asks for the size of a rectangular board and makes the outline one.
     void makeRectangleBoard();
+    // Runs the autoplacer over the parts chosen, else over those beside the
+    // board (partsToPlace()), as one step; Esc or Stop in its progress box
+    // stops it.
+    void placeParts();
     // Runs the autorouter over every net, or over the nets of what is chosen,
     // as one step; Esc or Stop in its progress box stops it.
     void routeBoard(bool chosen);

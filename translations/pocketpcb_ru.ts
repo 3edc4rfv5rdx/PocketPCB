@@ -1171,6 +1171,26 @@
         <translation>Стоп</translation>
     </message>
     <message>
+        <source>Draw the board outline first</source>
+        <translation>Сначала нарисуйте контур платы</translation>
+    </message>
+    <message>
+        <source>No parts to place</source>
+        <translation>Нет деталей для расстановки</translation>
+    </message>
+    <message>
+        <source>Placed</source>
+        <translation>Расставлено</translation>
+    </message>
+    <message>
+        <source>no room</source>
+        <translation>не поместилось</translation>
+    </message>
+    <message>
+        <source>Placing stopped</source>
+        <translation>Расстановка прервана</translation>
+    </message>
+    <message>
         <source>Routed</source>
         <translation>Разведено</translation>
     </message>
@@ -2057,6 +2077,10 @@
     <message>
         <source>Delete all tracks</source>
         <translation>Удалить все дорожки</translation>
+    </message>
+    <message>
+        <source>Autoplace</source>
+        <translation>Авторасстановка</translation>
     </message>
     <message>
         <source>Autoroute</source>

@@ -138,6 +138,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Delete tracks");
     case Action::DeleteAllTracks:
         return tr("Delete all tracks");
+    case Action::Autoplace:
+        return tr("Autoplace");
     case Action::Autoroute:
         return tr("Autoroute");
     case Action::MoveTrack:
@@ -851,6 +853,12 @@ void BoardEditor::applyRouted(const Board &board)
 {
     if (m_active && board != m_document->design().board)
         applyBoard(Action::Autoroute, board, {});
+}
+
+void BoardEditor::applyPlaced(const Board &board)
+{
+    if (m_active && board != m_document->design().board)
+        applyBoard(Action::Autoplace, board, {});
 }
 
 QSet<QString> BoardEditor::litNets() const

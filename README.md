@@ -19,6 +19,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Panels: Library, Properties, Nets, ERC, DRC, BOM, Versions.
 - Board: outline, parts on either side, holes, tracks, vias, wire links, ratsnest, lock; wire pads and connector contacts labelled with where their wire goes.
 - Update board from schematic (F8).
+- Autoplacer: places the parts not yet on the board.
 - Autorouter, also for one-sided boards with wire links.
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.

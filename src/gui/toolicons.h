@@ -29,6 +29,7 @@ enum class ToolIcon {
     RectangleBoard,
     Hole,
     Track,
+    Autoplace,
     Autoroute,
     UpdateBoard,
     Lock,
