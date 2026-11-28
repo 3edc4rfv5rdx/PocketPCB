@@ -64,6 +64,7 @@ public:
         FlipParts,
         MovePartText,
         MoveLinkText,
+        MoveLinks,
         LockParts,
         UnlockParts,
         ShowValue,

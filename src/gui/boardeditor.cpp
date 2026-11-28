@@ -96,6 +96,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Move part text");
     case Action::MoveLinkText:
         return tr("Move wire link designator");
+    case Action::MoveLinks:
+        return tr("Move wire links");
     case Action::ShowValue:
         return tr("Show value");
     case Action::HideValue:
@@ -1126,6 +1128,19 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
                     m_dragTrackCorner = atTo ? 1 : 0;
             }
         }
+        // A wire link is dragged whole, with what else is chosen, by the
+        // end taken, which lands on the grid; the tracks on its pads
+        // stretch after it.
+        if (!adding && !joined) {
+            if (const WireLink *link = findById(design.board.links, copper)) {
+                m_dragPlacements = true;
+                m_dragTaken = copper;
+                m_dragAnchor = QLineF(at, toMm(link->from)).length()
+                                       <= QLineF(at, toMm(link->to)).length()
+                                   ? link->from
+                                   : link->to;
+            }
+        }
         return true;
     }
     m_chosenText = PlacementText();
@@ -1290,7 +1305,8 @@ void BoardEditor::move(const QPointF &at)
             const QSet<ObjectId> holes = chosenHoles();
             const bool holesGo =
                 !holes.isEmpty() && !areHolesLocked(m_document->design().board, holes);
-            if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo) {
+            if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo
+                && !linksChosen()) {
                 if (!m_lockTold) {
                     flashLocked();
                     if (!placements.isEmpty())
@@ -1398,9 +1414,11 @@ void BoardEditor::release(const QPointF &at)
                               : m_dragText       ? Action::MovePartText
                               : !ids.isEmpty()   ? Action::MoveParts
                               : !holes.isEmpty() ? Action::MoveHoles
+                              : linksChosen()    ? Action::MoveLinks
                                                  : Action::MoveOutline;
-        const QSet<ObjectId> touched =
-            m_dragText ? QSet<ObjectId>{m_chosenText.owner} : QSet<ObjectId>(ids).unite(holes);
+        const QSet<ObjectId> touched = m_dragText ? QSet<ObjectId>{m_chosenText.owner}
+                                                  : QSet<ObjectId>(ids).unite(holes).unite(
+                                                        chosenTracks());
         const QSet<ObjectId> movedHoles = m_dragText ? QSet<ObjectId>() : holes;
         dropDrag();
         // Holes dragged with a ring onto copper of another net stay.

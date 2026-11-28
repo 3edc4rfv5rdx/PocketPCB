@@ -1963,6 +1963,10 @@
         <translation>Перемістити напис деталі</translation>
     </message>
     <message>
+        <source>Move wire links</source>
+        <translation>Перемістити перемички</translation>
+    </message>
+    <message>
         <source>Move wire link designator</source>
         <translation>Зсунути позначення перемички</translation>
     </message>
