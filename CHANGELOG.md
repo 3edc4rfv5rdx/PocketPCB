@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Autoplace measures parts by their bodies, avoids ratsnest lines over other pads, and keeps the best of six placings routed on trial
 - F: An insulated wire link is drawn as a double line, the two sides of its insulation, in place of a dashed one
 - N: Autoplace puts the parts beside the board, or those chosen, onto it with short, little-crossing connections and connectors at the edge
 - N: Each contact of a connector on the board is labelled with where its wire goes, on the silkscreen on request

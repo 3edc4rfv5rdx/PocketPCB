@@ -1,5 +1,6 @@
 #include "autoplace.h"
 
+#include "autoroute.h"
 #include "boardedit.h"
 #include "bom.h"
 #include "grid.h"
@@ -8,6 +9,7 @@
 #include "ratsnest.h"
 #include "trackedit.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QLineF>
 #include <QPainterPath>
@@ -26,11 +28,25 @@ namespace ppcb {
 namespace {
 
 // What makes a placing worse, in millimetres of ratsnest: a crossing of
-// two lines of different nets, each millimetre a connector stands from the
-// edge, and each millimetre a part's middle stands from the board's.
-const double CROSSING_COST = 10.0;
+// two lines of different nets, a line running into a pad of another net,
+// and each millimetre a connector stands from the edge.
+const double CROSSING_COST = 20.0;
+const double PAD_COST = 20.0;
 const double EDGE_COST = 2.0;
-const double MIDDLE_COST = 0.05;
+// The placings made, each annealed from its own random start, and how
+// far into the whole one of them and the trial routing of it go.
+const int CANDIDATES = 6;
+const int PROGRESS_SHARE = 1000;
+// The least routed placing wins: an unrouted connection counts as so many
+// wire links or vias.
+const int UNROUTED_WEIGHT = 1000;
+// A trial routing is given up past the most time, or past this many times
+// as long as the quickest one before it but no less than the least time:
+// so slow a routing comes of a placing that leaves it much to undo. In
+// milliseconds.
+const qint64 TRIAL_MOST_MS = 10000;
+const int TRIAL_SLOWER = 2;
+const qint64 TRIAL_LEAST_MS = 5000;
 // The most grid points a part is tried at when it is first put on the
 // board, each at its four turns.
 const int SEED_POINTS = 2500;
@@ -165,7 +181,7 @@ bool placesPart(const Placement &placement, const Library &library, const QPolyg
         return false;
     if (!chosen.isEmpty())
         return chosen.contains(placement.id);
-    return !rectInside(polygon, sides, placementRect(placement, library));
+    return !rectInside(polygon, sides, placementBodyRect(placement, library));
 }
 
 // Where a part stands: the grid point its pad 1 lands on and its turn,
@@ -187,6 +203,9 @@ struct Item
     Point atFromGrid[QUARTERS];
     QRectF rect[QUARTERS];
     std::vector<QPointF> pads[QUARTERS];
+    // How near a ratsnest line of another net may pass each pad's middle
+    // before a track along it would run into the pad.
+    std::vector<double> padReach;
     // The net of each pad, -1 for none, and the nets it has, each once.
     std::vector<int> padNets;
     std::vector<int> nets;
@@ -202,19 +221,22 @@ struct Move
 class Placer
 {
 public:
-    Placer(const Design &design, const QSet<ObjectId> &movable)
-        : m_design(design), m_library(design.library)
+    Placer(const Design &design, const QSet<ObjectId> &movable, unsigned start)
+        : m_design(design), m_library(design.library), m_start(start)
     {
         const Board &board = design.board;
         m_polygon = outlinePolygon(board);
         m_sides = polygonSides(m_polygon);
         m_bounds = m_polygon.boundingRect();
-        m_middle = m_bounds.center();
         m_step = std::max<Coord>(design.project.boardGridStep, 1);
         const Rules &rules = design.project.rules;
         m_gap = nmToMm(std::max(NEW_PLACEMENT_GAP, rules.defaultTrackWidth + 2 * rules.clearance));
         m_margin = nmToMm(rules.edgeClearance);
         m_clearance = nmToMm(rules.clearance);
+        m_trackReach = m_clearance + nmToMm(rules.defaultTrackWidth) / 2;
+        const auto padReach = [this](const Pad &pad) {
+            return nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2 + m_trackReach;
+        };
 
         QHash<ObjectId, QString> parts;
         for (const Sheet &sheet : design.schematic.sheets) {
@@ -242,15 +264,17 @@ public:
             if (movable.contains(placement.id))
                 continue;
             const Footprint *footprint = m_library.findFootprint(placement.footprint);
-            const QRectF rect = placementRect(placement, m_library);
+            const QRectF rect = placementBodyRect(placement, m_library);
             if (rect.intersects(m_bounds))
                 m_rects.push_back(rect.adjusted(-half, -half, half, half));
             if (footprint == nullptr || !rectInside(m_polygon, m_sides, rect))
                 continue;
             for (const Pad &pad : footprint->pads) {
                 const int net = netIndex(placement.padNets.value(pad.number));
+                const QPointF at = toMm(placedPadPoint(placement, pad.at));
                 if (net >= 0)
-                    m_fixedPads[net].push_back(toMm(placedPadPoint(placement, pad.at)));
+                    m_fixedPads[net].push_back(at);
+                m_obstaclePads.push_back({at, padReach(pad), net});
             }
         }
         for (const MountingHole &hole : board.holes) {
@@ -260,6 +284,7 @@ public:
             const int net = netIndex(hole.net);
             if (net >= 0)
                 m_fixedPads[net].push_back(at);
+            m_obstaclePads.push_back({at, nmToMm(holeOuterDiameter(hole)) / 2 + m_trackReach, net});
         }
         for (const Via &via : board.vias) {
             const double radius = nmToMm(via.size) / 2 + m_clearance;
@@ -298,13 +323,14 @@ public:
                 const Point grid = placementGridPoint(turned, m_library);
                 const QPointF gridMm = toMm(grid);
                 item.atFromGrid[q] = Point() - grid;
-                item.rect[q] = placementRect(turned, m_library).translated(-gridMm);
+                item.rect[q] = placementBodyRect(turned, m_library).translated(-gridMm);
                 for (const Pad &pad : footprint.pads)
                     item.pads[q].push_back(toMm(placedPadPoint(turned, pad.at)) - gridMm);
             }
             for (const Pad &pad : footprint.pads) {
                 const int net = netIndex(placement.padNets.value(pad.number));
                 item.padNets.push_back(net);
+                item.padReach.push_back(padReach(pad));
                 if (net >= 0 && std::find(item.nets.begin(), item.nets.end(), net) == item.nets.end())
                     item.nets.push_back(net);
             }
@@ -369,6 +395,53 @@ private:
         QLineF line;
         double reach = 0;
     };
+    // A pad of what stays, on 'net' or on none (-1).
+    struct FixedPad
+    {
+        QPointF at;
+        double reach = 0;
+        int net = -1;
+    };
+
+    static int hits(const std::vector<QLineF> &edges, const QPointF &at, double reach)
+    {
+        int count = 0;
+        for (const QLineF &edge : edges)
+            count += pointLineDistance(at, edge) < reach ? 1 : 0;
+        return count;
+    }
+
+    // How often 'edges' of 'net' run into pads of other nets or of none,
+    // with the parts of 'moves' where they are moved.
+    int padHits(const std::vector<QLineF> &edges, int net, const std::vector<Move> &moves) const
+    {
+        if (edges.empty())
+            return 0;
+        int count = 0;
+        for (const FixedPad &pad : m_obstaclePads) {
+            if (pad.net != net)
+                count += hits(edges, pad.at, pad.reach);
+        }
+        for (int item = 0; item < int(m_items.size()); ++item) {
+            const PartPlace *place = placeOf(item, moves);
+            if (place != nullptr)
+                count += itemHits(edges, net, item, *place);
+        }
+        return count;
+    }
+
+    // The same for the pads of 'item' at 'place' alone.
+    int itemHits(const std::vector<QLineF> &edges, int net, int item, const PartPlace &place) const
+    {
+        const Item &part = m_items[item];
+        const QPointF at = toMm(place.grid);
+        int count = 0;
+        for (std::size_t p = 0; p < part.padNets.size(); ++p) {
+            if (part.padNets[p] != net)
+                count += hits(edges, at + part.pads[place.quarter][p], part.padReach[p]);
+        }
+        return count;
+    }
 
     // Asks 'progress' with 'done' of the whole; false when it stops.
     bool goOn(int done) const
@@ -478,18 +551,16 @@ private:
     }
 
     // What 'item' at 'place' costs by itself: a connector away from the
-    // edge, and the part away from the middle.
+    // edge.
     double ownCost(int item, const PartPlace &place) const
     {
+        if (!m_items[item].connector)
+            return 0;
         const QRectF rect = covers(item, place);
-        double cost = MIDDLE_COST * QLineF(rect.center(), m_middle).length();
-        if (m_items[item].connector) {
-            double edge = std::numeric_limits<double>::max();
-            for (const QLineF &side : m_sides)
-                edge = std::min(edge, lineRectDistance(side, rect));
-            cost += EDGE_COST * edge;
-        }
-        return cost;
+        double edge = std::numeric_limits<double>::max();
+        for (const QLineF &side : m_sides)
+            edge = std::min(edge, lineRectDistance(side, rect));
+        return EDGE_COST * edge;
     }
 
     // How much 'moves' change the cost, and the new ratsnest of the nets
@@ -524,6 +595,21 @@ private:
                            - crossings(before, m_edges[nets[b]]);
         }
         delta += CROSSING_COST * crossed;
+        // Lines over pads: those of the nets moved, and those of the other
+        // nets over the pads of the parts moved.
+        int hit = 0;
+        for (std::size_t a = 0; a < nets.size(); ++a)
+            hit += padHits(edges[a], nets[a], moves) - padHits(m_edges[nets[a]], nets[a], {});
+        for (int other = 0; other < int(m_edges.size()); ++other) {
+            if (m_edges[other].empty() || std::find(nets.begin(), nets.end(), other) != nets.end())
+                continue;
+            for (const Move &move : moves) {
+                hit += itemHits(m_edges[other], other, move.item, move.place);
+                if (m_active[move.item])
+                    hit -= itemHits(m_edges[other], other, move.item, m_places[move.item]);
+            }
+        }
+        delta += PAD_COST * hit;
         for (const Move &move : moves) {
             delta += ownCost(move.item, move.place);
             if (m_active[move.item])
@@ -631,7 +717,7 @@ private:
         }
         if (placed.empty())
             return true;
-        std::mt19937 random(1);
+        std::mt19937 random(m_start);
         const auto below = [&random](int n) {
             return std::uniform_int_distribution<int>(0, n - 1)(random);
         };
@@ -727,16 +813,19 @@ private:
 
     const Design &m_design;
     const Library &m_library;
+    // What the random moves of the annealing start from.
+    unsigned m_start = 1;
     QPolygonF m_polygon;
     std::vector<QLineF> m_sides;
     QRectF m_bounds;
-    QPointF m_middle;
     Coord m_step = 1;
     // In millimetres: the gap between parts, from the edge, and the
     // clearance of copper.
     double m_gap = 0;
     double m_margin = 0;
     double m_clearance = 0;
+    double m_trackReach = 0;
+    std::vector<FixedPad> m_obstaclePads;
     // What stays: the room it takes, and its tracks and links.
     std::vector<QRectF> m_rects;
     std::vector<Obstacle> m_lines;
@@ -781,10 +870,68 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
     // The tracks of the parts placed go, as when they are taken off.
     Design cleared = design;
     cleared.board = withoutTracks(design.board, tracksOfPads(design.board, design.library, movable));
-    Placer placer(cleared, movable);
-    const bool finished = placer.run(progress);
-    result = placer.result();
-    result.stopped = !finished;
+
+    // Each placing, then its trial routing, takes a share of the whole.
+    const int total = CANDIDATES * 2 * PROGRESS_SHARE;
+    int base = 0;
+    const auto part = [&progress, &base, total](int done, int whole) {
+        if (!progress)
+            return true;
+        const int share = whole > 0 ? int(qint64(done) * PROGRESS_SHARE / whole) : 0;
+        return progress(base + std::min(share, PROGRESS_SHARE), total);
+    };
+    // The placing the autorouter leaves least to do on wins, the first of
+    // those alike; its trial tracks are not kept.
+    bool found = false;
+    int bestScore = 0;
+    qint64 quickest = -1;
+    for (int candidate = 0; candidate < CANDIDATES; ++candidate) {
+        base = candidate * 2 * PROGRESS_SHARE;
+        Placer placer(cleared, movable, unsigned(candidate + 1));
+        const bool finished = placer.run(part);
+        if (!finished) {
+            if (candidate == 0)
+                result = placer.result();
+            result.stopped = true;
+            return result;
+        }
+        const AutoplaceResult placed = placer.result();
+        base += PROGRESS_SHARE;
+        Design trial = cleared;
+        trial.board = placed.board;
+        QElapsedTimer clock;
+        clock.start();
+        const qint64 limit =
+            quickest < 0 ? TRIAL_MOST_MS
+                         : std::min(TRIAL_MOST_MS, std::max(TRIAL_LEAST_MS, TRIAL_SLOWER * quickest));
+        bool tooSlow = false;
+        const AutorouteResult routed = autorouted(trial, {}, [&](int done, int whole) {
+            if (!part(done, whole))
+                return false;
+            tooSlow = clock.elapsed() > limit;
+            return !tooSlow;
+        });
+        if (routed.stopped && !tooSlow) {
+            if (candidate == 0)
+                result = placed;
+            result.stopped = true;
+            return result;
+        }
+        // Kept unless one routes in time.
+        if (candidate == 0)
+            result = placed;
+        if (tooSlow)
+            continue;
+        quickest = quickest < 0 ? clock.elapsed() : std::min(quickest, clock.elapsed());
+        const int score = routed.unrouted * UNROUTED_WEIGHT + routed.links + routed.vias;
+        if (!found || score < bestScore) {
+            found = true;
+            bestScore = score;
+            result = placed;
+        }
+        if (score == 0)
+            break;
+    }
     return result;
 }
 

@@ -505,9 +505,13 @@ choice.</p>
   <li>With nothing chosen it places every part that does not lie wholly inside the outline; the parts on the board
     stay where they are, and need no lock. With parts chosen it places only those, on the board or beside it.
     Locked parts never move.</li>
-  <li>It looks for short connections and few crossings of the ratsnest lines of different nets (each would be a
-    wire link or a via), and puts connectors and wire pads at the edge of the board.</li>
-  <li>Each part stays inside the outline, as far from its edge as the rules keep copper, with room for a track
+  <li>It looks for short connections and few ratsnest lines crossing those of other nets or running over their pads
+    (each would be a wire link or a via), and puts connectors and wire pads at the edge of the board. It makes six
+    placings and routes each on trial, keeping the one with the fewest unrouted connections, then wire links and vias;
+    the trial tracks are not kept. A trial that takes too long counts as the worst. A run takes up to a minute or
+    so.</li>
+  <li>Each part's body (its pads and silkscreen drawing, not its texts) stays inside the outline, as far from its
+    edge as the rules keep copper, with room for a track
     between parts, off the holes, tracks, vias and wire links there are. Parts turn by 90&deg; and keep their side;
     pad 1 lands on the grid. The tracks of the parts it moves are deleted, as with <kbd>Del</kbd>.</li>
   <li>What has no room goes back beside the board; the status bar tells how many were placed and how many had no

@@ -257,6 +257,10 @@ QColor boardLayerColor(BoardLayer layer);
 // footprint turned and flipped with it, or the mark of a missing one when
 // 'library' lacks the footprint.
 QRectF placementRect(const Placement &placement, const Library &library);
+// The rectangle its body covers: the pads and the silkscreen drawings of
+// its footprint, without the places of its texts; placementRect() when
+// 'library' lacks the footprint or it has neither.
+QRectF placementBodyRect(const Placement &placement, const Library &library);
 // The designator or the value a placement shows on the screen, where it
 // is chosen and dragged; empty when it shows none. A wire pad shows its
 // label (Placement::padLabel) in place of the value, on the silkscreen or

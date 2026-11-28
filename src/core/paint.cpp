@@ -1643,6 +1643,19 @@ QRectF placementRect(const Placement &placement, const Library &library)
     return placementTransform(placement).mapRect(footprintBounds(*footprint));
 }
 
+QRectF placementBodyRect(const Placement &placement, const Library &library)
+{
+    const Footprint *footprint = library.findFootprint(placement.footprint);
+    if (footprint == nullptr)
+        return placementRect(placement, library);
+    QRectF body = footprintBodyBounds(*footprint);
+    for (const Pad &pad : footprint->pads)
+        body = body.isNull() ? padRect(pad) : body.united(padRect(pad));
+    if (body.isNull())
+        return placementRect(placement, library);
+    return placementTransform(placement).mapRect(body);
+}
+
 QString placementTextShown(const Placement &placement, ComponentText text)
 {
     if (text == ComponentText::Value && !placement.padLabel.isEmpty())

@@ -92,7 +92,7 @@ QRectF boardRect()
 
 bool onBoard(const Board &board, const Library &library, const ObjectId &id)
 {
-    return boardRect().contains(placementRect(placementOf(board, id), library));
+    return boardRect().contains(placementBodyRect(placementOf(board, id), library));
 }
 
 // The board's grid holds every pad 1 of the parts 'ids'.
@@ -184,8 +184,8 @@ private slots:
             for (const ObjectId &other : std::as_const(all)) {
                 if (other == id)
                     continue;
-                const QRectF a = placementRect(placementOf(result.board, id), design.library);
-                const QRectF b = placementRect(placementOf(result.board, other), design.library);
+                const QRectF a = placementBodyRect(placementOf(result.board, id), design.library);
+                const QRectF b = placementBodyRect(placementOf(result.board, other), design.library);
                 QVERIFY(!a.adjusted(-1.2, -1.2, 1.2, 1.2).intersects(b));
             }
         }
@@ -222,7 +222,7 @@ private slots:
                                            QStringLiteral("C"));
         const AutoplaceResult result = autoplaced(design, {});
         QCOMPARE(result.placed, 2);
-        const QRectF rect = placementRect(placementOf(result.board, connector), design.library);
+        const QRectF rect = placementBodyRect(placementOf(result.board, connector), design.library);
         const double edge = std::min({rect.left(), rect.top(), 40 - rect.right(),
                                       30 - rect.bottom()});
         QVERIFY2(edge < 2.6, qPrintable(QString::number(edge)));
@@ -243,7 +243,7 @@ private slots:
         QCOMPARE(result.placed + result.left, 6);
         int outside = 0;
         for (const ObjectId &id : std::as_const(parts)) {
-            const QRectF rect = placementRect(placementOf(result.board, id), design.library);
+            const QRectF rect = placementBodyRect(placementOf(result.board, id), design.library);
             outside += rect.left() >= 12 ? 1 : 0;
         }
         QCOMPARE(outside, result.left);
