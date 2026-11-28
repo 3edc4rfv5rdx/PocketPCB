@@ -29,7 +29,8 @@ const int BEND90_COST = 6;
 const int ACROSS_GRAIN_COST = 4;
 const int VIA_COST = 60 * STRAIGHT_COST;
 // A wire link, on a board with copper on one side: looked for only when a
-// track finds no way, then as dear as this many steps; level or upright, its
+// track finds no way, or goes round further than a link costs (detoured()),
+// then as dear as this many steps; level or upright, its
 // length a whole number of these steps between the least and the most, in
 // nanometres.
 const int LINK_COST = 40 * STRAIGHT_COST;
@@ -45,6 +46,27 @@ const int UNDER_PART_COST = 20 * STRAIGHT_COST;
 const int SOFT_COST = 80 * STRAIGHT_COST;
 const Coord SOFT_LONGEST = 150 * NM_PER_MM;
 const double SOFT_LANDING_MM = 8.0;
+
+// True when the track 'path' goes round: longer than the shortest way
+// between its ends, in eight directions, by more than a wire link costs.
+// The search then looks again with links, and takes the track still when
+// it is the cheaper.
+bool detoured(const QList<GridNode> &path)
+{
+    if (path.size() < 2)
+        return false;
+    int length = 0;
+    for (int i = 1; i < path.size(); ++i) {
+        const bool slanted = path.at(i).column != path.at(i - 1).column
+                             && path.at(i).row != path.at(i - 1).row;
+        length += slanted ? DIAGONAL_COST : STRAIGHT_COST;
+    }
+    const int dx = std::abs(path.last().column - path.first().column);
+    const int dy = std::abs(path.last().row - path.first().row);
+    const int shortest =
+        std::min(dx, dy) * DIAGONAL_COST + (std::max(dx, dy) - std::min(dx, dy)) * STRAIGHT_COST;
+    return length - shortest > LINK_COST;
+}
 // Room kept from the copper of other nets beyond the clearance when there is
 // room for it, in millimetres, and what a step into it adds: tracks keep to
 // the middle of the room they run in, as the author moves them by hand.
@@ -533,7 +555,7 @@ bool Router::route(const RatsnestLine &line)
         return true;
     };
     QList<GridNode> path = gridRoute(rules, starts, goals);
-    if (path.size() < 2 && grid.layers() == 1 && m_links) {
+    if ((path.size() < 2 || detoured(path)) && grid.layers() == 1 && m_links) {
         // Two links of one way a track apart: their pads and the room
         // between them, in steps.
         rules.jumpSpacing = int(std::ceil((2 * linkPad + gap) / nmToMm(m_step)));
@@ -565,7 +587,10 @@ bool Router::route(const RatsnestLine &line)
             }
             return jumps;
         };
-        path = gridRoute(rules, starts, goals);
+        // The track found stays when the search with links finds nothing.
+        const QList<GridNode> linked = gridRoute(rules, starts, goals);
+        if (linked.size() >= 2)
+            path = linked;
     }
     if (path.size() < 2 && grid.layers() == 1 && m_links) {
         // Still no way: an insulated link too, from where its pad fits to

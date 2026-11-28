@@ -279,6 +279,29 @@ private slots:
         QCOMPARE(kept.unrouted, 1);
     }
 
+    // A track that would go far round a wall is laid as a wire link across
+    // it; one going round a little stays a track. The board is 70 mm tall,
+    // the wall open at the bottom.
+    void aWireLinkInPlaceOfAFarWayRound()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Top;
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(70));
+        Track far = wall(BoardSide::Top);
+        far.to = mm(20, 60);
+        design.board.tracks = {far};
+        const AutorouteResult leapt = autorouted(design);
+        QCOMPARE(leapt.unrouted, 0);
+        QCOMPARE(leapt.links, 1);
+
+        Track near = wall(BoardSide::Top);
+        near.to = mm(20, 20);
+        design.board.tracks = {near};
+        const AutorouteResult round = autorouted(design);
+        QCOMPARE(round.unrouted, 0);
+        QCOMPARE(round.links, 0);
+    }
+
     // A bare link keeps from under a part when a short way round finds one
     // clear of it: a part with pads 6 mm apart stands across the wall on
     // the straight way.
