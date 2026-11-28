@@ -1143,6 +1143,10 @@
         <translation>Сховати шовкографію</translation>
     </message>
     <message>
+        <source>Hide wire links</source>
+        <translation>Сховати перемички</translation>
+    </message>
+    <message>
         <source>Hide tracks</source>
         <translation>Сховати доріжки</translation>
     </message>

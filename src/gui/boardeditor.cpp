@@ -932,9 +932,11 @@ Board BoardEditor::shownBoard() const
 void BoardEditor::setSilkscreenShown(bool shown)
 {
     m_silkscreenShown = shown;
-    // What is chosen of the parts is not seen any more.
+    // What is chosen of the parts is not seen any more; the designator of a
+    // wire link still is.
     if (!shown) {
-        m_chosenText = PlacementText();
+        if (findById(m_document->design().board.links, m_chosenText.owner) == nullptr)
+            m_chosenText = PlacementText();
         m_chosen.subtract(chosenPlacements());
         emit changed();
     }
@@ -956,13 +958,22 @@ void BoardEditor::setTracksShown(bool shown)
     emit changed();
 }
 
+void BoardEditor::setLinkWiresShown(bool shown)
+{
+    m_linkWiresShown = shown;
+    if (!shown && findById(m_document->design().board.links, m_chosenText.owner) != nullptr)
+        m_chosenText = PlacementText();
+    emit changed();
+}
+
 PlacementText BoardEditor::textUnder(const QPointF &at) const
 {
-    if (!m_silkscreenShown)
-        return PlacementText();
-    // The designators of wire links hide with their links.
+    // The texts of parts hide with the silkscreen, the designators of wire
+    // links with their wires and with the links.
     Board board = m_document->design().board;
-    if (!m_tracksShown)
+    if (!m_silkscreenShown)
+        board.placements.clear();
+    if (!m_tracksShown || !m_linkWiresShown)
         board.links.clear();
     return placementTextAt(board, at);
 }

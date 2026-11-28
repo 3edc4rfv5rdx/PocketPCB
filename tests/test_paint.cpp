@@ -779,6 +779,35 @@ private slots:
         QVERIFY(!anyColor(renderShown(noOutline), 7.5, -1, 8.5, 1, paintcolor::boardOutline()));
     }
 
+    // The wire of a wire link goes by its own switch, not by the top
+    // silkscreen it is on; its pads stay either way.
+    void linkWiresShownApart()
+    {
+        Board board;
+        board.copper = CopperSides::Bottom;
+        WireLink link;
+        link.from = Point{-6000000, 0};
+        link.to = Point{6000000, 0};
+        link.drill = 800000;
+        link.size = 1800000;
+        board.links.append(link);
+        BoardLayerSet noSilkscreen = BoardLayerSet::all();
+        noSilkscreen.set(BoardLayer::SilkscreenTop, false);
+        noSilkscreen.set(BoardLayer::SilkscreenBottom, false);
+        const auto render = [&board](const BoardLayerSet &shown, bool wires) {
+            return renderWith(
+                [&board, &shown, wires](QPainter &painter) {
+                    paintBoard(painter, board, Library(), shown, false, std::nullopt, wires);
+                },
+                paintcolor::boardBackground());
+        };
+        QVERIFY(isColor(colorAt(render(noSilkscreen, true), 0, 0), paintcolor::silkscreenTop()));
+        QVERIFY(!isColor(colorAt(render(BoardLayerSet::all(), false), 0, 0),
+                         paintcolor::silkscreenTop()));
+        QVERIFY(!isColor(colorAt(render(BoardLayerSet::all(), false), -6.7, 0),
+                         paintcolor::boardBackground()));
+    }
+
     void placementIsTurnedAndFlipped()
     {
         struct Case { int rotation; BoardSide side; double x; double y; };

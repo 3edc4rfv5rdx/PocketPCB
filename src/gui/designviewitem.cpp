@@ -220,7 +220,8 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
     // ratsnest: what they join stays joined.
     const bool tracksShown = editor == nullptr || editor->tracksShown();
     const Board shown = tracksShown ? board : withoutAnyTracks(board);
-    paintBoard(painter, shown, design.library, m_boardLayers, true, bright);
+    paintBoard(painter, shown, design.library, m_boardLayers, true, bright,
+               editor == nullptr || editor->linkWiresShown());
     // Where the wires of wire pads go, also while not on the silkscreen.
     paintPadLabelsOffSilkscreen(painter, shown, design.library, m_boardLayers);
     // The pads still to be joined, as the board stands now; the nets of the

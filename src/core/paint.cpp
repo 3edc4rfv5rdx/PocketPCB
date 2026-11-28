@@ -1108,25 +1108,10 @@ void paintBoardGraphic(QPainter &painter, const BoardGraphic &item)
     painter.restore();
 }
 
-// The silkscreen of 'side': the parts on it, the author's drawing, and on
-// the top, the side of the parts, the wires of wire links with their
-// designators. With 'lockedMarked', see paintBoard().
-void paintSilkscreen(QPainter &painter, const Board &board, const Library &library,
-                     BoardSide side, bool lockedMarked)
+// The wires of the wire links of 'board' with their designators, on the
+// silkscreen of the top, the side of the parts.
+void paintLinkWires(QPainter &painter, const Board &board)
 {
-    for (const Placement &placement : board.placements) {
-        if (placement.side == side)
-            paintPlacementSilkscreen(painter, library, placement,
-                                     lockedMarked && placement.locked
-                                         ? paintcolor::lockedPart()
-                                         : silkscreenColor(side));
-    }
-    for (const BoardGraphic &item : board.graphics) {
-        if (item.side == side)
-            paintBoardGraphic(painter, item);
-    }
-    if (side != BoardSide::Top)
-        return;
     // A bare one as its wire; an insulated one as the two sides of its
     // insulation, open at the ends.
     for (const WireLink &link : board.links) {
@@ -1149,6 +1134,27 @@ void paintSilkscreen(QPainter &painter, const Board &board, const Library &libra
     for (const WireLink &link : board.links)
         drawText(painter, toMm(linkTextPoint(link)), link.designator, PLACEHOLDER_TEXT_HEIGHT,
                  TextAlign::Center, paintcolor::silkscreenTop());
+}
+
+// The silkscreen of 'side': the parts on it and the author's drawing; with
+// 'links', on the top, the wires of wire links (paintLinkWires()). With
+// 'lockedMarked', see paintBoard().
+void paintSilkscreen(QPainter &painter, const Board &board, const Library &library,
+                     BoardSide side, bool lockedMarked, bool links)
+{
+    for (const Placement &placement : board.placements) {
+        if (placement.side == side)
+            paintPlacementSilkscreen(painter, library, placement,
+                                     lockedMarked && placement.locked
+                                         ? paintcolor::lockedPart()
+                                         : silkscreenColor(side));
+    }
+    for (const BoardGraphic &item : board.graphics) {
+        if (item.side == side)
+            paintBoardGraphic(painter, item);
+    }
+    if (side == BoardSide::Top && links)
+        paintLinkWires(painter, board);
 }
 
 QRectF squareAround(const QPointF &center, double size)
@@ -1846,7 +1852,8 @@ QColor boardLayerColor(BoardLayer layer)
 }
 
 void paintBoard(QPainter &painter, const Board &board, const Library &library,
-                const BoardLayerSet &shown, bool lockedMarked, std::optional<BoardSide> bright)
+                const BoardLayerSet &shown, bool lockedMarked, std::optional<BoardSide> bright,
+                bool linkWires)
 {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
@@ -1887,8 +1894,10 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
     // The top over the bottom.
     for (const BoardSide side : {BoardSide::Bottom, BoardSide::Top}) {
         if (shown.contains(silkscreenLayer(side)))
-            paintSilkscreen(painter, board, library, side, lockedMarked);
+            paintSilkscreen(painter, board, library, side, lockedMarked, false);
     }
+    if (linkWires)
+        paintLinkWires(painter, board);
 
     if (shown.contains(BoardLayer::Outline)) {
         painter.setPen(linePen(paintcolor::boardOutline(), OUTLINE_WIDTH));
@@ -2031,7 +2040,7 @@ void paintSilkscreenLayer(QPainter &painter, const Board &board, const Library &
                           BoardSide side)
 {
     const MonochromeInk monochrome;
-    paintSilkscreen(painter, board, library, side, false);
+    paintSilkscreen(painter, board, library, side, false, true);
 }
 
 void paintBoardPrintHeader(QPainter &painter, const QPointF &at, const QString &caption,

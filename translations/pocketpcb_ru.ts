@@ -1143,6 +1143,10 @@
         <translation>Спрятать шелкографию</translation>
     </message>
     <message>
+        <source>Hide wire links</source>
+        <translation>Спрятать перемычки</translation>
+    </message>
+    <message>
         <source>Hide tracks</source>
         <translation>Спрятать дорожки</translation>
     </message>

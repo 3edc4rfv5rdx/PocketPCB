@@ -615,7 +615,7 @@ void MainWindow::createMenus()
         if (m_boardEditor->isActive()) {
             // What is chosen all is shown: the silkscreen and the tracks come
             // back.
-            for (const char *name : {"actionSilkscreen", "actionHideTracks"}) {
+            for (const char *name : {"actionSilkscreen", "actionHideTracks", "actionHideLinks"}) {
                 if (QAction *hide = findChild<QAction *>(QLatin1String(name)))
                     hide->setChecked(false);
             }
@@ -801,6 +801,13 @@ void MainWindow::createMenus()
     });
     connect(layTrack, &QAction::triggered, hideTracks,
             [hideTracks] { hideTracks->setChecked(false); });
+    // The wires of the wire links hidden, or shown with the silkscreen
+    // hidden: their pads stay, as copper.
+    QAction *hideLinks = viewMenu->addAction(tr("Hide wire links"));
+    hideLinks->setObjectName(QStringLiteral("actionHideLinks"));
+    hideLinks->setCheckable(true);
+    connect(hideLinks, &QAction::toggled, this,
+            [this](bool hidden) { m_boardEditor->setLinkWiresShown(!hidden); });
     // What is still to be joined, bold and with its ends marked.
     QAction *unrouted = viewMenu->addAction(tr("Bold unrouted"));
     unrouted->setObjectName(QStringLiteral("actionShowUnrouted"));
@@ -1249,6 +1256,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         // What the board shows.
         add("actionSilkscreen");
         add("actionHideTracks");
+        add("actionHideLinks");
         add("actionShowUnrouted");
         add("actionRatsnestArcs");
         menu.addSeparator();
@@ -2088,7 +2096,8 @@ void MainWindow::createToolBar()
     for (const char *name : {"actionAutoroute", "actionRouteAll", "actionRouteChosen"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     // What is shown of the board, in View and the menu of the empty board.
-    for (const char *name : {"actionSilkscreen", "actionHideTracks", "actionShowUnrouted"})
+    for (const char *name :
+         {"actionSilkscreen", "actionHideTracks", "actionHideLinks", "actionShowUnrouted"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     auto *holeButton = qobject_cast<QToolButton *>(bar->widgetForAction(placeHole));
     Q_ASSERT(holeButton != nullptr);

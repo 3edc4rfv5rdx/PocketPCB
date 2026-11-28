@@ -328,10 +328,13 @@ QRectF layoutBounds(const Board &board, const Library &library);
 // 'lockedMarked', for the screen, the silkscreen of a locked part is drawn
 // yellow instead of its side's colour, and so is a locked hole. With
 // 'bright', the side chosen on the screen, the copper of the other side
-// is darker and under it.
+// is darker and under it. The wires of wire links and their designators,
+// though on the top silkscreen, go by 'linkWires' alone, so that the
+// screen shows them with the silkscreen hidden or hides them with it
+// shown; their pads are copper.
 void paintBoard(QPainter &painter, const Board &board, const Library &library,
                 const BoardLayerSet &shown = BoardLayerSet::all(), bool lockedMarked = false,
-                std::optional<BoardSide> bright = std::nullopt);
+                std::optional<BoardSide> bright = std::nullopt, bool linkWires = true);
 
 // Layer 'print.layer' of side 'print.side' of 'board', printed for a board
 // made at home (boardprint.h), in the board's millimetres and not

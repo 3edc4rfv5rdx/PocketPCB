@@ -142,6 +142,10 @@ public:
     // is chosen and ends laying tracks.
     bool tracksShown() const { return m_tracksShown; }
     void setTracksShown(bool shown);
+    // The wires of the wire links and their designators shown, whether the
+    // silkscreen is or not; hidden, their designators are not chosen.
+    bool linkWiresShown() const { return m_linkWiresShown; }
+    void setLinkWiresShown(bool shown);
     // Space: the piece at 45 degrees goes first or last.
     void swapTrackCorner();
     // Drawing the outline or a cut-out, placing holes or laying tracks is
@@ -533,6 +537,7 @@ private:
     Coord m_holeDrill = DEFAULT_HOLE_DRILL;
     bool m_silkscreenShown = true;
     bool m_tracksShown = true;
+    bool m_linkWiresShown = true;
 
     // Laying tracks: the last point laid (none before the first click),
     // the net, the width and the side of the track, its corner, and where
