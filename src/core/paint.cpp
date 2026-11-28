@@ -36,7 +36,7 @@ const double CONTACT_LABEL_SIDE_TOLERANCE = 0.01;
 const double LEADER_LINE_WIDTH = 0.3;
 // An insulated wire link: across its insulation, and the width of each of
 // the two lines drawn along its sides.
-const double INSULATED_LINK_WIDTH = 0.8;
+const double INSULATED_LINK_WIDTH = 0.6;
 const double INSULATED_LINK_LINE = 0.15;
 const double ORIGIN_MARK_SIZE = 0.8;
 // The pad number takes this share of the pad's smaller side.

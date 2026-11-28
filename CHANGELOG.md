@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: An insulated wire link is drawn 0.6 mm across
 - N: A wire link is dragged whole by a pad, the tracks on its pads stretching after it
 - N: J lays a wire link by hand while a track is laid, the track going on from its other end
 - E: Spreading tracks no longer leaves a track hanging that ended on the middle of a piece made shorter
