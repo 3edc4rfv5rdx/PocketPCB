@@ -2114,6 +2114,10 @@
         <source>Show label</source>
         <translation>Показывать подпись</translation>
     </message>
+    <message>
+        <source>Contact labels on silkscreen</source>
+        <translation>Подписи контактов на шелкографию</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::RectangleBoardDialog</name>

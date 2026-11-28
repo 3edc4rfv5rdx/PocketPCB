@@ -26,6 +26,11 @@ const double PIN_TEXT_HEIGHT = 1.0;
 const double PIN_TEXT_GAP = 0.4;
 const double PIN_POINT_RADIUS = 0.3;
 const double PLACEHOLDER_TEXT_HEIGHT = 1.27;
+// A contact's label begins this far beyond the edge of its pad, in
+// millimetres; a pad nearer the middle of its row than the tolerance is
+// in a single row.
+const double CONTACT_LABEL_GAP = 0.5;
+const double CONTACT_LABEL_SIDE_TOLERANCE = 0.01;
 // The line from a placement's text to the part on the silkscreen, in
 // millimetres: bolder than the drawings of the footprints.
 const double LEADER_LINE_WIDTH = 0.3;
@@ -1040,6 +1045,20 @@ void paintPlacementText(QPainter &painter, const Placement &placement, const Poi
     painter.restore();
 }
 
+// The labels of the contacts of 'placement' on 'footprint' in 'color'
+// (contactLabelPlaces()).
+void paintContactLabels(QPainter &painter, const Placement &placement, const Footprint &footprint,
+                        const QColor &color)
+{
+    for (const ContactLabelPlace &place : contactLabelPlaces(placement, footprint)) {
+        painter.save();
+        painter.translate(place.at);
+        painter.setTransform(place.turn, true);
+        drawText(painter, QPointF(0, 0), place.text, PLACEHOLDER_TEXT_HEIGHT, place.align, color);
+        painter.restore();
+    }
+}
+
 // The placement's silkscreen in 'color'.
 void paintPlacementSilkscreen(QPainter &painter, const Library &library,
                               const Placement &placement, const QColor &color)
@@ -1051,6 +1070,8 @@ void paintPlacementSilkscreen(QPainter &painter, const Library &library,
         for (const Graphic &graphic : footprint->graphics)
             paintGraphic(painter, graphic, color);
         painter.restore();
+        if (placement.contactLabelsOnSilkscreen)
+            paintContactLabels(painter, placement, *footprint, color);
     }
 
     for (const ComponentText text : {ComponentText::Designator, ComponentText::Value}) {
@@ -1621,17 +1642,64 @@ QString placementTextOnSilkscreen(const Placement &placement, ComponentText text
     return placement.padLabel.isEmpty() ? placement.value : placement.padLabel;
 }
 
-void paintPadLabelsOffSilkscreen(QPainter &painter, const Board &board,
+void paintPadLabelsOffSilkscreen(QPainter &painter, const Board &board, const Library &library,
                                  const BoardLayerSet &shown)
 {
     for (const Placement &placement : board.placements) {
-        if (placement.padLabel.isEmpty() || placement.showValue
-            || !shown.contains(silkscreenLayer(placement.side)))
+        if (!shown.contains(silkscreenLayer(placement.side)))
             continue;
-        paintPlacementText(painter, placement,
-                           placementTextPoint(placement, ComponentText::Value),
-                           placement.padLabel, paintcolor::padLabel());
+        if (!placement.padLabel.isEmpty() && !placement.showValue)
+            paintPlacementText(painter, placement,
+                               placementTextPoint(placement, ComponentText::Value),
+                               placement.padLabel, paintcolor::padLabel());
+        const Footprint *footprint = library.findFootprint(placement.footprint);
+        if (!placement.contactLabels.isEmpty() && !placement.contactLabelsOnSilkscreen
+            && footprint != nullptr)
+            paintContactLabels(painter, placement, *footprint, paintcolor::padLabel());
     }
+}
+
+QList<ContactLabelPlace> contactLabelPlaces(const Placement &placement, const Footprint &footprint)
+{
+    QList<ContactLabelPlace> places;
+    if (placement.contactLabels.isEmpty())
+        return places;
+    // The row the pads stand in: along the footprint's longer spread.
+    Bounds spread;
+    for (const Pad &pad : footprint.pads) {
+        if (!pad.number.isEmpty())
+            spread.add(QRectF(toMm(pad.at), QSizeF(0, 0)));
+    }
+    const QRectF row = spread.rect();
+    const bool rowAcross = row.width() >= row.height();
+    const QPointF middle = row.center();
+    const QTransform transform = placementTransform(placement);
+    for (const Pad &pad : footprint.pads) {
+        const QString text = placement.contactLabels.value(pad.number);
+        if (pad.number.isEmpty() || text.isEmpty())
+            continue;
+        // Out from the row, to the side of the middle the pad is on; up or
+        // left for a single row.
+        const QPointF at = toMm(pad.at);
+        const double off = rowAcross ? at.y() - middle.y() : at.x() - middle.x();
+        const double sign = off > CONTACT_LABEL_SIDE_TOLERANCE ? 1 : -1;
+        const QPointF out = rowAcross ? QPointF(0, sign) : QPointF(sign, 0);
+        const double reach = nmToMm(rowAcross ? pad.sizeY : pad.sizeX) / 2 + CONTACT_LABEL_GAP;
+        ContactLabelPlace place;
+        place.text = text;
+        place.at = transform.map(at + out * reach);
+        // The way out on the board, and the text along it: turned a quarter
+        // to run up a row across, mirrored on the bottom side.
+        const QPointF outOnBoard = transform.map(at + out) - transform.map(at);
+        if (placement.side == BoardSide::Bottom)
+            place.turn.scale(-1, 1);
+        if (qAbs(outOnBoard.y()) > qAbs(outOnBoard.x()))
+            place.turn.rotate(-QUARTER_TURN);
+        const QPointF outInText = place.turn.inverted().map(outOnBoard);
+        place.align = outInText.x() >= 0 ? TextAlign::Left : TextAlign::Right;
+        places.append(place);
+    }
+    return places;
 }
 
 Point placementTextPoint(const Placement &placement, ComponentText text)

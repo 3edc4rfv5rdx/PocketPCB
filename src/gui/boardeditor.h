@@ -70,6 +70,7 @@ public:
         HideValue,
         LabelOnSilkscreen,
         ShowLabel,
+        ContactLabelsOnSilkscreen,
         LineToPart,
         PlaceHole,
         MoveHoles,
@@ -178,6 +179,14 @@ public:
     bool chosenLabelsShown() const;
     // The labels of the parts chosen shown or not, as one step.
     void setChosenLabelsShown(bool shown);
+    // True when some parts are chosen and all of them label their contacts
+    // (hasContactLabels()).
+    bool chosenHaveContactLabels() const;
+    // True when all the parts chosen put those labels on the silkscreen.
+    bool chosenContactLabelsOnSilkscreen() const;
+    // The contact labels of the parts chosen put on the silkscreen or taken
+    // off it, as one step.
+    void setChosenContactLabelsOnSilkscreen(bool on);
     // The holes chosen, of those the board has.
     QSet<ObjectId> chosenHoles() const;
     // The tracks, the vias and the wire links chosen, of those the board has.

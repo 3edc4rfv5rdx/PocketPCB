@@ -104,6 +104,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Label on silkscreen");
     case Action::ShowLabel:
         return tr("Show label");
+    case Action::ContactLabelsOnSilkscreen:
+        return tr("Contact labels on silkscreen");
     case Action::LineToPart:
         return tr("Line to part");
     case Action::PlaceHole:
@@ -1733,6 +1735,40 @@ void BoardEditor::setChosenLabelsShown(bool shown)
     }
     if (board != m_document->design().board)
         applyBoard(Action::ShowLabel, board, ids);
+}
+
+bool BoardEditor::chosenHaveContactLabels() const
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    const Design &design = m_document->design();
+    const QList<Placement> &placements = design.board.placements;
+    return !ids.isEmpty()
+           && std::all_of(placements.cbegin(), placements.cend(),
+                          [&ids, &design](const Placement &p) {
+                              return !ids.contains(p.id) || hasContactLabels(p, design);
+                          });
+}
+
+bool BoardEditor::chosenContactLabelsOnSilkscreen() const
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    const QList<Placement> &placements = m_document->design().board.placements;
+    return !ids.isEmpty()
+           && std::all_of(placements.cbegin(), placements.cend(), [&ids](const Placement &p) {
+                  return !ids.contains(p.id) || p.contactLabelsOnSilkscreen;
+              });
+}
+
+void BoardEditor::setChosenContactLabelsOnSilkscreen(bool on)
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    Board board = m_document->design().board;
+    for (Placement &placement : board.placements) {
+        if (ids.contains(placement.id))
+            placement.contactLabelsOnSilkscreen = on;
+    }
+    if (board != m_document->design().board)
+        applyBoard(Action::ContactLabelsOnSilkscreen, board, ids);
 }
 
 bool BoardEditor::chosenValuesShown() const

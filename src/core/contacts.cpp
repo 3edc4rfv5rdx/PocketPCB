@@ -114,8 +114,10 @@ bool isWirePad(const Placement &placement, const Design &design)
     return false;
 }
 
-QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
-                     const Schematic &schematic)
+namespace {
+
+// The off-board components of 'schematic'.
+QSet<ObjectId> offBoardComponents(const Schematic &schematic)
 {
     QSet<ObjectId> offBoard;
     for (const Sheet &sheet : schematic.sheets) {
@@ -124,39 +126,101 @@ QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
                 offBoard.insert(component.id);
         }
     }
+    return offBoard;
+}
+
+// The net of 'nets' named 'name'; null for none.
+const Net *netNamed(const QList<Net> &nets, const QString &name)
+{
+    const auto net = std::find_if(nets.cbegin(), nets.cend(),
+                                  [&name](const Net &each) { return each.name == name; });
+    return net != nets.cend() ? &*net : nullptr;
+}
+
+// The pins of the components 'offBoard' on 'net' ("BA1.1, SA1.2"); empty
+// for none.
+QString offBoardPinsText(const Net &net, const QSet<ObjectId> &offBoard)
+{
+    QList<NetPin> far;
+    for (const NetPin &pin : net.pins) {
+        if (offBoard.contains(pin.component))
+            far.append(pin);
+    }
+    return pinsText(far);
+}
+
+// The part of the component 'placement' stands for; null for none.
+const Part *partOf(const Placement &placement, const Design &design)
+{
+    for (const Sheet &sheet : design.schematic.sheets) {
+        for (const Component &component : sheet.components) {
+            if (component.id == placement.component)
+                return design.library.findPart(component.part);
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
+                     const Schematic &schematic)
+{
+    const QSet<ObjectId> offBoard = offBoardComponents(schematic);
     QStringList parts;
     // padNets is kept in the order of the pad numbers.
     for (const QString &netName : placement.padNets) {
-        const auto net = std::find_if(nets.cbegin(), nets.cend(),
-                                      [&netName](const Net &each) { return each.name == netName; });
-        QList<NetPin> far;
-        if (net != nets.cend()) {
-            for (const NetPin &pin : net->pins) {
-                if (offBoard.contains(pin.component))
-                    far.append(pin);
-            }
-        }
-        const QString text = far.isEmpty() ? netName : pinsText(far);
+        const Net *net = netNamed(nets, netName);
+        const QString far = net != nullptr ? offBoardPinsText(*net, offBoard) : QString();
+        const QString text = far.isEmpty() ? netName : far;
         if (!text.isEmpty() && !parts.contains(text))
             parts.append(text);
     }
     return parts.join(QStringLiteral(", "));
 }
 
-Board withWirePadLabels(const Design &design)
+QString contactLabel(const QString &netName, const QList<Net> &nets, const Schematic &schematic)
+{
+    const Net *net = netNamed(nets, netName);
+    if (net == nullptr)
+        return QString();
+    const QString far = offBoardPinsText(*net, offBoardComponents(schematic));
+    if (!far.isEmpty())
+        return far;
+    return net->named ? net->name : QString();
+}
+
+bool hasContactLabels(const Placement &placement, const Design &design)
+{
+    const Part *part = partOf(placement, design);
+    return part != nullptr && part->connector && !isWirePad(placement, design);
+}
+
+Board withPadLabels(const Design &design)
 {
     Board board = design.board;
     QList<bool> labelled;
-    for (const Placement &placement : board.placements)
+    QList<bool> contacts;
+    for (const Placement &placement : board.placements) {
         labelled.append(placement.showLabel && isWirePad(placement, design));
-    const bool any = labelled.contains(true);
-    // The nets are made only for a board that has wire pads.
+        contacts.append(hasContactLabels(placement, design));
+    }
+    // The nets are made only for a board that has labels to show.
+    const bool any = labelled.contains(true) || contacts.contains(true);
     const QList<Net> all = any ? nets(design.schematic, design.library, design.project)
                                : QList<Net>();
     for (int i = 0; i < board.placements.size(); ++i) {
         Placement &placement = board.placements[i];
         placement.padLabel =
             labelled.at(i) ? wirePadLabel(placement, all, design.schematic) : QString();
+        placement.contactLabels.clear();
+        if (!contacts.at(i))
+            continue;
+        for (auto it = placement.padNets.cbegin(); it != placement.padNets.cend(); ++it) {
+            const QString text = contactLabel(it.value(), all, design.schematic);
+            if (!text.isEmpty())
+                placement.contactLabels.insert(it.key(), text);
+        }
     }
     return board;
 }

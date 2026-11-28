@@ -97,6 +97,9 @@ struct Placement
     // A wire pad shows its label (padLabel); off, it has none, on the
     // screen or the silkscreen.
     bool showLabel = true;
+    // A connector puts the labels of its contacts (contactLabels) on the
+    // silkscreen; off, they are on the screen only.
+    bool contactLabelsOnSilkscreen = false;
 
     // Net of every connected pad, by pad number. A pad that is not here
     // belongs to no net.
@@ -109,6 +112,11 @@ struct Placement
     // 'valueAt', in place of the value a wire pad has none of: always on the
     // screen, on the silkscreen while 'showValue'.
     QString padLabel;
+    // The same for each contact of a connector that is no wire pad, by pad
+    // number (see contactLabel()): made and left out alike; empty for any
+    // other part. Each stands beside its pad, out from the row
+    // (contactLabelPlaces()).
+    QMap<QString, QString> contactLabels;
 };
 
 // One straight piece of a track, with round ends. An empty net: not

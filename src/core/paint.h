@@ -265,11 +265,27 @@ QString placementTextShown(const Placement &placement, ComponentText text);
 // The same as it goes onto the silkscreen: a wire pad's label only while
 // 'showValue'.
 QString placementTextOnSilkscreen(const Placement &placement, ComponentText text);
-// The labels of the wire pads of 'board' that are not on the silkscreen,
-// in a colour of their own, as the screen shows them over the board; only
-// those on a side whose silkscreen is in 'shown'.
-void paintPadLabelsOffSilkscreen(QPainter &painter, const Board &board,
+// The labels of the wire pads of 'board' and of the contacts of its
+// connectors that are not on the silkscreen, in a colour of their own, as
+// the screen shows them over the board; only those on a side whose
+// silkscreen is in 'shown'. 'library' has the footprints.
+void paintPadLabelsOffSilkscreen(QPainter &painter, const Board &board, const Library &library,
                                  const BoardLayerSet &shown);
+// Where the label of a contact of a connector stands (Placement::
+// contactLabels): beside its pad, out from the row the pads stand in, on
+// the side of the row's middle the pad is on, up or left of a single row;
+// the text runs along that way out, turned a quarter where it points up or
+// down on the board so that labels of pads side by side do not meet.
+struct ContactLabelPlace
+{
+    QString text;
+    // The point the text starts or ends at, on the board in millimetres.
+    QPointF at;
+    // How the text is turned and mirrored about 'at'.
+    QTransform turn;
+    TextAlign align = TextAlign::Left;
+};
+QList<ContactLabelPlace> contactLabelPlaces(const Placement &placement, const Footprint &footprint);
 // Where that text stands on the board: the placement's point and the
 // text's offset.
 Point placementTextPoint(const Placement &placement, ComponentText text);

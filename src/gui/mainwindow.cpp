@@ -1102,6 +1102,17 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         connect(value, &QAction::triggered, m_boardEditor,
                 [this, shown] { m_boardEditor->setChosenValuesShown(!shown); });
+        // A connector's contacts are labelled on the screen always.
+        if (m_boardEditor->chosenHaveContactLabels()) {
+            const bool onSilk = m_boardEditor->chosenContactLabelsOnSilkscreen();
+            QAction *contacts = menu.addAction(
+                BoardEditor::actionName(BoardEditor::Action::ContactLabelsOnSilkscreen));
+            contacts->setCheckable(true);
+            contacts->setChecked(onSilk);
+            connect(contacts, &QAction::triggered, m_boardEditor, [this, onSilk] {
+                m_boardEditor->setChosenContactLabelsOnSilkscreen(!onSilk);
+            });
+        }
         // The components of the parts chosen, on their sheet.
         QSet<ObjectId> components;
         for (const Placement &placement : m_document->design().board.placements) {

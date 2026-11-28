@@ -290,6 +290,95 @@ private slots:
         QCOMPARE(placementTextOnSilkscreen(onSilk, ComponentText::Value), QStringLiteral("XS1.1"));
     }
 
+    // The contacts of a connector on the board are labelled with the
+    // off-board pins of their nets, else with a name given to the net; a
+    // name made up says nothing.
+    void connectorContactsAreLabelled()
+    {
+        Amplifier amp = amplifier();
+        Footprint row;
+        for (int i = 0; i < 2; ++i) {
+            Pad pad;
+            pad.number = QString::number(i + 1);
+            pad.at = Point{(2 * i - 1) * 1270000, 0};
+            pad.sizeX = 1700000;
+            pad.sizeY = 1700000;
+            row.pads.append(pad);
+        }
+        amp.design.library.footprints.insert(QStringLiteral("row"), row);
+        amp.design.library.parts.insert(QStringLiteral("header"),
+                                        partOf(QStringLiteral("two"), {QStringLiteral("row")}, true));
+        // A header on the board whose pin 2 bears a label, and a lone
+        // resistor whose net has a made-up name.
+        Component header = component(QStringLiteral("header"), QStringLiteral("X1"), mm(0, 30), false);
+        header.footprint = QStringLiteral("row");
+        Component lone = component(QStringLiteral("resistor"), QStringLiteral("R5"), mm(40, 30), false);
+        amp.design.schematic.sheets[0].components.append(header);
+        amp.design.schematic.sheets[0].components.append(lone);
+        Label in;
+        in.id = newObjectId();
+        in.text = QStringLiteral("IN");
+        in.at = mm(5, 30);
+        amp.design.schematic.sheets[0].labels.append(in);
+        const QList<Net> all = nets(amp.design.schematic, amp.design.library);
+        const auto netOf = [&all](const QString &designator, const QString &number) {
+            for (const Net &net : all) {
+                for (const NetPin &pin : net.pins) {
+                    if (pin.designator == designator && pin.number == number)
+                        return net.name;
+                }
+            }
+            return QString();
+        };
+        const QString jackNet = netOf(QStringLiteral("XS1"), QStringLiteral("1"));
+        QCOMPARE(contactLabel(jackNet, all, amp.design.schematic), QStringLiteral("XS1.1"));
+        QCOMPARE(contactLabel(netOf(QStringLiteral("X1"), QStringLiteral("2")), all,
+                              amp.design.schematic),
+                 QStringLiteral("IN"));
+        QVERIFY(contactLabel(netOf(QStringLiteral("R5"), QStringLiteral("1")), all,
+                             amp.design.schematic)
+                    .isEmpty());
+        QVERIFY(contactLabel(QStringLiteral("absent"), all, amp.design.schematic).isEmpty());
+
+        // Made for the header, not for the resistor.
+        Placement onBoard;
+        onBoard.id = newObjectId();
+        onBoard.component = header.id;
+        onBoard.footprint = QStringLiteral("row");
+        onBoard.at = mm(10, 10);
+        onBoard.padNets.insert(QStringLiteral("1"), jackNet);
+        onBoard.padNets.insert(QStringLiteral("2"), netOf(QStringLiteral("X1"), QStringLiteral("2")));
+        Placement resistor = onBoard;
+        resistor.id = newObjectId();
+        resistor.component = lone.id;
+        amp.design.board.placements = {onBoard, resistor};
+        QVERIFY(hasContactLabels(onBoard, amp.design));
+        QVERIFY(!hasContactLabels(resistor, amp.design));
+        const Board labelled = withPadLabels(amp.design);
+        QCOMPARE(labelled.placements.at(0).contactLabels,
+                 (QMap<QString, QString>{{QStringLiteral("1"), QStringLiteral("XS1.1")},
+                                         {QStringLiteral("2"), QStringLiteral("IN")}}));
+        QVERIFY(labelled.placements.at(1).contactLabels.isEmpty());
+
+        // A single row across: each label above its pad, running up from
+        // half a pad and a gap above its middle.
+        const Placement &placed = labelled.placements.at(0);
+        QList<ContactLabelPlace> places = contactLabelPlaces(placed, row);
+        QCOMPARE(places.size(), 2);
+        QCOMPARE(places.at(0).text, QStringLiteral("XS1.1"));
+        QVERIFY(qAbs(places.at(0).at.x() - 8.73) < 1e-6);
+        QVERIFY(qAbs(places.at(0).at.y() - 8.65) < 1e-6);
+        QVERIFY(places.at(0).align == TextAlign::Left);
+        QVERIFY(qAbs(places.at(0).turn.map(QPointF(1, 0)).y() + 1) < 1e-6);
+        // Turned a quarter on the board: the labels go right, unturned.
+        Placement turned = placed;
+        turned.rotation = 90;
+        places = contactLabelPlaces(turned, row);
+        QVERIFY(qAbs(places.at(0).at.x() - 11.35) < 1e-6);
+        QVERIFY(places.at(0).align == TextAlign::Left);
+        QVERIFY(qAbs(places.at(0).turn.map(QPointF(1, 0)).x() - 1) < 1e-6);
+    }
+
     void withoutTheWirePadNothingIsPlaced()
     {
         const Amplifier amp = amplifier();

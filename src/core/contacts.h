@@ -43,8 +43,17 @@ bool isWirePad(const Placement &placement, const Design &design);
 // for a pad on no net.
 QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
                      const Schematic &schematic);
+// What the label of a connector's contact on the net 'netName' says: the
+// pins of off-board components on it ("BA1.1"), else the net's name when
+// it was given one (a power symbol, a label, the table of nets); empty for
+// a net of a name made up (Temp5) or none.
+QString contactLabel(const QString &netName, const QList<Net> &nets, const Schematic &schematic);
+// True when 'placement' of 'design' labels its contacts: a connector's
+// that is no wire pad, whose label is one for the whole.
+bool hasContactLabels(const Placement &placement, const Design &design);
 // 'design''s board with Placement::padLabel made for every wire pad that
-// shows its label, and cleared for the other parts.
-Board withWirePadLabels(const Design &design);
+// shows its label and Placement::contactLabels for every connector of
+// hasContactLabels(), both cleared for the other parts.
+Board withPadLabels(const Design &design);
 
 } // namespace ppcb
