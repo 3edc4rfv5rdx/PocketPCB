@@ -33,6 +33,12 @@ enum class ErcKind {
     // A pin of a component joined to no other pin, with no name on its net
     // and no no-connect mark.
     UnconnectedPin,
+    // A pin of an off-board component on a net that reaches the board,
+    // a pin of a component on the board being on it, whose wire leads to
+    // no pin of a connector on the board (a header, a wire pad) before it
+    // branches or meets another pin on the board: its wire has no contact
+    // of its own. A label or a power symbol joins the net, not the wire.
+    OffBoardPinWithoutConnector,
     // A no-connect mark on no pin of a component, or on a pin that is joined
     // to another pin or to a named net.
     MisplacedNoConnect,

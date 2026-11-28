@@ -38,6 +38,9 @@ Library twoPinLibrary()
     Part dual = part;
     dual.units = {QStringLiteral("two")};
     library.parts.insert(QStringLiteral("dual"), dual);
+    Part connector = plain;
+    connector.connector = true;
+    library.parts.insert(QStringLiteral("connector"), connector);
     return library;
 }
 
@@ -91,7 +94,8 @@ QStringList describe(const QList<ErcProblem> &problems)
         QStringLiteral("EmptyValue"),       QStringLiteral("DuplicateDesignator"),
         QStringLiteral("LinkDesignator"),   QStringLiteral("MissingUnit"),
         QStringLiteral("MissingPowerUnit"),
-        QStringLiteral("UnconnectedPin"),   QStringLiteral("MisplacedNoConnect"),
+        QStringLiteral("UnconnectedPin"),   QStringLiteral("OffBoardPinWithoutConnector"),
+        QStringLiteral("MisplacedNoConnect"),
         QStringLiteral("LooseLabel"),       QStringLiteral("LooseWireEnd"),
         QStringLiteral("OverlappingWires"), QStringLiteral("WireLoop"),
         QStringLiteral("ShortedComponent"), QStringLiteral("TwoNames"),         QStringLiteral("LostTableName"),
@@ -310,6 +314,65 @@ private slots:
         const QList<ErcProblem> problems = check(schematic);
         QCOMPARE(describe(problems), QStringList({QStringLiteral("ShortedComponent R1")}));
         QVERIFY(problems.first().object == sheet.components.first().id);
+    }
+
+    // An off-board pin on a net that reaches the board wants its wire to
+    // lead to a connector on the board; a net of off-board parts alone
+    // wants none.
+    void offBoardPinsWantAConnector()
+    {
+        Schematic schematic;
+        Sheet sheet = cleanSheet();
+        sheet.components[1].designator = QStringLiteral("BA1");
+        sheet.components[1].offBoard = true;
+        schematic.sheets = {sheet};
+        const QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems),
+                 QStringList({QStringLiteral("OffBoardPinWithoutConnector BA1.1")}));
+        QCOMPARE(problems.first().at, mm(15, 0));
+        QVERIFY(problems.first().object == sheet.components.at(1).id);
+
+        // A connector on the board on the net.
+        Component header = part(QStringLiteral("X1"), mm(20, 10));
+        header.part = QStringLiteral("connector");
+        Sheet joined = sheet;
+        joined.components.append(header);
+        joined.wires.append(wire({mm(15, 0), mm(15, 10)}));
+        joined.noConnects.append(noConnect(mm(25, 10)));
+        schematic.sheets = {joined};
+        QCOMPARE(describe(check(schematic)), QStringList());
+
+        // A wire that meets a pin on the board before the connector is
+        // the board's, not the pin's own.
+        Sheet branched = joined;
+        branched.components.append(part(QStringLiteral("R3"), mm(20, 5)));
+        branched.noConnects.append(noConnect(mm(25, 5)));
+        schematic.sheets = {branched};
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("OffBoardPinWithoutConnector BA1.1")}));
+
+        // The same connector off the board takes no wire on the board.
+        joined.components.last().offBoard = true;
+        schematic.sheets = {joined};
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("OffBoardPinWithoutConnector BA1.1"),
+                              QStringLiteral("OffBoardPinWithoutConnector X1.1")}));
+
+        // A label joins the net, not the wire to the connector.
+        Sheet named = sheet;
+        named.components.append(header);
+        named.labels = {label(QStringLiteral("A"), mm(15, 0)), label(QStringLiteral("A"), mm(15, 10))};
+        named.noConnects.append(noConnect(mm(25, 10)));
+        schematic.sheets = {named};
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("OffBoardPinWithoutConnector BA1.1")}));
+
+        // Off-board parts alone.
+        Sheet far = cleanSheet();
+        far.components[0].offBoard = true;
+        far.components[1].offBoard = true;
+        schematic.sheets = {far};
+        QCOMPARE(describe(check(schematic)), QStringList());
     }
 
     void noConnectMarksBelongOnFreePins()

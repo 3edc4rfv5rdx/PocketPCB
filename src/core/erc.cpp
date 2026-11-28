@@ -181,6 +181,29 @@ void checkPins(const Sheet &sheet, int index, const Library &library, const QLis
     problems.append(marks);
 }
 
+// The nets of 'all' that reach the board: a pin of a component on the
+// board is on them.
+QSet<int> boardNets(const Schematic &schematic, const QList<Net> &all)
+{
+    QSet<ObjectId> onBoard;
+    for (const Sheet &sheet : schematic.sheets) {
+        for (const Component &component : sheet.components) {
+            if (!component.offBoard)
+                onBoard.insert(component.id);
+        }
+    }
+    QSet<int> reaching;
+    for (int n = 0; n < all.size(); ++n) {
+        const bool reaches = std::any_of(all.at(n).pins.cbegin(), all.at(n).pins.cend(),
+                                         [&onBoard](const NetPin &pin) {
+                                             return onBoard.contains(pin.component);
+                                         });
+        if (reaches)
+            reaching.insert(n);
+    }
+    return reaching;
+}
+
 void checkLabelsAndWires(const Sheet &sheet, int index, const Library &library,
                          QList<ErcProblem> &problems)
 {
@@ -323,6 +346,119 @@ void checkLoops(const Sheet &sheet, int index, QList<ErcProblem> &problems)
     }
 }
 
+// Pins of off-board components on the nets of 'reaching' whose wire
+// leads to no pin of a connector on the board on a way of its own: along
+// the wires from the pin, past corners and other off-board pins, to such
+// a pin before the wire branches or meets a pin of another component on
+// the board. A wire joining the board's net first is not the pin's own,
+// and a label or a power symbol joins a net, not a wire to a contact.
+void checkOffBoardPins(const Sheet &sheet, int index, const Library &library,
+                       const QHash<QString, int> &netOfPin, const QSet<int> &reaching,
+                       QList<ErcProblem> &problems)
+{
+    QHash<ObjectId, const Component *> components;
+    for (const Component &component : sheet.components)
+        components.insert(component.id, &component);
+    // The nodes: the corners and ends of the wires and the pins, one per
+    // point; what stands on each.
+    QList<Point> nodes;
+    QHash<QPair<Coord, Coord>, int> nodeAt;
+    QList<bool> connectorAt;
+    QList<bool> boardPinAt;
+    const auto nodeOf = [&](const Point &point) {
+        const QPair<Coord, Coord> key(point.x, point.y);
+        const auto it = nodeAt.constFind(key);
+        if (it != nodeAt.constEnd())
+            return *it;
+        nodeAt.insert(key, int(nodes.size()));
+        nodes.append(point);
+        connectorAt.append(false);
+        boardPinAt.append(false);
+        return int(nodes.size()) - 1;
+    };
+    QList<SheetPin> farPins;
+    for (const SheetPin &pin : sheetPins(sheet, library)) {
+        const Component *component = components.value(pin.owner, nullptr);
+        if (component == nullptr || pin.number.isEmpty())
+            continue;
+        const int node = nodeOf(pin.at);
+        if (component->offBoard) {
+            farPins.append(pin);
+            continue;
+        }
+        const Part *part = library.findPart(component->part);
+        if (part != nullptr && part->connector)
+            connectorAt[node] = true;
+        else
+            boardPinAt[node] = true;
+    }
+    // What joins a wire where it lies on it: a pin and an end of a wire,
+    // as the nets have it; another wire's corner does not. The pins'
+    // nodes are all made by now.
+    QSet<int> joining;
+    for (int n = 0; n < nodes.size(); ++n)
+        joining.insert(n);
+    for (const Wire &wire : sheet.wires) {
+        for (int k = 0; k < wire.points.size(); ++k) {
+            const int node = nodeOf(wire.points.at(k));
+            if (k == 0 || k + 1 == wire.points.size())
+                joining.insert(node);
+        }
+    }
+    // Each segment cut at the nodes joining it: an edge for each piece.
+    QList<QSet<int>> adjacent(nodes.size());
+    for (const Wire &wire : sheet.wires) {
+        for (int k = 0; k + 1 < wire.points.size(); ++k) {
+            const Point from = wire.points.at(k);
+            const Point to = wire.points.at(k + 1);
+            if (from == to)
+                continue;
+            QList<int> on{nodeAt.value({from.x, from.y}), nodeAt.value({to.x, to.y})};
+            for (const int n : joining) {
+                if (!on.contains(n) && onSegment(from, to, nodes.at(n)))
+                    on.append(n);
+            }
+            const auto distance = [&](int n) {
+                return qAbs(nodes.at(n).x - from.x) + qAbs(nodes.at(n).y - from.y);
+            };
+            std::sort(on.begin(), on.end(), [&](int l, int r) { return distance(l) < distance(r); });
+            for (int i = 0; i + 1 < on.size(); ++i) {
+                adjacent[on.at(i)].insert(on.at(i + 1));
+                adjacent[on.at(i + 1)].insert(on.at(i));
+            }
+        }
+    }
+    const auto served = [&](int start) {
+        if (connectorAt.at(start))
+            return true;
+        QSet<int> seen{start};
+        QList<int> next{start};
+        while (!next.isEmpty()) {
+            const int node = next.takeLast();
+            for (const int other : adjacent.at(node)) {
+                if (seen.contains(other))
+                    continue;
+                seen.insert(other);
+                if (connectorAt.at(other))
+                    return true;
+                // The board's net, or a branch towards it.
+                if (boardPinAt.at(other) || adjacent.at(other).size() > 2)
+                    continue;
+                next.append(other);
+            }
+        }
+        return false;
+    };
+    for (const SheetPin &pin : farPins) {
+        if (!reaching.contains(netOfPin.value(pinKey(pin.owner, pin.number), -1))
+            || served(nodeAt.value({pin.at.x, pin.at.y})))
+            continue;
+        problems.append(problem(ErcKind::OffBoardPinWithoutConnector, index, pin.at, pin.owner,
+                                components.value(pin.owner)->designator + QLatin1Char('.')
+                                    + pin.number));
+    }
+}
+
 // Components with two pins, both on one net.
 void checkShorts(const Sheet &sheet, int index, const Library &library,
                  const QHash<QString, int> &netOfPin, QList<ErcProblem> &problems)
@@ -434,12 +570,14 @@ QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &libr
             netOfPin.insert(pinKey(pin.component, pin.number), n);
     }
     const QSet<ObjectId> givers = nameGivers(schematic);
+    const QSet<int> reaching = boardNets(schematic, all);
 
     QList<ErcProblem> problems;
     for (int s = 0; s < schematic.sheets.size(); ++s) {
         const Sheet &sheet = schematic.sheets.at(s);
         checkComponents(sheet, s, library, repeated, linkSet, problems);
         checkPins(sheet, s, library, all, netOfPin, givers, problems);
+        checkOffBoardPins(sheet, s, library, netOfPin, reaching, problems);
         checkLabelsAndWires(sheet, s, library, problems);
         checkOverlaps(sheet, s, problems);
         checkLoops(sheet, s, problems);

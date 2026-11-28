@@ -638,6 +638,10 @@
         <translation>Вывод %1 ни к чему не подключён</translation>
     </message>
     <message>
+        <source>Off-board pin %1 is wired to no connector or wire pad</source>
+        <translation>Вывод %1 вне платы не подведён проводом к разъёму или площадке под провод</translation>
+    </message>
+    <message>
         <source>No-connect mark on no pin</source>
         <translation>Крестик не на выводе</translation>
     </message>

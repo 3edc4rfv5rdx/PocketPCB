@@ -638,6 +638,10 @@
         <translation>Вивід %1 ні до чого не під&apos;єднаний</translation>
     </message>
     <message>
+        <source>Off-board pin %1 is wired to no connector or wire pad</source>
+        <translation>Вивід %1 поза платою не підведено дротом до роз’єму чи площадки під провід</translation>
+    </message>
+    <message>
         <source>No-connect mark on no pin</source>
         <translation>Хрестик не на виводі</translation>
     </message>
