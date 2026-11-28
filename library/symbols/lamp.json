@@ -2,16 +2,16 @@
   "type": "pocketpcb-symbol",
   "format": 1,
   "graphics": [
-    {"kind": "circle", "center": [0, 0], "radius": 2.54},
-    {"kind": "line", "from": [-1.796, -1.796], "to": [1.796, 1.796]},
-    {"kind": "line", "from": [-1.796, 1.796], "to": [1.796, -1.796]}
+    {"kind": "circle", "center": [0, 0], "radius": 3},
+    {"kind": "line", "from": [-2.121, -2.121], "to": [2.121, 2.121]},
+    {"kind": "line", "from": [-2.121, 2.121], "to": [2.121, -2.121]}
   ],
   "pins": [
-    {"number": "1", "at": [-5.08, 0], "side": "left", "length": 2.54},
-    {"number": "2", "at": [5.08, 0], "side": "right", "length": 2.54}
+    {"number": "1", "at": [-5.08, 0], "side": "left", "length": 2.08},
+    {"number": "2", "at": [5.08, 0], "side": "right", "length": 2.08}
   ],
-  "refAt": [0, -3.81],
-  "valueAt": [0, 3.81],
+  "refAt": [0, -4.445],
+  "valueAt": [0, 4.445],
   "showPinNumbers": false,
   "showPinNames": false
 }

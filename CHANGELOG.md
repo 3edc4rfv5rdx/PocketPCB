@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Lamp, neon lamp, gas arrester, microphone and buzzer drawn 6 mm across, DC and audio jacks with a cell per contact
 - F: ERC tells a power unit not placed apart from a gate, which it reminds to tie the inputs of
 - F: A part of several units is placed with all its units at once, and Place missing units puts back those deleted
 - N: Logic chips К155ЛА3, ЛН1, ЛЕ1, ЛИ1, ЛП5, К561ЛА7 and ЛЕ5 in the library, gate by gate with power apart
