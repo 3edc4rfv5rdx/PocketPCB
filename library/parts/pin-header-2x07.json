@@ -7,6 +7,7 @@
   "prefixGost": "X",
   "value": "",
   "connector": true,
+  "mating": "idc-socket-2x07",
   "noValue": true,
   "group": "connectors",
   "name": {"en": "Pin header 2×7", "uk": "Штирьовий роз’єм 2×7", "ru": "Штыревой разъём 2×7"}

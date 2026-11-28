@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "format.h"
+#include "language.h"
 #include "project.h"
 #include "propertiespanel.h"
 #include "sheetedit.h"
@@ -132,7 +133,9 @@ void BomPanel::refresh()
         } else {
             const BomRow &row = m_rows.at(r);
             fields = {row.designators.join(QStringLiteral(", ")),
-                      row.link ? linkValue(row) : row.value,
+                      row.link     ? linkValue(row)
+                      : row.mating ? matingValue(row)
+                                   : row.value,
                       QString::number(row.designators.size()),
                       row.footprint,
                       row.comment};
@@ -153,8 +156,9 @@ void BomPanel::refresh()
             Qt::ItemFlags flags = Qt::ItemIsEnabled;
             if (r != NO_ROW) {
                 flags |= Qt::ItemIsSelectable;
-                // A wire link has no value or comment of its own.
-                if ((c == Value || c == Comment) && !m_rows.at(r).link)
+                // A wire link has no value or comment of its own, and a
+                // mating part those of its part in the library.
+                if ((c == Value || c == Comment) && !m_rows.at(r).link && !m_rows.at(r).mating)
                     flags |= Qt::ItemIsEditable;
             }
             item->setFlags(flags);
@@ -171,6 +175,14 @@ QString BomPanel::linkValue(const BomRow &row)
 {
     return (row.insulated ? tr("Insulated wire") : tr("Bare wire")) + QLatin1Char(' ')
            + formatMmShortUnit(row.length);
+}
+
+QString BomPanel::matingValue(const BomRow &row) const
+{
+    if (!row.value.isEmpty())
+        return row.value;
+    const Part *part = m_document->design().library.findPart(row.part);
+    return part != nullptr ? part->displayName(nameLanguages(), row.part) : row.part;
 }
 
 QString BomPanel::powerNote() const
@@ -191,7 +203,7 @@ const BomRow *BomPanel::rowOfLine(int line) const
 void BomPanel::cellEdited(QTableWidgetItem *item)
 {
     const BomRow *shown = rowOfLine(item->row());
-    if (shown == nullptr || shown->link
+    if (shown == nullptr || shown->link || shown->mating
         || (item->column() != Value && item->column() != Comment))
         return;
     // A copy: the change below builds the rows anew.

@@ -112,6 +112,46 @@ private slots:
         QVERIFY(rows.at(3).group.isEmpty());
     }
 
+    // A mating part makes a row of its own after the parts, one for each
+    // component of a part naming it, the units of one part counted once;
+    // the mating part's value goes with it.
+    void matingPartsFollowTheParts()
+    {
+        Library library;
+        Part header;
+        header.group = QStringLiteral("connectors");
+        header.mating = QStringLiteral("housing");
+        Part dualHeader = header;
+        dualHeader.units = {QStringLiteral("b")};
+        Part housing;
+        housing.value = QStringLiteral("XHP-2");
+        library.parts.insert(QStringLiteral("header"), header);
+        library.parts.insert(QStringLiteral("dual"), dualHeader);
+        library.parts.insert(QStringLiteral("housing"), housing);
+        Schematic schematic;
+        Sheet sheet;
+        sheet.components = {
+            component(1, QStringLiteral("X2"), QString(), 0, QStringLiteral("header")),
+            component(2, QStringLiteral("X1"), QString(), 0, QStringLiteral("header")),
+            component(3, QStringLiteral("X3"), QString(), 0, QStringLiteral("dual")),
+            component(4, QStringLiteral("X3"), QString(), 0, QStringLiteral("dual")),
+            component(5, QStringLiteral("R1"), QStringLiteral("1k"))};
+        sheet.components[3].unit = 1;
+        schematic.sheets = {sheet};
+        const QList<BomRow> rows = bomRows(schematic, library);
+        QCOMPARE(rows.size(), 4);
+        QVERIFY(!rows.at(0).mating && !rows.at(1).mating && !rows.at(2).mating);
+        const BomRow &mating = rows.at(3);
+        QVERIFY(mating.mating);
+        QCOMPARE(mating.group, QLatin1String(MATING_GROUP));
+        QCOMPARE(mating.part, QStringLiteral("housing"));
+        QCOMPARE(mating.value, QStringLiteral("XHP-2"));
+        QCOMPARE(mating.designators, QStringList({QStringLiteral("X1"), QStringLiteral("X2"),
+                                                  QStringLiteral("X3")}));
+        QCOMPARE(mating.ids, QSet<ObjectId>({ObjectId{1}, ObjectId{2}, ObjectId{3}, ObjectId{4}}));
+        QVERIFY(mating.footprint.isEmpty());
+    }
+
     // The power most components have, the lower one on a tie; none
     // without powers.
     void commonPowerCountsComponents()

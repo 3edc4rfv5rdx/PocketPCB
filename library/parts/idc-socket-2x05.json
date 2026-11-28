@@ -1,0 +1,13 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "conn-2x05",
+  "footprints": [],
+  "prefix": "J",
+  "prefixGost": "XS",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "connectors",
+  "name": {"en": "IDC socket 2×5", "uk": "Розетка IDC 2×5", "ru": "Розетка IDC 2×5"}
+}

@@ -843,6 +843,10 @@ Library withPartFrom(const Library &project, const Library &source, const QStrin
         if (!result.footprints.contains(footprint) && source.footprints.contains(footprint))
             result.footprints.insert(footprint, source.footprints.value(footprint));
     }
+    // Its mating part too, once: two parts mating with each other stop.
+    const QString mating = kept.mating;
+    if (!mating.isEmpty() && !result.parts.contains(mating))
+        result = withPartFrom(result, source, mating);
     return result;
 }
 
@@ -854,6 +858,12 @@ QList<PartDifference> partDifferences(const Design &design, const Library &sourc
             if (!used.contains(component.part))
                 used.append(component.part);
         }
+    }
+    // The mating parts they name, which only the bill of materials uses.
+    for (const QString &name : QStringList(used)) {
+        const Part *kept = design.library.findPart(name);
+        if (kept != nullptr && !kept->mating.isEmpty() && !used.contains(kept->mating))
+            used.append(kept->mating);
     }
     used.sort();
     // The points wires join a symbol at, by pin number.
@@ -914,6 +924,8 @@ Design withPartsUpdated(const Design &design, const Library &source, const QStri
             if (const Footprint *found = source.findFootprint(footprint))
                 library.footprints.insert(footprint, *found);
         }
+        // A mating part it names now that the project lacks.
+        library = withPartFrom(library, source, part->mating);
         for (Sheet &sheet : result.schematic.sheets) {
             for (Component &component : sheet.components) {
                 if (component.part != name)

@@ -91,7 +91,20 @@ QStringList partMismatches(const Part &part, const Library &library)
             problems.append(QCoreApplication::translate(CONTEXT, "%1 has pads %2 for no pin")
                                 .arg(name, extra.join(QStringLiteral(", "))));
     }
+    if (!part.mating.isEmpty() && library.findPart(part.mating) == nullptr)
+        problems.append(
+            QCoreApplication::translate(CONTEXT, "the library has no part %1").arg(part.mating));
     return problems;
+}
+
+QStringList partsMatingWith(const Library &library, const QString &name)
+{
+    QStringList mating;
+    for (auto it = library.parts.constBegin(); it != library.parts.constEnd(); ++it) {
+        if (it.value().mating == name)
+            mating.append(it.key());
+    }
+    return mating;
 }
 
 QString partProblem(const Part &part)

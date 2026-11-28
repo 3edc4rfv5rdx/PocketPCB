@@ -7,6 +7,7 @@
   "prefixGost": "X",
   "value": "",
   "connector": true,
+  "mating": "dupont-housing-1x04",
   "noValue": true,
   "group": "connectors",
   "name": {"en": "Pin header 1×4", "uk": "Штирьовий роз’єм 1×4", "ru": "Штыревой разъём 1×4"}

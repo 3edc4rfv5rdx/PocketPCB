@@ -34,6 +34,8 @@ public:
 
     // "New part".
     static QString newPartTitle();
+    // "Mating part".
+    static QString matingTitle();
     // True when the user's library has a part 'name' of its own.
     static bool isInUserLibrary(const QString &name);
     QString editorTitle() const override;
@@ -66,6 +68,8 @@ public:
     void askFootprint();
     void removeChosenFootprint();
     void moveChosenFootprint(int by);
+    // The mating part asked for from the library.
+    void askMating();
 
 protected:
     void takeTyping() override { takeFields(); }
@@ -110,6 +114,8 @@ private:
     QComboBox *m_power = nullptr;
     QCheckBox *m_connector = nullptr;
     QCheckBox *m_noValue = nullptr;
+    QPushButton *m_mating = nullptr;
+    QPushButton *m_removeMating = nullptr;
     NameField *m_name = nullptr;
     QLabel *m_check = nullptr;
     PartPreview *m_preview = nullptr;

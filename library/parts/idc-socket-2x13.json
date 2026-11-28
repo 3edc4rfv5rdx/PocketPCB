@@ -1,0 +1,13 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "conn-2x13",
+  "footprints": [],
+  "prefix": "J",
+  "prefixGost": "XS",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "connectors",
+  "name": {"en": "IDC socket 2×13", "uk": "Розетка IDC 2×13", "ru": "Розетка IDC 2×13"}
+}

@@ -65,6 +65,46 @@ bool designatorLess(const QString &a, const QString &b)
     return a < b;
 }
 
+namespace {
+
+// The rows of MATING_GROUP: one for each mating part the parts of the
+// components of 'schematic' name, by their first designators.
+QList<BomRow> matingRows(const Schematic &schematic, const Library &library)
+{
+    QList<BomRow> rows;
+    for (const Sheet &sheet : schematic.sheets) {
+        for (const Component &component : sheet.components) {
+            const Part *part = library.findPart(component.part);
+            if (part == nullptr || part->mating.isEmpty())
+                continue;
+            auto row = std::find_if(rows.begin(), rows.end(),
+                                    [part](const BomRow &r) { return r.part == part->mating; });
+            if (row == rows.end()) {
+                BomRow added;
+                added.group = QLatin1String(MATING_GROUP);
+                added.mating = true;
+                added.part = part->mating;
+                if (const Part *mating = library.findPart(part->mating))
+                    added.value = mating->value;
+                rows.append(added);
+                row = rows.end() - 1;
+            }
+            // The units of a part of several take one mating part.
+            if (!row->designators.contains(component.designator))
+                row->designators.append(component.designator);
+            row->ids.insert(component.id);
+        }
+    }
+    for (BomRow &row : rows)
+        std::sort(row.designators.begin(), row.designators.end(), designatorLess);
+    std::sort(rows.begin(), rows.end(), [](const BomRow &a, const BomRow &b) {
+        return designatorLess(a.designators.value(0), b.designators.value(0));
+    });
+    return rows;
+}
+
+} // namespace
+
 QList<BomRow> bomRows(const Schematic &schematic, const Library &library)
 {
     QList<BomRow> rows;
@@ -113,6 +153,7 @@ QList<BomRow> bomRows(const Schematic &schematic, const Library &library)
     std::stable_sort(rows.begin(), rows.end(), [&rank](const BomRow &a, const BomRow &b) {
         return rank(a) < rank(b);
     });
+    rows.append(matingRows(schematic, library));
     return rows;
 }
 

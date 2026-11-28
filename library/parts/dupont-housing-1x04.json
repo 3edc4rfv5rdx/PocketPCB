@@ -1,0 +1,13 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "conn-1x04",
+  "footprints": [],
+  "prefix": "J",
+  "prefixGost": "XS",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "connectors",
+  "name": {"en": "Dupont housing 1×4", "uk": "Корпус Dupont 1×4", "ru": "Корпус Dupont 1×4"}
+}

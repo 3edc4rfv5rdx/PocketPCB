@@ -51,6 +51,9 @@ private:
     QString powerNote() const;
     // The value of a row of wire links: the kind of wire and its length.
     static QString linkValue(const BomRow &row);
+    // What the Value column shows for a mating part: its value, else its
+    // name in the library.
+    QString matingValue(const BomRow &row) const;
     // The heading and the lines as the table shows them, a group heading
     // as a line of one field (see csvOf()).
     QList<QStringList> table() const;

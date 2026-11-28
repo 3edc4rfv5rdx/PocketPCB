@@ -1,0 +1,13 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "conn-2x20",
+  "footprints": [],
+  "prefix": "J",
+  "prefixGost": "XS",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "connectors",
+  "name": {"en": "IDC socket 2×20", "uk": "Розетка IDC 2×20", "ru": "Розетка IDC 2×20"}
+}

@@ -957,6 +957,27 @@ private slots:
         QVERIFY(withPartFrom(project, source, QStringLiteral("absent")) == project);
     }
 
+    // The mating part of a part comes with it, once, also where two parts
+    // mate with each other; one the project has stays as it is.
+    void matingPartIsCopiedWithThePart()
+    {
+        Library source = resistorLibrary();
+        source.parts[QStringLiteral("resistor")].mating = QStringLiteral("housing");
+        Part housing;
+        housing.symbol = QStringLiteral("resistor");
+        housing.mating = QStringLiteral("resistor");
+        source.parts.insert(QStringLiteral("housing"), housing);
+
+        const Library project = withPartFrom(Library(), source, QStringLiteral("resistor"));
+        QCOMPARE(project.parts.keys(),
+                 QStringList({QStringLiteral("housing"), QStringLiteral("resistor")}));
+        QVERIFY(project.parts.value(QStringLiteral("housing")) == housing);
+
+        Library changed = source;
+        changed.parts[QStringLiteral("housing")].value = QStringLiteral("new");
+        QVERIFY(withPartFrom(project, changed, QStringLiteral("resistor")) == project);
+    }
+
     void undoAndRedoTellWhereTheStepWasMade()
     {
         Document document;

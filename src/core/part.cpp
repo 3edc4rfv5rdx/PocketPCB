@@ -8,6 +8,7 @@
 namespace ppcb {
 
 const char LINK_GROUP[] = "links";
+const char MATING_GROUP[] = "mating";
 const char CODE_LANGUAGE[] = "en";
 
 namespace {
@@ -19,6 +20,7 @@ const char KEY_PREFIX[] = "prefix";
 const char KEY_PREFIX_GOST[] = "prefixGost";
 const char KEY_VALUE[] = "value";
 const char KEY_CONNECTOR[] = "connector";
+const char KEY_MATING[] = "mating";
 const char KEY_NO_VALUE[] = "noValue";
 const char KEY_POWER_MW[] = "powerMw";
 const char KEY_NAME[] = "name";
@@ -57,7 +59,9 @@ const struct
     {"special", QT_TRANSLATE_NOOP("ppcb::Part", "Special semiconductors")},
     {"rf", QT_TRANSLATE_NOOP("ppcb::Part", "RF and microwave")},
     {"tubes", QT_TRANSLATE_NOOP("ppcb::Part", "Vacuum tubes")},
-    // No part has it: the board's wire links in the bill of materials.
+    // No part has these two: the mating parts and the board's wire links
+    // in the bill of materials.
+    {MATING_GROUP, QT_TRANSLATE_NOOP("ppcb::Part", "Mating parts")},
     {LINK_GROUP, QT_TRANSLATE_NOOP("ppcb::Part", "Wire links")},
 };
 // Library panel groups the bill of materials merges into another one.
@@ -75,7 +79,8 @@ const char OTHER_GROUP_NAME[] = QT_TRANSLATE_NOOP("ppcb::Part", "Other");
 bool operator==(const Part &a, const Part &b)
 {
     return a.symbol == b.symbol && a.units == b.units && a.footprints == b.footprints && a.prefix == b.prefix
-           && a.prefixGost == b.prefixGost && a.value == b.value && a.connector == b.connector && a.noValue == b.noValue
+           && a.prefixGost == b.prefixGost && a.value == b.value && a.connector == b.connector && a.mating == b.mating
+           && a.noValue == b.noValue
            && a.powerMw == b.powerMw && a.group == b.group && a.name == b.name;
 }
 
@@ -115,7 +120,7 @@ QStringList partGroupKeys()
 {
     QStringList keys;
     for (const auto &group : PART_GROUPS) {
-        if (qstrcmp(group.key, LINK_GROUP) != 0)
+        if (qstrcmp(group.key, LINK_GROUP) != 0 && qstrcmp(group.key, MATING_GROUP) != 0)
             keys.append(QLatin1String(group.key));
     }
     return keys;
@@ -177,6 +182,8 @@ QJsonObject partToJson(const Part &part)
     object.insert(QLatin1String(KEY_PREFIX_GOST), part.prefixGost);
     object.insert(QLatin1String(KEY_VALUE), part.value);
     object.insert(QLatin1String(KEY_CONNECTOR), part.connector);
+    if (!part.mating.isEmpty())
+        object.insert(QLatin1String(KEY_MATING), part.mating);
     object.insert(QLatin1String(KEY_NO_VALUE), part.noValue);
     if (part.powerMw > 0)
         object.insert(QLatin1String(KEY_POWER_MW), part.powerMw);
@@ -201,12 +208,14 @@ Part partFromJson(const QJsonObject &object, const QString &where, JsonReader &r
         part.footprints = reader.nameList(object, KEY_FOOTPRINTS, where);
     part.prefix = reader.nonEmptyString(object, KEY_PREFIX, where);
     part.prefixGost = reader.nonEmptyString(object, KEY_PREFIX_GOST, where);
-    // Optional: no value, not a connector, a value asked for, no group and
-    // no name when absent.
+    // Optional: no value, not a connector, no mating part, a value asked
+    // for, no group and no name when absent.
     if (object.contains(QLatin1String(KEY_VALUE)))
         part.value = reader.string(object, KEY_VALUE, where);
     if (object.contains(QLatin1String(KEY_CONNECTOR)))
         part.connector = reader.boolean(object, KEY_CONNECTOR, where);
+    if (object.contains(QLatin1String(KEY_MATING)))
+        part.mating = reader.nonEmptyString(object, KEY_MATING, where);
     if (object.contains(QLatin1String(KEY_NO_VALUE)))
         part.noValue = reader.boolean(object, KEY_NO_VALUE, where);
     if (object.contains(QLatin1String(KEY_POWER_MW)))

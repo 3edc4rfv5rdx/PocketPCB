@@ -7,12 +7,14 @@
 
 namespace ppcb {
 
-// What the part editor tells of a part, read against 'library': a symbol
-// or a footprint it names that the library lacks, pin numbers in two of its
-// units, and for each footprint the pin numbers of its units it has no pad
-// for and the numbers of its pads no pin has. Empty when pins and pads
-// match in every footprint.
+// What the part editor tells of a part, read against 'library': a symbol,
+// a footprint or a mating part it names that the library lacks, pin
+// numbers in two of its units, and for each footprint the pin numbers of
+// its units it has no pad for and the numbers of its pads no pin has.
+// Empty when all is found and pins and pads match in every footprint.
 QStringList partMismatches(const Part &part, const Library &library);
+// The names of the parts of 'library' whose mating part is 'name'.
+QStringList partsMatingWith(const Library &library, const QString &name);
 // The numbers of the pins of 'symbol' that 'footprint' has no pad for, in
 // the order of the pins.
 QStringList pinsWithoutPad(const Symbol &symbol, const Footprint &footprint);

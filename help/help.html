@@ -228,7 +228,7 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     units together must match the pads; a pin number in two units is a mistake.</li>
   <li>A designator prefix, international or GOST, is needed to save; one left empty takes the other. The value a new part starts with, its
     group in the library and the bill of materials, its rated power, <b>Connector</b> for parts that carry nets off
-    the board, <b>Needs no value</b>, and its name, the language chosen beside the field: English is needed, the others may stay empty.</li>
+    the board, <b>Mating part</b> (the housing a pin header takes; <b>Remove</b> clears it), <b>Needs no value</b>, and its name, the language chosen beside the field: English is needed, the others may stay empty.</li>
   <li>The line under the form says whether the pins of the symbol and the pads of every footprint match by
     number, and names pins without a pad and pads without a pin; saving such a part warns. A name asked for and
     not saved is offered again. Each change is a step of Undo; Save, Save as and Rename work as in the other tabs.</li>
@@ -346,6 +346,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li>The <b>BOM</b> panel lists the parts, alike ones in one row, under group headings. The value and comment
     are typed in the table; a double click on designators shows those parts. The board's wire links follow
     under <b>Wire links</b>, a row for each length of wire to cut; an insulated one has some to spare.</li>
+  <li>The mating parts of connectors, such as the housings pin headers take, follow under <b>Mating parts</b>, one
+    for each connector.</li>
   <li>Its buttons write the list as TXT, CSV or PDF into the project's <i>out</i> folder.</li>
 </ul>
 

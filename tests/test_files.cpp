@@ -51,9 +51,9 @@ private slots:
         QVERIFY(count >= 2);
     }
 
-    // Every part of the library has the symbols of its units and its
-    // footprints there, and the pins of all its units and its pads match by
-    // number.
+    // Every part of the library has the symbols of its units, its
+    // footprints and its mating part there, and the pins of all its units
+    // and its pads match by number.
     void everyLibraryPartIsComplete()
     {
         QStringList problems;
@@ -77,6 +77,9 @@ private slots:
                              qPrintable(name + QLatin1Char(' ') + pad.number));
                 }
             }
+            const QString mating = it.value().mating;
+            QVERIFY2(mating.isEmpty() || library.findPart(mating) != nullptr,
+                     qPrintable(it.key() + QLatin1Char(' ') + mating));
         }
     }
 

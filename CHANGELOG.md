@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A part may name its mating part, listed in the BOM with each connector; pin headers name Dupont housings and IDC sockets
 - F: Lamp, neon lamp, gas arrester, microphone and buzzer drawn 6 mm across, DC and audio jacks with a cell per contact
 - F: ERC tells a power unit not placed apart from a gate, which it reminds to tie the inputs of
 - F: A part of several units is placed with all its units at once, and Place missing units puts back those deleted

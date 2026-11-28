@@ -30,6 +30,10 @@ struct Part
     QString value;
     // Connectors and wire pads: they carry nets off the board (used by ERC).
     bool connector = false;
+    // The library name of the part it mates with (the housing a pin header
+    // takes), which the bill of materials lists too, one for each component
+    // of this part. Empty for none.
+    QString mating;
     // A part that needs no value (a button, a connector): the sheet shows no
     // mark in place of an empty one, and ERC asks for none.
     bool noValue = false;
@@ -71,6 +75,8 @@ QString romanNumeral(int number);
 QString partGroupName(const QString &key);
 // The group no part has: the board's wire links in the bill of materials.
 extern const char LINK_GROUP[];
+// The group no part has: the mating parts in the bill of materials.
+extern const char MATING_GROUP[];
 // The place of the part group 'key' in the library panel: the program's
 // groups in their order, then the groups it does not know, no group last.
 int partGroupRank(const QString &key);
@@ -79,7 +85,8 @@ int partGroupRank(const QString &key);
 // chips once placed.
 QString bomGroup(const QString &key);
 // The keys of the program's groups a part may be put under, in the order
-// of the library panel; LINK_GROUP, which no part has, left out.
+// of the library panel; LINK_GROUP and MATING_GROUP, which no part has,
+// left out.
 QStringList partGroupKeys();
 
 bool operator==(const Part &a, const Part &b);

@@ -580,6 +580,10 @@
         <translation>Перемычки проволочные</translation>
     </message>
     <message>
+        <source>Mating parts</source>
+        <translation>Ответные части</translation>
+    </message>
+    <message>
         <source>Batteries</source>
         <translation>Батареи</translation>
     </message>
@@ -2304,6 +2308,10 @@
         <translation>в библиотеке нет символа %1</translation>
     </message>
     <message>
+        <source>the library has no part %1</source>
+        <translation>в библиотеке нет детали %1</translation>
+    </message>
+    <message>
         <source>the library has no footprint %1</source>
         <translation>в библиотеке нет посадочного места %1</translation>
     </message>
@@ -2376,6 +2384,18 @@
     <message>
         <source>Needs no value</source>
         <translation>Без номинала</translation>
+    </message>
+    <message>
+        <source>Built-in parts mate with the part %1 and keep that name: %2. Rename it anyway</source>
+        <translation>Встроенные детали стыкуются с деталью %1 и сохранят это имя: %2. Всё равно переименовать</translation>
+    </message>
+    <message>
+        <source>The bill of materials lists it with each such part</source>
+        <translation>Перечень указывает её при каждой такой детали</translation>
+    </message>
+    <message>
+        <source>Mating part</source>
+        <translation>Ответная часть</translation>
     </message>
     <message>
         <source>Symbol</source>

@@ -13,7 +13,7 @@ namespace ppcb {
 
 // The bill of materials: the components of the schematic, those of one part
 // with the same value, footprint, rated power and comment in one row. The
-// parts not on the board are there too.
+// parts not on the board are there too, and the mating parts of connectors.
 struct BomRow
 {
     // The group of the part (bomGroup() of Part::group); empty for a part without one or
@@ -34,6 +34,10 @@ struct BomRow
     // length: the wire to cut for each, in nanometres. Its part, value,
     // footprint and comment are empty.
     bool link = false;
+    // A row of MATING_GROUP: the mating part 'part' (Part::mating), with its
+    // value, once for each of the components 'designators' and 'ids' name.
+    // Its footprint and comment are empty.
+    bool mating = false;
     bool insulated = false;
     Coord length = 0;
 };
@@ -41,7 +45,8 @@ struct BomRow
 // The rows of 'schematic', their groups taken from 'library': the rows of
 // a group together, the groups in the order of their first designators,
 // those without a group last; within a group, rows by their first
-// designators.
+// designators. The mating parts follow in MATING_GROUP, a row for each
+// mating part, by their first designators.
 QList<BomRow> bomRows(const Schematic &schematic, const Library &library);
 
 // The rows of the wire links of 'board', all of LINK_GROUP: one for the

@@ -43,6 +43,7 @@ LibraryItem samplePart()
     item.part.footprints = QStringList({"resistor-7.62"});
     item.part.prefix = QStringLiteral("R");
     item.part.prefixGost = QStringLiteral("R");
+    item.part.mating = QStringLiteral("housing");
     return item;
 }
 

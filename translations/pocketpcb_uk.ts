@@ -580,6 +580,10 @@
         <translation>Перемички дротяні</translation>
     </message>
     <message>
+        <source>Mating parts</source>
+        <translation>Відповідні частини</translation>
+    </message>
+    <message>
         <source>Batteries</source>
         <translation>Батареї</translation>
     </message>
@@ -2304,6 +2308,10 @@
         <translation>у бібліотеці немає символу %1</translation>
     </message>
     <message>
+        <source>the library has no part %1</source>
+        <translation>у бібліотеці немає деталі %1</translation>
+    </message>
+    <message>
         <source>the library has no footprint %1</source>
         <translation>у бібліотеці немає посадкового місця %1</translation>
     </message>
@@ -2376,6 +2384,18 @@
     <message>
         <source>Needs no value</source>
         <translation>Без номіналу</translation>
+    </message>
+    <message>
+        <source>Built-in parts mate with the part %1 and keep that name: %2. Rename it anyway</source>
+        <translation>Вбудовані деталі стикуються з деталлю %1 і збережуть цю назву: %2. Усе одно перейменувати</translation>
+    </message>
+    <message>
+        <source>The bill of materials lists it with each such part</source>
+        <translation>Перелік вказує її при кожній такій деталі</translation>
+    </message>
+    <message>
+        <source>Mating part</source>
+        <translation>Відповідна частина</translation>
     </message>
     <message>
         <source>Symbol</source>

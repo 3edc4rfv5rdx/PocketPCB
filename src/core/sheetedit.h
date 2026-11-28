@@ -238,8 +238,9 @@ QString nextDesignator(const Schematic &schematic, const QString &prefix,
 Component newComponent(const Library &library, const QString &partName,
                        const QString &footprint, int unit = 0);
 // 'project' with the part, the symbols of its units and all its footprints
-// taken from 'source' where 'project' lacks them. What 'project' has stays as it is:
-// the project does not change because the library did.
+// taken from 'source' where 'project' lacks them, and so its mating part.
+// What 'project' has stays as it is: the project does not change because
+// the library did.
 Library withPartFrom(const Library &project, const Library &source, const QString &partName);
 // The same for the symbol 'symbolName' of a power symbol.
 // How a part used on the schematic differs between the project library and
@@ -254,12 +255,14 @@ struct PartDifference
     bool footprints = false;
 };
 
-// The parts the components of 'design' use that 'source' has otherwise
-// than the project library, by name; a part 'source' lacks is left out.
+// The parts the components of 'design' use, and the mating parts those
+// name, that 'source' has otherwise than the project library, by name; a
+// part 'source' lacks is left out.
 QList<PartDifference> partDifferences(const Design &design, const Library &source);
 
 // 'design' with the parts 'parts' taken from 'source' into its library with
-// their symbols and footprints, which other parts sharing them get too. A
+// their symbols and footprints, which other parts sharing them get too, and
+// a mating part they name that the library lacks (withPartFrom()). A
 // component of such a part with no rated power gets the part's, and one
 // whose footprint the part no longer lists gets its first. Wires stay where
 // they are, also where pins have moved.

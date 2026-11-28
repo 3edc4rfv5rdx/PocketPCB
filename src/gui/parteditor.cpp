@@ -143,6 +143,18 @@ PartEditor::PartEditor(const QString &name, const Part &part, bool inUserLibrary
     m_connector->setToolTip(tr("It carries nets off the board"));
     m_noValue = new QCheckBox(tr("Needs no value"), form);
     m_noValue->setObjectName(QStringLiteral("partNoValue"));
+    m_mating = formButton(form, QString(), "partMating");
+    m_mating->setToolTip(tr("The bill of materials lists it with each such part"));
+    connect(m_mating, &QPushButton::clicked, this, &PartEditor::askMating);
+    m_removeMating = formButton(form, tr("Remove"), "partRemoveMating");
+    connect(m_removeMating, &QPushButton::clicked, this, [this] {
+        Part changed = m_part;
+        changed.mating.clear();
+        change(changed);
+    });
+    QHBoxLayout *matingRow = new QHBoxLayout;
+    matingRow->addWidget(m_mating, 1);
+    matingRow->addWidget(m_removeMating);
 
     QFormLayout *fields = new QFormLayout(form);
     fields->addRow(tr("Symbol") + QLatin1Char(':'), m_symbol);
@@ -157,6 +169,7 @@ PartEditor::PartEditor(const QString &name, const Part &part, bool inUserLibrary
     fields->addRow(tr("Group") + QLatin1Char(':'), m_group);
     fields->addRow(tr("Rated power") + QLatin1Char(':'), m_power);
     fields->addRow(QString(), m_connector);
+    fields->addRow(matingTitle() + QLatin1Char(':'), matingRow);
     fields->addRow(QString(), m_noValue);
     m_name = new NameField("partName", form);
     fields->addRow(NameField::title() + QLatin1Char(':'), m_name);
@@ -270,6 +283,25 @@ void PartEditor::askSymbol()
         return;
     Part changed = m_part;
     changed.symbol = name;
+    change(changed);
+}
+
+QString PartEditor::matingTitle()
+{
+    return tr("Mating part");
+}
+
+void PartEditor::askMating()
+{
+    if (m_library == nullptr)
+        return;
+    LibraryKind kind = LibraryKind::Part;
+    const QString name = ItemChooser::choose(this, matingTitle(), *m_library, {LibraryKind::Part},
+                                             kind, QDialogButtonBox::Ok, m_part.mating);
+    if (name.isEmpty())
+        return;
+    Part changed = m_part;
+    changed.mating = name;
     change(changed);
 }
 
@@ -395,6 +427,8 @@ void PartEditor::refresh()
     m_power->setCurrentIndex(itemFor(m_power, m_part.powerMw, formatPower(m_part.powerMw)));
     m_connector->setChecked(m_part.connector);
     m_noValue->setChecked(m_part.noValue);
+    m_mating->setText(m_part.mating.isEmpty() ? tr("Choose") + QStringLiteral("…") : m_part.mating);
+    m_removeMating->setEnabled(!m_part.mating.isEmpty());
     m_name->setNames(m_part.name);
     m_check->setText(checkText());
     showDrawings();
@@ -458,16 +492,15 @@ QString PartEditor::saveWarning() const
 
 QStringList PartEditor::partsUsing(const Library &library, const QString &name) const
 {
-    Q_UNUSED(library);
-    Q_UNUSED(name);
-    return {};
+    return partsMatingWith(library, name);
 }
 
 Part PartEditor::partRenamed(const Part &part, const QString &from, const QString &to) const
 {
-    Q_UNUSED(from);
-    Q_UNUSED(to);
-    return part;
+    Part result = part;
+    if (result.mating == from)
+        result.mating = to;
+    return result;
 }
 
 QString PartEditor::nameLabel() const
@@ -482,10 +515,8 @@ QString PartEditor::takenQuestion(const QString &name) const
 
 QString PartEditor::strandedQuestion(const QString &name, const QStringList &parts) const
 {
-    // No part lists a part: never asked.
-    Q_UNUSED(name);
-    Q_UNUSED(parts);
-    return QString();
+    return tr("Built-in parts mate with the part %1 and keep that name: %2. Rename it anyway")
+        .arg(name, parts.join(QStringLiteral(", ")));
 }
 
 QString PartEditor::unsavedQuestion() const
