@@ -34,6 +34,10 @@ const double CONTACT_LABEL_SIDE_TOLERANCE = 0.01;
 // The line from a placement's text to the part on the silkscreen, in
 // millimetres: bolder than the drawings of the footprints.
 const double LEADER_LINE_WIDTH = 0.3;
+// An insulated wire link: across its insulation, and the width of each of
+// the two lines drawn along its sides.
+const double INSULATED_LINK_WIDTH = 0.8;
+const double INSULATED_LINK_LINE = 0.15;
 const double ORIGIN_MARK_SIZE = 0.8;
 // The pad number takes this share of the pad's smaller side.
 const double PAD_TEXT_SHARE = 0.45;
@@ -1123,11 +1127,24 @@ void paintSilkscreen(QPainter &painter, const Board &board, const Library &libra
     }
     if (side != BoardSide::Top)
         return;
-    // An insulated one dashed.
+    // A bare one as its wire; an insulated one as the two sides of its
+    // insulation, open at the ends.
     for (const WireLink &link : board.links) {
-        painter.setPen(QPen(inked(paintcolor::silkscreenTop()), nmToMm(WIRE_LINK_WIRE),
-                            link.insulated ? Qt::DashLine : Qt::SolidLine, Qt::RoundCap));
-        painter.drawLine(toMm(link.from), toMm(link.to));
+        const QLineF wire(toMm(link.from), toMm(link.to));
+        if (!link.insulated) {
+            painter.setPen(QPen(inked(paintcolor::silkscreenTop()), nmToMm(WIRE_LINK_WIRE),
+                                Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(wire);
+            continue;
+        }
+        if (wire.length() <= 0)
+            continue;
+        const double line = INSULATED_LINK_LINE;
+        const QLineF normal = wire.normalVector().unitVector();
+        const QPointF side = (normal.p2() - normal.p1()) * (INSULATED_LINK_WIDTH - line) / 2;
+        painter.setPen(QPen(inked(paintcolor::silkscreenTop()), line, Qt::SolidLine, Qt::FlatCap));
+        painter.drawLine(wire.translated(side));
+        painter.drawLine(wire.translated(-side));
     }
     for (const WireLink &link : board.links)
         drawText(painter, toMm(linkTextPoint(link)), link.designator, PLACEHOLDER_TEXT_HEIGHT,

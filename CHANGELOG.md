@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: An insulated wire link is drawn as a double line, the two sides of its insulation, in place of a dashed one
 - N: Autoplace puts the parts beside the board, or those chosen, onto it with short, little-crossing connections and connectors at the edge
 - N: Each contact of a connector on the board is labelled with where its wire goes, on the silkscreen on request
 - F: Relay coil drawn lying, 10 by 4 mm, its leads from the long sides
