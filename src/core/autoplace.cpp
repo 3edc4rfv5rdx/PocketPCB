@@ -917,9 +917,12 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
             result.stopped = true;
             return result;
         }
-        // Kept unless one routes in time.
+        // Kept unless one routes in time; when the first does not, the
+        // board is too big for trials and no more placings are made.
         if (candidate == 0)
             result = placed;
+        if (tooSlow && candidate == 0)
+            break;
         if (tooSlow)
             continue;
         quickest = quickest < 0 ? clock.elapsed() : std::min(quickest, clock.elapsed());

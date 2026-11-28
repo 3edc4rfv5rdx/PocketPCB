@@ -20,7 +20,7 @@ namespace ppcb {
 // on trial (autorouted()): the one left with the fewest unrouted
 // connections, then wire links and vias, is kept, without the trial
 // tracks; a trial that runs too long counts as worse than any, and when
-// none ends in time the first placing is kept. Each
+// the first does, the first placing is kept and no more are made. Each
 // part's body (placementBodyRect(): its texts may stand over others)
 // stays wholly inside the outline, as far from its edge as the rules
 // keep copper; parts keep a gap between them that a track fits through,
