@@ -767,6 +767,8 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     moved.to = track.to + across;
     QSet<ObjectId> gone;
     QList<Track> added;
+    // The pieces going on from the ends as they were and as they become.
+    QList<std::pair<Track, Track>> stretched;
     for (const bool atTo : {false, true}) {
         const Point end = atTo ? track.to : track.from;
         Point &movedEnd = atTo ? moved.to : moved.from;
@@ -780,6 +782,7 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
                 (other.from == end ? longer.from : longer.to) = *meet;
                 gone.insert(otherId);
                 added.append(longer);
+                stretched.append({other, longer});
                 movedEnd = *meet;
                 continue;
             }
@@ -813,6 +816,19 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
             (atTo ? longer.to : longer.from) = *meet;
             gone.insert(stem.id);
             added.append(longer);
+        }
+    }
+    // A piece ending on one of those made shorter must still end on it;
+    // else the piece is not moved, as the piece would be left hanging.
+    for (const auto &[was, now] : std::as_const(stretched)) {
+        for (const Track &stem : board.tracks) {
+            if (stem.side != track.side || stem.id == was.id || stem.id == id)
+                continue;
+            for (const Point &end : {stem.from, stem.to}) {
+                if (insidePiece(was, end) && end != now.from && end != now.to
+                    && !insidePiece(now, end))
+                    return board;
+            }
         }
     }
     return withPiecesMerged(withPiecesReplaced(board, id, {moved}, gone, added), library);

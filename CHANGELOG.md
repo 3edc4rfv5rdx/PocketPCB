@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Spreading tracks no longer leaves a track hanging that ended on the middle of a piece made shorter
 - E: The autorouter puts a wire link pad beside a part where only the part's texts are, not its body
 - F: The autorouter lays a wire link in place of a track that would go far round
 - N: Hide wire links in the board menu shows or hides the wires of wire links apart from the silkscreen

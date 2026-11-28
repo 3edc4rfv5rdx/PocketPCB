@@ -441,6 +441,22 @@ private slots:
         // Moved down past where it starts, it would turn back: not moved.
         QCOMPARE(withTrackPieceMoved(teed, library(), across, mm(0, 7), MM), teed);
 
+        // A track ending on the middle of 'down' at (-5, 6), from (-9, 6):
+        // moved up by 6, 'across' would leave 'down' ending at (-5, 4) and
+        // that track hanging; not moved. Up by 2 it still meets 'down'.
+        Board branched = board;
+        Track branch;
+        branch.id = newObjectId();
+        branch.net = QStringLiteral("A");
+        branch.width = MM / 2;
+        branch.from = mm(-9, 6);
+        branch.to = mm(-5, 6);
+        branched.tracks.append(branch);
+        QCOMPARE(withTrackPieceMoved(branched, library(), across, mm(0, -6), MM), branched);
+        QCOMPARE(findById(withTrackPieceMoved(branched, library(), across, mm(0, -2), MM).tracks,
+                          down)->to,
+                 mm(-5, 8));
+
         // Up by 9, past pad 2 of net B at (5, 0): it shorts.
         Design design = newDesign(QStringLiteral("t"));
         design.library = library();
