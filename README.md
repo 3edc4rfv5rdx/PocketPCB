@@ -11,15 +11,16 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Projects: a folder each, JSON files, backups, autosave, recent projects.
 - Versions: numbered zips in `versions/`, a Versions panel, restore, a read-only copy.
 - Project properties: title block, designator style, copper sides, net classes, rules.
-- Library: built-in, your own and the project's copy; Update parts from library; delete from your own; export it to a dated zip.
+- Library: built-in parts with ESKD symbols, your own and the project's copy; Update parts from library; delete from your own; export it to a dated zip.
 - Library editor: footprints in tabs, pads, rows and DIP, silkscreen, REF and VALUE places, pad clearance, body for 3D, origin, Save as, copy and paste between tabs.
 - Symbol editor: pins on the 2.54 mm grid, drawings, pin numbers and names, power symbols, ready-made ESKD pieces and chips.
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
-- Schematic: sheets, parts, wires, buses, labels, power symbols, no-connect marks, lock; wire pads placed for off-board parts.
-- Panels: Library, Properties, Nets, ERC, DRC, BOM, Versions.
-- Board: outline, parts on either side, holes, tracks, vias, wire links (also by hand), ratsnest, lock; wire pads and connector contacts labelled with where their wire goes.
+- Schematic: sheets, parts and their units, wires that follow what is moved, buses, labels, power symbols, no-connect marks, lock; wire pads placed for off-board parts.
+- Panels: Library, Properties, Nets, ERC, DRC, BOM (saved as TXT, CSV or PDF), Versions.
+- Board: outline, parts on either side, holes, tracks (dragged, spread, stubs deleted), vias, wire links (also by hand), ratsnest, lock; wire pads and connector contacts labelled with where their wire goes.
+- Canvas: zoom to a frame with Ctrl and the right button.
 - Update board from schematic (F8).
-- Autoplacer: places the parts not yet on the board.
+- Autoplacer: moves the parts beside the board, or those chosen, onto it.
 - Autorouter, also for one-sided boards with wire links.
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.
