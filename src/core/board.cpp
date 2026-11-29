@@ -406,6 +406,8 @@ QJsonObject boardGraphicToJson(const BoardGraphic &item)
     QJsonObject object = graphicToJson(item.graphic);
     object.insert(QLatin1String(KEY_ID), idToJson(item.id));
     object.insert(QLatin1String(KEY_SIDE), sideToJson(item.side));
+    if (item.rotation != 0)
+        object.insert(QLatin1String(KEY_ROTATION), item.rotation);
     return object;
 }
 
@@ -416,6 +418,8 @@ BoardGraphic boardGraphicFromJson(const QJsonObject &object, const QString &wher
     item.id = context.reader.uniqueId(object, KEY_ID, where, context.ids);
     item.side = sideFromJson(object, where, context.reader);
     item.graphic = graphicFromJson(object, where, context.reader);
+    if (object.contains(QLatin1String(KEY_ROTATION)))
+        item.rotation = context.reader.rightAngle(object, KEY_ROTATION, where);
     return item;
 }
 
@@ -528,7 +532,8 @@ bool operator==(const MountingHole &a, const MountingHole &b)
 
 bool operator==(const BoardGraphic &a, const BoardGraphic &b)
 {
-    return a.id == b.id && a.side == b.side && a.graphic == b.graphic;
+    return a.id == b.id && a.side == b.side && a.graphic == b.graphic
+           && a.rotation == b.rotation;
 }
 
 bool operator==(const Zone &a, const Zone &b)

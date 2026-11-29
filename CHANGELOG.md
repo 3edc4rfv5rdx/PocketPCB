@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Texts of any height put on the silkscreen of either side from the board menu, turned, flipped and dragged like parts
 ## v0.18.447 (2026-11-29)
 - N: A wire link is chosen and dragged by its wire too
 - N: Delete track stubs in the board menu removes the pieces of track that join nothing

@@ -137,4 +137,50 @@ Board withHolesLocked(const Board &board, const QSet<ObjectId> &ids, bool locked
 // True when there is a hole among 'ids' and every one of them is locked.
 bool areHolesLocked(const Board &board, const QSet<ObjectId> &ids);
 
+// Texts of the author's own on the silkscreen (BoardGraphic of
+// GraphicKind::Text); the other kinds of Board::graphics are left alone by
+// these.
+
+// The letter height of the first text put on the board.
+constexpr Coord DEFAULT_BOARD_TEXT_HEIGHT = 2540000;
+// The letter heights offered in the menu of a text, on the grid.
+constexpr Coord BOARD_TEXT_HEIGHTS[] = {1270000, 1905000, 2540000, 3810000, 5080000};
+// What a new text offers to be typed over: the title, the revision and the
+// date of 'block' (Document::titleBlockShown()), those it has, a space
+// between them.
+QString offeredBoardText(const TitleBlock &block);
+// A new text 'text' of letter height 'height', centred on 'at', on the
+// silkscreen of 'side'.
+BoardGraphic newBoardText(const Point &at, const QString &text, Coord height, BoardSide side);
+// The text under 'at' (millimetres), within 'reach' of its rectangle as it
+// is turned, the one drawn last of several; only on the silkscreen layers
+// 'shown' holds; null when there is none.
+ObjectId boardTextAt(const Board &board, const QPointF &at, double reach,
+                     const BoardLayerSet &shown);
+// The texts lying wholly inside 'rect' (millimetres), on those layers.
+QSet<ObjectId> boardTextsInside(const Board &board, const QRectF &rect,
+                                const BoardLayerSet &shown);
+// The texts of the board among 'ids'.
+QSet<ObjectId> boardTextsOf(const Board &board, const QSet<ObjectId> &ids);
+// The texts 'ids' moved by 'delta'.
+Board withBoardTextsMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta);
+// The texts 'ids' turned by 90 degrees clockwise, as seen from the top,
+// their anchors going round 'center'. Turning four times gives the board
+// back.
+Board withBoardTextsRotated(const Board &board, const QSet<ObjectId> &ids, const Point &center);
+// The texts 'ids' put on the silkscreen of the other side, their anchors
+// mirrored left to right about the upright line through 'center', each
+// read the right way from its new side. Flipping twice gives the board
+// back.
+Board withBoardTextsFlipped(const Board &board, const QSet<ObjectId> &ids, const Point &center);
+// The texts 'ids' on the silkscreen of 'side'; mirrored about their own
+// anchors where that is the other one.
+Board withBoardTextsSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side);
+// The texts 'ids' of letter height 'height'.
+Board withBoardTextsHeight(const Board &board, const QSet<ObjectId> &ids, Coord height);
+// The text 'id' saying 'text', which must not be empty.
+Board withBoardText(const Board &board, const ObjectId &id, const QString &text);
+// The board without the texts 'ids'.
+Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids);
+
 } // namespace ppcb

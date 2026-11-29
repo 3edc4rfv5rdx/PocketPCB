@@ -107,6 +107,7 @@ Board fullBoard()
     text.graphic.text = QStringLiteral("Плата v1");
     text.graphic.height = 1500000;
     text.graphic.align = TextAlign::Left;
+    text.rotation = 90;
     board.graphics.append(text);
 
     Zone zone;
@@ -692,6 +693,11 @@ private slots:
 
         error = errorOfChange("graphics", "text", QStringLiteral(""));
         QVERIFY2(error.startsWith(QStringLiteral("graphics[0].text: ")), qPrintable(error));
+
+        error = errorOfChange("graphics", "rotation", 45);
+        QVERIFY2(error.startsWith(QStringLiteral("graphics[0].rotation: ")), qPrintable(error));
+        QCOMPARE(errorOfChange("graphics", "rotation", QJsonValue(QJsonValue::Undefined)),
+                 QString());
 
         error = errorOfChange("zones", "points", pointArray({Point{0, 0}, Point{MM, 0}}));
         QVERIFY2(error.startsWith(QStringLiteral("zones[0].points: ")), qPrintable(error));

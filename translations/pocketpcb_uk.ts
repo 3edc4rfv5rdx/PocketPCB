@@ -2131,6 +2131,46 @@
         <translation>Шар доріжки</translation>
     </message>
     <message>
+        <source>Text here</source>
+        <translation>Напис тут</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Змінити текст</translation>
+    </message>
+    <message>
+        <source>Move texts</source>
+        <translation>Перенести написи</translation>
+    </message>
+    <message>
+        <source>Rotate texts</source>
+        <translation>Повернути написи</translation>
+    </message>
+    <message>
+        <source>Texts to other side</source>
+        <translation>Написи на інший бік</translation>
+    </message>
+    <message>
+        <source>Delete texts</source>
+        <translation>Видалити написи</translation>
+    </message>
+    <message>
+        <source>Letter height</source>
+        <translation>Висота літер</translation>
+    </message>
+    <message>
+        <source>Text layer</source>
+        <translation>Шар напису</translation>
+    </message>
+    <message>
+        <source>Type the letter height in millimetres</source>
+        <translation>Введіть висоту літер у міліметрах</translation>
+    </message>
+    <message>
+        <source>Type the text</source>
+        <translation>Введіть текст</translation>
+    </message>
+    <message>
         <source>Type the width in millimetres</source>
         <translation>Введіть ширину в міліметрах</translation>
     </message>

@@ -120,6 +120,16 @@ QRectF graphicRect(const Graphic &graphic);
 // arcs cut into straight pieces; empty for one found by its area (a text,
 // a filled polygon).
 QPolygonF graphicOutline(const Graphic &graphic);
+// Where the drawing of 'item' is put on the board: for a text, from its
+// own drawing about the origin (its anchor moved there) mirrored on the
+// bottom, turned by its rotation and moved to its anchor; nothing for
+// other kinds, which stand where they are.
+QTransform boardGraphicTransform(const BoardGraphic &item);
+// The drawing of 'item' that transform puts on the board: a text with its
+// anchor at the origin, other kinds as they are.
+Graphic boardGraphicDrawn(const BoardGraphic &item);
+// The rectangle 'item' covers on the board, in millimetres.
+QRectF boardGraphicRect(const BoardGraphic &item);
 
 void paintSymbol(QPainter &painter, const Symbol &symbol);
 void paintFootprint(QPainter &painter, const Footprint &footprint);

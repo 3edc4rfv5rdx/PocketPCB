@@ -165,6 +165,22 @@ QString BoardEditor::actionName(Action action)
         return tr("Track width");
     case Action::TrackSide:
         return tr("Track layer");
+    case Action::PlaceText:
+        return tr("Text here");
+    case Action::EditText:
+        return tr("Edit text");
+    case Action::MoveTexts:
+        return tr("Move texts");
+    case Action::RotateTexts:
+        return tr("Rotate texts");
+    case Action::FlipTexts:
+        return tr("Texts to other side");
+    case Action::DeleteTexts:
+        return tr("Delete texts");
+    case Action::TextHeight:
+        return tr("Letter height");
+    case Action::TextSide:
+        return tr("Text layer");
     case Action::LockParts:
         return lockPartsName(true);
     case Action::UnlockParts:
@@ -645,6 +661,13 @@ QSet<ObjectId> BoardEditor::chosenHoles() const
     return chosen;
 }
 
+QSet<ObjectId> BoardEditor::chosenTexts() const
+{
+    if (!m_active)
+        return QSet<ObjectId>();
+    return boardTextsOf(m_document->design().board, m_chosen);
+}
+
 QSet<ObjectId> BoardEditor::chosenTracks() const
 {
     QSet<ObjectId> chosen;
@@ -679,19 +702,44 @@ bool BoardEditor::chosenLocked() const
            && (holes.isEmpty() || areHolesLocked(board, holes));
 }
 
+Point BoardEditor::turnCenter(const Board &board, const QSet<ObjectId> &placements,
+                              const QSet<ObjectId> &texts) const
+{
+    if (placements.size() == 1 && texts.isEmpty()) {
+        if (const Placement *one = findById(board.placements, *placements.cbegin()))
+            return one->at;
+    }
+    if (texts.size() == 1 && placements.isEmpty()) {
+        if (const BoardGraphic *one = findById(board.graphics, *texts.cbegin()))
+            return one->graphic.a;
+    }
+    QRectF bounds = placementsBounds(board, m_document->design().library, placements);
+    for (const BoardGraphic &item : board.graphics) {
+        if (texts.contains(item.id))
+            bounds = bounds.isNull() ? boardGraphicRect(item) : bounds.united(boardGraphicRect(item));
+    }
+    return m_canvas->snapped(bounds.center());
+}
+
 void BoardEditor::rotateChosen()
 {
     const QSet<ObjectId> ids = chosenPlacements();
-    if (ids.isEmpty())
+    const QSet<ObjectId> texts = chosenTexts();
+    if (ids.isEmpty() && texts.isEmpty())
         return;
     if (m_dragging) {
         if (m_dragPlacements && !m_dragWhole) {
             const Library &library = m_document->design().library;
             // About the point of the one taken, its grid point following it.
             const Placement *taken = findById(m_dragBase.placements, m_dragTaken);
-            const Point center = taken != nullptr ? taken->at : m_dragAnchor;
-            m_dragBase = withTracksFollowingPads(
-                m_dragBase, withPlacementsRotated(m_dragBase, ids, center), library);
+            const BoardGraphic *takenText = findById(m_dragBase.graphics, m_dragTaken);
+            const Point center = taken != nullptr       ? taken->at
+                                 : takenText != nullptr ? takenText->graphic.a
+                                                        : m_dragAnchor;
+            m_dragBase = withBoardTextsRotated(
+                withTracksFollowingPads(m_dragBase, withPlacementsRotated(m_dragBase, ids, center),
+                                        library),
+                texts, center);
             if (const Placement *turned = findById(m_dragBase.placements, m_dragTaken))
                 m_dragAnchor = placementGridPoint(*turned, library);
             m_movedBoard = draggedBoard(m_lastAt);
@@ -701,43 +749,47 @@ void BoardEditor::rotateChosen()
     }
     const Board &board = m_document->design().board;
     flashLocked();
-    if (arePlacementsLocked(board, ids)) {
+    // The texts turn whether or not the parts chosen with them are locked.
+    if (texts.isEmpty() && arePlacementsLocked(board, ids)) {
         emit message(partLockedMessage());
         return;
     }
-    const Placement *one = ids.size() == 1 ? findById(board.placements, *ids.cbegin()) : nullptr;
-    const Point center =
-        one != nullptr
-            ? one->at
-            : m_canvas->snapped(placementsBounds(board, m_document->design().library, ids).center());
+    const Point center = turnCenter(board, ids, texts);
     const Design &design = m_document->design();
-    applyBoard(Action::RotateParts,
-               withoutShortingStretches(
-                   board,
-                   withTracksFollowingPads(board, withPlacementsRotated(board, ids, center),
-                                           design.library),
-                   design),
-               ids);
+    applyBoard(ids.isEmpty() ? Action::RotateTexts : Action::RotateParts,
+               withBoardTextsRotated(
+                   withoutShortingStretches(
+                       board,
+                       withTracksFollowingPads(board, withPlacementsRotated(board, ids, center),
+                                               design.library),
+                       design),
+                   texts, center),
+               QSet<ObjectId>(ids).unite(texts));
 }
 
 void BoardEditor::flipChosen()
 {
     const QSet<ObjectId> ids = chosenPlacements();
-    if (ids.isEmpty())
+    const QSet<ObjectId> texts = chosenTexts();
+    if (ids.isEmpty() && texts.isEmpty())
         return;
     if (m_dragging) {
         // As R while dragging: about the point of the one taken, its grid
         // point following it; the move and the flip are one step.
         if (m_dragPlacements && !m_dragWhole) {
-            if (arePlacementsLocked(m_dragBase, ids)) {
+            if (texts.isEmpty() && arePlacementsLocked(m_dragBase, ids)) {
                 flashLocked();
                 emit message(partLockedMessage());
                 return;
             }
             const Library &library = m_document->design().library;
             const Placement *taken = findById(m_dragBase.placements, m_dragTaken);
-            const Point center = taken != nullptr ? taken->at : m_dragAnchor;
-            m_dragBase = withPartsFlipped(m_dragBase, library, ids, center);
+            const BoardGraphic *takenText = findById(m_dragBase.graphics, m_dragTaken);
+            const Point center = taken != nullptr       ? taken->at
+                                 : takenText != nullptr ? takenText->graphic.a
+                                                        : m_dragAnchor;
+            m_dragBase = withBoardTextsFlipped(withPartsFlipped(m_dragBase, library, ids, center),
+                                               texts, center);
             if (const Placement *flipped = findById(m_dragBase.placements, m_dragTaken))
                 m_dragAnchor = placementGridPoint(*flipped, library);
             m_movedBoard = draggedBoard(m_lastAt);
@@ -749,16 +801,16 @@ void BoardEditor::flipChosen()
     const Design &design = m_document->design();
     const Board &board = design.board;
     flashLocked();
-    if (arePlacementsLocked(board, ids)) {
+    if (texts.isEmpty() && arePlacementsLocked(board, ids)) {
         emit message(partLockedMessage());
         return;
     }
-    const Placement *one = ids.size() == 1 ? findById(board.placements, *ids.cbegin()) : nullptr;
-    const Point center =
-        one != nullptr ? one->at
-                       : m_canvas->snapped(placementsBounds(board, design.library, ids).center());
+    const Point center = turnCenter(board, ids, texts);
     const Board flipped = withPartsFlipped(board, design.library, ids, center);
-    applyBoard(Action::FlipParts, withoutShortingStretches(board, flipped, design), ids);
+    applyBoard(ids.isEmpty() ? Action::FlipTexts : Action::FlipParts,
+               withBoardTextsFlipped(withoutShortingStretches(board, flipped, design), texts,
+                                     center),
+               QSet<ObjectId>(ids).unite(texts));
     warnWrongSide(flipped, ids);
 }
 
@@ -792,7 +844,8 @@ void BoardEditor::deleteChosen()
     // The tracks of the parts and holes taken off go with them.
     const QSet<ObjectId> tracks = chosenTracks().unite(
         tracksOfPads(board, design.library, QSet<ObjectId>(parts).unite(holes)));
-    if (holes.isEmpty() && parts.isEmpty() && tracks.isEmpty()) {
+    const QSet<ObjectId> texts = chosenTexts();
+    if (holes.isEmpty() && parts.isEmpty() && tracks.isEmpty() && texts.isEmpty()) {
         if (!chosenPlacements().isEmpty())
             emit message(partLockedMessage());
         else
@@ -802,13 +855,16 @@ void BoardEditor::deleteChosen()
     // The parts stay chosen where they go; an Undo brings all back chosen.
     m_chosen.subtract(holes);
     m_chosen.subtract(tracks);
-    const Board result =
-        withPlacementsPacked(withoutTracks(withoutHoles(board, holes), tracks), design.library,
-                             parts, design.project.boardGridStep);
-    const Action action = !parts.isEmpty()   ? Action::MovePartsOff
-                          : !holes.isEmpty() ? Action::DeleteHoles
-                                             : Action::DeleteTracks;
-    applyBoard(action, result, QSet<ObjectId>(holes).unite(parts).unite(tracks));
+    m_chosen.subtract(texts);
+    const Board result = withPlacementsPacked(
+        withoutBoardTexts(withoutTracks(withoutHoles(board, holes), tracks), texts),
+        design.library, parts, design.project.boardGridStep);
+    const Action action = !parts.isEmpty()    ? Action::MovePartsOff
+                          : !holes.isEmpty()  ? Action::DeleteHoles
+                          : !tracks.isEmpty() ? Action::DeleteTracks
+                                              : Action::DeleteTexts;
+    applyBoard(action, result,
+               QSet<ObjectId>(holes).unite(parts).unite(tracks).unite(texts));
     emit changed();
 }
 
@@ -1045,6 +1101,7 @@ void BoardEditor::setSilkscreenShown(bool shown)
         if (findById(m_document->design().board.links, m_chosenText.owner) == nullptr)
             m_chosenText = PlacementText();
         m_chosen.subtract(chosenPlacements());
+        m_chosen.subtract(chosenTexts());
         emit changed();
     }
 }
@@ -1099,6 +1156,20 @@ ObjectId BoardEditor::holeUnder(const QPointF &at) const
                   m_canvas->pixelsToMm(CanvasView::HIT_PIXELS));
 }
 
+BoardLayerSet BoardEditor::shownSilkscreen() const
+{
+    BoardLayerSet shown;
+    for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom})
+        shown.set(silkscreenLayer(side), m_silkscreenShown);
+    return shown;
+}
+
+ObjectId BoardEditor::boardTextUnder(const QPointF &at) const
+{
+    return boardTextAt(m_document->design().board, at,
+                       m_canvas->pixelsToMm(CanvasView::HIT_PIXELS), shownSilkscreen());
+}
+
 QList<ObjectId> BoardEditor::hitsUnder(const QPointF &at) const
 {
     const Design &design = m_document->design();
@@ -1108,8 +1179,10 @@ QList<ObjectId> BoardEditor::hitsUnder(const QPointF &at) const
         if (!id.isNull() && !hits.contains(id))
             hits.append(id);
     };
-    // Holes are drawn over the pads.
+    // Holes are drawn over the pads; texts of the board's own are the
+    // author's, put where he takes them.
     add(holeUnder(at));
+    add(boardTextUnder(at));
     QList<ObjectId> copper;
     if (m_tracksShown) {
         copper.append(viaAt(design.board, at, reach));
@@ -1231,9 +1304,12 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
     }
     m_dragPlacements = true;
     m_dragTaken = hit;
-    m_dragAnchor = hole.isNull()
-                       ? placementGridPoint(*findById(design.board.placements, hit), design.library)
-                       : findById(design.board.holes, hit)->at;
+    if (!hole.isNull())
+        m_dragAnchor = findById(design.board.holes, hit)->at;
+    else if (const BoardGraphic *text = findById(design.board.graphics, hit))
+        m_dragAnchor = text->graphic.a;
+    else
+        m_dragAnchor = placementGridPoint(*findById(design.board.placements, hit), design.library);
     return true;
 }
 
@@ -1248,6 +1324,7 @@ Board BoardEditor::draggedBoard(const QPointF &at) const
         return trackDragged(at);
     Board moved = withPlacementsMoved(board, chosenPlacements(), delta);
     moved = withHolesMoved(moved, chosenHoles(), delta);
+    moved = withBoardTextsMoved(moved, chosenTexts(), delta);
     if (outlineChosen() && !isOutlineLocked())
         moved.outline = outlineMoved(board.outline, delta);
     // The tracks and vias chosen go along whole, unless a part or a hole
@@ -1381,7 +1458,7 @@ void BoardEditor::move(const QPointF &at)
             const bool holesGo =
                 !holes.isEmpty() && !areHolesLocked(m_document->design().board, holes);
             if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo
-                && !linksChosen()) {
+                && !linksChosen() && chosenTexts().isEmpty()) {
                 if (!m_lockTold) {
                     flashLocked();
                     if (!placements.isEmpty())
@@ -1450,6 +1527,8 @@ void BoardEditor::release(const QPointF &at)
                                            ? placementsInside(design.board, design.library, m_frame)
                                            : QSet<ObjectId>())
                                           .unite(holesInside(design.board, m_frame))
+                                          .unite(boardTextsInside(design.board, m_frame,
+                                                                  shownSilkscreen()))
                                           .unite(m_tracksShown ? tracksInside(design.board, m_frame)
                                                                : QSet<ObjectId>());
         if (m_frameAdding)
@@ -1483,6 +1562,7 @@ void BoardEditor::release(const QPointF &at)
         const Board moved = *m_movedBoard;
         const QSet<ObjectId> ids = chosenPlacements();
         const QSet<ObjectId> holes = chosenHoles();
+        const QSet<ObjectId> texts = chosenTexts();
         const bool linkText =
             m_dragText && findById(m_document->design().board.links, m_chosenText.owner);
         const Action action = linkText           ? Action::MoveLinkText
@@ -1490,10 +1570,11 @@ void BoardEditor::release(const QPointF &at)
                               : !ids.isEmpty()   ? Action::MoveParts
                               : !holes.isEmpty() ? Action::MoveHoles
                               : linksChosen()    ? Action::MoveLinks
+                              : !texts.isEmpty() ? Action::MoveTexts
                                                  : Action::MoveOutline;
         const QSet<ObjectId> touched = m_dragText ? QSet<ObjectId>{m_chosenText.owner}
                                                   : QSet<ObjectId>(ids).unite(holes).unite(
-                                                        chosenTracks());
+                                                        chosenTracks()).unite(texts);
         const QSet<ObjectId> movedHoles = m_dragText ? QSet<ObjectId>() : holes;
         dropDrag();
         // Holes dragged with a ring onto copper of another net stay.
@@ -1537,6 +1618,15 @@ void BoardEditor::doubleClick(const QPointF &at)
         press(at);
         return;
     }
+    // A text of the board's own is typed again in place.
+    const ObjectId text = boardTextUnder(at);
+    if (!text.isNull()) {
+        dropChosen();
+        m_chosen = {text};
+        editText(text);
+        emit changed();
+        return;
+    }
     // A track off the pads chooses the whole of it.
     const Design &design = m_document->design();
     if (m_tracksShown && !padAt(design.board, design.library, at, 0)) {
@@ -1578,6 +1668,10 @@ void BoardEditor::chooseAll()
         m_chosen.insert(via.id);
     for (const WireLink &link : m_document->design().board.links)
         m_chosen.insert(link.id);
+    QSet<ObjectId> graphics;
+    for (const BoardGraphic &item : m_document->design().board.graphics)
+        graphics.insert(item.id);
+    m_chosen.unite(boardTextsOf(m_document->design().board, graphics));
     emit changed();
 }
 
@@ -1585,13 +1679,13 @@ BoardEditor::MenuTarget BoardEditor::chooseForMenu(const QPointF &at)
 {
     m_menuCorner = -1;
     m_menuHole = ObjectId();
+    m_menuAt = at;
     if (!m_active || m_tool != Tool::Select)
         return MenuTarget::None;
     const Design &design = m_document->design();
     // A text stands for its placement, a wire link's designator for its
     // link; else of what lies there the one chosen is taken.
     const PlacementText text = textUnder(at);
-    m_menuAt = at;
     ObjectId hit = text.owner;
     if (hit.isNull()) {
         const QList<ObjectId> hits = hitsUnder(at);
@@ -1610,6 +1704,10 @@ BoardEditor::MenuTarget BoardEditor::chooseForMenu(const QPointF &at)
         emit changed();
         if (hole)
             return MenuTarget::Hole;
+        if (findById(design.board.graphics, hit) != nullptr) {
+            m_typedText = hit;
+            return MenuTarget::Text;
+        }
         return isCopper(design.board, hit) ? MenuTarget::Track : MenuTarget::Placement;
     }
     m_menuCorner = outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
@@ -1683,6 +1781,104 @@ void BoardEditor::editMenuTrackWidth()
     m_typed = Typed::TrackWidth;
     const Coord width = chosenTracksWidth();
     m_valueEdit.open(formatMmShort(width != 0 ? width : first->width), QRectF(m_menuAt, QSizeF(0, 0)));
+}
+
+void BoardEditor::placeMenuText()
+{
+    m_valueEdit.close(true);
+    if (!m_active)
+        return;
+    m_typed = Typed::NewText;
+    m_newTextAt = m_canvas->snapped(m_menuAt);
+    m_valueEdit.open(offeredBoardText(m_document->titleBlockShown()),
+                     QRectF(toMm(m_newTextAt), QSizeF(0, 0)));
+}
+
+void BoardEditor::editMenuText()
+{
+    editText(m_typedText);
+}
+
+void BoardEditor::editText(const ObjectId &id)
+{
+    // A line still open keeps what it holds for its own text.
+    m_valueEdit.close(true);
+    const BoardGraphic *item = findById(m_document->design().board.graphics, id);
+    if (item == nullptr)
+        return;
+    m_typed = Typed::Text;
+    m_typedText = id;
+    m_valueEdit.open(item->graphic.text, QRectF(toMm(item->graphic.a), QSizeF(0, 0)));
+}
+
+void BoardEditor::textTyped(Typed typed, const QString &text)
+{
+    const QString typedText = text.trimmed();
+    if (typedText.isEmpty()) {
+        emit message(tr("Type the text"));
+        return;
+    }
+    const Board &board = m_document->design().board;
+    if (typed == Typed::Text) {
+        const BoardGraphic *item = findById(board.graphics, m_typedText);
+        if (item != nullptr && item->graphic.text != typedText)
+            applyBoard(Action::EditText, withBoardText(board, m_typedText, typedText),
+                       {m_typedText});
+        return;
+    }
+    const BoardSide side =
+        board.copper == CopperSides::Both ? trackSide() : BoardSide::Top;
+    const BoardGraphic item = newBoardText(m_newTextAt, typedText, m_textHeight, side);
+    Board result = board;
+    result.graphics.append(item);
+    dropChosen();
+    m_chosen = {item.id};
+    applyBoard(Action::PlaceText, result, {item.id});
+    emit changed();
+}
+
+Coord BoardEditor::chosenTextsHeight() const
+{
+    return commonOf(m_document->design().board.graphics, chosenTexts(),
+                    [](const BoardGraphic &item) { return item.graphic.height; })
+        .value_or(0);
+}
+
+void BoardEditor::setChosenTextsHeight(Coord height)
+{
+    m_textHeight = height;
+    const QSet<ObjectId> ids = chosenTexts();
+    const Board &board = m_document->design().board;
+    const Board result = withBoardTextsHeight(board, ids, height);
+    if (result != board)
+        applyBoard(Action::TextHeight, result, ids);
+}
+
+void BoardEditor::editMenuTextHeight()
+{
+    m_valueEdit.close(true);
+    const BoardGraphic *item = findById(m_document->design().board.graphics, m_typedText);
+    if (item == nullptr || chosenTexts().isEmpty())
+        return;
+    m_typed = Typed::TextHeight;
+    const Coord height = chosenTextsHeight();
+    m_valueEdit.open(formatMmShort(height != 0 ? height : item->graphic.height),
+                     QRectF(m_menuAt, QSizeF(0, 0)));
+}
+
+std::optional<BoardSide> BoardEditor::chosenTextsSide() const
+{
+    return commonOf(m_document->design().board.graphics, chosenTexts(),
+                    [](const BoardGraphic &item) { return item.side; });
+}
+
+void BoardEditor::setChosenTextsSide(BoardSide side)
+{
+    const QSet<ObjectId> ids = chosenTexts();
+    const Board &board = m_document->design().board;
+    const Board result = withBoardTextsSide(board, ids, side);
+    if (result != board)
+        applyBoard(Action::TextSide, result, ids);
 }
 
 void BoardEditor::hoverNet(const QPointF &at)
@@ -1891,6 +2087,18 @@ void BoardEditor::valueTyped(const QString &text)
     case Typed::Pad:
         holeValueTyped(typed, text);
         break;
+    case Typed::NewText:
+    case Typed::Text:
+        textTyped(typed, text);
+        break;
+    case Typed::TextHeight: {
+        Coord height = 0;
+        if (parseMm(text, height) && height > 0)
+            setChosenTextsHeight(height);
+        else
+            emit message(tr("Type the letter height in millimetres"));
+        break;
+    }
     case Typed::None:
         break;
     }
@@ -2027,8 +2235,10 @@ void BoardEditor::setChosen(const QSet<ObjectId> &ids)
     // chosen, after Undo either.
     if (!m_tracksShown)
         m_chosen.subtract(chosenTracks());
-    if (!m_silkscreenShown)
+    if (!m_silkscreenShown) {
         m_chosen.subtract(chosenPlacements());
+        m_chosen.subtract(chosenTexts());
+    }
     emit changed();
 }
 

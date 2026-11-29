@@ -410,6 +410,81 @@ private slots:
         QCOMPARE(fewer.holes.at(0).id, first);
         QCOMPARE(withHolesLocked(locked, {first}, false), board);
     }
+
+    void boardTexts()
+    {
+        Board board;
+        board.graphics.append(newBoardText(mm(10, 0), QStringLiteral("WIDE TEXT"), MM * 254 / 100,
+                                           BoardSide::Top));
+        // A drawing of another kind is left alone.
+        BoardGraphic line;
+        line.id = newObjectId();
+        line.graphic = Graphic();
+        line.graphic.b = mm(5, 0);
+        board.graphics.append(line);
+        const ObjectId text = board.graphics.at(0).id;
+        const QSet<ObjectId> both = {text, line.id};
+        QCOMPARE(boardTextsOf(board, both), QSet<ObjectId>{text});
+
+        const BoardLayerSet all = BoardLayerSet::all();
+        const QRectF rect = boardGraphicRect(board.graphics.at(0));
+        QVERIFY(rect.width() > rect.height());
+        // Across the end of the text, which is wider than high.
+        const QPointF nearEnd(rect.right() - 0.2, rect.center().y());
+        QCOMPARE(boardTextAt(board, nearEnd, 0, all), text);
+        QCOMPARE(boardTextAt(board, nearEnd, 0, BoardLayerSet()), ObjectId());
+        QCOMPARE(boardTextsInside(board, rect.adjusted(-1, -1, 1, 1), all), QSet<ObjectId>{text});
+
+        // Turned about its anchor it stands upright: its end now below.
+        const Board turned = withBoardTextsRotated(board, both, mm(10, 0));
+        QCOMPARE(turned.graphics.at(0).rotation, 90);
+        QCOMPARE(turned.graphics.at(0).graphic.a, mm(10, 0));
+        QCOMPARE(turned.graphics.at(1), board.graphics.at(1));
+        QCOMPARE(boardTextAt(turned, nearEnd, 0, all), ObjectId());
+        const QRectF upright = boardGraphicRect(turned.graphics.at(0));
+        QVERIFY(upright.height() > upright.width());
+        QCOMPARE(boardTextAt(turned, QPointF(upright.center().x(), upright.bottom() - 0.2), 0, all),
+                 text);
+        Board round = turned;
+        for (int i = 0; i < 3; ++i)
+            round = withBoardTextsRotated(round, {text}, mm(10, 0));
+        QCOMPARE(round, board);
+        // About another point the anchor goes round it.
+        QCOMPARE(withBoardTextsRotated(board, {text}, mm(0, 0)).graphics.at(0).graphic.a,
+                 mm(0, 10));
+
+        // Flipped: on the bottom, mirrored about the line through the centre,
+        // its turn the other way; twice gives it back.
+        const Board flipped = withBoardTextsFlipped(turned, {text}, mm(0, 0));
+        QCOMPARE(flipped.graphics.at(0).side, BoardSide::Bottom);
+        QCOMPARE(flipped.graphics.at(0).graphic.a, mm(-10, 0));
+        QCOMPARE(flipped.graphics.at(0).rotation, 270);
+        QCOMPARE(withBoardTextsFlipped(flipped, {text}, mm(0, 0)), turned);
+        // Put on a side, it stays where it is; on its own side nothing changes.
+        const Board bottom = withBoardTextsSide(turned, {text}, BoardSide::Bottom);
+        QCOMPARE(bottom.graphics.at(0).side, BoardSide::Bottom);
+        QCOMPARE(bottom.graphics.at(0).graphic.a, mm(10, 0));
+        QCOMPARE(withBoardTextsSide(turned, {text}, BoardSide::Top), turned);
+
+        QCOMPARE(withBoardTextsMoved(board, both, mm(1, 2)).graphics.at(0).graphic.a, mm(11, 2));
+        QCOMPARE(withBoardTextsHeight(board, both, MM).graphics.at(0).graphic.height, MM);
+        QCOMPARE(withBoardText(board, text, QStringLiteral("B")).graphics.at(0).graphic.text,
+                 QStringLiteral("B"));
+        const Board fewer = withoutBoardTexts(board, both);
+        QCOMPARE(fewer.graphics.size(), 1);
+        QCOMPARE(fewer.graphics.at(0).id, line.id);
+    }
+
+    void offeredText()
+    {
+        TitleBlock block;
+        QCOMPARE(offeredBoardText(block), QString());
+        block.title = QStringLiteral(" Amplifier ");
+        block.date = QStringLiteral("2026-11-29");
+        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier 2026-11-29"));
+        block.revision = QStringLiteral("B");
+        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier B 2026-11-29"));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestBoardEdit)

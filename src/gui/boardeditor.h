@@ -32,7 +32,10 @@ class CanvasView;
 // placement's designator or value chooses that text alone, and a drag
 // moves it away from the placement. Mounting holes are chosen and dragged
 // as placements are, and with them; Delete takes them off and moves the
-// placements off the board, as they come from the schematic. Placing
+// placements off the board, as they come from the schematic. Texts of the
+// board's own (boardTextAt()) are put from the menu of the empty board,
+// typed in place, and chosen, dragged, turned (R), flipped (F) and deleted
+// as placements are; a double click types one again. Placing
 // holes: every click puts one on the grid. Laying tracks: a click on a pad
 // or a track starts one on the side chosen, every click after it lays a
 // straight piece and one at 45 degrees up to it (Shift: one piece at any
@@ -97,6 +100,14 @@ public:
         SpreadTracks,
         ReplaceLinks,
         TrackSide,
+        PlaceText,
+        EditText,
+        MoveTexts,
+        RotateTexts,
+        FlipTexts,
+        DeleteTexts,
+        TextHeight,
+        TextSide,
     };
     static QString actionName(Action action);
     // Asks for a hole's diameter in millimetres, after a wrong one.
@@ -205,6 +216,27 @@ public:
     void setChosenContactLabelsOnSilkscreen(bool on);
     // The holes chosen, of those the board has.
     QSet<ObjectId> chosenHoles() const;
+    // The texts of the board's own chosen (boardTextsOf()). They are chosen,
+    // dragged, turned, flipped and deleted as the placements are, with
+    // them; they hide with the silkscreen.
+    QSet<ObjectId> chosenTexts() const;
+    // Types a new text in place where the menu was opened, offering
+    // offeredBoardText(); Enter puts it there, on the grid, of the height
+    // chosen last, on the silkscreen of the layer chosen (trackSide()) of a
+    // board with copper on both sides, else of the top.
+    void placeMenuText();
+    // Types the text chosen again in place, the one the menu was opened on.
+    void editMenuText();
+    // The letter height of every text chosen; 0 when they differ or none is.
+    Coord chosenTextsHeight() const;
+    // Given to the texts chosen as one step, and to the texts put after.
+    void setChosenTextsHeight(Coord height);
+    // Types the letter height of the texts chosen in place.
+    void editMenuTextHeight();
+    // The side of every text chosen; nothing when they differ.
+    std::optional<BoardSide> chosenTextsSide() const;
+    // The texts chosen put on the silkscreen of 'side' as one step.
+    void setChosenTextsSide(BoardSide side);
     // The tracks, the vias and the wire links chosen, of those the board has.
     QSet<ObjectId> chosenTracks() const;
     // The nets of the pads of the placements chosen, lit on the board.
@@ -290,7 +322,7 @@ public:
     // would, unless it is chosen already: a placement (also by one of its
     // texts), a hole, a corner or a side of the outline, or nothing (what is
     // chosen then stays).
-    enum class MenuTarget { None, Placement, Hole, Track, Corner, Side };
+    enum class MenuTarget { None, Placement, Hole, Track, Text, Corner, Side };
     MenuTarget chooseForMenu(const QPointF &at);
     // The corner of the outline the menu was opened on; -1 for none.
     int menuCorner() const { return m_menuCorner; }
@@ -398,7 +430,7 @@ signals:
 
 private:
     // What the line typed in place is for.
-    enum class Typed { None, Radius, Drill, Pad, TrackWidth };
+    enum class Typed { None, Radius, Drill, Pad, TrackWidth, NewText, Text, TextHeight };
 
     const QList<OutlineCorner> &outline() const { return m_document->design().board.outline; }
     int boardPage() const;
@@ -458,6 +490,19 @@ private:
     QList<ObjectId> hitsUnder(const QPointF &at) const;
     // The hole under 'at', as the mouse reaches.
     ObjectId holeUnder(const QPointF &at) const;
+    // The text of the board's own under 'at', while the silkscreen is shown.
+    ObjectId boardTextUnder(const QPointF &at) const;
+    // The silkscreen layers shown, where texts are chosen.
+    BoardLayerSet shownSilkscreen() const;
+    // Opens the line to type the text 'id' again in.
+    void editText(const ObjectId &id);
+    // What the line typed holds made a new text, or the text edited.
+    void textTyped(Typed typed, const QString &text);
+    // The point the placements and texts 'placements', 'texts' of 'board'
+    // turn or flip about: the point of the one alone, else the middle of
+    // them on the grid.
+    Point turnCenter(const Board &board, const QSet<ObjectId> &placements,
+                     const QSet<ObjectId> &texts) const;
     // The text of a placement, and the placement, under 'at', as far as
     // what is shown lets them be taken (setSilkscreenShown()).
     PlacementText textUnder(const QPointF &at) const;
@@ -565,6 +610,11 @@ private:
     void setHoveredNet(const QString &net);
 
     Coord m_holeDrill = DEFAULT_HOLE_DRILL;
+    // The letter height of the texts put: the one chosen last.
+    Coord m_textHeight = DEFAULT_BOARD_TEXT_HEIGHT;
+    // The text typed again in place, and where a new one goes.
+    ObjectId m_typedText;
+    Point m_newTextAt;
     bool m_silkscreenShown = true;
     bool m_tracksShown = true;
     bool m_linkWiresShown = true;

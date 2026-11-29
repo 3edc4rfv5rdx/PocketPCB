@@ -2131,6 +2131,46 @@
         <translation>Слой дорожки</translation>
     </message>
     <message>
+        <source>Text here</source>
+        <translation>Надпись здесь</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <source>Move texts</source>
+        <translation>Перенести надписи</translation>
+    </message>
+    <message>
+        <source>Rotate texts</source>
+        <translation>Повернуть надписи</translation>
+    </message>
+    <message>
+        <source>Texts to other side</source>
+        <translation>Надписи на другую сторону</translation>
+    </message>
+    <message>
+        <source>Delete texts</source>
+        <translation>Удалить надписи</translation>
+    </message>
+    <message>
+        <source>Letter height</source>
+        <translation>Высота букв</translation>
+    </message>
+    <message>
+        <source>Text layer</source>
+        <translation>Слой надписи</translation>
+    </message>
+    <message>
+        <source>Type the letter height in millimetres</source>
+        <translation>Введите высоту букв в миллиметрах</translation>
+    </message>
+    <message>
+        <source>Type the text</source>
+        <translation>Введите текст</translation>
+    </message>
+    <message>
         <source>Type the width in millimetres</source>
         <translation>Введите ширину в миллиметрах</translation>
     </message>

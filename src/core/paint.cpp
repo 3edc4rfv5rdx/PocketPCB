@@ -1094,17 +1094,9 @@ void paintPlacementSilkscreen(QPainter &painter, const Library &library,
 // The author's drawing on the silkscreen; mirrored on the bottom side.
 void paintBoardGraphic(QPainter &painter, const BoardGraphic &item)
 {
-    if (item.side == BoardSide::Top || item.graphic.kind != GraphicKind::Text) {
-        paintGraphic(painter, item.graphic, silkscreenColor(item.side));
-        return;
-    }
-    // Only a text shows which way it is read; it is mirrored about its anchor.
-    Graphic text = item.graphic;
-    text.a = Point();
     painter.save();
-    painter.translate(toMm(item.graphic.a));
-    painter.scale(-1, 1);
-    paintGraphic(painter, text, silkscreenColor(item.side));
+    painter.setTransform(boardGraphicTransform(item), true);
+    paintGraphic(painter, boardGraphicDrawn(item), silkscreenColor(item.side));
     painter.restore();
 }
 
@@ -1242,6 +1234,32 @@ QRectF graphicRect(const Graphic &graphic)
 QPolygonF graphicOutline(const Graphic &graphic)
 {
     return graphicLine(graphic);
+}
+
+QTransform boardGraphicTransform(const BoardGraphic &item)
+{
+    QTransform transform;
+    if (item.graphic.kind != GraphicKind::Text)
+        return transform;
+    // Read backwards: mirrored first, then turned, then moved.
+    transform.translate(nmToMm(item.graphic.a.x), nmToMm(item.graphic.a.y));
+    transform.rotate(item.rotation);
+    if (item.side == BoardSide::Bottom)
+        transform.scale(-1, 1);
+    return transform;
+}
+
+Graphic boardGraphicDrawn(const BoardGraphic &item)
+{
+    Graphic graphic = item.graphic;
+    if (graphic.kind == GraphicKind::Text)
+        graphic.a = Point();
+    return graphic;
+}
+
+QRectF boardGraphicRect(const BoardGraphic &item)
+{
+    return boardGraphicTransform(item).mapRect(graphicBounds(boardGraphicDrawn(item)));
 }
 
 QRectF placeholderRect(const Point &at, ComponentText text)
@@ -1801,13 +1819,8 @@ QRectF boardBounds(const Board &board, const Library &library)
     }
     for (const MountingHole &hole : board.holes)
         bounds.add(squareAround(toMm(hole.at), nmToMm(holeOuterDiameter(hole))));
-    for (const BoardGraphic &item : board.graphics) {
-        // A text on the bottom is mirrored about its anchor: room on both sides.
-        const QRectF rect = graphicBounds(item.graphic);
-        const double x = nmToMm(item.graphic.a.x);
-        bounds.add(rect);
-        bounds.add(QRectF(2 * x - rect.right(), rect.top(), rect.width(), rect.height()));
-    }
+    for (const BoardGraphic &item : board.graphics)
+        bounds.add(boardGraphicRect(item));
     for (const Zone &zone : board.zones)
         bounds.add(toPolygon(zone.points).boundingRect());
 

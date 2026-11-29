@@ -1241,6 +1241,36 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         add("actionDelete");
         break;
     }
+    case BoardEditor::MenuTarget::Text: {
+        QAction *edit =
+            menu.addAction(BoardEditor::actionName(BoardEditor::Action::EditText) + QStringLiteral("…"));
+        connect(edit, &QAction::triggered, m_boardEditor, &BoardEditor::editMenuText);
+        QMenu *height = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::TextHeight));
+        const Coord current = m_boardEditor->chosenTextsHeight();
+        for (const Coord size : BOARD_TEXT_HEIGHTS) {
+            QAction *choice = height->addAction(formatMmShortUnit(size));
+            choice->setCheckable(true);
+            choice->setChecked(size == current);
+            connect(choice, &QAction::triggered, m_boardEditor,
+                    [this, size] { m_boardEditor->setChosenTextsHeight(size); });
+        }
+        height->addSeparator();
+        QAction *other = height->addAction(tr("Other") + QStringLiteral("…"));
+        connect(other, &QAction::triggered, m_boardEditor, &BoardEditor::editMenuTextHeight);
+        QMenu *layer = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::TextSide));
+        const std::optional<BoardSide> side = m_boardEditor->chosenTextsSide();
+        for (const BoardSide choiceSide : {BoardSide::Top, BoardSide::Bottom}) {
+            QAction *choice = layer->addAction(BoardEditor::sideName(choiceSide));
+            choice->setCheckable(true);
+            choice->setChecked(side == choiceSide);
+            connect(choice, &QAction::triggered, m_boardEditor,
+                    [this, choiceSide] { m_boardEditor->setChosenTextsSide(choiceSide); });
+        }
+        add("actionRotate");
+        menu.addSeparator();
+        add("actionDelete");
+        break;
+    }
     case BoardEditor::MenuTarget::Corner:
     case BoardEditor::MenuTarget::Side:
         addLock();
@@ -1252,6 +1282,12 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         break;
     case BoardEditor::MenuTarget::None:
+        {
+            QAction *text = menu.addAction(
+                BoardEditor::actionName(BoardEditor::Action::PlaceText) + QStringLiteral("…"));
+            connect(text, &QAction::triggered, m_boardEditor, &BoardEditor::placeMenuText);
+        }
+        menu.addSeparator();
         // What the board shows.
         add("actionSilkscreen");
         add("actionHideTracks");

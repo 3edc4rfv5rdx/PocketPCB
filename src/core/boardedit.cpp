@@ -433,4 +433,146 @@ bool areHolesLocked(const Board &board, const QSet<ObjectId> &ids)
     return allHave(board.holes, ids, [](const MountingHole &item) { return item.locked; });
 }
 
+namespace {
+
+bool isBoardText(const BoardGraphic &item)
+{
+    return item.graphic.kind == GraphicKind::Text;
+}
+
+// 'board' with 'change' made to each of its texts 'ids'.
+template <typename Change>
+Board withBoardTextsChanged(const Board &board, const QSet<ObjectId> &ids, Change change)
+{
+    Board result = board;
+    for (BoardGraphic &item : result.graphics) {
+        if (isBoardText(item) && ids.contains(item.id))
+            change(item);
+    }
+    return result;
+}
+
+BoardSide otherSide(BoardSide side)
+{
+    return side == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
+}
+
+} // namespace
+
+QString offeredBoardText(const TitleBlock &block)
+{
+    QStringList parts;
+    for (const QString &part : {block.title, block.revision, block.date}) {
+        if (!part.trimmed().isEmpty())
+            parts.append(part.trimmed());
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
+BoardGraphic newBoardText(const Point &at, const QString &text, Coord height, BoardSide side)
+{
+    BoardGraphic item;
+    item.id = newObjectId();
+    item.side = side;
+    item.graphic.kind = GraphicKind::Text;
+    item.graphic.a = at;
+    item.graphic.text = text;
+    item.graphic.height = height;
+    item.graphic.align = TextAlign::Center;
+    return item;
+}
+
+ObjectId boardTextAt(const Board &board, const QPointF &at, double reach,
+                     const BoardLayerSet &shown)
+{
+    for (auto item = board.graphics.crbegin(); item != board.graphics.crend(); ++item) {
+        if (!isBoardText(*item) || !shown.contains(silkscreenLayer(item->side)))
+            continue;
+        // In the text's own frame, where its rectangle is not turned.
+        bool invertible = false;
+        const QTransform back = boardGraphicTransform(*item).inverted(&invertible);
+        if (invertible
+            && graphicRect(boardGraphicDrawn(*item)).adjusted(-reach, -reach, reach, reach).contains(back.map(at)))
+            return item->id;
+    }
+    return ObjectId();
+}
+
+QSet<ObjectId> boardTextsInside(const Board &board, const QRectF &rect,
+                                const BoardLayerSet &shown)
+{
+    QSet<ObjectId> inside;
+    for (const BoardGraphic &item : board.graphics) {
+        if (isBoardText(item) && shown.contains(silkscreenLayer(item.side)) && rect.contains(boardGraphicRect(item)))
+            inside.insert(item.id);
+    }
+    return inside;
+}
+
+QSet<ObjectId> boardTextsOf(const Board &board, const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> texts;
+    for (const BoardGraphic &item : board.graphics) {
+        if (isBoardText(item) && ids.contains(item.id))
+            texts.insert(item.id);
+    }
+    return texts;
+}
+
+Board withBoardTextsMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta)
+{
+    return withBoardTextsChanged(board, ids,
+                                 [&delta](BoardGraphic &item) { item.graphic.a = item.graphic.a + delta; });
+}
+
+Board withBoardTextsRotated(const Board &board, const QSet<ObjectId> &ids, const Point &center)
+{
+    return withBoardTextsChanged(board, ids, [&center](BoardGraphic &item) {
+        item.graphic.a = center + turned(item.graphic.a - center);
+        item.rotation = (item.rotation + QUARTER_TURN) % FULL_TURN;
+    });
+}
+
+Board withBoardTextsFlipped(const Board &board, const QSet<ObjectId> &ids, const Point &center)
+{
+    return withBoardTextsChanged(board, ids, [&center](BoardGraphic &item) {
+        item.graphic.a.x = 2 * center.x - item.graphic.a.x;
+        item.side = otherSide(item.side);
+        // Mirrored whole, the turn goes the other way.
+        item.rotation = (FULL_TURN - item.rotation) % FULL_TURN;
+    });
+}
+
+Board withBoardTextsSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side)
+{
+    QSet<ObjectId> others;
+    for (const BoardGraphic &item : board.graphics) {
+        if (isBoardText(item) && ids.contains(item.id) && item.side != side)
+            others.insert(item.id);
+    }
+    Board result = board;
+    for (const ObjectId &id : others)
+        result = withBoardTextsFlipped(result, {id}, findById(board.graphics, id)->graphic.a);
+    return result;
+}
+
+Board withBoardTextsHeight(const Board &board, const QSet<ObjectId> &ids, Coord height)
+{
+    return withBoardTextsChanged(board, ids,
+                                 [height](BoardGraphic &item) { item.graphic.height = height; });
+}
+
+Board withBoardText(const Board &board, const ObjectId &id, const QString &text)
+{
+    return withBoardTextsChanged(board, {id}, [&text](BoardGraphic &item) { item.graphic.text = text; });
+}
+
+Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids)
+{
+    Board result = board;
+    result.graphics.removeIf(
+        [&ids](const BoardGraphic &item) { return isBoardText(item) && ids.contains(item.id); });
+    return result;
+}
+
 } // namespace ppcb

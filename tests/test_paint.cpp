@@ -880,6 +880,16 @@ private slots:
         const QImage bottomImage = render(bottom);
         QVERIFY(anyColor(bottomImage, -9, -7, -0.2, -3, paintcolor::silkscreenBottom()));
         QVERIFY(!anyColor(bottomImage, 0.2, -7, 9, -3, paintcolor::silkscreenBottom()));
+
+        // Turned a quarter clockwise on the top, it runs down from its anchor.
+        item.side = BoardSide::Top;
+        item.rotation = 90;
+        Board turned;
+        turned.graphics.append(item);
+        const QImage turnedImage = render(turned);
+        QVERIFY(anyColor(turnedImage, -2, -4.8, 2, 2, paintcolor::silkscreenTop()));
+        QVERIFY(!anyColor(turnedImage, 1.5, -7, 9, -3, paintcolor::silkscreenTop()));
+        QVERIFY(!anyColor(turnedImage, -2, -9, 2, -5.5, paintcolor::silkscreenTop()));
     }
 
     void outlineCornersAreRounded()

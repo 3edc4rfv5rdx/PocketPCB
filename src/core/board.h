@@ -220,6 +220,11 @@ struct BoardGraphic
     ObjectId id;
     BoardSide side = BoardSide::Top;
     Graphic graphic;
+    // A text is turned about its anchor by 0, 90, 180 or 270 degrees
+    // clockwise as seen from the top, after one on the bottom is mirrored
+    // left to right (as a placement is). Other kinds keep 0. Not written
+    // when 0.
+    int rotation = 0;
 };
 
 // A copper pour. Only kept in the file for now: nothing fills it yet.

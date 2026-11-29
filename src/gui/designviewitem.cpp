@@ -360,6 +360,16 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
                 painter.drawRect(placementTextRect(placement, text));
         }
     }
+    // The texts of the board chosen, each framed as it is turned.
+    const QSet<ObjectId> chosenTexts = editor->chosenTexts();
+    for (const BoardGraphic &item : board.graphics) {
+        if (!chosenTexts.contains(item.id))
+            continue;
+        painter.save();
+        painter.setTransform(boardGraphicTransform(item), true);
+        painter.drawRect(graphicRect(boardGraphicDrawn(item)));
+        painter.restore();
+    }
     // The tracks and the vias chosen: a band round each.
     const QSet<ObjectId> chosenTracks = editor->chosenTracks();
     QColor bandColor = paintcolor::selection();
