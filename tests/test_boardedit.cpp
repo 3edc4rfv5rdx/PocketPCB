@@ -475,6 +475,44 @@ private slots:
         QCOMPARE(fewer.graphics.at(0).id, line.id);
     }
 
+    void piecesCopied()
+    {
+        Board board = twoPlacements();
+        MountingHole hole = newHole(mm(10, 10), 3 * MM);
+        hole.locked = true;
+        hole.ring = MM;
+        hole.net = QStringLiteral("GND");
+        board.holes.append(hole);
+        board.graphics.append(
+            newBoardText(mm(20, 10), QStringLiteral("T"), 2 * MM, BoardSide::Bottom));
+        const ObjectId text = board.graphics.at(0).id;
+        // Placements are left out; the locked hole is copied about the centre,
+        // its copy unlocked and on no net.
+        const Board piece = boardPiece(
+            board, {hole.id, text, board.placements.at(0).id}, mm(15, 10));
+        QVERIFY(piece.placements.isEmpty());
+        QCOMPARE(piece.holes.size(), 1);
+        QCOMPARE(piece.holes.at(0).at, mm(-5, 0));
+        QVERIFY(!piece.holes.at(0).locked);
+        QCOMPARE(piece.holes.at(0).net, QString());
+        QCOMPARE(piece.holes.at(0).ring, MM);
+        QCOMPARE(piece.graphics.at(0).graphic.a, mm(5, 0));
+        QCOMPARE(pieceIds(piece), (QSet<ObjectId>{hole.id, text}));
+        QVERIFY(boardPieceBounds(piece).contains(QPointF(-5, 0)));
+        QVERIFY(boardPieceBounds(Board()).isNull());
+
+        // Put somewhere, with new ids, beside what the board has.
+        const Board placed = placedPiece(piece, mm(1, 1));
+        QCOMPARE(placed.holes.at(0).at, mm(-4, 1));
+        QCOMPARE(placed.graphics.at(0).graphic.a, mm(6, 1));
+        QCOMPARE(placed.graphics.at(0).side, BoardSide::Bottom);
+        QVERIFY(!pieceIds(placed).intersects(pieceIds(piece)));
+        const Board more = withPiece(board, placed);
+        QCOMPARE(more.holes.size(), 2);
+        QCOMPARE(more.graphics.size(), 2);
+        QCOMPARE(more.placements, board.placements);
+    }
+
     void offeredText()
     {
         TitleBlock block;

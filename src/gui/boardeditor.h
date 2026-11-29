@@ -10,6 +10,7 @@
 #include "lockflash.h"
 #include "trackedit.h"
 
+#include <QElapsedTimer>
 #include <QLineF>
 #include <QObject>
 #include <QPolygonF>
@@ -108,6 +109,8 @@ public:
         DeleteTexts,
         TextHeight,
         TextSide,
+        Paste,
+        Duplicate,
     };
     static QString actionName(Action action);
     // Asks for a hole's diameter in millimetres, after a wrong one.
@@ -124,7 +127,8 @@ public:
     void setActive(bool active);
 
     // What the mouse does now.
-    enum class Tool { Select, Outline, CutOut, Hole, Track };
+    // Paste: a copy follows the cursor (copyChosen(), paste()).
+    enum class Tool { Select, Outline, CutOut, Hole, Track, Paste };
     Tool tool() const { return m_tool; }
     void chooseSelectTool();
     // Drawing a new outline, which takes the place of the old one once
@@ -172,7 +176,8 @@ public:
     bool isDrawing() const
     {
         return !m_outlinePoints.isEmpty() || m_cutting
-               || (m_active && (m_tool == Tool::Hole || m_tool == Tool::Track));
+               || (m_active
+                   && (m_tool == Tool::Hole || m_tool == Tool::Track || m_tool == Tool::Paste));
     }
     // The pieces of the track being laid, from its last point to the
     // cursor; empty when none is.
@@ -220,6 +225,16 @@ public:
     // dragged, turned, flipped and deleted as the placements are, with
     // them; they hide with the silkscreen.
     QSet<ObjectId> chosenTexts() const;
+    // Ctrl+C: the holes and texts chosen go to the clipboard (boardPiece()),
+    // about the middle of them on the grid; with nothing of them chosen,
+    // the status bar says only they are copied. Ctrl+V: a copy of the
+    // clipboard follows the cursor on the grid, and a click puts it there
+    // as one step, chosen. Ctrl+D: the same with what is chosen, the
+    // clipboard left as it is. Esc gives the copy up.
+    void copyChosen();
+    void paste();
+    void duplicateChosen();
+    bool hasClipboard() const { return !pieceIds(m_clipboard).isEmpty(); }
     // Types a new text in place where the menu was opened, offering
     // offeredBoardText(); Enter puts it there, on the grid, of the height
     // chosen last, on the silkscreen of the layer chosen (trackSide()) of a
@@ -610,6 +625,18 @@ private:
     void setHoveredNet(const QString &net);
 
     Coord m_holeDrill = DEFAULT_HOLE_DRILL;
+    // The holes and texts copied, and the copy following the cursor with
+    // the step it is put as; when it was last put, so that the second click
+    // of a double click does not take what it put.
+    Board m_clipboard;
+    Board m_floating;
+    Action m_floatAction = Action::Paste;
+    QElapsedTimer m_floatPut;
+    // The holes and texts chosen as a piece about their middle on the grid;
+    // empty when none is chosen.
+    Board chosenPiece() const;
+    // A copy of 'piece' follows the cursor, to be put as 'action'.
+    void startFloating(const Board &piece, Action action);
     // The letter height of the texts put: the one chosen last.
     Coord m_textHeight = DEFAULT_BOARD_TEXT_HEIGHT;
     // The text typed again in place, and where a new one goes.

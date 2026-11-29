@@ -529,14 +529,30 @@ void MainWindow::createMenus()
         connect(action, &QAction::triggered, m_sheetEditor, slot);
         return action;
     };
-    addEditAction(SheetEditor::actionName(SheetEditor::Action::Copy), "actionCopy",
-                  QKeySequence::Copy, &SheetEditor::copySelection);
+    QAction *copyAction =
+        addEditAction(SheetEditor::actionName(SheetEditor::Action::Copy), "actionCopy",
+                      QKeySequence::Copy, &SheetEditor::copySelection);
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Cut), "actionCut",
                   QKeySequence::Cut, &SheetEditor::cutSelection);
-    addEditAction(SheetEditor::actionName(SheetEditor::Action::Paste), "actionPaste",
-                  QKeySequence::Paste, &SheetEditor::paste);
-    addEditAction(SheetEditor::actionName(SheetEditor::Action::Duplicate), "actionDuplicate",
-                  QKeySequence(Qt::CTRL | Qt::Key_D), &SheetEditor::duplicateSelection);
+    QAction *pasteAction =
+        addEditAction(SheetEditor::actionName(SheetEditor::Action::Paste), "actionPaste",
+                      QKeySequence::Paste, &SheetEditor::paste);
+    QAction *duplicateAction =
+        addEditAction(SheetEditor::actionName(SheetEditor::Action::Duplicate), "actionDuplicate",
+                      QKeySequence(Qt::CTRL | Qt::Key_D), &SheetEditor::duplicateSelection);
+    // On the board the holes and texts chosen; the sheet editor has no sheet then.
+    connect(copyAction, &QAction::triggered, this, [this] {
+        if (m_boardEditor->isActive())
+            m_boardEditor->copyChosen();
+    });
+    connect(pasteAction, &QAction::triggered, this, [this] {
+        if (m_boardEditor->isActive())
+            m_boardEditor->paste();
+    });
+    connect(duplicateAction, &QAction::triggered, this, [this] {
+        if (m_boardEditor->isActive())
+            m_boardEditor->duplicateChosen();
+    });
     editMenu->addSeparator();
     QAction *powerAction = editMenu->addAction(tr("Place power symbol"));
     powerAction->setObjectName(QStringLiteral("actionPlacePower"));
@@ -1188,6 +1204,8 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         net->setEnabled(!locked && pads);
         fillPadNetMenu(net);
         menu.addSeparator();
+        add("actionCopy");
+        add("actionDuplicate");
         add("actionDelete");
         break;
     }
@@ -1268,6 +1286,8 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         add("actionRotate");
         menu.addSeparator();
+        add("actionCopy");
+        add("actionDuplicate");
         add("actionDelete");
         break;
     }
@@ -1286,6 +1306,9 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
             QAction *text = menu.addAction(
                 BoardEditor::actionName(BoardEditor::Action::PlaceText) + QStringLiteral("…"));
             connect(text, &QAction::triggered, m_boardEditor, &BoardEditor::placeMenuText);
+            QAction *paste = menu.addAction(BoardEditor::actionName(BoardEditor::Action::Paste));
+            paste->setEnabled(m_boardEditor->hasClipboard());
+            connect(paste, &QAction::triggered, m_boardEditor, &BoardEditor::paste);
         }
         menu.addSeparator();
         // What the board shows.

@@ -183,4 +183,21 @@ Board withBoardText(const Board &board, const ObjectId &id, const QString &text)
 // The board without the texts 'ids'.
 Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids);
 
+// Copying: a piece of the board holds the holes and the texts of the
+// board's own copied, which is all of it that is copied (the placements
+// come from the schematic, the copper goes with them).
+
+// The holes and the texts of 'board' among 'ids', moved so that 'center'
+// comes to the origin; the holes unlocked and their pads on no net.
+Board boardPiece(const Board &board, const QSet<ObjectId> &ids, const Point &center);
+// The rectangle holding what 'piece' has, in millimetres; null when it is
+// empty.
+QRectF boardPieceBounds(const Board &piece);
+// 'piece' moved by 'at', every hole and text with a new id.
+Board placedPiece(const Board &piece, const Point &at);
+// 'board' with what 'piece' holds added.
+Board withPiece(const Board &board, const Board &piece);
+// The ids of what 'piece' holds.
+QSet<ObjectId> pieceIds(const Board &piece);
+
 } // namespace ppcb

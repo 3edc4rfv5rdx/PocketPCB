@@ -7,6 +7,7 @@
 #include "outline.h"
 #include "paint.h"
 #include "ratsnest.h"
+#include "sheeteditor.h"
 
 #include <QApplication>
 #include <QCursor>
@@ -181,6 +182,11 @@ QString BoardEditor::actionName(Action action)
         return tr("Letter height");
     case Action::TextSide:
         return tr("Text layer");
+    // Named as on the sheet, one string to translate.
+    case Action::Paste:
+        return SheetEditor::actionName(SheetEditor::Action::Paste);
+    case Action::Duplicate:
+        return SheetEditor::actionName(SheetEditor::Action::Duplicate);
     case Action::LockParts:
         return lockPartsName(true);
     case Action::UnlockParts:
@@ -1089,7 +1095,65 @@ Board BoardEditor::shownBoard() const
     Board board = m_document->design().board;
     if (m_preview)
         board.outline = *m_preview;
+    // The copy at the cursor, as it would be put.
+    if (m_active && m_tool == Tool::Paste)
+        board = withPiece(board, placedPiece(m_floating, m_cursor));
     return board;
+}
+
+Board BoardEditor::chosenPiece() const
+{
+    const Board &board = m_document->design().board;
+    const QSet<ObjectId> ids = chosenHoles().unite(chosenTexts());
+    const Board piece = boardPiece(board, ids, Point());
+    if (pieceIds(piece).isEmpty())
+        return piece;
+    return boardPiece(board, ids, m_canvas->snapped(boardPieceBounds(piece).center()));
+}
+
+void BoardEditor::copyChosen()
+{
+    if (!m_active || m_dragging || m_tool != Tool::Select)
+        return;
+    const Board piece = chosenPiece();
+    if (pieceIds(piece).isEmpty()) {
+        if (!m_chosen.isEmpty() || m_outlineChosen)
+            emit message(tr("Only holes and texts are copied"));
+        return;
+    }
+    m_clipboard = piece;
+}
+
+void BoardEditor::paste()
+{
+    if (m_active && !m_dragging && hasClipboard())
+        startFloating(m_clipboard, Action::Paste);
+}
+
+void BoardEditor::duplicateChosen()
+{
+    if (!m_active || m_dragging || m_tool != Tool::Select)
+        return;
+    const Board piece = chosenPiece();
+    if (pieceIds(piece).isEmpty()) {
+        if (!m_chosen.isEmpty() || m_outlineChosen)
+            emit message(tr("Only holes and texts are copied"));
+        return;
+    }
+    startFloating(piece, Action::Duplicate);
+}
+
+void BoardEditor::startFloating(const Board &piece, Action action)
+{
+    m_valueEdit.close(true);
+    chooseSelectTool();
+    dropChosen();
+    m_floating = piece;
+    m_floatAction = action;
+    m_tool = Tool::Paste;
+    // Where the cursor is now, before it moves.
+    m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
+    emit changed();
 }
 
 void BoardEditor::setSilkscreenShown(bool shown)
@@ -1376,6 +1440,16 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     case Tool::Track:
         trackClick(at);
         return;
+    case Tool::Paste: {
+        const Board placed = placedPiece(m_floating, m_canvas->snapped(at));
+        const QSet<ObjectId> ids = pieceIds(placed);
+        chooseSelectTool();
+        applyBoard(m_floatAction, withPiece(m_document->design().board, placed), ids);
+        m_chosen = ids;
+        m_floatPut.start();
+        emit changed();
+        return;
+    }
     case Tool::CutOut:
         m_cutting = true;
         m_cutFrom = m_canvas->snapped(at);
@@ -1618,6 +1692,9 @@ void BoardEditor::doubleClick(const QPointF &at)
         press(at);
         return;
     }
+    // The second click of the one that put a copy.
+    if (m_floatPut.isValid() && m_floatPut.elapsed() < QApplication::doubleClickInterval())
+        return;
     // A text of the board's own is typed again in place.
     const ObjectId text = boardTextUnder(at);
     if (!text.isNull()) {

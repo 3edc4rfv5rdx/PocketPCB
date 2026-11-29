@@ -575,4 +575,73 @@ Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids)
     return result;
 }
 
+Board boardPiece(const Board &board, const QSet<ObjectId> &ids, const Point &center)
+{
+    // A locked hole is copied as well; its copy is neither locked nor on the
+    // net of its pad.
+    Board piece;
+    for (MountingHole hole : board.holes) {
+        if (!ids.contains(hole.id))
+            continue;
+        hole.at = hole.at - center;
+        hole.locked = false;
+        hole.net.clear();
+        piece.holes.append(hole);
+    }
+    for (BoardGraphic item : board.graphics) {
+        if (!isBoardText(item) || !ids.contains(item.id))
+            continue;
+        item.graphic.a = item.graphic.a - center;
+        piece.graphics.append(item);
+    }
+    return piece;
+}
+
+QRectF boardPieceBounds(const Board &piece)
+{
+    QRectF bounds;
+    const auto add = [&bounds](const QRectF &rect) {
+        bounds = bounds.isNull() ? rect : bounds.united(rect);
+    };
+    for (const MountingHole &hole : piece.holes) {
+        const double radius = nmToMm(holeOuterDiameter(hole)) / 2;
+        add(QRectF(toMm(hole.at) - QPointF(radius, radius), QSizeF(2 * radius, 2 * radius)));
+    }
+    for (const BoardGraphic &item : piece.graphics)
+        add(boardGraphicRect(item));
+    return bounds;
+}
+
+Board placedPiece(const Board &piece, const Point &at)
+{
+    Board placed = piece;
+    for (MountingHole &hole : placed.holes) {
+        hole.id = newObjectId();
+        hole.at = hole.at + at;
+    }
+    for (BoardGraphic &item : placed.graphics) {
+        item.id = newObjectId();
+        item.graphic.a = item.graphic.a + at;
+    }
+    return placed;
+}
+
+Board withPiece(const Board &board, const Board &piece)
+{
+    Board result = board;
+    result.holes.append(piece.holes);
+    result.graphics.append(piece.graphics);
+    return result;
+}
+
+QSet<ObjectId> pieceIds(const Board &piece)
+{
+    QSet<ObjectId> ids;
+    for (const MountingHole &hole : piece.holes)
+        ids.insert(hole.id);
+    for (const BoardGraphic &item : piece.graphics)
+        ids.insert(item.id);
+    return ids;
+}
+
 } // namespace ppcb

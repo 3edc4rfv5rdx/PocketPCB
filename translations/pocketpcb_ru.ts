@@ -2171,6 +2171,10 @@
         <translation>Введите текст</translation>
     </message>
     <message>
+        <source>Only holes and texts are copied</source>
+        <translation>Копируются только отверстия и надписи</translation>
+    </message>
+    <message>
         <source>Type the width in millimetres</source>
         <translation>Введите ширину в миллиметрах</translation>
     </message>
