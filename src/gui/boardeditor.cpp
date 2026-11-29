@@ -2075,7 +2075,6 @@ void BoardEditor::valueTyped(const QString &text)
     case Typed::Radius:
         radiusTyped(text);
         break;
-    case Typed::Drill:
     case Typed::TrackWidth: {
         Coord width = 0;
         if (parseMm(text, width) && width > 0)
@@ -2084,6 +2083,7 @@ void BoardEditor::valueTyped(const QString &text)
             emit message(tr("Type the width in millimetres"));
         break;
     }
+    case Typed::Drill:
     case Typed::Pad:
         holeValueTyped(typed, text);
         break;
