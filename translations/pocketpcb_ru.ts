@@ -1999,12 +1999,12 @@
         <translation>Металлизированное</translation>
     </message>
     <message>
-        <source>Copper pad</source>
-        <translation>Медная площадка</translation>
+        <source>Copper ring</source>
+        <translation>Медное кольцо</translation>
     </message>
     <message>
-        <source>Type the pad diameter in millimetres</source>
-        <translation>Введите диаметр площадки в миллиметрах</translation>
+        <source>Type the ring width in millimetres</source>
+        <translation>Введите ширину кольца в миллиметрах</translation>
     </message>
     <message>
         <source>Type the diameter in millimetres</source>
@@ -2025,10 +2025,6 @@
     <message>
         <source>A plated hole needs a copper ring</source>
         <translation>Металлизированному отверстию нужен медный поясок</translation>
-    </message>
-    <message>
-        <source>The pad must be larger than the hole</source>
-        <translation>Площадка должна быть больше отверстия</translation>
     </message>
     <message>
         <source>Pad side</source>

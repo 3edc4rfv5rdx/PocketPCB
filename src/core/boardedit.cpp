@@ -362,23 +362,18 @@ Board withHolesPlated(const Board &board, const QSet<ObjectId> &ids, bool plated
     return result;
 }
 
-Coord padRing(const MountingHole &hole, Coord diameter)
+bool takesRing(const MountingHole &hole, Coord ring)
 {
-    return diameter == 0 ? 0 : std::max<Coord>((diameter - hole.drill) / 2, 0);
+    return ring > 0 || !hole.plated;
 }
 
-bool takesPad(const MountingHole &hole, Coord diameter)
-{
-    return diameter == 0 ? !hole.plated : padRing(hole, diameter) > 0;
-}
-
-Board withHolesPad(const Board &board, const QSet<ObjectId> &ids, Coord diameter)
+Board withHolesRing(const Board &board, const QSet<ObjectId> &ids, Coord ring)
 {
     Board result = board;
     for (MountingHole &hole : result.holes) {
-        if (!ids.contains(hole.id) || hole.locked || !takesPad(hole, diameter))
+        if (!ids.contains(hole.id) || hole.locked || !takesRing(hole, ring))
             continue;
-        hole.ring = padRing(hole, diameter);
+        hole.ring = ring;
         if (hole.ring == 0)
             hole.net.clear();
     }

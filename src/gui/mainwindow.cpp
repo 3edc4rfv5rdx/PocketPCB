@@ -1180,7 +1180,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         QAction *ring = menu.addAction(
             BoardEditor::actionName(BoardEditor::Action::CopperRing) + QStringLiteral("…"));
         ring->setEnabled(!locked);
-        connect(ring, &QAction::triggered, m_boardEditor, &BoardEditor::editMenuHolePad);
+        connect(ring, &QAction::triggered, m_boardEditor, &BoardEditor::editMenuHoleRing);
         // The side of the pad, on a board of two sides; a plated hole has
         // it on both.
         const bool pads = m_boardEditor->chosenHolesHavePads();

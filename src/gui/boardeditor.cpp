@@ -131,7 +131,7 @@ QString BoardEditor::actionName(Action action)
     case Action::PlatedHoles:
         return tr("Plated");
     case Action::CopperRing:
-        return tr("Copper pad");
+        return tr("Copper ring");
     case Action::LockHoles:
         return tr("Lock holes");
     case Action::UnlockHoles:
@@ -2111,37 +2111,35 @@ void BoardEditor::editHoleValue(Typed typed)
     if (hole == nullptr || chosenHoles().isEmpty() || refuseHolesLocked())
         return;
     m_typed = typed;
-    const Coord value = typed == Typed::Pad ? (hole->ring > 0 ? holeOuterDiameter(*hole) : 0)
-                                            : hole->drill;
+    const Coord value = typed == Typed::Ring ? hole->ring : hole->drill;
     m_valueEdit.open(formatMmShort(value), QRectF(toMm(hole->at), QSizeF(0, 0)));
 }
 
 void BoardEditor::holeValueTyped(Typed typed, const QString &text)
 {
-    // A pad of 0 is taken off; a hole has a diameter.
+    // A ring of 0 is taken off; a hole has a diameter.
     Coord value = 0;
-    const bool pad = typed == Typed::Pad;
-    if (!parseMm(text, value) || value < 0 || (!pad && value == 0)) {
-        emit message(pad ? tr("Type the pad diameter in millimetres") : diameterHint());
+    const bool ring = typed == Typed::Ring;
+    if (!parseMm(text, value) || value < 0 || (!ring && value == 0)) {
+        emit message(ring ? tr("Type the ring width in millimetres") : diameterHint());
         return;
     }
-    if (!pad) {
+    if (!ring) {
         setChosenHolesDrill(value);
         return;
     }
     const QSet<ObjectId> ids = chosenHoles();
     const Board &board = m_document->design().board;
-    // Those the pad does not fit keep theirs: say why.
+    // A plated one keeps its ring: say why.
     for (const MountingHole &hole : board.holes) {
-        if (!ids.contains(hole.id) || hole.locked || takesPad(hole, value))
+        if (!ids.contains(hole.id) || hole.locked || takesRing(hole, value))
             continue;
-        emit message(value == 0 ? tr("A plated hole needs a copper ring")
-                                : tr("The pad must be larger than the hole"));
+        emit message(tr("A plated hole needs a copper ring"));
         break;
     }
-    const Board padded = withHolesPad(board, ids, value);
-    if (padded != board && !refuseRingsTooNear(padded, ids))
-        applyBoard(Action::CopperRing, padded, ids);
+    const Board ringed = withHolesRing(board, ids, value);
+    if (ringed != board && !refuseRingsTooNear(ringed, ids))
+        applyBoard(Action::CopperRing, ringed, ids);
 }
 
 void BoardEditor::valueTyped(const QString &text)
@@ -2161,7 +2159,7 @@ void BoardEditor::valueTyped(const QString &text)
         break;
     }
     case Typed::Drill:
-    case Typed::Pad:
+    case Typed::Ring:
         holeValueTyped(typed, text);
         break;
     case Typed::NewText:

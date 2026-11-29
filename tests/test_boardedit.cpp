@@ -329,8 +329,8 @@ private slots:
         QVERIFY(areHolesPlated(plated, {first}));
         QVERIFY(!areHolesPlated(plated, {first, second}));
         QVERIFY(!areHolesPlated(plated, {}));
-        // A pad goes on any hole, plated or not: 4 mm around 3 mm.
-        plated = withHolesPad(plated, {first, second}, 4 * MM);
+        // A ring goes on any hole, plated or not.
+        plated = withHolesRing(plated, {first, second}, MM / 2);
         QCOMPARE(plated.holes.at(0).ring, MM / 2);
         QCOMPARE(plated.holes.at(1).ring, MM / 2);
         QCOMPARE(withHolesPlated(plated, {first}, true).holes.at(0).ring, MM / 2);
@@ -340,18 +340,18 @@ private slots:
         QVERIFY(!unplated.holes.at(0).plated);
         QCOMPARE(unplated.holes.at(0).ring, Coord(0));
         QVERIFY(unplated.holes.at(0).net.isEmpty());
-        // A pad of 0 goes off a hole without plating, with its net, and
+        // A ring of 0 goes off a hole without plating, with its net, and
         // stays on a plated one.
-        Board ringless = withHolesPad(unplated, {first, second}, 0);
+        Board ringless = withHolesRing(unplated, {first, second}, 0);
         QCOMPARE(ringless, board);
-        ringless = withHolesPad(plated, {first, second}, 0);
+        ringless = withHolesRing(plated, {first, second}, 0);
         QCOMPARE(ringless.holes.at(0), plated.holes.at(0));
         QCOMPARE(ringless.holes.at(1).ring, Coord(0));
-        // A pad not larger than the hole leaves it as it was.
-        QVERIFY(!takesPad(plated.holes.at(1), 3 * MM));
-        QVERIFY(!takesPad(plated.holes.at(1), 3 * MM + 1));
-        QCOMPARE(withHolesPad(plated, {first, second}, 3 * MM), plated);
-        QCOMPARE(padRing(plated.holes.at(1), 5 * MM), MM);
+        // Any width fits, a thin one too; none fits only a hole without plating.
+        QVERIFY(takesRing(plated.holes.at(1), 1));
+        QVERIFY(takesRing(plated.holes.at(1), 0));
+        QVERIFY(!takesRing(plated.holes.at(0), 0));
+        QCOMPARE(withHolesRing(plated, {second}, MM).holes.at(1).ring, MM);
 
         const Board fewer = withoutHoles(board, {first});
         QCOMPARE(fewer.holes.size(), 1);
@@ -366,7 +366,7 @@ private slots:
         const ObjectId second = board.holes.at(1).id;
         const QSet<ObjectId> both = {first, second};
         // Only a hole with a pad takes a net.
-        board = withHolesPad(board, {first}, 5 * MM);
+        board = withHolesRing(board, {first}, MM);
         Board netted = withHolesNet(board, both, QStringLiteral("GND"));
         QCOMPARE(netted.holes.at(0).net, QStringLiteral("GND"));
         QCOMPARE(netted.holes.at(1).net, QString());
@@ -402,7 +402,7 @@ private slots:
         const Board drilled = withHolesDrill(locked, both, 4 * MM);
         QCOMPARE(drilled.holes.at(0), locked.holes.at(0));
         QCOMPARE(drilled.holes.at(1).drill, 4 * MM);
-        const Board plated = withHolesPad(withHolesPlated(locked, both, true), both, 4 * MM);
+        const Board plated = withHolesRing(withHolesPlated(locked, both, true), both, MM / 2);
         QCOMPARE(plated.holes.at(0), locked.holes.at(0));
         QCOMPARE(plated.holes.at(1).ring, MM / 2);
         const Board fewer = withoutHoles(locked, both);

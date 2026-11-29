@@ -111,18 +111,14 @@ Board withHolesDrill(const Board &board, const QSet<ObjectId> &ids, Coord drill)
 // The holes 'ids' made plated, a hole without a ring getting
 // DEFAULT_HOLE_RING and every one its pad on both sides, or not plated,
 // their rings and nets taken off with it (a ring without plating is given
-// by withHolesPad()).
+// by withHolesRing()).
 Board withHolesPlated(const Board &board, const QSet<ObjectId> &ids, bool plated);
-// The copper ring of 'hole' that makes a pad of 'diameter' around it; 0 for
-// a diameter of 0 or one not larger than the hole.
-Coord padRing(const MountingHole &hole, Coord diameter);
-// A pad of 'diameter' fits 'hole': larger than the hole, or 0 (no pad)
-// for a hole without plating, as a plated one needs its ring.
-bool takesPad(const MountingHole &hole, Coord diameter);
-// The holes 'ids' with copper pads of 'diameter' (the ring's width going by
-// each hole's own); 0 takes the pad and its net off. A hole the pad does
-// not fit (takesPad()) keeps its own.
-Board withHolesPad(const Board &board, const QSet<ObjectId> &ids, Coord diameter);
+// A copper ring 'ring' wide fits 'hole': any ring, or none (0) on a hole
+// without plating, as a plated one needs its ring.
+bool takesRing(const MountingHole &hole, Coord ring);
+// The holes 'ids' with copper rings 'ring' wide; 0 takes the ring and its
+// net off. A hole the ring does not fit (takesRing()) keeps its own.
+Board withHolesRing(const Board &board, const QSet<ObjectId> &ids, Coord ring);
 // The board without the holes 'ids'.
 Board withoutHoles(const Board &board, const QSet<ObjectId> &ids);
 // True when there is a hole among 'ids' and every one of them is plated.

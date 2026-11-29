@@ -379,9 +379,9 @@ public:
     void setChosenHolesPadSides(CopperSides sides);
     void setChosenHolesNet(const QString &net);
     void setChosenHolesPlated(bool plated);
-    // Types the diameter of the copper pad of the holes chosen in place; 0
+    // Types the width of the copper ring of the holes chosen in place; 0
     // takes it off, except from the plated ones.
-    void editMenuHolePad() { editHoleValue(Typed::Pad); }
+    void editMenuHoleRing() { editHoleValue(Typed::Ring); }
     // Every placement chosen shows its value; shown or hidden as one step.
     bool chosenValuesShown() const;
     void setChosenValuesShown(bool shown);
@@ -445,7 +445,7 @@ signals:
 
 private:
     // What the line typed in place is for.
-    enum class Typed { None, Radius, Drill, Pad, TrackWidth, NewText, Text, TextHeight };
+    enum class Typed { None, Radius, Drill, Ring, TrackWidth, NewText, Text, TextHeight };
 
     const QList<OutlineCorner> &outline() const { return m_document->design().board.outline; }
     int boardPage() const;
@@ -458,7 +458,7 @@ private:
     void editRadius(int corner);
     void radiusTyped(const QString &text);
     // What the line typed holds, in millimetres, as the diameter of the
-    // holes chosen or of their pads; refused in the status bar when it is
+    // holes chosen or the width of their rings; refused in the status bar when it is
     // not a size, or is 0 for a hole.
     void holeValueTyped(Typed typed, const QString &text);
     // Says in the status bar that the outline is locked; true when it is,
@@ -606,7 +606,7 @@ private:
     int m_litSide = -1;
 
     // The line typed in place: a corner's radius, the diameter of the holes
-    // chosen or of their pads.
+    // chosen or the width of their rings.
     InPlaceEdit m_valueEdit;
     Typed m_typed = Typed::None;
     int m_radiusCorner = -1;

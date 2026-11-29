@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The copper of a hole is typed as the width of its ring, not as the diameter of its pad
 - N: Holes and texts of the board are copied, pasted and duplicated
 - E: A hole diameter typed in the menu of a hole changes the hole, not the width of the tracks chosen
 - N: Texts of any height put on the silkscreen of either side from the board menu, turned, flipped and dragged like parts
