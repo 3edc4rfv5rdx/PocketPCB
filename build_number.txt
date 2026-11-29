@@ -1,4 +1,4 @@
 base_version=0.19
-build=451
-version=0.19.451
+build=452
+version=0.19.452
 build_date=2026-11-29

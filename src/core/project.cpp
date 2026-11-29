@@ -502,11 +502,14 @@ QString nextRevision(const QString &revision)
     return text;
 }
 
+const char REVISION_MARK[] = "rev";
+
 QString revisionInFileName(const QString &revision)
 {
     QString safe = revision.trimmed();
     safe.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-    return safe.isEmpty() ? QString() : QStringLiteral("-rev") + safe;
+    return safe.isEmpty() ? QString()
+                          : QLatin1Char('-') + QLatin1String(REVISION_MARK) + safe;
 }
 
 bool operator==(const TitleBlock &a, const TitleBlock &b)

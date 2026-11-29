@@ -138,12 +138,13 @@ bool areHolesLocked(const Board &board, const QSet<ObjectId> &ids);
 // these.
 
 // The letter height of the first text put on the board.
-constexpr Coord DEFAULT_BOARD_TEXT_HEIGHT = 2540000;
+constexpr Coord DEFAULT_BOARD_TEXT_HEIGHT = 1905000;
 // The letter heights offered in the menu of a text, on the grid.
 constexpr Coord BOARD_TEXT_HEIGHTS[] = {1270000, 1905000, 2540000, 3810000, 5080000};
-// What a new text offers to be typed over: the title, the revision and the
-// date of 'block' (Document::titleBlockShown()), those it has, a space
-// between them.
+// What a new text offers to be typed over: the title, the revision after
+// "rev." and the date without its dashes of 'block'
+// (Document::titleBlockShown()), those it has, a dash between them, as in
+// "Ampl-rev.B-20261129".
 QString offeredBoardText(const TitleBlock &block);
 // A new text 'text' of letter height 'height', centred on 'at', on the
 // silkscreen of 'side'.

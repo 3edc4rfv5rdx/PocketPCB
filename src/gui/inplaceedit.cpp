@@ -9,23 +9,17 @@
 
 namespace ppcb {
 
-namespace {
-
-// The line holds at least this many letters.
-const int EDIT_LETTERS = 12;
-
-} // namespace
-
 InPlaceEdit::InPlaceEdit(CanvasView *canvas, QObject *parent)
     : QObject(parent)
     , m_canvas(canvas)
 {
 }
 
-void InPlaceEdit::open(const QString &text, const QRectF &rect)
+void InPlaceEdit::open(const QString &text, const QRectF &rect, int letters)
 {
     close(true);
     m_rect = rect;
+    m_letters = letters;
     auto *edit = new QLineEdit(text, m_canvas->viewport());
     edit->selectAll();
     edit->installEventFilter(this);
@@ -44,7 +38,7 @@ void InPlaceEdit::place()
     QLineEdit *edit = m_edit;
     // Over its place, at least wide enough to type a value into.
     const QRect place = m_canvas->mapFromScene(m_rect).boundingRect();
-    const int width = qMax(place.width(), edit->fontMetrics().averageCharWidth() * EDIT_LETTERS);
+    const int width = qMax(place.width(), edit->fontMetrics().averageCharWidth() * m_letters);
     const int height = edit->sizeHint().height();
     edit->setGeometry(place.center().x() - width / 2, place.center().y() - height / 2, width,
                       height);

@@ -178,6 +178,10 @@ struct Project
 // "rev-1").
 QString nextRevision(const QString &revision);
 
+// What stands before a revision written into a name: "rev", Latin as the
+// revisions are, in any language.
+extern const char REVISION_MARK[];
+
 // "-revB" for revision "B" in the name of a file made from the project:
 // trimmed, characters other than letters, digits, '.', '-' and '_' made
 // '_'; nothing for an empty revision.

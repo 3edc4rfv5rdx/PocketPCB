@@ -23,9 +23,12 @@ public:
     explicit InPlaceEdit(CanvasView *canvas, QObject *parent = nullptr);
 
     bool isOpen() const { return !m_edit.isNull(); }
+    // The letters the line holds at least, unless opened for more.
+    static constexpr int EDIT_LETTERS = 12;
     // Opens the line over 'rect' (scene millimetres) holding 'text', all of
-    // it chosen. A line still open is closed first, keeping what it holds.
-    void open(const QString &text, const QRectF &rect);
+    // it chosen, at least 'letters' wide. A line still open is closed first,
+    // keeping what it holds.
+    void open(const QString &text, const QRectF &rect, int letters = EDIT_LETTERS);
     // Closes the line, if one is open; 'keep' sends what it holds through
     // accepted() once it is closed.
     void close(bool keep);
@@ -43,6 +46,7 @@ private:
     CanvasView *m_canvas;
     QPointer<QLineEdit> m_edit;
     QRectF m_rect;
+    int m_letters = EDIT_LETTERS;
 };
 
 } // namespace ppcb

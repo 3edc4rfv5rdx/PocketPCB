@@ -519,9 +519,11 @@ private slots:
         QCOMPARE(offeredBoardText(block), QString());
         block.title = QStringLiteral(" Amplifier ");
         block.date = QStringLiteral("2026-11-29");
-        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier 2026-11-29"));
+        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier-20261129"));
         block.revision = QStringLiteral("B");
-        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier B 2026-11-29"));
+        QCOMPARE(offeredBoardText(block), QStringLiteral("Amplifier-rev.B-20261129"));
+        block.title.clear();
+        QCOMPARE(offeredBoardText(block), QStringLiteral("rev.B-20261129"));
     }
 };
 

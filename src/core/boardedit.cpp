@@ -456,12 +456,17 @@ BoardSide otherSide(BoardSide side)
 
 QString offeredBoardText(const TitleBlock &block)
 {
+    QString date = block.date.trimmed();
+    date.remove(QLatin1Char('-'));
+    const QString revision = block.revision.trimmed();
     QStringList parts;
-    for (const QString &part : {block.title, block.revision, block.date}) {
-        if (!part.trimmed().isEmpty())
-            parts.append(part.trimmed());
-    }
-    return parts.join(QLatin1Char(' '));
+    if (!block.title.trimmed().isEmpty())
+        parts.append(block.title.trimmed());
+    if (!revision.isEmpty())
+        parts.append(QLatin1String(REVISION_MARK) + QLatin1Char('.') + revision);
+    if (!date.isEmpty())
+        parts.append(date);
+    return parts.join(QLatin1Char('-'));
 }
 
 BoardGraphic newBoardText(const Point &at, const QString &text, Coord height, BoardSide side)

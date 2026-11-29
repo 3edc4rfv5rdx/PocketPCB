@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A new board text offers title-rev.revision-date without dashes in the date, is 1.905 mm high at first, and is typed in a wider line
 - F: The copper of a hole is typed as the width of its ring, not as the diameter of its pad
 - N: Holes and texts of the board are copied, pasted and duplicated
 - E: A hole diameter typed in the menu of a hole changes the hole, not the width of the tracks chosen

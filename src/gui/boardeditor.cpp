@@ -33,6 +33,9 @@ QList<OutlineCorner> sharpOutline(const QList<Point> &points)
     return outline;
 }
 
+// The letters the line typing a text of the board holds at least.
+const int TEXT_EDIT_LETTERS = 36;
+
 // Whether 'id' is a track, a via or a wire link of 'board'.
 bool isCopper(const Board &board, const ObjectId &id)
 {
@@ -1868,7 +1871,7 @@ void BoardEditor::placeMenuText()
     m_typed = Typed::NewText;
     m_newTextAt = m_canvas->snapped(m_menuAt);
     m_valueEdit.open(offeredBoardText(m_document->titleBlockShown()),
-                     QRectF(toMm(m_newTextAt), QSizeF(0, 0)));
+                     QRectF(toMm(m_newTextAt), QSizeF(0, 0)), TEXT_EDIT_LETTERS);
 }
 
 void BoardEditor::editMenuText()
@@ -1885,7 +1888,8 @@ void BoardEditor::editText(const ObjectId &id)
         return;
     m_typed = Typed::Text;
     m_typedText = id;
-    m_valueEdit.open(item->graphic.text, QRectF(toMm(item->graphic.a), QSizeF(0, 0)));
+    m_valueEdit.open(item->graphic.text, QRectF(toMm(item->graphic.a), QSizeF(0, 0)),
+                     TEXT_EDIT_LETTERS);
 }
 
 void BoardEditor::textTyped(Typed typed, const QString &text)
