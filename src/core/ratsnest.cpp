@@ -78,8 +78,7 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads)
         return QLineF(toMm(a), toMm(b)).length() <= nmToMm(reach);
     };
     const auto onPad = [](const NetPad &pad, const Point &at) {
-        const Coord half = std::max(pad.sizeX, pad.sizeY) / 2;
-        return std::abs(at.x - pad.at.x) <= half && std::abs(at.y - pad.at.y) <= half;
+        return onPadSquare(pad.at, pad.sizeX, pad.sizeY, at);
     };
     // The distance from 'at' to the piece of 'track'.
     const auto toTrack = [](const Track &track, const Point &at) {

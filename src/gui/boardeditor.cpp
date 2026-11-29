@@ -32,6 +32,13 @@ QList<OutlineCorner> sharpOutline(const QList<Point> &points)
     return outline;
 }
 
+// Whether 'id' is a track, a via or a wire link of 'board'.
+bool isCopper(const Board &board, const ObjectId &id)
+{
+    return findById(board.tracks, id) != nullptr || findById(board.vias, id) != nullptr
+           || findById(board.links, id) != nullptr;
+}
+
 } // namespace
 
 BoardEditor::BoardEditor(Document *document, CanvasView *canvas, QObject *parent)
@@ -142,6 +149,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Delete tracks");
     case Action::DeleteAllTracks:
         return tr("Delete all tracks");
+    case Action::DeleteTrackStubs:
+        return tr("Delete track stubs");
     case Action::Autoplace:
         return tr("Autoplace");
     case Action::Autoroute:
@@ -815,6 +824,25 @@ void BoardEditor::deleteAllTracks()
     emit changed();
 }
 
+bool BoardEditor::hasTrackStubs() const
+{
+    const Design &design = m_document->design();
+    return !trackStubs(design.board, design.library).isEmpty();
+}
+
+void BoardEditor::deleteTrackStubs()
+{
+    if (!m_active || m_dragging)
+        return;
+    const Design &design = m_document->design();
+    const QSet<ObjectId> stubs = trackStubs(design.board, design.library);
+    if (stubs.isEmpty())
+        return;
+    m_chosen.subtract(stubs);
+    applyBoard(Action::DeleteTrackStubs, withoutTracks(design.board, stubs), stubs);
+    emit changed();
+}
+
 Board BoardEditor::trackDragged(const QPointF &at) const
 {
     const Design &design = m_document->design();
@@ -1071,6 +1099,47 @@ ObjectId BoardEditor::holeUnder(const QPointF &at) const
                   m_canvas->pixelsToMm(CanvasView::HIT_PIXELS));
 }
 
+QList<ObjectId> BoardEditor::hitsUnder(const QPointF &at) const
+{
+    const Design &design = m_document->design();
+    const double reach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
+    QList<ObjectId> hits;
+    const auto add = [&hits](const ObjectId &id) {
+        if (!id.isNull() && !hits.contains(id))
+            hits.append(id);
+    };
+    // Holes are drawn over the pads.
+    add(holeUnder(at));
+    QList<ObjectId> copper;
+    if (m_tracksShown) {
+        copper.append(viaAt(design.board, at, reach));
+        copper.append(linkAt(design.board, at, reach));
+        copper.append(tracksAt(design.board, at, reach, trackSide()));
+        if (m_linkWiresShown)
+            copper.append(linkWireAt(design.board, at, reach));
+    }
+    const ObjectId placement = placementUnder(at);
+    // The pads of parts are the parts', before the copper on them; only a
+    // stub lying on a pad comes first, and with the part hidden the copper
+    // stays out.
+    if (padAt(design.board, design.library, at, 0)) {
+        if (m_tracksShown) {
+            const QSet<ObjectId> stubs = stubsOnPads(design.board, design.library, reach);
+            for (const ObjectId &id : copper) {
+                if (stubs.contains(id))
+                    add(id);
+            }
+        }
+        if (placement.isNull())
+            return hits;
+        add(placement);
+    }
+    for (const ObjectId &id : copper)
+        add(id);
+    add(placement);
+    return hits;
+}
+
 bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
 {
     const Design &design = m_document->design();
@@ -1083,23 +1152,28 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
         m_dragAnchor = placementTextPoint(design.board, text);
         return true;
     }
-    // Holes are drawn over the pads; vias and tracks are taken off the pads
-    // of parts, which are the parts'.
-    const double reach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
-    const ObjectId hole = holeUnder(at);
-    ObjectId copper;
-    if (m_tracksShown && hole.isNull() && !padAt(design.board, design.library, at, 0)) {
-        copper = viaAt(design.board, at, reach);
-        if (copper.isNull())
-            copper = linkAt(design.board, at, reach);
-        if (copper.isNull())
-            copper = trackAt(design.board, at, reach, trackSide());
-    }
-    const ObjectId hit = !hole.isNull()     ? hole
-                         : !copper.isNull() ? copper
-                                            : placementUnder(at);
-    if (hit.isNull())
+    const QList<ObjectId> hits = hitsUnder(at);
+    if (hits.isEmpty())
         return false;
+    // Of what lies there, the one chosen is taken again.
+    ObjectId hit = hits.first();
+    if (!adding && !joined) {
+        const auto chosen = std::find_if(hits.cbegin(), hits.cend(), [this](const ObjectId &id) {
+            return m_chosen.contains(id);
+        });
+        if (chosen != hits.cend())
+            hit = *chosen;
+    }
+    // Clicked again where it was taken, chosen alone: the click goes on to
+    // what lies under it (release()).
+    if (!adding && !joined && hits.size() > 1 && m_chosen == QSet<ObjectId>{hit}
+        && !m_outlineChosen && m_lastClickAt
+        && QLineF(*m_lastClickAt, at).length()
+               <= m_canvas->pixelsToMm(QApplication::startDragDistance()))
+        m_clickHits = hits;
+    const ObjectId hole =
+        findById(design.board.holes, hit) != nullptr ? hit : ObjectId();
+    const ObjectId copper = isCopper(design.board, hit) ? hit : ObjectId();
     // Vias are chosen, not dragged; a piece of track is dragged alone.
     if (!copper.isNull()) {
         m_chosenText = PlacementText();
@@ -1129,8 +1203,8 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
             }
         }
         // A wire link is dragged whole, with what else is chosen, by the
-        // end taken, which lands on the grid; the tracks on its pads
-        // stretch after it.
+        // end taken or the one nearer its wire taken, which lands on the
+        // grid; the tracks on its pads stretch after it.
         if (!adding && !joined) {
             if (const WireLink *link = findById(design.board.links, copper)) {
                 m_dragPlacements = true;
@@ -1235,6 +1309,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
         break;
     }
     dropDrag();
+    m_clickHits.clear();
     m_lockTold = false;
     m_pressed = true;
     m_pressAt = at;
@@ -1430,9 +1505,20 @@ void BoardEditor::release(const QPointF &at)
     }
     const std::optional<QList<OutlineCorner>> moved = m_dragging ? m_preview : std::nullopt;
     const Action action = m_dragCorner >= 0 ? Action::MoveCorner : Action::MoveSide;
+    const bool clicked = m_pressed && !m_dragging;
     dropDrag();
     if (moved && *moved != outline())
         apply(action, *moved);
+    // A click again on the one chosen chooses the next lying there.
+    if (clicked && !m_clickHits.isEmpty() && m_chosen.size() == 1) {
+        const qsizetype taken = m_clickHits.indexOf(*m_chosen.cbegin());
+        if (taken >= 0) {
+            m_chosen = {m_clickHits.at((taken + 1) % m_clickHits.size())};
+            m_chosenText = PlacementText();
+        }
+    }
+    m_clickHits.clear();
+    m_lastClickAt = clicked ? std::optional<QPointF>(at) : std::nullopt;
     emit changed();
 }
 
@@ -1502,37 +1588,29 @@ BoardEditor::MenuTarget BoardEditor::chooseForMenu(const QPointF &at)
     if (!m_active || m_tool != Tool::Select)
         return MenuTarget::None;
     const Design &design = m_document->design();
-    // A text stands for its placement; holes are drawn over the pads.
+    // A text stands for its placement, a wire link's designator for its
+    // link; else of what lies there the one chosen is taken.
     const PlacementText text = textUnder(at);
     m_menuAt = at;
-    const ObjectId hole = text.isNull() ? holeUnder(at) : ObjectId();
-    ObjectId copper;
-    if (m_tracksShown && text.isNull() && hole.isNull()
-        && !padAt(design.board, design.library, at, 0)) {
-        const double reach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
-        copper = viaAt(design.board, at, reach);
-        if (copper.isNull())
-            copper = linkAt(design.board, at, reach);
-        if (copper.isNull())
-            copper = trackAt(design.board, at, reach, trackSide());
+    ObjectId hit = text.owner;
+    if (hit.isNull()) {
+        const QList<ObjectId> hits = hitsUnder(at);
+        const auto chosen = std::find_if(hits.cbegin(), hits.cend(), [this](const ObjectId &id) {
+            return m_chosen.contains(id);
+        });
+        hit = chosen != hits.cend() ? *chosen : hits.value(0);
     }
-    // A wire link's designator stands for its link.
-    if (findById(design.board.links, text.owner) != nullptr)
-        copper = text.owner;
-    const ObjectId hit = !text.isNull()     ? text.owner
-                         : !hole.isNull()   ? hole
-                         : !copper.isNull() ? copper
-                                            : placementUnder(at);
     if (!hit.isNull()) {
         if (!m_chosen.contains(hit)) {
             dropChosen();
             m_chosen = {hit};
         }
-        m_menuHole = hole;
+        const bool hole = findById(design.board.holes, hit) != nullptr;
+        m_menuHole = hole ? hit : ObjectId();
         emit changed();
-        if (!hole.isNull())
+        if (hole)
             return MenuTarget::Hole;
-        return copper.isNull() ? MenuTarget::Placement : MenuTarget::Track;
+        return isCopper(design.board, hit) ? MenuTarget::Track : MenuTarget::Placement;
     }
     m_menuCorner = outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
     const bool side =

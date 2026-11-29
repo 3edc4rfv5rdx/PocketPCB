@@ -2087,6 +2087,10 @@
         <translation>Видалити всі доріжки</translation>
     </message>
     <message>
+        <source>Delete track stubs</source>
+        <translation>Видалити обривки доріжок</translation>
+    </message>
+    <message>
         <source>Autoplace</source>
         <translation>Авторозміщення</translation>
     </message>

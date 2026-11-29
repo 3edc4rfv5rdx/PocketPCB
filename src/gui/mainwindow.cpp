@@ -1266,6 +1266,12 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
             connect(spread, &QAction::triggered, m_boardEditor, &BoardEditor::spreadTracks);
         }
         {
+            QAction *stubs =
+                menu.addAction(BoardEditor::actionName(BoardEditor::Action::DeleteTrackStubs));
+            stubs->setEnabled(m_boardEditor->hasTrackStubs());
+            connect(stubs, &QAction::triggered, m_boardEditor, &BoardEditor::deleteTrackStubs);
+        }
+        {
             const QString title = BoardEditor::actionName(BoardEditor::Action::DeleteAllTracks);
             QAction *clear = menu.addAction(title + QStringLiteral("…"));
             const Board &board = m_document->design().board;

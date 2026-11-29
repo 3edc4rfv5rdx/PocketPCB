@@ -173,6 +173,12 @@ std::optional<CopperPoint> copperAt(const Board &board, const Library &library, 
 
 ObjectId trackAt(const Board &board, const QPointF &at, double reach, BoardSide first)
 {
+    return tracksAt(board, at, reach, first).value(0);
+}
+
+QList<ObjectId> tracksAt(const Board &board, const QPointF &at, double reach, BoardSide first)
+{
+    QList<ObjectId> tracks;
     for (const BoardSide side : {first, first == BoardSide::Top ? BoardSide::Bottom
                                                                  : BoardSide::Top}) {
         for (auto it = board.tracks.crbegin(); it != board.tracks.crend(); ++it) {
@@ -180,10 +186,10 @@ ObjectId trackAt(const Board &board, const QPointF &at, double reach, BoardSide 
                 continue;
             const QPointF nearest = nearestOnPiece(toMm(it->from), toMm(it->to), at);
             if (QLineF(nearest, at).length() <= nmToMm(it->width) / 2 + reach)
-                return it->id;
+                tracks.append(it->id);
         }
     }
-    return ObjectId();
+    return tracks;
 }
 
 ObjectId viaAt(const Board &board, const QPointF &at, double reach)
@@ -204,6 +210,120 @@ ObjectId linkAt(const Board &board, const QPointF &at, double reach)
         }
     }
     return ObjectId();
+}
+
+ObjectId linkWireAt(const Board &board, const QPointF &at, double reach)
+{
+    for (auto it = board.links.crbegin(); it != board.links.crend(); ++it) {
+        const QPointF nearest = nearestOnPiece(toMm(it->from), toMm(it->to), at);
+        if (QLineF(nearest, at).length() <= nmToMm(WIRE_LINK_WIRE) / 2 + reach)
+            return it->id;
+    }
+    return ObjectId();
+}
+
+namespace {
+
+// How far 'at' is from the copper of 'pad' (millimetres), 0 on it.
+double offPad(const PadPoint &pad, const Point &at)
+{
+    const QPointF point = toMm(at);
+    const double apart =
+        QLineF(nearestOnPiece(toMm(pad.axisFrom), toMm(pad.axisTo), point), point).length();
+    return std::max(0.0, apart - nmToMm(pad.radius));
+}
+
+// Whether 'at' joins 'pad' as copperRoots() has it: within the square of
+// the pad's larger size, the long axis and a round end on each.
+bool joinsPad(const PadPoint &pad, const Point &at)
+{
+    const Coord size =
+        mmToNm(QLineF(toMm(pad.axisFrom), toMm(pad.axisTo)).length()) + 2 * pad.radius;
+    return onPadSquare(pad.at, size, size, at);
+}
+
+// Whether the end 'at' of 'track' lies on other copper of its side than the
+// pads: a via of 'vias', or another track of 'tracks', at its end or on its
+// middle.
+bool endOnTrackCopper(const QList<Via> &vias, const QList<Track> &tracks, const Track &track,
+                      const Point &at)
+{
+    for (const Via &via : vias) {
+        if (QLineF(toMm(via.at), toMm(at)).length() <= nmToMm(via.size) / 2)
+            return true;
+    }
+    for (const Track &other : tracks) {
+        if (other.id == track.id || other.side != track.side)
+            continue;
+        const QPointF nearest = nearestOnPiece(toMm(other.from), toMm(other.to), toMm(at));
+        if (QLineF(nearest, toMm(at)).length() <= nmToMm(other.width) / 2)
+            return true;
+    }
+    return false;
+}
+
+// The pad of 'pads' on the side of 'track' holding both its ends on its
+// copper or within 'reach' millimetres of it, or nullptr.
+const PadPoint *padHolding(const QList<PadPoint> &pads, const Track &track, double reach)
+{
+    for (const PadPoint &pad : pads) {
+        if (pad.on(track.side) && offPad(pad, track.from) <= reach
+            && offPad(pad, track.to) <= reach)
+            return &pad;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+QSet<ObjectId> trackStubs(const Board &board, const Library &library)
+{
+    const QList<PadPoint> pads = padPoints(board, library);
+    // Copper on a side the board has none on is not judged, nor joins.
+    const QSet<ObjectId> off = offSideCopper(board);
+    QList<Via> vias = board.vias;
+    vias.removeIf([&off](const Via &via) { return off.contains(via.id); });
+    QList<Track> left = board.tracks;
+    left.removeIf([&off](const Track &track) { return off.contains(track.id); });
+    const auto onPad = [&pads](const Track &track, const Point &at) {
+        return std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
+            return pad.on(track.side) && joinsPad(pad, at);
+        });
+    };
+    QSet<ObjectId> stubs;
+    // A piece with nothing on an end goes, and then what hung on it.
+    for (bool more = true; more;) {
+        more = false;
+        for (const Track &track : left) {
+            for (const Point &end : {track.from, track.to}) {
+                if (!onPad(track, end) && !endOnTrackCopper(vias, left, track, end)) {
+                    stubs.insert(track.id);
+                    more = true;
+                    break;
+                }
+            }
+        }
+        left.removeIf([&stubs](const Track &track) { return stubs.contains(track.id); });
+    }
+    for (const Track &track : left) {
+        if (padHolding(pads, track, 0) != nullptr
+            && !endOnTrackCopper(vias, left, track, track.from)
+            && !endOnTrackCopper(vias, left, track, track.to))
+            stubs.insert(track.id);
+    }
+    return stubs;
+}
+
+QSet<ObjectId> stubsOnPads(const Board &board, const Library &library, double reach)
+{
+    const QList<PadPoint> pads = padPoints(board, library);
+    QSet<ObjectId> onPads;
+    for (const ObjectId &id : trackStubs(board, library)) {
+        const Track *track = findById(board.tracks, id);
+        if (track != nullptr && padHolding(pads, *track, reach) != nullptr)
+            onPads.insert(id);
+    }
+    return onPads;
 }
 
 QSet<ObjectId> tracksInside(const Board &board, const QRectF &rect)
@@ -352,6 +472,12 @@ QList<PadPoint> padPoints(const Board &board, const Library &library)
                                    end, end, link.size / 2});
     }
     return points;
+}
+
+bool onPadSquare(const Point &middle, Coord sizeX, Coord sizeY, const Point &at)
+{
+    const Coord half = std::max(sizeX, sizeY) / 2;
+    return std::abs(at.x - middle.x) <= half && std::abs(at.y - middle.y) <= half;
 }
 
 QSet<ObjectId> trackRun(const Board &board, const Library &library, const ObjectId &id)

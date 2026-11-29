@@ -89,6 +89,7 @@ public:
         LayWireLink,
         DeleteTracks,
         DeleteAllTracks,
+        DeleteTrackStubs,
         TrackWidth,
         Autoplace,
         Autoroute,
@@ -259,6 +260,10 @@ public:
     void deleteChosen();
     // Every track and via of the board deleted as one step.
     void deleteAllTracks();
+    // The pieces of track that join nothing (trackStubs()) deleted as one
+    // step; hasTrackStubs() tells whether there are any.
+    void deleteTrackStubs();
+    bool hasTrackStubs() const;
     // The tracks of the board put in the middle of the room they run in
     // (withTracksSpread()) on its grid, as one step.
     void spreadTracks();
@@ -446,6 +451,11 @@ private:
     // A press in choosing on a placement's text, a hole or a placement;
     // false when there is none of them under 'at'.
     bool pressChoosable(const QPointF &at, bool adding, bool joined);
+    // What may be chosen under 'at', texts aside, the one taken first
+    // first: a hole, then on the pad of a part a stub on it
+    // (stubsOnPads()) and the part, then vias, wire links, tracks and wire
+    // link wires, then the placement, as what is shown lets them be taken.
+    QList<ObjectId> hitsUnder(const QPointF &at) const;
     // The hole under 'at', as the mouse reaches.
     ObjectId holeUnder(const QPointF &at) const;
     // The text of a placement, and the placement, under 'at', as far as
@@ -483,6 +493,10 @@ private:
 
     // Choosing: the press, what it took, and the outline as dragged so far.
     bool m_pressed = false;
+    // Where the last click without a drag was, and what lay under the press
+    // when it fell there again on the one chosen alone (hitsUnder()).
+    std::optional<QPointF> m_lastClickAt;
+    QList<ObjectId> m_clickHits;
     bool m_dragging = false;
     QPointF m_pressAt;
     Point m_pressGrid;

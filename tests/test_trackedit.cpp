@@ -562,6 +562,65 @@ private slots:
         QCOMPARE(flipped.tracks.at(0).to, mm(-5, 10));
     }
 
+    // On the part's pads 1 (-5, 0, through) and 2 (5, 0, top only), 2 mm
+    // across: what joins nothing is a stub, what goes on to copper is not.
+    void stubsAreTheTracksThatJoinNothing()
+    {
+        Board board = boardWithPart();
+        const auto at = [](double x, double y) { return Point{mmToNm(x), mmToNm(y)}; };
+        const auto track = [&board](BoardSide side, const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.side = side;
+            result.width = MM / 5;
+            result.from = from;
+            result.to = to;
+            board.tracks.append(result);
+            return result.id;
+        };
+        // Pad to pad on the top.
+        const ObjectId through = track(BoardSide::Top, mm(-5, 0), mm(5, 0));
+        // Off pad 2 to nowhere, in two pieces.
+        const ObjectId dangling = track(BoardSide::Top, mm(5, 0), mm(5, -8));
+        const ObjectId hanging = track(BoardSide::Top, mm(5, -8), mm(9, -8));
+        // Off pad 2 just over its edge.
+        const ObjectId nearPad = track(BoardSide::Top, mm(5, 0), at(5, 1.3));
+        // On the bottom: a piece wholly on pad 1 going on to a via, and a
+        // piece wholly on pad 1 alone.
+        const ObjectId corner = track(BoardSide::Bottom, mm(-5, 0), at(-5, 0.8));
+        const ObjectId out = track(BoardSide::Bottom, at(-5, 0.8), mm(-5, 10));
+        const ObjectId onPad = track(BoardSide::Bottom, at(-5.6, -0.5), at(-5.7, -0.6));
+        Via via;
+        via.id = newObjectId();
+        via.at = mm(-5, 10);
+        via.size = MM;
+        board.vias.append(via);
+
+        QCOMPARE(trackStubs(board, library()),
+                 (QSet<ObjectId>{dangling, hanging, nearPad, onPad}));
+        QCOMPARE(stubsOnPads(board, library(), 0), QSet<ObjectId>{onPad});
+        QCOMPARE(stubsOnPads(board, library(), 0.5), (QSet<ObjectId>{onPad, nearPad}));
+        Q_UNUSED(out);
+
+        // All the tracks under a point, those of the side asked first.
+        QCOMPARE(tracksAt(board, QPointF(-5, 0), 0, BoardSide::Bottom),
+                 (QList<ObjectId>{corner, through}));
+    }
+
+    void wireLinksAreFoundByTheirWire()
+    {
+        Board board;
+        WireLink link;
+        link.id = newObjectId();
+        link.from = mm(0, 0);
+        link.to = mm(10, 0);
+        link.size = 2 * MM;
+        board.links.append(link);
+        QCOMPARE(linkWireAt(board, QPointF(5, 0.2), 0), link.id);
+        QVERIFY(linkWireAt(board, QPointF(5, 1), 0.2).isNull());
+        QVERIFY(linkAt(board, QPointF(5, 0), 0).isNull());
+    }
+
     void tracksTakeTheClassOfTheirNet()
     {
         Design design = newDesign(QStringLiteral("t"));

@@ -3,6 +3,10 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A wire link is chosen and dragged by its wire too
+- N: Delete track stubs in the board menu removes the pieces of track that join nothing
+- N: A click again on the same spot of the board chooses the next thing lying there
+- F: A stub of track lying on a pad is chosen before the part
 - N: Ctrl with the right button dragged zooms to the frame drawn on the canvas
 - R: The Open library file menu item is gone, the library editor having taken its place
 ## v0.17.445 (2026-11-28)

@@ -61,6 +61,10 @@ struct PadPoint
 
 // The pads of the placements and of the holes with a pad of 'board'.
 QList<PadPoint> padPoints(const Board &board, const Library &library);
+// Whether 'at' joins a pad of sizes 'sizeX' by 'sizeY' with its middle at
+// 'middle': within the square of the larger size, whichever way the pad is
+// turned.
+bool onPadSquare(const Point &middle, Coord sizeX, Coord sizeY, const Point &at);
 
 // The pad of a part under 'at' (millimetres), or within 'reach' of it, the
 // last placed first; nothing when there is none.
@@ -76,11 +80,25 @@ std::optional<CopperPoint> copperAt(const Board &board, const Library &library, 
 // edge: one on 'first' before one on the other side, the one laid last of
 // several; null when there is none.
 ObjectId trackAt(const Board &board, const QPointF &at, double reach, BoardSide first);
+// All the tracks under 'at' so, in that order: those on 'first', then those
+// on the other side, each the one laid last first.
+QList<ObjectId> tracksAt(const Board &board, const QPointF &at, double reach, BoardSide first);
 // The via under 'at', within 'reach' of its edge; null when there is none.
 ObjectId viaAt(const Board &board, const QPointF &at, double reach);
 // The wire link with a pad under 'at', within 'reach' of its edge; null when
 // there is none.
 ObjectId linkAt(const Board &board, const QPointF &at, double reach);
+// The wire link whose wire runs under 'at', within 'reach' of its edge,
+// pads aside; null when there is none.
+ObjectId linkWireAt(const Board &board, const QPointF &at, double reach);
+// The pieces of track left over that join nothing: one with an end on no
+// copper of its side (a pad, a via, a wire link pad, another track), the
+// pieces left so when those go, and one lying wholly on the copper of one
+// pad with nothing else on its ends.
+QSet<ObjectId> trackStubs(const Board &board, const Library &library);
+// Of the stubs (trackStubs()), those lying wholly on the copper of one pad
+// or within 'reach' millimetres of it.
+QSet<ObjectId> stubsOnPads(const Board &board, const Library &library, double reach);
 // The tracks, the vias and the wire links lying wholly inside 'rect'
 // (millimetres).
 QSet<ObjectId> tracksInside(const Board &board, const QRectF &rect);

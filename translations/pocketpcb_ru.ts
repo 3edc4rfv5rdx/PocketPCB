@@ -2087,6 +2087,10 @@
         <translation>Удалить все дорожки</translation>
     </message>
     <message>
+        <source>Delete track stubs</source>
+        <translation>Удалить обрывки дорожек</translation>
+    </message>
+    <message>
         <source>Autoplace</source>
         <translation>Авторасстановка</translation>
     </message>
