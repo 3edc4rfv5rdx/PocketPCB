@@ -215,6 +215,14 @@ void CanvasView::drawBackground(QPainter *painter, const QRectF &rect)
 void CanvasView::drawForeground(QPainter *painter, const QRectF &rect)
 {
     Q_UNUSED(rect);
+    if (m_zoomBox && m_panMoved) {
+        painter->save();
+        painter->resetTransform();
+        painter->setPen(QPen(isDark() ? DARK_CURSOR_COLOR : CURSOR_COLOR, 0, Qt::DashLine));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRect(QRect(m_panStartPos, m_panLastPos).normalized());
+        painter->restore();
+    }
     if (m_cursorStyle == CursorStyle::Arrow || !m_cursorInside)
         return;
 
@@ -281,6 +289,8 @@ void CanvasView::mousePressEvent(QMouseEvent *event)
         m_panStartPos = event->position().toPoint();
         m_panLastPos = m_panStartPos;
         m_panMoved = false;
+        m_zoomBox = event->button() == Qt::RightButton
+                    && event->modifiers().testFlag(Qt::ControlModifier);
         event->accept();
         return;
     }
@@ -304,10 +314,13 @@ void CanvasView::mouseMoveEvent(QMouseEvent *event)
     if (!m_panMoved
         && (pos - m_panStartPos).manhattanLength() >= QApplication::startDragDistance()) {
         m_panMoved = true;
-        viewport()->setCursor(Qt::ClosedHandCursor);
+        if (!m_zoomBox)
+            viewport()->setCursor(Qt::ClosedHandCursor);
     }
     // The scene follows the mouse: dragging right shows what is on the left.
-    if (m_panMoved)
+    if (m_zoomBox)
+        viewport()->update();
+    else if (m_panMoved)
         scrollBy(-delta);
     updateCursor();
     event->accept();
@@ -322,11 +335,19 @@ void CanvasView::mouseReleaseEvent(QMouseEvent *event)
 
     const bool wasClick = !m_panMoved;
     const bool wasRightButton = m_panButton == Qt::RightButton;
+    const bool wasZoomBox = m_zoomBox;
     m_panButton = Qt::NoButton;
     m_panMoved = false;
+    m_zoomBox = false;
     viewport()->unsetCursor();
     event->accept();
 
+    if (wasZoomBox && !wasClick) {
+        const QRect box = QRect(m_panStartPos, event->position().toPoint()).normalized();
+        viewport()->update();
+        fitRect(mapToScene(box).boundingRect());
+        return;
+    }
     if (wasClick && wasRightButton)
         emit contextMenuRequested(event->globalPosition().toPoint());
 }

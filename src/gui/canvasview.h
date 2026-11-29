@@ -124,6 +124,9 @@ private:
     QPoint m_panLastPos;
     // Set once the mouse has travelled far enough to be a drag, not a click.
     bool m_panMoved = false;
+    // Ctrl was held when the right button went down: the drag frames the
+    // part of the drawing to zoom to instead of panning.
+    bool m_zoomBox = false;
 };
 
 } // namespace ppcb

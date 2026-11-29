@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Ctrl with the right button dragged zooms to the frame drawn on the canvas
 - R: The Open library file menu item is gone, the library editor having taken its place
 ## v0.17.445 (2026-11-28)
 - F: The autorouter tries each wire link it laid again without one, keeping the board when that costs less
