@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.18.447 (2026-11-29)
 - N: A wire link is chosen and dragged by its wire too
 - N: Delete track stubs in the board menu removes the pieces of track that join nothing
 - N: A click again on the same spot of the board chooses the next thing lying there
