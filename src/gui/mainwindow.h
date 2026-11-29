@@ -320,7 +320,6 @@ private:
     // QStatusBar::showMessage(), which would hide the saved mark.
     void showStatus(const QString &text);
 
-    void chooseLibraryFile();
     void openLibraryFolder();
     // Shows the loaded libraries and the open project's in the panel.
     void updateLibraryPanel();

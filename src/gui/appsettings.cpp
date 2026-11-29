@@ -41,7 +41,6 @@ const char KEY_SCREEN_DOTS[] = "view/screenDotsPerMm";
 const char KEY_WIRE_ROUTING[] = "schematic/wireRouting";
 const char KEY_STEP_HISTORY[] = "debug/keepStepHistory";
 const char KEY_SHEET_BACKGROUND[] = "view/sheetBackground";
-const char KEY_LAST_LIBRARY_FOLDER[] = "library/lastFolder";
 const char KEY_USER_LIBRARY_FOLDER[] = "library/folder";
 const char KEY_LAST_PROJECT_FOLDER[] = "project/lastFolder";
 const char KEY_PROJECTS_FOLDER[] = "project/projectsFolder";
@@ -383,16 +382,6 @@ bool AppSettings::keepStepHistory()
 void AppSettings::setKeepStepHistory(bool on)
 {
     writeValue(KEY_STEP_HISTORY, on);
-}
-
-QString AppSettings::lastLibraryFolder()
-{
-    return readValue(KEY_LAST_LIBRARY_FOLDER, QString()).toString();
-}
-
-void AppSettings::setLastLibraryFolder(const QString &folder)
-{
-    writeValue(KEY_LAST_LIBRARY_FOLDER, folder);
 }
 
 QString AppSettings::userLibraryFolder()

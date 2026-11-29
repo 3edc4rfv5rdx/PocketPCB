@@ -493,10 +493,6 @@ void MainWindow::createMenus()
     connect(updateBoardAction, &QAction::triggered, this, &MainWindow::updateBoardFromSchematic);
     fileMenu->addSeparator();
 
-    QAction *openLibraryAction = fileMenu->addAction(tr("Open library file") + QStringLiteral("…"));
-    openLibraryAction->setObjectName(QStringLiteral("actionOpenLibraryFile"));
-    openLibraryAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
-    connect(openLibraryAction, &QAction::triggered, this, &MainWindow::chooseLibraryFile);
     QAction *libraryFolderAction = fileMenu->addAction(tr("Open library folder"));
     libraryFolderAction->setObjectName(QStringLiteral("actionOpenLibraryFolder"));
     connect(libraryFolderAction, &QAction::triggered, this, &MainWindow::openLibraryFolder);
@@ -3008,17 +3004,6 @@ void MainWindow::updateLibraryPanel()
 void MainWindow::openLibraryFolder()
 {
     QDesktopServices::openUrl(QUrl::fromLocalFile(AppSettings::userLibraryFolder()));
-}
-
-void MainWindow::chooseLibraryFile()
-{
-    const QString path = QFileDialog::getOpenFileName(
-        this, tr("Open library file"), AppSettings::lastLibraryFolder(),
-        tr("Library files") + QStringLiteral(" (*.json)"));
-    if (path.isEmpty())
-        return;
-    AppSettings::setLastLibraryFolder(QFileInfo(path).absolutePath());
-    openLibraryFile(path);
 }
 
 bool MainWindow::openLibraryFile(const QString &path)

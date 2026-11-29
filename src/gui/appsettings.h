@@ -115,10 +115,6 @@ public:
     // library is, else the one in the source tree.
     static QString helpFile(const QString &language);
 
-    // Folder the last library file was opened from; empty before the first one.
-    static QString lastLibraryFolder();
-    static void setLastLibraryFolder(const QString &folder);
-
     // Folder that holds the folder of the last project opened or saved.
     static QString lastProjectFolder();
     static void setLastProjectFolder(const QString &folder);

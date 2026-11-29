@@ -955,14 +955,6 @@
         <translation>Центрувати й переносити курсор під час масштабування</translation>
     </message>
     <message>
-        <source>Open library file</source>
-        <translation>Відкрити файл бібліотеки</translation>
-    </message>
-    <message>
-        <source>Library files</source>
-        <translation>Файли бібліотеки</translation>
-    </message>
-    <message>
         <source>Symbol</source>
         <translation>Символ</translation>
     </message>
