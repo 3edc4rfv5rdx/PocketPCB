@@ -3,6 +3,9 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Holes in the board and its pads stay open in the 3D view seen at a slant
+- F: The pressed 3D view buttons are filled with the highlight colour, their text bold
+- N: The 3D view turns freely with the left mouse button
 - F: The 3D view buttons in two rows: 3D, top or side view, and top or bottom side, the pressed ones lit
 - N: 1:1 button in the 3D view: the middle of the board at its real size
 - N: 3D view from the side

@@ -54,19 +54,21 @@ QList<SolidFace> footprintFaces(const Footprint &footprint);
 // how it turns to the light, fitted into 'target' (the painter's units).
 void paintIsometric(QPainter &painter, const QList<SolidFace> &faces, const QRectF &target);
 
-// How a whole board is seen (paintBoard3d()): from one of its four corners,
-// 'corner' 0 to 3, each the board turned a quarter on from the last, the
-// first as footprintFaces() is seen; from above, or with 'bottom' from
-// below, the board turned over left to right. Its 'angle' may instead be
-// straight from above, its X across and Y down the picture, or from the
-// side, its edge of the greatest Y nearest and its up up the picture; both
-// turned by 'corner' as well.
-enum class BoardAngle { Corner, Top, Side };
+// How high over the board an isometric drawing sees it, in degrees: the
+// footprints' pictures (footprintFaces()) and the board from a corner.
+constexpr double ISOMETRIC_TILT = 35.264389682754654;
+
+// How a whole board is seen (paintBoard3d()): from 'turn' degrees round it,
+// 0 from the middle of its edge of the greatest Y, 90 from that of the
+// least X, and so on the way the board's corners go seen from the top (45
+// is how footprintFaces() is seen); 'tilt' degrees over it, 0 from the
+// side, 90 straight from above, its Y down the picture then. With 'bottom'
+// the board is turned over left to right first, its bottom side up.
 struct BoardView
 {
-    int corner = 0;
+    double turn = 45;
+    double tilt = ISOMETRIC_TILT;
     bool bottom = false;
-    BoardAngle angle = BoardAngle::Corner;
 };
 
 // Paints the board of 'design' in three dimensions as 'view' sees it: the

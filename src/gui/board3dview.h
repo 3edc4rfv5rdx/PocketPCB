@@ -2,6 +2,7 @@
 
 #include "isometric.h"
 
+#include <QList>
 #include <QPointF>
 #include <QWidget>
 
@@ -14,12 +15,14 @@ namespace ppcb {
 class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
-// of its own beside the board's. Rows of buttons on the right choose how it
-// is seen (from a corner, straight on, from the side) and which side is
-// turned to the viewer, turn it a quarter, fit it and show it at its real
-// size; the wheel zooms about the
-// cursor, a drag with any button moves it, a double click fits it again. What it shows follows every change of the project;
-// how it is seen is not kept anywhere.
+// of its own beside the board's. A drag with the left button turns it round
+// and raises or lowers the viewer over it; one with the right or the middle
+// button moves it; the wheel zooms about the cursor. Rows of buttons on the
+// right put the viewer at a corner, straight over it or at its side (the
+// one there pressed), turn the top or the bottom side to him, turn it a
+// quarter, fit it (as a double click does) and show it at its real size.
+// What it shows follows every change of the project; how it is seen is not
+// kept anywhere.
 class Board3dView : public QWidget
 {
     Q_OBJECT
@@ -47,12 +50,26 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override;
 
 private:
+    // A button that puts the viewer 'tilt' degrees over the board, turned
+    // to the nearest of the turns 'turnOffset' and quarters on from it.
+    struct AngleButton
+    {
+        QToolButton *button = nullptr;
+        double tilt = 0;
+        double turnOffset = 0;
+    };
+    // Shows the view anew, the button of its height pressed.
+    void viewChanged();
+
     Document *m_document;
     BoardView m_view;
     double m_zoom = 1;
     QPointF m_pan;
     // Where the drag was last; null while none goes on.
     std::optional<QPointF> m_dragFrom;
+    // The drag turns it rather than moves it.
+    bool m_turning = false;
+    QList<AngleButton> m_angleButtons;
     QToolButton *m_bottomButton = nullptr;
 };
 

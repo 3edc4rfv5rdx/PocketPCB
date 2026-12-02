@@ -9,6 +9,7 @@
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QTransform>
+#include <QtMath>
 
 #include <algorithm>
 #include <cmath>
@@ -325,6 +326,11 @@ Point3 minus(const Point3 &a, const Point3 &b)
     return Point3{a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
+Point3 cross(const Point3 &a, const Point3 &b)
+{
+    return Point3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
 // The faces of a bar 'width' square from 'a' to 'b' on the board, its
 // underside at 'bottom'.
 QList<SolidFace> barFaces(const QPointF &a, const QPointF &b, double bottom, double width,
@@ -391,9 +397,13 @@ public:
         m_xy = QTransform::fromTranslate(-bounds.center().x(), -bounds.center().y());
         if (view.bottom)
             m_xy *= QTransform::fromScale(-1, 1);
-        QTransform turn;
-        turn.rotate(90.0 * (((view.corner % 4) + 4) % 4));
-        m_xy *= turn;
+        // The viewer's right, down and way to him, on the board.
+        const double turn = qDegreesToRadians(view.turn);
+        const double tilt = qDegreesToRadians(std::clamp(view.tilt, 0.0, 90.0));
+        m_towards = Point3{std::cos(tilt) * std::sin(turn), std::cos(tilt) * std::cos(turn),
+                           std::sin(tilt)};
+        m_right = Point3{std::cos(turn), -std::sin(turn), 0};
+        m_down = cross(m_towards, m_right);
         if (!board.outline.isEmpty())
             m_outline = outlinePath(board.outline);
         makeSolids();
@@ -461,32 +471,20 @@ private:
         const QPointF xy = m_xy.map(QPointF(n.x, n.y)) - m_xy.map(QPointF(0, 0));
         return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -n.z : n.z});
     }
-    // Seen from above or from the side (BoardView::angle), the board is
-    // tilted so that its up, or its Y, points at the viewer of an isometric
-    // drawing, its X runs across the picture and the rest down or up it;
-    // else 'p' as it is.
+    // 'p', already on the board's side seen, in the space of an isometric
+    // drawing that has the viewer where the BoardView puts him: its right,
+    // down and way to him the picture's across, down and way to its viewer.
     Point3 tilted(const Point3 &p) const
     {
-        // The picture's across and down, and the way to the viewer, in the
-        // space of an isometric drawing.
         static const Point3 across{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
         static const Point3 down{1 / std::sqrt(6.0), 1 / std::sqrt(6.0), -2 / std::sqrt(6.0)};
         static const Point3 towards{1 / std::sqrt(3.0), 1 / std::sqrt(3.0), 1 / std::sqrt(3.0)};
-        const auto sum = [](double x, const Point3 &a, double y, const Point3 &b, double z,
-                            const Point3 &c) {
-            return Point3{x * a.x + y * b.x + z * c.x, x * a.y + y * b.y + z * c.y,
-                          x * a.z + y * b.z + z * c.z};
-        };
-        switch (m_view.angle) {
-        case BoardAngle::Corner:
-            break;
-        case BoardAngle::Top:
-            return sum(p.x, across, p.y, down, p.z, towards);
-        case BoardAngle::Side:
-            // Y towards the viewer, up up the picture.
-            return sum(p.x, across, p.y, towards, -p.z, down);
-        }
-        return p;
+        const double x = dot(p, m_right);
+        const double y = dot(p, m_down);
+        const double z = dot(p, m_towards);
+        return Point3{x * across.x + y * down.x + z * towards.x,
+                      x * across.y + y * down.y + z * towards.y,
+                      x * across.z + y * down.z + z * towards.z};
     }
     // 'faces' of the board as a solid in the viewer's space.
     Solid seenSolid(const QList<SolidFace> &faces) const
@@ -667,8 +665,27 @@ private:
         if (!QTransform::quadToQuad(plane, drawn, projection))
             return false;
         const QTransform fitted(m_scale, 0, 0, m_scale, m_shift.x(), m_shift.y());
-        painter.setWorldTransform(projection * fitted * m_base);
+        m_onSide = projection * fitted * m_base;
+        painter.setWorldTransform(m_onSide);
         return true;
+    }
+
+    // Fills 'path', in the board's millimetres, on the plane onSide() last
+    // chose, its inner rings left open. Taken to the device here: in
+    // perspective the painter fills it as if its rings all were filled.
+    void fillOnSide(QPainter &painter, const QPainterPath &path) const
+    {
+        // Its curves made into lines as fine as it is drawn.
+        const double fine = std::max(m_scale, 1.0);
+        const QTransform back = QTransform::fromScale(1 / fine, 1 / fine) * m_onSide;
+        QPainterPath drawn;
+        drawn.setFillRule(Qt::OddEvenFill);
+        for (const QPolygonF &ring : path.toSubpathPolygons(QTransform::fromScale(fine, fine)))
+            drawn.addPolygon(back.map(ring));
+        painter.save();
+        painter.setWorldTransform(QTransform());
+        painter.drawPath(drawn);
+        painter.restore();
     }
 
     void paintNearSide(QPainter &painter) const
@@ -692,7 +709,7 @@ private:
             }
             painter.setPen(Qt::NoPen);
             painter.setBrush(paintcolor::maskTop());
-            painter.drawPath(face);
+            fillOnSide(painter, face);
         }
         // The tracks and the poured copper under the mask.
         onSide(painter, TRACK_LIFT);
@@ -740,7 +757,7 @@ private:
                 const double radius = nmToMm(pad.drill) / 2;
                 path.addEllipse(at, radius, radius);
             }
-            painter.drawPath(path);
+            fillOnSide(painter, path);
         }
         onSide(painter, SILKSCREEN_LIFT);
         paintSilkscreenLayer(painter, board, library, side, paintcolor::silkscreenTop());
@@ -749,8 +766,12 @@ private:
     const Design &m_design;
     BoardView m_view;
     BoardSide m_near;
-    // From the board's X and Y to the viewer's.
+    // From the board's X and Y to those of the side seen, the middle at 0.
     QTransform m_xy;
+    // The viewer's right, down and way to him in that space.
+    Point3 m_right;
+    Point3 m_down;
+    Point3 m_towards;
     QPainterPath m_outline;
     // The solids beyond the board, its edge, and those on the side seen,
     // each the far ones first.
@@ -762,6 +783,8 @@ private:
     Point3 m_eye;
     double m_eyeDistance = 1;
     QTransform m_base;
+    // The plane onSide() last chose, to the device.
+    mutable QTransform m_onSide;
     double m_scale = 1;
     QPointF m_shift;
 };

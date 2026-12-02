@@ -101,6 +101,33 @@ private slots:
         QVERIFY(red);
     }
 
+    void aHoleStaysOpenSeenAtASlant()
+    {
+        Design design;
+        const Coord mm = 1000000;
+        for (const Point &at : {Point{0, 0}, Point{40 * mm, 0}, Point{40 * mm, 40 * mm},
+                                Point{0, 40 * mm}})
+            design.board.outline.append(OutlineCorner{at, 0});
+        // A large hole in the middle, without a ring.
+        MountingHole hole;
+        hole.at = Point{20 * mm, 20 * mm};
+        hole.drill = 20 * mm;
+        design.board.holes.append(hole);
+        for (const bool bottom : {false, true}) {
+            BoardView view;
+            view.turn = 30;
+            view.tilt = 50;
+            view.bottom = bottom;
+            QImage image(300, 300, QImage::Format_RGB32);
+            image.fill(Qt::white);
+            QPainter painter(&image);
+            paintBoard3d(painter, design, view, QRectF(0, 0, 300, 300));
+            painter.end();
+            // The middle of the picture is the hole: the white behind it.
+            QCOMPARE(image.pixelColor(150, 150), QColor(Qt::white));
+        }
+    }
+
     void aBoardShowsThePartsOfTheSideSeen()
     {
         Design design;
@@ -133,19 +160,27 @@ private slots:
             painter.end();
             return image;
         };
-        for (const BoardAngle angle : {BoardAngle::Corner, BoardAngle::Top}) {
-            for (int corner = 0; corner < 4; ++corner) {
-                const QImage top = painted(BoardView{corner, false, angle});
+        const auto seenFrom = [](double turn, double tilt, bool bottom) {
+            BoardView view;
+            view.turn = turn;
+            view.tilt = tilt;
+            view.bottom = bottom;
+            return view;
+        };
+        // From any way round, from a corner's height or straight over it.
+        for (const double tilt : {ISOMETRIC_TILT, 90.0}) {
+            for (const double turn : {0.0, 45.0, 100.0, 225.0, 315.0}) {
+                const QImage top = painted(seenFrom(turn, tilt, false));
                 QVERIFY(hasColor(top, false));
                 QVERIFY(!hasColor(top, true));
-                const QImage bottom = painted(BoardView{corner, true, angle});
+                const QImage bottom = painted(seenFrom(turn, tilt, true));
                 QVERIFY(hasColor(bottom, true));
                 QVERIFY(!hasColor(bottom, false));
             }
         }
         // From the side both show, one over the board and one under it.
-        for (int corner = 0; corner < 4; ++corner) {
-            const QImage side = painted(BoardView{corner, false, BoardAngle::Side});
+        for (const double turn : {0.0, 90.0, 180.0, 270.0}) {
+            const QImage side = painted(seenFrom(turn, 0, false));
             QVERIFY(hasColor(side, false));
             QVERIFY(hasColor(side, true));
             int redLow = 0;

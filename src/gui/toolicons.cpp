@@ -540,15 +540,13 @@ QString panelButtonStyle(const QString &scope)
                                            : scope + QStringLiteral(" QPushButton"));
 }
 
-QString overlayButtonStyle(const QColor &highlight)
+QString overlayButtonStyle(const QColor &highlight, const QColor &highlightedText)
 {
-    // The tint of a pressed button of the strips, over white.
-    const double share = PRESSED_ALPHA / 255.0;
-    const auto over = [share](int value) { return int(value * share + 255 * (1 - share)); };
-    const QColor tint(over(highlight.red()), over(highlight.green()), over(highlight.blue()));
+    // Solid, to stand out from the grey blue at a glance.
     return greyBlueButtons(QStringLiteral("QToolButton"))
-           + QStringLiteral("QToolButton:checked { background-color: %1; border-color: %2; }")
-                 .arg(tint.name(), highlight.name());
+           + QStringLiteral("QToolButton:checked { background-color: %1; color: %2;"
+                            " border-color: %1; font-weight: bold; }")
+                 .arg(highlight.name(), highlightedText.name());
 }
 
 } // namespace ppcb
