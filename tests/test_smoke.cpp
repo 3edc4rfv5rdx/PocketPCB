@@ -908,6 +908,38 @@ private slots:
         QFile::remove(path);
     }
 
+    // Items opened go first in the recent ones; one gone from the library
+    // leaves them.
+    void recentLibraryItems()
+    {
+        MainWindow window;
+        window.openSymbolEditor(true);
+        LibraryEditor *libraryWindow = window.libraryEditor();
+        QVERIFY(libraryWindow != nullptr);
+        // A new item has no name and is not listed.
+        QVERIFY(AppSettings::recentLibraryItems().isEmpty());
+
+        const QString absent = QStringLiteral("absent-footprint");
+        AppSettings::addRecentLibraryItem(LibraryKind::Footprint, absent);
+        QVERIFY(libraryWindow->openRecent(LibraryKind::Footprint, absent) == nullptr);
+        QVERIFY(AppSettings::recentLibraryItems().isEmpty());
+
+        const QString resistor = QStringLiteral("resistor");
+        QVERIFY(libraryWindow->openRecent(LibraryKind::Symbol, resistor) != nullptr);
+        const QList<AppSettings::RecentLibraryItem> items = AppSettings::recentLibraryItems();
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items.first().name, resistor);
+        QVERIFY(items.first().kind == LibraryKind::Symbol);
+
+        // At most so many, the latest first.
+        for (int i = 0; i < AppSettings::RECENT_LIBRARY_ITEMS_MAX + 2; ++i)
+            AppSettings::addRecentLibraryItem(LibraryKind::Part, QString::number(i));
+        QCOMPARE(AppSettings::recentLibraryItems().size(), AppSettings::RECENT_LIBRARY_ITEMS_MAX);
+        QCOMPARE(AppSettings::recentLibraryItems().first().name,
+                 QString::number(AppSettings::RECENT_LIBRARY_ITEMS_MAX + 1));
+        libraryWindow->close();
+    }
+
     // Drawings and pads are copied and pasted, into another tab too: a
     // pad's number taken is numbered on, and a symbol takes the drawings.
     void itemsAreCopiedAndPasted()

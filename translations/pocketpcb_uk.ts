@@ -2389,6 +2389,18 @@
         <source>Zip archives</source>
         <translation>Архіви zip</translation>
     </message>
+    <message>
+        <source>Recent items</source>
+        <translation>Нещодавні</translation>
+    </message>
+    <message>
+        <source>No recent items</source>
+        <translation>Нещодавніх немає</translation>
+    </message>
+    <message>
+        <source>%1 is no longer in the library</source>
+        <translation>%1 більше немає в бібліотеці</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::ItemChooser</name>

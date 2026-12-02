@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alerts.h"
+#include "library.h"
 #include "wiring.h"
 
 #include <QByteArray>
@@ -140,6 +141,19 @@ public:
     static void addRecentProject(const QString &path);
     static void removeRecentProject(const QString &path);
     static void clearRecentProjects();
+
+    // Library items opened or saved lately in the library editor, the latest
+    // first, at most RECENT_LIBRARY_ITEMS_MAX of them.
+    struct RecentLibraryItem
+    {
+        LibraryKind kind = LibraryKind::Symbol;
+        QString name;
+    };
+    static const int RECENT_LIBRARY_ITEMS_MAX = 10;
+    static QList<RecentLibraryItem> recentLibraryItems();
+    // Puts the item first, once; the oldest beyond the limit drops out.
+    static void addRecentLibraryItem(LibraryKind kind, const QString &name);
+    static void removeRecentLibraryItem(LibraryKind kind, const QString &name);
 
     // How many earlier versions of each project file a save keeps (see
     // Document::setBackupCount()). Set in the file by hand for now; the

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Library editor: the arrow beside Open… lists the recent items
 - F: The library editor's Save button is red while the item is not saved
 - F: Schematic wires and symbol lines are 0.5 mm thick, junction dots 1.6 mm
 - E: Saving moves library files the project no longer has into the backup folder, so a restored version matches itself

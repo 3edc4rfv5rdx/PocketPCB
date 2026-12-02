@@ -85,6 +85,10 @@ public:
     // opens it; null when none is chosen. Items of the user's can be
     // deleted there (deleteFromLibrary()).
     LibraryTab *askOpen();
+    // Opens the item 'name' of 'kind' of the user's library, else of the
+    // built-in one; null, and it leaves the recent items, when neither has
+    // it.
+    LibraryTab *openRecent(LibraryKind kind, const QString &name);
     // Deletes the item 'name' of 'kind' from the user's library once the
     // user says so, told which parts list it and whether a built-in one of
     // that name is seen again; its tab closes first, asking about unsaved
@@ -110,6 +114,10 @@ private:
     void updateTab(QWidget *tab);
     // The kind of item 'tab' edits.
     static LibraryKind tabKind(const QWidget *tab);
+    // Open… with an arrow beside it listing the recent items
+    // (AppSettings::recentLibraryItems()), by kind, on 'parent'.
+    QWidget *openButtons(QWidget *parent, const char *name);
+    void fillRecentMenu(QMenu *menu);
 
     const Library *m_library = nullptr;
     Coord m_clearance = 0;

@@ -45,6 +45,8 @@ const char KEY_USER_LIBRARY_FOLDER[] = "library/folder";
 const char KEY_LAST_PROJECT_FOLDER[] = "project/lastFolder";
 const char KEY_PROJECTS_FOLDER[] = "project/projectsFolder";
 const char KEY_RECENT_PROJECTS[] = "project/recent";
+// Each "<subfolder>/<name>": "symbols/diode".
+const char KEY_RECENT_LIBRARY_ITEMS[] = "library/recent";
 const char KEY_HIDDEN_WARNINGS[] = "view/hiddenWarnings";
 const char KEY_BACKUP_COUNT[] = "project/backupCount";
 const char KEY_AUTOSAVE_MINUTES[] = "project/autosaveMinutes";
@@ -512,6 +514,57 @@ void AppSettings::removeRecentProject(const QString &path)
 void AppSettings::clearRecentProjects()
 {
     writeValue(KEY_RECENT_PROJECTS, QStringList());
+}
+
+namespace {
+
+QString recentLibraryKey(LibraryKind kind, const QString &name)
+{
+    return QLatin1String(LibraryFolder::subfolder(kind)) + QLatin1Char('/') + name;
+}
+
+QStringList recentLibraryKeys()
+{
+    QStringList keys = readValue(KEY_RECENT_LIBRARY_ITEMS, QStringList()).toStringList();
+    keys.removeAll(QString());
+    return keys;
+}
+
+} // namespace
+
+QList<AppSettings::RecentLibraryItem> AppSettings::recentLibraryItems()
+{
+    QList<RecentLibraryItem> items;
+    for (const QString &key : recentLibraryKeys()) {
+        const QString subfolder = key.section(QLatin1Char('/'), 0, 0);
+        const QString name = key.section(QLatin1Char('/'), 1);
+        for (const LibraryKind kind :
+             {LibraryKind::Symbol, LibraryKind::Footprint, LibraryKind::Part}) {
+            if (!name.isEmpty() && subfolder == QLatin1String(LibraryFolder::subfolder(kind)))
+                items.append(RecentLibraryItem{kind, name});
+        }
+        if (items.size() == RECENT_LIBRARY_ITEMS_MAX)
+            break;
+    }
+    return items;
+}
+
+void AppSettings::addRecentLibraryItem(LibraryKind kind, const QString &name)
+{
+    if (name.isEmpty())
+        return;
+    const QString key = recentLibraryKey(kind, name);
+    QStringList keys = recentLibraryKeys();
+    keys.removeAll(key);
+    keys.prepend(key);
+    writeValue(KEY_RECENT_LIBRARY_ITEMS, keys.mid(0, RECENT_LIBRARY_ITEMS_MAX));
+}
+
+void AppSettings::removeRecentLibraryItem(LibraryKind kind, const QString &name)
+{
+    QStringList keys = recentLibraryKeys();
+    keys.removeAll(recentLibraryKey(kind, name));
+    writeValue(KEY_RECENT_LIBRARY_ITEMS, keys);
 }
 
 int AppSettings::autosaveMinutes()

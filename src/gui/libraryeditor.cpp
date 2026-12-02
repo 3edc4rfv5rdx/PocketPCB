@@ -87,9 +87,7 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     QPushButton *startPart = new QPushButton(PartEditor::newPartTitle(), m_start);
     startPart->setObjectName(QStringLiteral("startNewPart"));
     connect(startPart, &QPushButton::clicked, this, &LibraryEditor::openNewPart);
-    QPushButton *startOpen = new QPushButton(tr("Open") + QStringLiteral("…"), m_start);
-    startOpen->setObjectName(QStringLiteral("startOpenItem"));
-    connect(startOpen, &QPushButton::clicked, this, &LibraryEditor::askOpen);
+    QWidget *startOpen = openButtons(m_start, "startOpenItem");
     QPushButton *startExport = new QPushButton(exportLibraryTitle() + QStringLiteral("…"), m_start);
     startExport->setObjectName(QStringLiteral("startExportLibrary"));
     connect(startExport, &QPushButton::clicked, this, [this] {
@@ -99,7 +97,8 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     QVBoxLayout *startLayout = new QVBoxLayout(m_start);
     startLayout->addStretch();
     // Symbols first, then footprints, then parts.
-    for (QPushButton *button : {startSymbol, startFootprint, startPart, startOpen, startExport}) {
+    for (QWidget *button : std::initializer_list<QWidget *>{startSymbol, startFootprint, startPart,
+                                                            startOpen, startExport}) {
         button->setMinimumWidth(START_BUTTON_WIDTH);
         // The export, which edits nothing, set apart below.
         if (button == startExport)
@@ -138,9 +137,7 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     connect(addMenu->addAction(PartEditor::newPartTitle()), &QAction::triggered, this,
             &LibraryEditor::openNewPart);
     add->setMenu(addMenu);
-    QPushButton *open = new QPushButton(tr("Open") + QStringLiteral("…"), corner);
-    open->setObjectName(QStringLiteral("openItemTab"));
-    connect(open, &QPushButton::clicked, this, &LibraryEditor::askOpen);
+    QWidget *open = openButtons(corner, "openItemTab");
     QPushButton *copy = new QPushButton(tr("Copy"), corner);
     copy->setObjectName(QStringLiteral("copyItemTab"));
     connect(copy, &QPushButton::clicked, this, &LibraryEditor::openCopy);
@@ -192,6 +189,10 @@ void LibraryEditor::addEditorTab(LibraryTab *editor)
 {
     connect(editor, &LibraryTab::titleChanged, this, [this, editor] { updateTab(editor); });
     connect(editor, &LibraryTab::saved, this, &LibraryEditor::saved);
+    connect(editor, &LibraryTab::saved, this, [editor](const QString &name) {
+        AppSettings::addRecentLibraryItem(tabKind(editor), name);
+    });
+    AppSettings::addRecentLibraryItem(tabKind(editor), editor->name());
     connect(editor, &LibraryTab::statusChanged, this, [this, editor](const Alert &told) {
         if (m_tabs->currentWidget() == editor)
             Alerts::showInLabel(m_status, told);
@@ -318,6 +319,77 @@ LibraryTab *LibraryEditor::openCopy()
     if (copy != nullptr)
         copy->undoStack()->resetClean();
     return copy;
+}
+
+QWidget *LibraryEditor::openButtons(QWidget *parent, const char *name)
+{
+    QWidget *row = new QWidget(parent);
+    QHBoxLayout *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    QPushButton *open = new QPushButton(tr("Open") + QStringLiteral("…"), row);
+    open->setObjectName(QLatin1String(name));
+    connect(open, &QPushButton::clicked, this, &LibraryEditor::askOpen);
+    QPushButton *recent = new QPushButton(QStringLiteral("▾"), row);
+    recent->setObjectName(QLatin1String(name) + QStringLiteral("Recent"));
+    recent->setToolTip(tr("Recent items"));
+    QMenu *menu = new QMenu(recent);
+    connect(menu, &QMenu::aboutToShow, this, [this, menu] { fillRecentMenu(menu); });
+    recent->setMenu(menu);
+    layout->addWidget(open, 1);
+    layout->addWidget(recent);
+    return row;
+}
+
+void LibraryEditor::fillRecentMenu(QMenu *menu)
+{
+    menu->clear();
+    const QList<AppSettings::RecentLibraryItem> items = AppSettings::recentLibraryItems();
+    for (const LibraryKind kind :
+         {LibraryKind::Symbol, LibraryKind::Footprint, LibraryKind::Part}) {
+        bool titled = false;
+        for (const AppSettings::RecentLibraryItem &item : items) {
+            if (item.kind != kind)
+                continue;
+            if (!titled)
+                menu->addSection(ItemChooser::kindTitle(kind));
+            titled = true;
+            const QString name = item.name;
+            connect(menu->addAction(name), &QAction::triggered, this,
+                    [this, kind, name] { openRecent(kind, name); });
+        }
+    }
+    if (items.isEmpty())
+        menu->addAction(tr("No recent items"))->setEnabled(false);
+}
+
+LibraryTab *LibraryEditor::openRecent(LibraryKind kind, const QString &name)
+{
+    QStringList problems;
+    const Library user = LibraryFolder::read(AppSettings::userLibraryFolder(), problems);
+    const Library builtIn = LibraryFolder::read(AppSettings::builtInLibraryFolder(), problems);
+    const bool own = kind == LibraryKind::Symbol      ? user.findSymbol(name) != nullptr
+                     : kind == LibraryKind::Footprint ? user.findFootprint(name) != nullptr
+                                                      : user.findPart(name) != nullptr;
+    const Library &from = own ? user : builtIn;
+    switch (kind) {
+    case LibraryKind::Symbol:
+        if (const Symbol *symbol = from.findSymbol(name))
+            return openSymbol(name, *symbol, own);
+        break;
+    case LibraryKind::Footprint:
+        if (const Footprint *footprint = from.findFootprint(name))
+            return openFootprint(name, *footprint, own);
+        break;
+    case LibraryKind::Part:
+        if (const Part *part = from.findPart(name))
+            return openPart(name, *part, own);
+        break;
+    }
+    AppSettings::removeRecentLibraryItem(kind, name);
+    Alerts::showInLabel(m_status,
+                        Alert::warning(tr("%1 is no longer in the library").arg(name), QString()));
+    return nullptr;
 }
 
 LibraryTab *LibraryEditor::askOpen()
