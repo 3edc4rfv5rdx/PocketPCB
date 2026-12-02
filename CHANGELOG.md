@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A dinistor and an anode-gate thyristor in the library; thyristor and triac gates turn off 5 mm past the bar, the diac has its middle line, by GOST
 - N: ERC finds a wire lying along the line of a part's pin
 - F: Placing a part whose project copy differs from the library asks whether to update it in the project
 - N: A battery of cells in the library; the single one is now named a cell

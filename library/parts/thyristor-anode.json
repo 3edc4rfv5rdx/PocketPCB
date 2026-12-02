@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "thyristor-anode",
+  "footprints": ["to220-kag", "to220-lying-kag", "to92-kga"],
+  "prefix": "Q",
+  "prefixGost": "VS",
+  "value": "",
+  "connector": false,
+  "group": "thyristors",
+  "name": {"en": "Anode-gate thyristor", "uk": "Тиристор з керуванням по аноду", "ru": "Тиристор с управлением по аноду"}
+}
