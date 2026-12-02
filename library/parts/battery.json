@@ -8,5 +8,5 @@
   "value": "",
   "connector": false,
   "group": "batteries",
-  "name": {"en": "Battery", "uk": "Батарея", "ru": "Батарея"}
+  "name": {"en": "Cell", "uk": "Елемент живлення", "ru": "Элемент питания"}
 }

@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "battery-cells",
+  "footprints": [],
+  "prefix": "BT",
+  "prefixGost": "GB",
+  "value": "",
+  "connector": false,
+  "group": "batteries",
+  "name": {"en": "Battery", "uk": "Батарея", "ru": "Батарея"}
+}

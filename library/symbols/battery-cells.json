@@ -1,0 +1,20 @@
+{
+  "type": "pocketpcb-symbol",
+  "format": 1,
+  "graphics": [
+    {"kind": "line", "from": [-3.81, -4.0], "to": [-3.81, 4.0]},
+    {"kind": "line", "from": [-2.31, -2.0], "to": [-2.31, 2.0], "width": 0.6},
+    {"kind": "line", "from": [-2.31, 0], "to": [2.31, 0], "dashed": true},
+    {"kind": "line", "from": [2.31, -4.0], "to": [2.31, 4.0]},
+    {"kind": "line", "from": [3.81, -2.0], "to": [3.81, 2.0], "width": 0.6},
+    {"kind": "text", "at": [-5.6, -3.81], "text": "+", "height": 1.27}
+  ],
+  "pins": [
+    {"number": "1", "name": "+", "at": [-7.62, 0], "side": "left", "length": 3.81},
+    {"number": "2", "name": "−", "at": [7.62, 0], "side": "right", "length": 3.81}
+  ],
+  "refAt": [0, -5.08],
+  "valueAt": [0, 5.08],
+  "showPinNumbers": false,
+  "showPinNames": false
+}
