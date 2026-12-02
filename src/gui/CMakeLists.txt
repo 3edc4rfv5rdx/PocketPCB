@@ -36,6 +36,7 @@ add_library(pocketpcb_gui STATIC
     sheeteditor.h sheeteditor.cpp
     sheettabs.h sheettabs.cpp
     swatches.h swatches.cpp
+    updater.h updater.cpp
     symboleditor.h symboleditor.cpp
     symbolpanels.cpp
     toolicons.h toolicons.cpp
@@ -47,7 +48,7 @@ add_library(pocketpcb_gui STATIC
     screensizedialog.h screensizedialog.cpp
 )
 target_include_directories(pocketpcb_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(pocketpcb_gui PUBLIC pocketpcb_core Qt6::Widgets Qt6::PrintSupport)
+target_link_libraries(pocketpcb_gui PUBLIC pocketpcb_core Qt6::Widgets Qt6::PrintSupport Qt6::Network)
 # Where the program finds the built-in library and the user guide when it
 # is not installed.
 target_compile_definitions(pocketpcb_gui PRIVATE

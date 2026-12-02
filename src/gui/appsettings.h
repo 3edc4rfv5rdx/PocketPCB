@@ -2,6 +2,7 @@
 
 #include "alerts.h"
 #include "library.h"
+#include "updatecheck.h"
 #include "wiring.h"
 
 #include <QByteArray>
@@ -93,6 +94,14 @@ public:
     // one (see writeStep()); off by default.
     static bool keepStepHistory();
     static void setKeepStepHistory(bool on);
+
+    // Whether a newer release is looked for at start and every five hours
+    // after (Updater); on by default.
+    static bool checkUpdates();
+    static void setCheckUpdates(bool on);
+    // The offers of updates the user answered (updateDue()).
+    static UpdateOffers updateOffers();
+    static void setUpdateOffers(const UpdateOffers &offers);
 
     // The user's library: a folder with symbols/, footprints/ and parts/.
     // By default "library" in homeFolder(); set in the file by hand for

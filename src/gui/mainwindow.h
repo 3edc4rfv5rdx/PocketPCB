@@ -40,6 +40,7 @@ class NetsPanel;
 class PropertiesPanel;
 class SheetEditor;
 class SheetTabs;
+class Updater;
 class LibraryViewItem;
 class FootprintEditor;
 class PartEditor;
@@ -63,6 +64,9 @@ public:
     // Both return false, with the reason in the status bar, on failure; what
     // was open before stays.
     bool openProject(const QString &path);
+    // Starts looking for a newer release (Updater), at start and every five
+    // hours.
+    void startUpdateChecks();
     // Opens the first of the recent projects; says so in the status bar
     // when there is none.
     void openLastProject();
@@ -363,6 +367,7 @@ private:
 
     CanvasView *m_canvas = nullptr;
     SheetTabs *m_sheetTabs = nullptr;
+    Updater *m_updater = nullptr;
     // In the place of the canvas while it is shown.
     Board3dView *m_board3d = nullptr;
     bool m_board3dShown = false;

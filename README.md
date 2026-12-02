@@ -25,12 +25,13 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - 3D view of the board, turned freely with the mouse, either side.
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.
+- Updates itself from the newest GitHub release (AppImage).
 
 The full specification is in [`tz.md`](tz.md) (English) and [`tz.ru.md`](tz.ru.md) (Russian original).
 
 ## Building
 
-Needs CMake 3.22+, a C++17 compiler, Qt 6.4+ (Core, Gui, Widgets, LinguistTools, Test) and zlib. On Ubuntu 24.04:
+Needs CMake 3.22+, a C++17 compiler, Qt 6.4+ (Core, Gui, Widgets, PrintSupport, Network, LinguistTools, Test) and zlib. On Ubuntu 24.04:
 
 ```
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n zlib1g-dev

@@ -1,0 +1,258 @@
+#include "updater.h"
+
+#include "appsettings.h"
+#include "version.h"
+
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProgressDialog>
+#include <QPushButton>
+#include <QTimer>
+
+#include <algorithm>
+#include <memory>
+
+namespace ppcb {
+
+namespace {
+
+// The start-up check waits this long, not to slow the start; then it is
+// made again this often while the program runs.
+const int FIRST_CHECK_MS = 5000;
+const int CHECK_EVERY_MS = 5 * 60 * 60 * 1000;
+// A server that says nothing for this long is unreachable.
+const int TRANSFER_TIMEOUT_MS = 30000;
+// The download is written beside the AppImage, under this ending until it
+// is checked.
+const char PART_SUFFIX[] = ".part";
+
+// The AppImage running; empty for a program not run as one.
+QString runningAppImage()
+{
+    return qEnvironmentVariable("APPIMAGE");
+}
+
+QNetworkRequest request(const QUrl &url)
+{
+    QNetworkRequest result(url);
+    result.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                        QNetworkRequest::NoLessSafeRedirectPolicy);
+    result.setTransferTimeout(TRANSFER_TIMEOUT_MS);
+    return result;
+}
+
+} // namespace
+
+Updater::Updater(QWidget *window)
+    : QObject(window)
+    , m_window(window)
+    , m_network(new QNetworkAccessManager(this))
+    , m_timer(new QTimer(this))
+{
+    connect(m_timer, &QTimer::timeout, this, [this] { check(false); });
+}
+
+void Updater::startChecking()
+{
+    QTimer::singleShot(FIRST_CHECK_MS, this, [this] { check(false); });
+    m_timer->start(CHECK_EVERY_MS);
+}
+
+void Updater::checkNow()
+{
+    check(true);
+}
+
+QString Updater::checkNowTitle()
+{
+    return tr("Check for updates");
+}
+
+QString Updater::checkAtStartTitle()
+{
+    return tr("Check for updates at start");
+}
+
+void Updater::check(bool manual)
+{
+    // A second check while one is on would end in two offers of one build.
+    if (m_busy)
+        return;
+    // Unasked, only when it is wanted and there is an AppImage to replace.
+    if (!manual && (!AppSettings::checkUpdates() || runningAppImage().isEmpty()))
+        return;
+    m_busy = true;
+    const QUrl manifestUrl = updateManifestUrl();
+    QNetworkReply *reply = m_network->get(request(manifestUrl));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, manifestUrl, manual] {
+        reply->deleteLater();
+        const std::optional<UpdateInfo> info =
+            reply->error() == QNetworkReply::NoError
+                ? parseUpdateManifest(reply->readAll(), manifestUrl)
+                : std::nullopt;
+        m_busy = false;
+        if (!info) {
+            if (manual)
+                message(tr("Update server unreachable"), true);
+            return;
+        }
+        const QString current = QLatin1String(appVersion());
+        if (compareVersions(info->version, current) <= 0) {
+            if (manual)
+                message(tr("You are on the latest version") + QStringLiteral(" (")
+                            + current + QLatin1Char(')'),
+                        false);
+            return;
+        }
+        if (!manual && !updateDue(*info, current, AppSettings::updateOffers(),
+                                  QDateTime::currentMSecsSinceEpoch()))
+            return;
+        offer(*info);
+    });
+}
+
+void Updater::offer(const UpdateInfo &info)
+{
+    m_busy = true;
+    QMessageBox box(QMessageBox::Information, tr("Update available"),
+                    tr("Version") + QStringLiteral(": ") + info.version + QStringLiteral("\n")
+                        + tr("Installed") + QStringLiteral(": ")
+                        + QLatin1String(appVersion()),
+                    QMessageBox::NoButton, m_window);
+    QPushButton *later = box.addButton(tr("Later"), QMessageBox::RejectRole);
+    QPushButton *cancel = box.addButton(tr("Cancel"), QMessageBox::DestructiveRole);
+    QPushButton *update = box.addButton(tr("Update"), QMessageBox::AcceptRole);
+    box.setDefaultButton(update);
+    box.setEscapeButton(later);
+    box.exec();
+    m_busy = false;
+    // Answered whichever way: not put up again for a while.
+    markOffered(info);
+    if (box.clickedButton() == cancel) {
+        UpdateOffers offers = AppSettings::updateOffers();
+        offers.declined = info.version;
+        AppSettings::setUpdateOffers(offers);
+    } else if (box.clickedButton() == update) {
+        // Nothing here to replace: the build is on its release's page.
+        if (runningAppImage().isEmpty())
+            QDesktopServices::openUrl(latestReleaseUrl());
+        else
+            download(info);
+    }
+}
+
+void Updater::markOffered(const UpdateInfo &info)
+{
+    UpdateOffers offers = AppSettings::updateOffers();
+    offers.lastOffered = info.version;
+    offers.lastOfferedAt = QDateTime::currentMSecsSinceEpoch();
+    AppSettings::setUpdateOffers(offers);
+}
+
+QString Updater::newAppImagePath(const UpdateInfo &info)
+{
+    return QFileInfo(runningAppImage()).dir().filePath(QFileInfo(info.url.path()).fileName());
+}
+
+void Updater::download(const UpdateInfo &info)
+{
+    const QString running = runningAppImage();
+    const QString partPath = newAppImagePath(info) + QLatin1String(PART_SUFFIX);
+    auto part = std::make_shared<QFile>(partPath);
+    if (!part->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        message(tr("Cannot write next to %1").arg(running) + QStringLiteral(": ")
+                    + part->errorString(),
+                true);
+        return;
+    }
+    m_busy = true;
+    auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    auto *progress = new QProgressDialog(tr("Downloading") + QStringLiteral("…"), tr("Cancel"),
+                                         0, int(std::max<qint64>(info.size / 1024, 0)),
+                                         m_window);
+    progress->setWindowModality(Qt::WindowModal);
+    progress->setMinimumDuration(0);
+    progress->setAutoClose(false);
+    progress->setAutoReset(false);
+    progress->setValue(0);
+    QNetworkReply *reply = m_network->get(request(info.url));
+    connect(reply, &QNetworkReply::readyRead, this, [reply, part, hash] {
+        const QByteArray data = reply->readAll();
+        hash->addData(data);
+        part->write(data);
+    });
+    connect(reply, &QNetworkReply::downloadProgress, progress,
+            [progress](qint64 received, qint64 total) {
+                if (total > 0)
+                    progress->setMaximum(int(total / 1024));
+                progress->setValue(int(received / 1024));
+            });
+    connect(progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, part, hash, progress, info] {
+        reply->deleteLater();
+        progress->deleteLater();
+        const QByteArray rest = reply->readAll();
+        hash->addData(rest);
+        part->write(rest);
+        part->close();
+        m_busy = false;
+        const bool stopped = reply->error() == QNetworkReply::OperationCanceledError;
+        if (reply->error() != QNetworkReply::NoError) {
+            part->remove();
+            if (!stopped)
+                message(tr("Download failed") + QStringLiteral(": ") + reply->errorString(),
+                        true);
+            return;
+        }
+        if (hash->result().toHex() != info.sha256) {
+            part->remove();
+            message(tr("Download was corrupted"), true);
+            return;
+        }
+        install(part->fileName(), info);
+    });
+}
+
+void Updater::install(const QString &part, const UpdateInfo &info)
+{
+    // Under its own name beside the one running, which stays as it is. A
+    // file of that name already there gives way; the one running goes on
+    // from the file it has open.
+    const QString target = newAppImagePath(info);
+    QFile::setPermissions(part, QFile::permissions(runningAppImage()) | QFileDevice::ExeOwner);
+    QFile::remove(target);
+    if (!QFile::rename(part, target)) {
+        QFile::remove(part);
+        message(tr("Cannot write next to %1").arg(runningAppImage()), true);
+        return;
+    }
+    QMessageBox box(QMessageBox::Question, tr("Update available"),
+                    tr("Version %1 is installed").arg(info.version) + QStringLiteral(". ")
+                        + tr("Restart now") + QLatin1Char('?'),
+                    QMessageBox::NoButton, m_window);
+    QPushButton *restart = box.addButton(tr("Restart"), QMessageBox::AcceptRole);
+    box.addButton(tr("Later"), QMessageBox::RejectRole);
+    box.setDefaultButton(restart);
+    box.exec();
+    if (box.clickedButton() == restart)
+        emit restartAsked(target);
+}
+
+void Updater::message(const QString &text, bool error)
+{
+    const QString title = checkNowTitle();
+    if (error)
+        QMessageBox::warning(m_window, title, text);
+    else
+        QMessageBox::information(m_window, title, text);
+}
+
+} // namespace ppcb

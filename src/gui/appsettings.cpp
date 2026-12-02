@@ -40,6 +40,10 @@ const char KEY_RATSNEST_ARCS[] = "view/ratsnestArcs";
 const char KEY_SCREEN_DOTS[] = "view/screenDotsPerMm";
 const char KEY_WIRE_ROUTING[] = "schematic/wireRouting";
 const char KEY_STEP_HISTORY[] = "debug/keepStepHistory";
+const char KEY_CHECK_UPDATES[] = "update/check";
+const char KEY_UPDATE_DECLINED[] = "update/declined";
+const char KEY_UPDATE_OFFERED[] = "update/lastOffered";
+const char KEY_UPDATE_OFFERED_AT[] = "update/lastOfferedAt";
 const char KEY_SHEET_BACKGROUND[] = "view/sheetBackground";
 const char KEY_USER_LIBRARY_FOLDER[] = "library/folder";
 const char KEY_LAST_PROJECT_FOLDER[] = "project/lastFolder";
@@ -384,6 +388,32 @@ bool AppSettings::keepStepHistory()
 void AppSettings::setKeepStepHistory(bool on)
 {
     writeValue(KEY_STEP_HISTORY, on);
+}
+
+bool AppSettings::checkUpdates()
+{
+    return readValue(KEY_CHECK_UPDATES, true).toBool();
+}
+
+void AppSettings::setCheckUpdates(bool on)
+{
+    writeValue(KEY_CHECK_UPDATES, on);
+}
+
+UpdateOffers AppSettings::updateOffers()
+{
+    UpdateOffers offers;
+    offers.declined = readValue(KEY_UPDATE_DECLINED, QString()).toString();
+    offers.lastOffered = readValue(KEY_UPDATE_OFFERED, QString()).toString();
+    offers.lastOfferedAt = readValue(KEY_UPDATE_OFFERED_AT, 0).toLongLong();
+    return offers;
+}
+
+void AppSettings::setUpdateOffers(const UpdateOffers &offers)
+{
+    writeValue(KEY_UPDATE_DECLINED, offers.declined);
+    writeValue(KEY_UPDATE_OFFERED, offers.lastOffered);
+    writeValue(KEY_UPDATE_OFFERED_AT, offers.lastOfferedAt);
 }
 
 QString AppSettings::userLibraryFolder()

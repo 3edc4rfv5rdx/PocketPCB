@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: The AppImage updates itself from the newest GitHub release
 - F: The 3D view keeps the board's size whichever way it is turned
 - F: The 3D view turns over fully with the mouse, from straight above to straight below
 - E: Holes in the board and its pads stay open in the 3D view seen at a slant

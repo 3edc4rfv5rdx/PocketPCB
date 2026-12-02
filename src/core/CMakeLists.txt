@@ -3,6 +3,7 @@ add_library(pocketpcb_core STATIC
     units.h units.cpp
     autoplace.h autoplace.cpp
     autoroute.h autoroute.cpp
+    updatecheck.h updatecheck.cpp
     version.h version.cpp
     board.h board.cpp
     boardcopper.h boardcopper.cpp

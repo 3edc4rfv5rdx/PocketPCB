@@ -6,6 +6,11 @@
 # the AppImage step exists it is the bare program 00-Make.sh leaves in OUT/,
 # uploaded as <project>-<version>-x86_64; that one needs Qt 6 on the system.
 #
+# Beside an AppImage goes latest.json, which the program reads from the newest
+# release to offer itself an update (src/core/updatecheck.h): its version,
+# file name, size and SHA-256. A bare program gets none: it has nothing to
+# replace itself with.
+#
 # The release notes are the changelog section of that tag, with the legend line
 # from the top of the file in front of them, so the letters in the notes mean
 # something to whoever reads them there.
@@ -15,7 +20,8 @@ cd "$(dirname "$0")" || exit 1
 . ./98-common
 
 NOTES_FILE=$(mktemp "/tmp/${PROJECT}-release-notes.XXXXXX.md")
-trap 'rm -f "$NOTES_FILE" "${NOTES_FILE}.tmp"' EXIT
+MANIFEST_DIR=$(mktemp -d "/tmp/${PROJECT}-manifest.XXXXXX")
+trap 'rm -f "$NOTES_FILE" "${NOTES_FILE}.tmp"; rm -rf "$MANIFEST_DIR"' EXIT
 
 DRY_RUN=false
 # ------------------------------------------------------------
@@ -104,6 +110,12 @@ BINARY="$OUT_DIR/$PROJECT"
 FILES=()
 if [[ -f "$APPIMAGE" ]]; then
     FILES+=("$APPIMAGE#$(basename "$APPIMAGE")")
+    # The manifest of the update, read out of the file itself.
+    MANIFEST="$MANIFEST_DIR/latest.json"
+    printf '{"app": "%s", "version": "%s", "url": "%s", "size": %s, "sha256": "%s"}\n' \
+        "$PROJECT" "$VERSION" "$(basename "$APPIMAGE")" "$(stat -c%s "$APPIMAGE")" \
+        "$(sha256sum "$APPIMAGE" | cut -d' ' -f1)" > "$MANIFEST"
+    FILES+=("$MANIFEST#latest.json")
 elif [[ -f "$BINARY" ]]; then
     # OUT/ keeps the last tested build, which need not be the tagged one. The
     # version is compiled into the program as a string of its own, so it is

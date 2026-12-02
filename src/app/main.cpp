@@ -20,6 +20,7 @@ int main(int argc, char *argv[])
 
     ppcb::MainWindow window;
     window.show();
+    window.startUpdateChecks();
     if (moved != ppcb::AppSettings::OldFolders::None)
         window.alert(ppcb::AppSettings::oldFoldersAlert(moved, movingError));
     // "pocketpcb some.ppcb" opens a project at once, "pocketpcb some.json"

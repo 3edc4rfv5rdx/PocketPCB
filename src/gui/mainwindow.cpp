@@ -34,6 +34,7 @@
 #include "sheettabs.h"
 #include "swatches.h"
 #include "toolicons.h"
+#include "updater.h"
 #include "version.h"
 #include "updateboarddialog.h"
 #include "updatepartsdialog.h"
@@ -72,6 +73,7 @@
 #include <QElapsedTimer>
 #include <QLocale>
 #include <QMessageBox>
+#include <QProcess>
 #include <QProgressDialog>
 #include <QPainter>
 #include <QPixmap>
@@ -167,6 +169,15 @@ MainWindow::MainWindow(QWidget *parent)
     m_canvas->setZoomCenterAndWarp(AppSettings::zoomCenterAndWarp());
 
     m_document = new Document(this);
+    // A new build put in place starts in the place of this one, with the
+    // project open, once this one has closed.
+    m_updater = new Updater(this);
+    connect(m_updater, &Updater::restartAsked, this, [this](const QString &program) {
+        const QString project = m_document->projectPath();
+        if (close())
+            QProcess::startDetached(program, project.isEmpty() ? QStringList()
+                                                               : QStringList{project});
+    });
     m_document->setBackupCount(AppSettings::backupCount());
     m_autosaveTimer = new QTimer(this);
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosaveProject);
@@ -934,14 +945,28 @@ void MainWindow::createMenus()
     connect(warningsAction, &QAction::triggered, this,
             [] { AppSettings::setHiddenWarnings(QStringList()); });
 
+    QAction *updatesAction = settingsMenu->addAction(Updater::checkAtStartTitle());
+    updatesAction->setObjectName(QStringLiteral("actionCheckUpdatesAtStart"));
+    updatesAction->setCheckable(true);
+    updatesAction->setChecked(AppSettings::checkUpdates());
+    connect(updatesAction, &QAction::toggled, this, &AppSettings::setCheckUpdates);
+
     QMenu *helpMenu = m_mainMenu->addMenu(tr("&Help"));
     QAction *guideAction = helpMenu->addAction(tr("User guide"));
     guideAction->setObjectName(QStringLiteral("actionUserGuide"));
     guideAction->setShortcut(QKeySequence::HelpContents);
     connect(guideAction, &QAction::triggered, this, &MainWindow::showUserGuide);
+    QAction *checkAction = helpMenu->addAction(Updater::checkNowTitle() + QStringLiteral("…"));
+    checkAction->setObjectName(QStringLiteral("actionCheckUpdates"));
+    connect(checkAction, &QAction::triggered, m_updater, &Updater::checkNow);
     QAction *aboutAction = helpMenu->addAction(aboutTitle() + QStringLiteral("…"));
     aboutAction->setObjectName(QStringLiteral("actionAbout"));
     connect(aboutAction, &QAction::triggered, this, &MainWindow::showAbout);
+}
+
+void MainWindow::startUpdateChecks()
+{
+    m_updater->startChecking();
 }
 
 void MainWindow::setInterfaceLanguage(const QString &language)
