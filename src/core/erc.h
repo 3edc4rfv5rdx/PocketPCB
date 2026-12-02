@@ -52,6 +52,11 @@ enum class ErcKind {
     // problem for each two segments, marked at the middle of the stretch
     // and about the wire that comes later.
     OverlappingWires,
+    // A wire lying along the line of a component's pin, sharing more than
+    // its end: likely a piece left behind. One problem for each segment and
+    // pin, marked at the middle of the stretch, about the wire, the pin
+    // ("R1.2") as subject.
+    WireAlongPin,
     // Wires closing a loop: a segment between two points the wires already
     // lead between another way. Marked at the middle of the segment that
     // closes it, about its wire. Wires lying on each other are left to

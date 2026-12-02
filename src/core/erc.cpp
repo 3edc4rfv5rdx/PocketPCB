@@ -282,6 +282,31 @@ void checkOverlaps(const Sheet &sheet, int index, QList<ErcProblem> &problems)
     }
 }
 
+void checkWiresAlongPins(const Sheet &sheet, int index, const Library &library,
+                         QList<ErcProblem> &problems)
+{
+    QHash<ObjectId, QString> designators;
+    for (const Component &component : sheet.components)
+        designators.insert(component.id, component.designator);
+    const QList<SheetPin> pins = sheetPins(sheet, library);
+    for (const Wire &wire : sheet.wires) {
+        for (int s = 0; s + 1 < wire.points.size(); ++s) {
+            for (const SheetPin &pin : pins) {
+                // A power symbol's point has no number and no line.
+                if (pin.number.isEmpty())
+                    continue;
+                Point middle;
+                if (sharedMiddle(wire.points.at(s), wire.points.at(s + 1), pin.at, pin.bodyEnd,
+                                 middle)) {
+                    problems.append(problem(ErcKind::WireAlongPin, index, middle, wire.id,
+                                            designators.value(pin.owner) + QLatin1Char('.')
+                                                + pin.number));
+                }
+            }
+        }
+    }
+}
+
 // True when 'point' lies on the segment a-b, ends included.
 bool onSegment(const Point &a, const Point &b, const Point &point)
 {
@@ -580,6 +605,7 @@ QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &libr
         checkOffBoardPins(sheet, s, library, netOfPin, reaching, problems);
         checkLabelsAndWires(sheet, s, library, problems);
         checkOverlaps(sheet, s, problems);
+        checkWiresAlongPins(sheet, s, library, problems);
         checkLoops(sheet, s, problems);
         checkShorts(sheet, s, library, netOfPin, problems);
     }

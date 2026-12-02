@@ -666,6 +666,10 @@
         <translation>Метка %1 ни к чему не присоединена</translation>
     </message>
     <message>
+        <source>Wire lies along pin %1</source>
+        <translation>Провод лежит вдоль вывода %1</translation>
+    </message>
+    <message>
         <source>Wire end joins nothing</source>
         <translation>Конец провода ни к чему не присоединён</translation>
     </message>

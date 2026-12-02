@@ -97,7 +97,8 @@ QStringList describe(const QList<ErcProblem> &problems)
         QStringLiteral("UnconnectedPin"),   QStringLiteral("OffBoardPinWithoutConnector"),
         QStringLiteral("MisplacedNoConnect"),
         QStringLiteral("LooseLabel"),       QStringLiteral("LooseWireEnd"),
-        QStringLiteral("OverlappingWires"), QStringLiteral("WireLoop"),
+        QStringLiteral("OverlappingWires"), QStringLiteral("WireAlongPin"),
+        QStringLiteral("WireLoop"),
         QStringLiteral("ShortedComponent"), QStringLiteral("TwoNames"),         QStringLiteral("LostTableName"),
         QStringLiteral("NameOfAnotherNet"),
     };
@@ -263,11 +264,12 @@ private slots:
 
         // One that only goes on from its end, or ends on its middle square
         // on, does not lie on it; labels of one name hold their far ends.
+        // Going on from its end it runs into the line of R2.1, though.
         schematic.sheets[0].wires[1] = wire({mm(15, 0), mm(17, 0), mm(17, 10)});
         schematic.sheets[0].wires.append(wire({mm(10, 0), mm(10, -10)}));
         schematic.sheets[0].labels = {label(QStringLiteral("X"), mm(17, 10)),
                                       label(QStringLiteral("X"), mm(10, -10))};
-        QCOMPARE(describe(check(schematic)), QStringList());
+        QCOMPARE(describe(check(schematic)), QStringList({QStringLiteral("WireAlongPin R2.1")}));
 
         // A wire going back over itself, at 45 degrees.
         Schematic back;
@@ -279,6 +281,31 @@ private slots:
                                                   QStringLiteral("LooseWireEnd"),
                                                   QStringLiteral("OverlappingWires")}));
         QVERIFY(problems.last().at == mm(3, 3));
+    }
+
+    void wiresAlongPins()
+    {
+        Schematic schematic;
+        Sheet sheet = cleanSheet();
+        // A piece from the end of R1.2 back along its line, its far end
+        // held by a label: only the pin tells it.
+        Wire piece = wire({mm(5, 0), mm(3, 0)});
+        sheet.wires.append(piece);
+        sheet.labels = {label(QStringLiteral("X"), mm(3, 0))};
+        schematic.sheets = {sheet};
+        const QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("WireAlongPin R1.2")}));
+        QVERIFY(problems.first().at == mm(4, 0));
+        QVERIFY(problems.first().object == piece.id);
+
+        // One only touching the pin's end, or crossing its line, does not.
+        schematic.sheets[0].wires[1] = wire({mm(5, 0), mm(5, 10)});
+        schematic.sheets[0].wires.append(wire({mm(4, -5), mm(4, 5)}));
+        schematic.sheets[0].labels = {label(QStringLiteral("X"), mm(5, 10)),
+                                      label(QStringLiteral("X"), mm(4, -5)),
+                                      label(QStringLiteral("X"), mm(4, 5))};
+        for (const QString &line : describe(check(schematic)))
+            QVERIFY(!line.startsWith(QStringLiteral("WireAlongPin")));
     }
 
     void wiresClosingALoop()
