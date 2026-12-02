@@ -701,6 +701,62 @@ private slots:
 
     // A part placed from the library takes the project's copies: the
     // difference counts them, also a symbol of a part the project lacks.
+    // Renumbering goes sheet by sheet, down columns from left to right,
+    // skips a designator kept by a part the library lacks, keeps the units
+    // of a part of several together and tells the board.
+    void componentsAreRenumberedByColumns()
+    {
+        Design design;
+        design.library = resistorLibrary();
+        Part &resistor = design.library.parts[QStringLiteral("resistor")];
+        resistor.prefix = QStringLiteral("R");
+        resistor.prefixGost = QStringLiteral("R");
+        Part dual = resistor;
+        dual.prefix = QStringLiteral("U");
+        dual.prefixGost = QStringLiteral("U");
+        dual.units = {QStringLiteral("resistor")};
+        design.library.parts.insert(QStringLiteral("dual"), dual);
+        const auto component = [](quint64 key, const QString &part, const QString &designator,
+                                   Coord x, Coord y) {
+            Component made;
+            made.id = id(key);
+            made.part = part;
+            made.designator = designator;
+            made.at = Point{x * MM, y * MM};
+            return made;
+        };
+        const QString r = QStringLiteral("resistor");
+        Sheet first;
+        first.components = {component(1, r, QStringLiteral("R9"), 30, 0),
+                            component(2, r, QStringLiteral("R8"), 2, 10),
+                            component(3, r, QStringLiteral("R7"), 0, 0),
+                            component(4, QStringLiteral("dual"), QStringLiteral("U7"), 50, 0),
+                            component(5, QStringLiteral("dual"), QStringLiteral("U7"), 70, 0),
+                            component(6, QStringLiteral("unknown"), QStringLiteral("R2"), 0, 5)};
+        first.components[4].unit = 1;
+        Sheet second;
+        second.components = {component(7, r, QStringLiteral("R1"), 0, 0)};
+        design.schematic.sheets = {first, second};
+        Placement placement;
+        placement.id = id(20);
+        placement.component = id(1);
+        placement.designator = QStringLiteral("R9");
+        design.board.placements = {placement};
+
+        const Design after = renumbered(design);
+        const QList<Component> &one = after.schematic.sheets.at(0).components;
+        QCOMPARE(one.at(2).designator, QStringLiteral("R1"));
+        QCOMPARE(one.at(1).designator, QStringLiteral("R3"));
+        QCOMPARE(one.at(0).designator, QStringLiteral("R4"));
+        QCOMPARE(one.at(3).designator, QStringLiteral("U1"));
+        QCOMPARE(one.at(4).designator, QStringLiteral("U1"));
+        QCOMPARE(one.at(5).designator, QStringLiteral("R2"));
+        QCOMPARE(after.schematic.sheets.at(1).components.at(0).designator, QStringLiteral("R5"));
+        QCOMPARE(after.board.placements.at(0).designator, QStringLiteral("R4"));
+        // Numbered so already, it stays.
+        QVERIFY(renumbered(after) == after);
+    }
+
     void placedPartDifferenceCountsTheProjectCopies()
     {
         const Library project = resistorLibrary();

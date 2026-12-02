@@ -188,6 +188,17 @@ Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece);
 Sheet numberedOn(const Sheet &piece, const Schematic &schematic, const Library &library,
                  DesignatorStyle style, const QStringList &alsoTaken = {});
 
+// The width of a column in which renumbered() goes down the sheet.
+constexpr Coord RENUMBER_COLUMN = 12700000;
+// 'design' with every component of its schematic numbered anew, as GOST
+// 2.702 has it: sheet after sheet, on each by columns RENUMBER_COLUMN wide
+// from left to right and down each column, every prefix from 1, skipping
+// the designators of the board's wire links. The units of a part of several
+// keep sharing one designator; a component whose part the library lacks
+// keeps its own, which the others skip. The placements on the board take
+// the designators of their components.
+Design renumbered(const Design &design);
+
 // Units of parts of several (Part::units). The units of one part that share
 // a designator are one part on the board and in the bill of materials.
 

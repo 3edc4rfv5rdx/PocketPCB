@@ -1,12 +1,15 @@
 #include "sheetedit.h"
 
 #include "bom.h"
+#include "trackedit.h"
 #include "wiring.h"
 
 #include <QLineF>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
+#include <tuple>
 
 namespace ppcb {
 
@@ -1166,6 +1169,65 @@ Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece)
     result.powerSymbols.append(piece.powerSymbols);
     result.noConnects.append(piece.noConnects);
     result.graphics.append(piece.graphics);
+    return result;
+}
+
+Design renumbered(const Design &design)
+{
+    const Library &library = design.library;
+    const QStringList links = linkDesignators(design.board);
+    Design result = design;
+    // The designators given so far, and those kept, for nextDesignator().
+    Schematic taken;
+    taken.sheets.append(Sheet());
+    struct Place
+    {
+        int sheet;
+        int index;
+        Coord column;
+        Coord y;
+        Coord x;
+    };
+    QList<Place> order;
+    for (int s = 0; s < design.schematic.sheets.size(); ++s) {
+        const QList<Component> &components = design.schematic.sheets.at(s).components;
+        for (int i = 0; i < components.size(); ++i) {
+            const Component &component = components.at(i);
+            if (library.findPart(component.part) == nullptr) {
+                taken.sheets.first().components.append(component);
+                continue;
+            }
+            const Coord column =
+                Coord(std::floor(double(component.at.x) / double(RENUMBER_COLUMN)));
+            order.append(Place{s, i, column, component.at.y, component.at.x});
+        }
+    }
+    std::stable_sort(order.begin(), order.end(), [](const Place &a, const Place &b) {
+        return std::tie(a.sheet, a.column, a.y, a.x) < std::tie(b.sheet, b.column, b.y, b.x);
+    });
+    // The new designator of each group of units, by its old key.
+    QHash<QString, QString> groupNames;
+    QHash<ObjectId, QString> designators;
+    for (const Place &place : order) {
+        const Component &old = design.schematic.sheets.at(place.sheet).components.at(place.index);
+        Component &component = result.schematic.sheets[place.sheet].components[place.index];
+        const QString group = unitGroupKey(old, library);
+        if (!group.isEmpty() && groupNames.contains(group)) {
+            component.designator = groupNames.value(group);
+        } else {
+            const Part *part = library.findPart(old.part);
+            component.designator = nextDesignator(
+                taken, designatorPrefix(*part, design.project.designatorStyle), links);
+            taken.sheets.first().components.append(component);
+            if (!group.isEmpty())
+                groupNames.insert(group, component.designator);
+        }
+        designators.insert(component.id, component.designator);
+    }
+    for (Placement &placement : result.board.placements) {
+        if (designators.contains(placement.component))
+            placement.designator = designators.value(placement.component);
+    }
     return result;
 }
 

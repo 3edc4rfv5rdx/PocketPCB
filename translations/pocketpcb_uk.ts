@@ -1095,6 +1095,10 @@
         <translation>Поставити символ живлення</translation>
     </message>
     <message>
+        <source>Renumber designators</source>
+        <translation>Перенумерувати позначення</translation>
+    </message>
+    <message>
         <source>Place label</source>
         <translation>Поставити мітку</translation>
     </message>

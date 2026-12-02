@@ -572,6 +572,12 @@ void MainWindow::createMenus()
     contactsAction->setObjectName(QStringLiteral("actionPlaceContacts"));
     connect(contactsAction, &QAction::triggered, this,
             [this] { m_sheetEditor->placeContacts(m_library.items); });
+    // Every designator anew, by GOST 2.702, as one step.
+    QAction *renumberAction = editMenu->addAction(tr("Renumber designators"));
+    renumberAction->setObjectName(QStringLiteral("actionRenumber"));
+    connect(renumberAction, &QAction::triggered, this, [this, renumberAction] {
+        m_document->change(renumberAction->text(), renumbered(m_document->design()));
+    });
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Wire), "actionWire",
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
     addEditAction(tr("Draw bus"), "actionBus", QKeySequence(Qt::Key_B),

@@ -1095,6 +1095,10 @@
         <translation>Поставить символ питания</translation>
     </message>
     <message>
+        <source>Renumber designators</source>
+        <translation>Перенумеровать обозначения</translation>
+    </message>
+    <message>
         <source>Place label</source>
         <translation>Поставить метку</translation>
     </message>
