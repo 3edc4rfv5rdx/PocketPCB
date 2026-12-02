@@ -129,6 +129,10 @@
 <context>
     <name>ppcb::Format</name>
     <message>
+        <source>Measure</source>
+        <translation>Виміряти</translation>
+    </message>
+    <message>
         <source>Next</source>
         <translation>Наступна</translation>
     </message>
@@ -2883,10 +2887,6 @@
 </context>
 <context>
     <name>ppcb::ItemEditor</name>
-    <message>
-        <source>Measure</source>
-        <translation>Виміряти</translation>
-    </message>
     <message>
         <source>Drawing properties</source>
         <translation>Властивості рисунка</translation>

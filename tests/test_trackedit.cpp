@@ -81,6 +81,37 @@ private slots:
         QVERIFY(padCopperSides(PadLayers::Back, BoardSide::Top) == CopperSides::Bottom);
     }
 
+    // A measurement takes the nearest point within reach: a pad's middle,
+    // a hole, a via, a track's end, a corner of the outline; else nothing.
+    void measurementsTakeNearbyPoints()
+    {
+        Board board = boardWithPart();
+        MountingHole hole;
+        hole.at = mm(0, 10);
+        board.holes = {hole};
+        Via via;
+        via.at = mm(10, 10);
+        board.vias = {via};
+        Track track;
+        track.from = mm(20, 0);
+        track.to = mm(30, 0);
+        board.tracks = {track};
+        board.outline = {OutlineCorner{mm(-20, -20), 0}};
+        const Library parts = library();
+        const auto near = [&](double x, double y) {
+            return measurePointNear(board, parts, QPointF(x, y), 1.0);
+        };
+        QVERIFY(near(-4.5, 0.5) == mm(-5, 0));
+        QVERIFY(near(0.2, 10) == mm(0, 10));
+        QVERIFY(near(10, 9.5) == mm(10, 10));
+        QVERIFY(near(29.5, 0) == mm(30, 0));
+        QVERIFY(near(-20, -19.5) == mm(-20, -20));
+        QVERIFY(!near(15, 15));
+        // The nearer of two within reach.
+        board.vias.first().at = mm(0, 11);
+        QVERIFY(measurePointNear(board, parts, QPointF(0, 10.8), 2.0) == mm(0, 11));
+    }
+
     void copperIsFoundUnderTheCursor()
     {
         Board board = boardWithPart();

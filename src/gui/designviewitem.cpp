@@ -2,6 +2,7 @@
 
 #include "boardeditor.h"
 #include "format.h"
+#include "measurement.h"
 #include "paint.h"
 #include "ratsnest.h"
 #include "sheeteditor.h"
@@ -481,6 +482,8 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setBrush(fill);
         painter.drawRect(cut);
     }
+    if (const std::optional<QLineF> measured = editor->measurement())
+        paintMeasurement(painter, *measured, painter.font());
     // The coordinates beside the corner being drawn, in the screen's font.
     const std::optional<Point> drawnPoint = editor->drawnPoint();
     if (m_drawingCoordinatesShown && drawnPoint) {

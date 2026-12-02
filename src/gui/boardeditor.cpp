@@ -231,6 +231,8 @@ void BoardEditor::setActive(bool active)
     m_tool = Tool::Select;
     m_trackFrom.reset();
     m_linkFrom.reset();
+    m_measureFrom.reset();
+    m_measureTo.reset();
     m_hoverTimer.stop();
     m_pendingNet.clear();
     setHoveredNet(QString());
@@ -246,6 +248,8 @@ void BoardEditor::chooseSelectTool()
     m_tool = Tool::Select;
     m_trackFrom.reset();
     m_linkFrom.reset();
+    m_measureFrom.reset();
+    m_measureTo.reset();
     m_outlinePoints.clear();
     m_cutting = false;
     emit changed();
@@ -286,6 +290,35 @@ void BoardEditor::startLayingTracks()
     m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
     emit message(sideName(trackSide()));
     emit changed();
+}
+
+void BoardEditor::startMeasuring()
+{
+    if (!m_active)
+        return;
+    chooseSelectTool();
+    m_tool = Tool::Measure;
+    m_mouseAt = toMm(Point{m_canvas->cursorX(), m_canvas->cursorY()});
+    m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
+    emit changed();
+}
+
+Point BoardEditor::measurePoint(const QPointF &at) const
+{
+    if (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier)
+        return Point{mmToNm(at.x()), mmToNm(at.y())};
+    const Design &design = m_document->design();
+    const std::optional<Point> near = measurePointNear(
+        design.board, design.library, at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS));
+    return near ? *near : m_canvas->snapped(at);
+}
+
+std::optional<QLineF> BoardEditor::measurement() const
+{
+    if (!m_active || m_tool != Tool::Measure || !m_measureFrom)
+        return std::nullopt;
+    const Point to = m_measureTo ? *m_measureTo : measurePoint(m_mouseAt);
+    return QLineF(toMm(*m_measureFrom), toMm(to));
 }
 
 BoardSide BoardEditor::trackSide() const
@@ -1453,6 +1486,18 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
         emit changed();
         return;
     }
+    case Tool::Measure: {
+        const Point point = measurePoint(at);
+        // A new measurement after one is done.
+        if (!m_measureFrom || m_measureTo) {
+            m_measureFrom = point;
+            m_measureTo.reset();
+        } else {
+            m_measureTo = point;
+        }
+        emit changed();
+        return;
+    }
     case Tool::CutOut:
         m_cutting = true;
         m_cutFrom = m_canvas->snapped(at);
@@ -2385,6 +2430,13 @@ void BoardEditor::hover(const Point &at)
 
 void BoardEditor::hoverMouse(const QPointF &at)
 {
+    // The far end of a measurement follows the mouse.
+    if (m_active && m_tool == Tool::Measure) {
+        m_mouseAt = at;
+        if (m_measureFrom && !m_measureTo)
+            emit changed();
+        return;
+    }
     // The track being laid follows the mouse.
     if (m_active && m_tool == Tool::Track) {
         m_mouseAt = at;
@@ -2422,6 +2474,9 @@ void BoardEditor::cancel()
         m_trackFrom.reset();
     } else if (m_cutting) {
         m_cutting = false;
+    } else if (m_measureFrom) {
+        m_measureFrom.reset();
+        m_measureTo.reset();
     } else if (m_tool == Tool::Select
                && (m_outlineChosen || !m_chosen.isEmpty() || !m_chosenText.isNull())) {
         dropChosen();

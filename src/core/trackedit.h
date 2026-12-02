@@ -66,6 +66,12 @@ QList<PadPoint> padPoints(const Board &board, const Library &library);
 // turned.
 bool onPadSquare(const Point &middle, Coord sizeX, Coord sizeY, const Point &at);
 
+// The point of 'board' a measurement takes near 'at' (millimetres), within
+// 'reach' of it: the nearest middle of a pad (padPoints()), a hole or a
+// via, end of a track, or corner of the outline; nothing when none is.
+std::optional<Point> measurePointNear(const Board &board, const Library &library,
+                                      const QPointF &at, double reach);
+
 // The pad of a part under 'at' (millimetres), or within 'reach' of it, the
 // last placed first; nothing when there is none.
 std::optional<CopperPoint> padAt(const Board &board, const Library &library, const QPointF &at,

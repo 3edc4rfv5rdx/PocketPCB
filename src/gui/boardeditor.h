@@ -128,7 +128,7 @@ public:
 
     // What the mouse does now.
     // Paste: a copy follows the cursor (copyChosen(), paste()).
-    enum class Tool { Select, Outline, CutOut, Hole, Track, Paste };
+    enum class Tool { Select, Outline, CutOut, Hole, Track, Paste, Measure };
     Tool tool() const { return m_tool; }
     void chooseSelectTool();
     // Drawing a new outline, which takes the place of the old one once
@@ -157,6 +157,14 @@ public:
     void wireLinkAndOn();
     // Chooses 'side', as V does when it is the other one.
     void setTrackSide(BoardSide side);
+    // M: a click starts a measurement, the next ends it, the one after
+    // starts a new one; each end on the nearest point of the board within
+    // reach (measurePointNear()), else on the grid, with Shift where the
+    // mouse is. Esc drops the measurement, then the tool.
+    void startMeasuring();
+    // The measurement in millimetres, its far end following the mouse
+    // until clicked; nothing when none is under way.
+    std::optional<QLineF> measurement() const;
     // While the silkscreen is hidden, parts and their texts are not chosen;
     // hiding it drops them from what is chosen.
     void setSilkscreenShown(bool shown);
@@ -171,13 +179,14 @@ public:
     void setLinkWiresShown(bool shown);
     // Space: the piece at 45 degrees goes first or last.
     void swapTrackCorner();
-    // Drawing the outline or a cut-out, placing holes or laying tracks is
-    // going on: a short right click ends it, as Esc does.
+    // Drawing the outline or a cut-out, placing holes, laying tracks or
+    // measuring is going on: a short right click ends it, as Esc does.
     bool isDrawing() const
     {
         return !m_outlinePoints.isEmpty() || m_cutting
                || (m_active
-                   && (m_tool == Tool::Hole || m_tool == Tool::Track || m_tool == Tool::Paste));
+                   && (m_tool == Tool::Hole || m_tool == Tool::Track || m_tool == Tool::Paste
+                       || m_tool == Tool::Measure));
     }
     // The pieces of the track being laid, from its last point to the
     // cursor; empty when none is.
@@ -658,6 +667,11 @@ private:
     BoardSide m_trackSide = BoardSide::Top;
     bool m_diagonalFirst = false;
     QPointF m_mouseAt;
+    // The ends of the measurement, the far one once clicked.
+    std::optional<Point> m_measureFrom;
+    std::optional<Point> m_measureTo;
+    // The point a measurement takes at 'at' (startMeasuring()).
+    Point measurePoint(const QPointF &at) const;
     // The points the track being laid went through, the start first, each
     // with the side it goes on from and the project as it was there. An
     // Undo gives back the project of the point before, whatever the limit

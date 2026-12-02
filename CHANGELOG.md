@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Measure (M) on the board: length, across and up and down between two clicks, taking pads, holes, vias, track ends and outline corners
 - N: View > Full screen, F11
 - N: A KT-13 footprint with E-C-B pins, as of KT315, for NPN and PNP transistors
 - N: Diode footprints with pins 5.08 mm apart for small diodes, lying and standing

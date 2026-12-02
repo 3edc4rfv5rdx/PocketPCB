@@ -474,6 +474,32 @@ QList<PadPoint> padPoints(const Board &board, const Library &library)
     return points;
 }
 
+std::optional<Point> measurePointNear(const Board &board, const Library &library,
+                                      const QPointF &at, double reach)
+{
+    QList<Point> points;
+    for (const PadPoint &pad : padPoints(board, library))
+        points.append(pad.at);
+    for (const MountingHole &hole : board.holes)
+        points.append(hole.at);
+    for (const Via &via : board.vias)
+        points.append(via.at);
+    for (const Track &track : board.tracks)
+        points.append({track.from, track.to});
+    for (const OutlineCorner &corner : board.outline)
+        points.append(corner.at);
+    std::optional<Point> nearest;
+    double best = reach;
+    for (const Point &point : points) {
+        const double distance = QLineF(at, QPointF(nmToMm(point.x), nmToMm(point.y))).length();
+        if (distance <= best) {
+            best = distance;
+            nearest = point;
+        }
+    }
+    return nearest;
+}
+
 bool onPadSquare(const Point &middle, Coord sizeX, Coord sizeY, const Point &at)
 {
     const Coord half = std::max(sizeX, sizeY) / 2;

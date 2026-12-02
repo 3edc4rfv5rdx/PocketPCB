@@ -502,6 +502,10 @@ choice.</p>
   <li>The width comes from the class of the net. <kbd>Esc</kbd>, a right click or a double click ends the track;
     <kbd>Esc</kbd> again leaves the tool. <kbd>Ctrl+Z</kbd> while laying takes back the last click and goes on from
     the point before. Undoing a via brings back the side it was laid from.</li>
+  <li><b>Measure</b> (<kbd>M</kbd>): click, then click again; the length and the distances across and up and down
+    stay shown until <kbd>Esc</kbd>, a third click starts a new measurement. A point near a pad, a hole, a via, a
+    track's end or a corner of the outline is taken there, any other on the grid, or exactly where it is with
+    <kbd>Shift</kbd>.</li>
   <li>A click on a track or via chooses it, <kbd>Shift</kbd>+click all the copper joined to it, through pads
     too, with the unrouted connections of its net bold, a double click the whole track up to a pad or a fork
     (where three tracks meet or one ends on the middle of another), a frame those inside;
@@ -636,7 +640,7 @@ choice.</p>
   <tr><td><kbd>N</kbd> / <kbd>Shift+N</kbd></td><td>Next / previous grid step</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Stop what is going on, drop the choice</td></tr>
   <tr><td><kbd>Ctrl+A</kbd></td><td>Choose all</td></tr>
-  <tr><td><kbd>R</kbd>, <kbd>M</kbd>, <kbd>Del</kbd></td><td>Rotate, mirror, delete</td></tr>
+  <tr><td><kbd>R</kbd>, <kbd>M</kbd>, <kbd>Del</kbd></td><td>Rotate, mirror (measure on the board), delete</td></tr>
   <tr><td><kbd>F</kbd></td><td>Flip parts to the other side of the board</td></tr>
   <tr><td><kbd>W</kbd>, <kbd>B</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>X</kbd></td><td>Wire, bus, label, power symbol, no-connect</td></tr>
   <tr><td><kbd>Space</kbd></td><td>Turn the corner of a wire; put the slanted piece of a track first or last</td></tr>

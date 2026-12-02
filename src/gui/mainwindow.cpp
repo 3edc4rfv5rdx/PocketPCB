@@ -20,6 +20,7 @@
 #include "grid.h"
 #include "language.h"
 #include "librarypanel.h"
+#include "measurement.h"
 #include "netlist.h"
 #include "paint.h"
 #include "netspanel.h"
@@ -682,6 +683,11 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::LayWireLink, "actionWireLink",
                    &BoardEditor::wireLinkAndOn)
         ->setShortcut(QKeySequence(Qt::Key_J));
+    // M mirrors on the sheet; on the board, where nothing mirrors, it measures.
+    QAction *measureAction = editMenu->addAction(measureTitle());
+    measureAction->setObjectName(QStringLiteral("actionMeasureBoard"));
+    measureAction->setShortcut(QKeySequence(Qt::Key_M));
+    connect(measureAction, &QAction::triggered, m_boardEditor, &BoardEditor::startMeasuring);
     QAction *placeAction =
         editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::Autoplace));
     placeAction->setObjectName(QStringLiteral("actionAutoplace"));
@@ -2122,7 +2128,8 @@ void MainWindow::createToolBar()
     // Holes: the button places them, its arrow chooses their diameter.
     QAction *placeHole = put("actionPlaceHole", ToolIcon::Hole);
     addModes({{int(BoardEditor::Tool::Hole), placeHole},
-              {int(BoardEditor::Tool::Track), put("actionLayTrack", ToolIcon::Track)}},
+              {int(BoardEditor::Tool::Track), put("actionLayTrack", ToolIcon::Track)},
+              {int(BoardEditor::Tool::Measure), put("actionMeasureBoard", ToolIcon::Measure)}},
              m_boardToolActions, m_boardActions);
     // The via and wire link keys are only in the menu, and only on the board.
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionVia")));
