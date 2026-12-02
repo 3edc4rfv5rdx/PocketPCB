@@ -158,16 +158,26 @@ QRectF paperRect(const Sheet &sheet);
 // empty paper or page.
 QTransform paperOnPage(const QRectF &paper, const QSizeF &page);
 
-// While one lives, everything this file draws on this thread is black, but
-// for what is drawn in the background's colour over black: a sheet for
-// paper. Ones made inside another change nothing more.
-class MonochromeInk
+// While one lives, everything this file draws on this thread is in its
+// colour, but for what is drawn in the background's colour over it: a
+// sheet for paper. Ones made inside another change nothing more.
+class SingleInk
+{
+public:
+    explicit SingleInk(const QColor &color);
+    ~SingleInk();
+    SingleInk(const SingleInk &) = delete;
+    SingleInk &operator=(const SingleInk &) = delete;
+
+private:
+    bool m_set = false;
+};
+
+// The same in black.
+class MonochromeInk : public SingleInk
 {
 public:
     MonochromeInk();
-    ~MonochromeInk();
-    MonochromeInk(const MonochromeInk &) = delete;
-    MonochromeInk &operator=(const MonochromeInk &) = delete;
 };
 
 // How components are shown on a sheet, by the project's designator style:
@@ -369,6 +379,9 @@ void paintBoardLayerPrint(QPainter &painter, const Board &board, const Library &
 // on it (see paintBoard()), locked parts not marked.
 void paintSilkscreenLayer(QPainter &painter, const Board &board, const Library &library,
                           BoardSide side);
+// The same in 'color'.
+void paintSilkscreenLayer(QPainter &painter, const Board &board, const Library &library,
+                          BoardSide side, const QColor &color);
 // The band at the top of a page of the board's print, in black, its top
 // left corner at 'at': 'caption', under it the scale ruler of
 // SCALE_RULER_LENGTH mm with 'rulerLabel' after it, and under that the

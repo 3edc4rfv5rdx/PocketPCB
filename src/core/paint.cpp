@@ -131,17 +131,17 @@ const double MISSING_TEXT_SHARE = 0.6;
 const char REF_PLACEHOLDER[] = "REF";
 const char VALUE_PLACEHOLDER[] = "VALUE";
 
-// How many MonochromeInk live on this thread: while any does, inked()
-// makes every colour black.
-thread_local int monochromeDepth = 0;
+// The colour of the outermost SingleInk living on this thread; invalid
+// while none does.
+thread_local QColor singleInk;
 
-// 'color' as it is drawn: black under MonochromeInk, all but the
-// background's colour, which stays for what is drawn over black.
+// 'color' as it is drawn: the colour of SingleInk while one lives, all but
+// the background's colour, which stays for what is drawn over it.
 QColor inked(const QColor &color)
 {
-    if (monochromeDepth == 0 || color == paintcolor::background())
+    if (!singleInk.isValid() || color == paintcolor::background())
         return color;
-    return QColor(Qt::black);
+    return singleInk;
 }
 
 QPen linePen(const QColor &color, double width)
@@ -1365,14 +1365,22 @@ QTransform paperOnPage(const QRectF &paper, const QSizeF &page)
     return transform;
 }
 
-MonochromeInk::MonochromeInk()
+SingleInk::SingleInk(const QColor &color)
+    : m_set(!singleInk.isValid())
 {
-    ++monochromeDepth;
+    if (m_set)
+        singleInk = color;
 }
 
-MonochromeInk::~MonochromeInk()
+SingleInk::~SingleInk()
 {
-    --monochromeDepth;
+    if (m_set)
+        singleInk = QColor();
+}
+
+MonochromeInk::MonochromeInk()
+    : SingleInk(QColor(Qt::black))
+{
 }
 
 QRectF paperRect(const Sheet &sheet)
@@ -2056,7 +2064,13 @@ void paintBoardLayerPrint(QPainter &painter, const Board &board, const Library &
 void paintSilkscreenLayer(QPainter &painter, const Board &board, const Library &library,
                           BoardSide side)
 {
-    const MonochromeInk monochrome;
+    paintSilkscreenLayer(painter, board, library, side, QColor(Qt::black));
+}
+
+void paintSilkscreenLayer(QPainter &painter, const Board &board, const Library &library,
+                          BoardSide side, const QColor &color)
+{
+    const SingleInk ink(color);
     paintSilkscreen(painter, board, library, side, false, true);
 }
 

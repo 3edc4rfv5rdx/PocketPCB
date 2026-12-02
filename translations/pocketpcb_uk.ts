@@ -767,6 +767,10 @@
 <context>
     <name>ppcb::MainWindow</name>
     <message>
+        <source>3D view</source>
+        <translation>3D-вигляд</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <translation>Версія %1</translation>
     </message>
@@ -1376,6 +1380,14 @@
 </context>
 <context>
     <name>ppcb::SheetTabs</name>
+    <message>
+        <source>3D</source>
+        <translation>3D</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрити</translation>
+    </message>
     <message>
         <source>Landscape</source>
         <translation>Альбомна</translation>
@@ -3174,6 +3186,41 @@
     <message>
         <source>The name of the power symbol in the library panel</source>
         <translation>Назва символу живлення в панелі бібліотеки</translation>
+    </message>
+</context>
+<context>
+    <name>ppcb::Board3dView</name>
+    <message>
+        <source>Top view</source>
+        <translation>Згори</translation>
+    </message>
+    <message>
+        <source>Shows the board straight from above, not from a corner</source>
+        <translation>Показує плату прямо згори, а не з кута</translation>
+    </message>
+    <message>
+        <source>Turn left</source>
+        <translation>Повернути ліворуч</translation>
+    </message>
+    <message>
+        <source>Turn right</source>
+        <translation>Повернути праворуч</translation>
+    </message>
+    <message>
+        <source>Bottom side</source>
+        <translation>Знизу</translation>
+    </message>
+    <message>
+        <source>Shows the board from below</source>
+        <translation>Показує плату знизу</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Вписати</translation>
+    </message>
+    <message>
+        <source>Fits the board into the window</source>
+        <translation>Вписує плату у вікно</translation>
     </message>
 </context>
 </TS>

@@ -23,6 +23,9 @@ class SheetEditor;
 //
 // A tab knows its page by the sheet's id, not by its place, so that a tab
 // dragged halfway still stands for its sheet.
+//
+// After the board's tab, while it is open, the tab of the board in three
+// dimensions, with a button that closes it.
 class SheetTabs : public QWidget
 {
     Q_OBJECT
@@ -40,17 +43,31 @@ public:
     // Makes the tab of page 'page' (the sheets, then the board) the current
     // one, without pageChosen().
     void setCurrentPage(int page);
+    // "3D": the name of the tab of the board in three dimensions, and of
+    // the button that opens it.
+    static QString board3dTitle();
+    // Opens or closes the tab of the board in three dimensions, without a
+    // signal.
+    void setBoard3dOpen(bool open);
+    // Makes that tab, when open, the current one, without board3dChosen().
+    void setBoard3dCurrent();
 
 signals:
     // A tab was chosen or clicked, or a sheet added: 'page' is to be shown.
     void pageChosen(int page);
+    // The tab of the board in three dimensions was chosen or clicked, or
+    // its button closing it.
+    void board3dChosen();
+    void board3dClosed();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    // The page a tab stands for; -1 for a tab of a sheet that is gone.
+    // The page a tab stands for; -1 for a tab of a sheet that is gone and
+    // for the tab of the board in three dimensions.
     int pageOfTab(int tab) const;
+    bool isBoard3dTab(int tab) const;
     int tabOfPage(int page) const;
     // The place of the sheet 'id' among the sheets; -1 when it is gone.
     int sheetIndex(const ObjectId &id) const;
@@ -79,6 +96,7 @@ private:
     Document *m_document;
     SheetEditor *m_editor;
     QTabBar *m_bar;
+    bool m_board3dOpen = false;
     // The line of a sheet being renamed, and the sheet; null when none is.
     QLineEdit *m_renameEdit = nullptr;
     ObjectId m_renamedSheet;

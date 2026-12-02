@@ -3,6 +3,7 @@
 #include "alerts.h"
 #include "autoplace.h"
 #include "autoroute.h"
+#include "board3dview.h"
 #include "boardeditor.h"
 #include "boardprintdialog.h"
 #include "bompanel.h"
@@ -188,14 +189,25 @@ MainWindow::MainWindow(QWidget *parent)
     m_versionBand->setObjectName(QStringLiteral("versionBand"));
     m_versionBand->setStyleSheet(QLatin1String(VERSION_BAND_STYLE));
     m_versionBand->hide();
+    m_board3d = new Board3dView(m_document, central);
+    m_board3d->hide();
     layout->addWidget(m_sheetTabs);
     layout->addWidget(m_canvas);
+    layout->addWidget(m_board3d);
     layout->addWidget(m_versionBand);
     setCentralWidget(central);
     // Another project opened in the window is not the copy.
     connect(m_document, &Document::designReset, this,
             [this] { m_versionBand->setVisible(m_document->isReadOnly()); });
     connect(m_sheetTabs, &SheetTabs::pageChosen, this, [this](int page) { showPage(page); });
+    connect(m_sheetTabs, &SheetTabs::board3dChosen, this, &MainWindow::showBoard3d);
+    connect(m_sheetTabs, &SheetTabs::board3dClosed, this, &MainWindow::closeBoard3d);
+    // Another project opened starts without it; the page it shows is
+    // settled after the reset (see projectChanged()).
+    connect(m_document, &Document::designReset, this, [this] {
+        m_sheetTabs->setBoard3dOpen(false);
+        leaveBoard3d();
+    });
 
     m_designItem->setEditor(m_sheetEditor);
     m_designItem->setBoardEditor(m_boardEditor);
@@ -850,6 +862,10 @@ void MainWindow::createMenus()
     QAction *routeReport = viewMenu->addAction(tr("Last routing result"));
     routeReport->setObjectName(QStringLiteral("actionRouteReport"));
     connect(routeReport, &QAction::triggered, this, &MainWindow::showRouteReport);
+    // The board in three dimensions, on a tab of its own.
+    QAction *board3d = viewMenu->addAction(tr("3D view"));
+    board3d->setObjectName(QStringLiteral("actionBoard3d"));
+    connect(board3d, &QAction::triggered, this, &MainWindow::showBoard3d);
 
     QAction *arcsAction = viewMenu->addAction(tr("Unrouted as arcs"));
     arcsAction->setObjectName(QStringLiteral("actionRatsnestArcs"));
@@ -1880,6 +1896,7 @@ void MainWindow::showComponents(const QSet<ObjectId> &ids)
 
 void MainWindow::showPage(int page, bool fit)
 {
+    leaveBoard3d();
     rememberView();
     showProject();
     m_designItem->setPage(page);
@@ -1894,6 +1911,39 @@ void MainWindow::showPage(int page, bool fit)
     updateUnrouted();
     if (fit)
         showPageView();
+}
+
+void MainWindow::showBoard3d()
+{
+    if (!m_board3dShown)
+        showPage(m_designItem->boardPage());
+    m_sheetTabs->setBoard3dOpen(true);
+    m_sheetTabs->setBoard3dCurrent();
+    if (m_board3dShown)
+        return;
+    m_board3dShown = true;
+    m_boardEditor->setActive(false);
+    m_canvas->hide();
+    m_board3d->show();
+    m_board3d->setFocus();
+    updateTools();
+    updateUnrouted();
+}
+
+void MainWindow::leaveBoard3d()
+{
+    if (!m_board3dShown)
+        return;
+    m_board3dShown = false;
+    m_board3d->hide();
+    m_canvas->show();
+}
+
+void MainWindow::closeBoard3d()
+{
+    m_sheetTabs->setBoard3dOpen(false);
+    if (m_board3dShown)
+        showPage(m_designItem->boardPage());
 }
 
 QString MainWindow::pageViewKey(int page) const
@@ -2181,6 +2231,17 @@ void MainWindow::createToolBar()
     for (const char *name :
          {"actionAutoroute", "actionRouteAll", "actionRouteChosen", "actionRouteReport"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
+    // The board in three dimensions, after the routing: a button saying so.
+    QAction *board3dTool = put("actionBoard3d", ToolIcon::Board3d);
+    board3dTool->setIconText(SheetTabs::board3dTitle());
+    if (auto *button = qobject_cast<QToolButton *>(bar->widgetForAction(board3dTool))) {
+        button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        // As heavy as the lines of the pictures beside it.
+        QFont font = button->font();
+        font.setBold(true);
+        button->setFont(font);
+    }
+    m_boardActions.append(board3dTool);
     // What is shown of the board, in View and the menu of the empty board.
     for (const char *name :
          {"actionSilkscreen", "actionHideTracks", "actionHideLinks", "actionShowUnrouted"})
@@ -2765,7 +2826,10 @@ void MainWindow::projectChanged()
     m_designItem->contentChanged();
 
     m_sheetTabs->updatePages();
-    m_sheetTabs->setCurrentPage(m_designItem->page());
+    if (m_board3dShown)
+        m_sheetTabs->setBoard3dCurrent();
+    else
+        m_sheetTabs->setCurrentPage(m_designItem->page());
     // The sheet edited may be gone, and so may what was chosen on it.
     const int shown = m_designItem->page();
     const int sheet = shown == m_designItem->boardPage() ? -1 : shown;
@@ -2773,7 +2837,8 @@ void MainWindow::projectChanged()
         m_sheetEditor->setSheet(sheet);
     else
         m_sheetEditor->setSelection(m_sheetEditor->selection());
-    const bool board = shown == m_designItem->boardPage();
+    // The board in three dimensions is not edited.
+    const bool board = shown == m_designItem->boardPage() && !m_board3dShown;
     if (m_boardEditor->isActive() != board)
         m_boardEditor->setActive(board);
     applyProjectGrid();

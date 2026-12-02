@@ -2,6 +2,7 @@
 add_library(pocketpcb_gui STATIC
     alerts.h alerts.cpp
     appsettings.h appsettings.cpp
+    board3dview.h board3dview.cpp
     boardeditor.h boardeditor.cpp
     boardprintdialog.h boardprintdialog.cpp
     bompanel.h bompanel.cpp

@@ -4,6 +4,7 @@
 
 ## Unreleased
 - E: The routing result box really colours unrouted connections red and wire links blue
+- N: 3D view of the board on a tab of its own, from four corners or straight from above, either side
 - N: Library editor: Delete… under the arrow of Save deletes the item of the tab from your library
 - N: Library editor: the arrow beside Open… lists the recent items
 - F: The library editor's Save button is red while the item is not saved

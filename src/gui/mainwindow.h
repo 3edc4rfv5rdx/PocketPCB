@@ -25,6 +25,7 @@ class QMenu;
 
 namespace ppcb {
 
+class Board3dView;
 class BoardEditor;
 class BomPanel;
 class DrcPanel;
@@ -110,6 +111,13 @@ public:
     // Shows page 'page' of the project and, when 'fit', the view it was last
     // seen with, or fits the view to it when it has none yet.
     void showPage(int page, bool fit = true);
+    // Shows the board in three dimensions on its tab, opened after the
+    // board's if it was not; nothing of the board is edited meanwhile.
+    void showBoard3d();
+    // Closes that tab, and shows the board if it was shown.
+    void closeBoard3d();
+    // Puts the canvas back in its place, the tab left open.
+    void leaveBoard3d();
     // The menu of the sheet shown, for a short right click at 'globalPos':
     // what is chosen can be turned, mirrored, deleted, copied, cut or
     // duplicated, and the text of what is under the cursor edited in place;
@@ -355,6 +363,9 @@ private:
 
     CanvasView *m_canvas = nullptr;
     SheetTabs *m_sheetTabs = nullptr;
+    // In the place of the canvas while it is shown.
+    Board3dView *m_board3d = nullptr;
+    bool m_board3dShown = false;
     Document *m_document = nullptr;
     // Owned by the canvas scene.
     DesignViewItem *m_designItem = nullptr;

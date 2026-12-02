@@ -439,6 +439,59 @@ private slots:
         QCOMPARE(tree->selectedItems(), QList<QTreeWidgetItem *>({group->child(0)}));
     }
 
+    void theBoardIn3dHasATabOfItsOwn()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.newProject();
+        QTabBar *tabs = window.findChild<QTabBar *>();
+        QWidget *view = window.findChild<QWidget *>(QStringLiteral("board3dView"));
+        QVERIFY(view != nullptr && !view->isVisible());
+
+        // Opened from the board: after the board's tab, the board not edited.
+        window.showPage(window.designItem()->boardPage());
+        const QRect canvas = window.findChild<CanvasView *>()->geometry();
+        window.findChild<QAction *>(QStringLiteral("actionBoard3d"))->trigger();
+        QCOMPARE(tabTexts(window), QStringList({QStringLiteral("Sheet 1"), QStringLiteral("Board"),
+                                                QStringLiteral("3D")}));
+        QCOMPARE(tabs->currentIndex(), 2);
+        QVERIFY(view->isVisible());
+        QVERIFY(!window.boardEditor()->isActive());
+        // In all the room of the canvas, the tabs as they were.
+        QCoreApplication::processEvents();
+        QCOMPARE(view->geometry(), canvas);
+        // A change of the project keeps it shown.
+        Design design = window.document()->design();
+        design.board.outline = {OutlineCorner{Point{0, 0}, 0}, OutlineCorner{Point{10000000, 0}, 0},
+                                OutlineCorner{Point{0, 10000000}, 0}};
+        window.document()->change(QStringLiteral("Outline"), design);
+        QCOMPARE(tabs->currentIndex(), 2);
+        QVERIFY(view->isVisible());
+
+        // The board's tab shows the board again, the tab staying.
+        tabs->setCurrentIndex(1);
+        QVERIFY(!view->isVisible());
+        QVERIFY(window.boardEditor()->isActive());
+        QCOMPARE(tabs->count(), 3);
+        tabs->setCurrentIndex(2);
+        QVERIFY(view->isVisible());
+        QVERIFY(!window.boardEditor()->isActive());
+
+        // Its button closes it and shows the board.
+        QToolButton *close = nullptr;
+        for (QToolButton *button : tabs->findChildren<QToolButton *>()) {
+            if (button->text() == QStringLiteral("×"))
+                close = button;
+        }
+        QVERIFY(close != nullptr);
+        close->click();
+        QCOMPARE(tabTexts(window), QStringList({QStringLiteral("Sheet 1"), QStringLiteral("Board")}));
+        QCOMPARE(tabs->currentIndex(), 1);
+        QVERIFY(!view->isVisible());
+        QVERIFY(window.boardEditor()->isActive());
+    }
+
     void theSheetShownStaysShownWhenSheetsChange()
     {
         MainWindow window;

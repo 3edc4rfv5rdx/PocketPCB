@@ -1,11 +1,14 @@
 #include "isometric.h"
 
+#include "boardcopper.h"
 #include "footprintedit.h"
 #include "paint.h"
 
+#include <QLineF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QTransform>
 
 #include <algorithm>
 #include <cmath>
@@ -55,6 +58,35 @@ double length(const Point3 &a)
 bool facesViewer(const SolidFace &face)
 {
     return face.normal.x + face.normal.y + face.normal.z > 1e-9;
+}
+
+// The colour of 'face' as the light falls on it.
+QColor shadedColor(const SolidFace &face)
+{
+    const double turned =
+        std::max(0.0, dot(face.normal, LIGHT) / (length(LIGHT) * length(face.normal)));
+    const double share = SHADOW + (1 - SHADOW) * turned;
+    return QColor::fromRgbF(face.color.redF() * share, face.color.greenF() * share,
+                            face.color.blueF() * share);
+}
+
+// Paints 'face', shaded, where it is drawn: 'polygon'.
+void fillFace(QPainter &painter, const SolidFace &face, const QPolygonF &polygon)
+{
+    const QColor shaded = shadedColor(face);
+    painter.setPen(QPen(shaded, 0.5));
+    painter.setBrush(shaded);
+    painter.drawPolygon(polygon);
+}
+
+// Paints 'face', shaded, its projection scaled by 'scale' and moved by
+// 'shift'.
+void drawFace(QPainter &painter, const SolidFace &face, double scale, const QPointF &shift)
+{
+    QPolygonF polygon;
+    for (const Point3 &corner : face.corners)
+        polygon.append(shift + projected(corner) * scale);
+    fillFace(painter, face, polygon);
 }
 
 SolidFace face(const QList<Point3> &corners, const Point3 &normal, const QColor &color)
@@ -202,32 +234,34 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
             faces.append(flat(circlePolygon(toMm(pad.at), nmToMm(pad.hole) / 2), HOLE_LIFT,
                               HOLE_COLOR));
     }
+    faces.append(bodyFaces(footprint));
+    return faces;
+}
+
+QList<SolidFace> bodyFaces(const Footprint &footprint)
+{
     if (!footprint.body) {
         const QRectF drawing = footprintBodyBounds(footprint);
-        if (!drawing.isNull())
-            faces.append(boxFaces(drawing, 0, NO_BODY_HEIGHT,
-                                  QColor(QLatin1String(DEFAULT_BODY_COLOR))));
-        return faces;
+        if (drawing.isNull())
+            return {};
+        return boxFaces(drawing, 0, NO_BODY_HEIGHT, QColor(QLatin1String(DEFAULT_BODY_COLOR)));
     }
     const Body &body = *footprint.body;
     const QRectF plan = bodyPlan(footprint);
     if (plan.isNull())
-        return faces;
+        return {};
     const QColor color(body.color);
     const double bottom = nmToMm(body.raised);
     const double top = bottom + nmToMm(body.height);
     switch (body.shape) {
     case BodyShape::Box:
-        faces.append(boxFaces(plan, bottom, top, color));
-        break;
+        return boxFaces(plan, bottom, top, color);
     case BodyShape::Upright:
-        faces.append(uprightFaces(plan, bottom, top, color));
-        break;
+        return uprightFaces(plan, bottom, top, color);
     case BodyShape::Lying:
-        faces.append(lyingFaces(plan, bottom, color));
-        break;
+        return lyingFaces(plan, bottom, color);
     }
-    return faces;
+    return {};
 }
 
 void paintIsometric(QPainter &painter, const QList<SolidFace> &faces, const QRectF &target)
@@ -247,28 +281,456 @@ void paintIsometric(QPainter &painter, const QList<SolidFace> &faces, const QRec
     const double scale = FILL_SHARE * std::min(target.width() / bounds.width(),
                                                target.height() / bounds.height());
     const QPointF shift = target.center() - bounds.center() * scale;
-    const double light = length(LIGHT);
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     // Each solid is convex, so its faces turned to the viewer never cover
     // each other; one solid covers those before it.
     for (const SolidFace &face : faces) {
-        if (!facesViewer(face))
-            continue;
-        QPolygonF polygon;
-        for (const Point3 &corner : face.corners)
-            polygon.append(shift + projected(corner) * scale);
-        const double turned =
-            std::max(0.0, dot(face.normal, LIGHT) / (light * length(face.normal)));
-        const double share = SHADOW + (1 - SHADOW) * turned;
-        const QColor shaded = QColor::fromRgbF(face.color.redF() * share,
-                                               face.color.greenF() * share,
-                                               face.color.blueF() * share);
-        painter.setPen(QPen(shaded, 0.5));
-        painter.setBrush(shaded);
-        painter.drawPolygon(polygon);
+        if (facesViewer(face))
+            drawFace(painter, face, scale, shift);
     }
     painter.restore();
+}
+
+namespace {
+
+// The board seen whole: the mask over the copper of its tracks, the tin of
+// its pads, the edge of its glass-fibre core, and the wires of its wire
+// links, bare and insulated.
+const QColor TRACK_COLOR(70, 175, 95);
+const QColor TIN_COLOR(205, 205, 195);
+const QColor EDGE_COLOR(205, 190, 140);
+const QColor BARE_WIRE_COLOR(200, 200, 200);
+const QColor INSULATED_WIRE_COLOR(60, 90, 200);
+// The layers on the side seen lie just over the board, in this order.
+const double TRACK_LIFT = 0.01;
+const double TIN_LIFT = 0.02;
+const double SILKSCREEN_LIFT = 0.03;
+// A wire link: straight up from its pads, across this high over the board.
+const double LINK_HEIGHT = 1.0;
+// The viewer stands this many times the size of the whole picture away
+// from its middle: near enough for what is far to look smaller.
+const double EYE_DISTANCE = 2.5;
+
+// A solid of the board picture, in the viewer's space (BoardScene::seen()).
+struct Solid
+{
+    QList<SolidFace> faces;
+    // The middle of its corners.
+    Point3 middle;
+};
+
+Point3 minus(const Point3 &a, const Point3 &b)
+{
+    return Point3{a.x - b.x, a.y - b.y, a.z - b.z};
+}
+
+// The faces of a bar 'width' square from 'a' to 'b' on the board, its
+// underside at 'bottom'.
+QList<SolidFace> barFaces(const QPointF &a, const QPointF &b, double bottom, double width,
+                          const QColor &color)
+{
+    const QLineF line(a, b);
+    if (line.length() <= 0)
+        return {};
+    const QPointF along = (b - a) / line.length();
+    const QPointF across(-along.y(), along.x());
+    const QPointF half = across * (width / 2);
+    const double top = bottom + width;
+    const auto at = [](const QPointF &p, double z) { return Point3{p.x(), p.y(), z}; };
+    const QPointF a0 = a - half;
+    const QPointF a1 = a + half;
+    const QPointF b0 = b - half;
+    const QPointF b1 = b + half;
+    const Point3 out{across.x(), across.y(), 0};
+    const Point3 in{-across.x(), -across.y(), 0};
+    return {
+        face({at(a0, top), at(b0, top), at(b1, top), at(a1, top)}, {0, 0, 1}, color),
+        face({at(a0, bottom), at(a1, bottom), at(b1, bottom), at(b0, bottom)}, {0, 0, -1}, color),
+        face({at(a1, bottom), at(a1, top), at(b1, top), at(b1, bottom)}, out, color),
+        face({at(a0, bottom), at(b0, bottom), at(b0, top), at(a0, top)}, in, color),
+        face({at(b0, bottom), at(b1, bottom), at(b1, top), at(b0, top)},
+             {along.x(), along.y(), 0}, color),
+        face({at(a0, bottom), at(a0, top), at(a1, top), at(a1, bottom)},
+             {-along.x(), -along.y(), 0}, color),
+    };
+}
+
+// A footprint's point 'p' on the board as 'placement' puts it: turned over
+// left to right and under the board on the bottom side, turned and moved.
+Point3 placedPoint3(const Placement &placement, const Point3 &p, bool normal)
+{
+    const bool bottom = placement.side == BoardSide::Bottom;
+    double x = bottom ? -p.x : p.x;
+    double y = p.y;
+    // A quarter turn clockwise on the board, where Y grows downwards.
+    for (int turn = 0; turn < placement.rotation / 90; ++turn) {
+        const double was = x;
+        x = -y;
+        y = was;
+    }
+    if (normal)
+        return Point3{x, y, bottom ? -p.z : p.z};
+    const QPointF at = toMm(placement.at);
+    return Point3{at.x() + x, at.y() + y, bottom ? -BOARD_THICKNESS - p.z : p.z};
+}
+
+// The board of a design as a viewer sees it from where a BoardView puts
+// him: his space has the board's side he sees on top, its face at z = 0,
+// and the board turned his way.
+class BoardScene
+{
+public:
+    BoardScene(const Design &design, const BoardView &view)
+        : m_design(design)
+        , m_view(view)
+        , m_near(view.bottom ? BoardSide::Bottom : BoardSide::Top)
+    {
+        const Board &board = design.board;
+        const QRectF bounds = boardBounds(board, design.library);
+        m_xy = QTransform::fromTranslate(-bounds.center().x(), -bounds.center().y());
+        if (view.bottom)
+            m_xy *= QTransform::fromScale(-1, 1);
+        QTransform turn;
+        turn.rotate(90.0 * (((view.corner % 4) + 4) % 4));
+        m_xy *= turn;
+        if (!board.outline.isEmpty())
+            m_outline = outlinePath(board.outline);
+        makeSolids();
+        placeEye();
+    }
+
+    void paint(QPainter &painter, const QRectF &target, double zoom, const QPointF &pan)
+    {
+        QRectF bounds;
+        for (const Point3 &point : corners()) {
+            const QRectF dot(screenOf(point), QSizeF(1e-9, 1e-9));
+            bounds = bounds.isNull() ? dot : bounds.united(dot);
+        }
+        if (bounds.isNull() || target.isEmpty())
+            return;
+        const double fit = FILL_SHARE * std::min(target.width() / std::max(bounds.width(), 1e-9),
+                                                 target.height() / std::max(bounds.height(), 1e-9));
+        m_scale = fit * zoom;
+        m_shift = target.center() - bounds.center() * m_scale + pan;
+
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        m_base = painter.worldTransform();
+        paintSolids(painter, m_far);
+        paintSolids(painter, m_walls);
+        paintNearSide(painter);
+        paintSolids(painter, m_nearSolids);
+        painter.restore();
+    }
+
+private:
+    // 'p' of the board in the viewer's space.
+    Point3 seen(const Point3 &p) const
+    {
+        const QPointF xy = m_xy.map(QPointF(p.x, p.y));
+        return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -BOARD_THICKNESS - p.z : p.z});
+    }
+    Point3 seenNormal(const Point3 &n) const
+    {
+        const QPointF xy = m_xy.map(QPointF(n.x, n.y)) - m_xy.map(QPointF(0, 0));
+        return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -n.z : n.z});
+    }
+    // Seen straight on (BoardView::plan), the board is tilted so that its
+    // up points at the viewer of an isometric drawing and its X and Y run
+    // across and down the picture; else 'p' as it is.
+    Point3 tilted(const Point3 &p) const
+    {
+        if (!m_view.plan)
+            return p;
+        // The picture's across and down, and the way to the viewer.
+        static const double across = 1 / std::sqrt(2.0);
+        static const double down = 1 / std::sqrt(6.0);
+        static const double towards = 1 / std::sqrt(3.0);
+        return Point3{p.x * across + p.y * down + p.z * towards,
+                      -p.x * across + p.y * down + p.z * towards,
+                      -2 * p.y * down + p.z * towards};
+    }
+    // 'faces' of the board as a solid in the viewer's space.
+    Solid seenSolid(const QList<SolidFace> &faces) const
+    {
+        Solid solid;
+        Point3 sum;
+        int count = 0;
+        for (const SolidFace &face : faces) {
+            SolidFace turned = face;
+            turned.normal = seenNormal(face.normal);
+            for (Point3 &corner : turned.corners) {
+                corner = seen(corner);
+                sum = Point3{sum.x + corner.x, sum.y + corner.y, sum.z + corner.z};
+                ++count;
+            }
+            solid.faces.append(turned);
+        }
+        if (count > 0)
+            solid.middle = Point3{sum.x / count, sum.y / count, sum.z / count};
+        return solid;
+    }
+
+    // The corners of everything drawn, and those of the board's rectangle
+    // on the side seen, in the viewer's space.
+    QList<Point3> corners() const
+    {
+        QList<Point3> result;
+        for (const QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids}) {
+            for (const Solid &solid : *solids) {
+                for (const SolidFace &face : solid.faces)
+                    result.append(face.corners);
+            }
+        }
+        for (const QPointF &corner : boardRectCorners())
+            result.append(onPlane(corner, 0));
+        return result;
+    }
+    QList<QPointF> boardRectCorners() const
+    {
+        const QRectF board = boardBounds(m_design.board, m_design.library);
+        return {board.topLeft(), board.topRight(), board.bottomRight(), board.bottomLeft()};
+    }
+    // The point 'xy' of the board 'lift' over the side seen, in the
+    // viewer's space.
+    Point3 onPlane(const QPointF &xy, double lift) const
+    {
+        const QPointF at = m_xy.map(xy);
+        return tilted(Point3{at.x(), at.y(), lift});
+    }
+
+    // The viewer looks at the middle of the picture from where an
+    // isometric drawing looks, EYE_DISTANCE times its size away; the
+    // solids are put in the order they are painted, the farthest first.
+    void placeEye()
+    {
+        const QList<Point3> all = corners();
+        if (all.isEmpty())
+            return;
+        Point3 low = all.first();
+        Point3 high = all.first();
+        for (const Point3 &p : all) {
+            low = Point3{std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+            high = Point3{std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        }
+        m_middle = Point3{(low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2};
+        m_eyeDistance = std::max(EYE_DISTANCE * length(minus(high, low)), 1.0);
+        const double step = m_eyeDistance / std::sqrt(3.0);
+        m_eye = Point3{m_middle.x + step, m_middle.y + step, m_middle.z + step};
+        const auto farFirst = [this](const Solid &a, const Solid &b) {
+            return length(minus(a.middle, m_eye)) > length(minus(b.middle, m_eye));
+        };
+        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids})
+            std::stable_sort(solids->begin(), solids->end(), farFirst);
+    }
+
+    // Where 'p' of the viewer's space is drawn, before it is fitted: the
+    // farther from the viewer, the nearer the middle.
+    QPointF screenOf(const Point3 &p) const
+    {
+        const Point3 from = minus(p, m_middle);
+        // How far it is towards the viewer from the middle.
+        const double towards = (from.x + from.y + from.z) / std::sqrt(3.0);
+        const double share = m_eyeDistance / std::max(m_eyeDistance - towards, 1e-6);
+        return projected(from) * share;
+    }
+    // Whether 'face' is turned to the viewer.
+    bool seesFace(const SolidFace &face) const
+    {
+        return !face.corners.isEmpty()
+               && dot(face.normal, minus(m_eye, face.corners.first())) > 1e-9;
+    }
+
+    void makeSolids()
+    {
+        const Board &board = m_design.board;
+        for (const Placement &placement : board.placements) {
+            const Footprint *footprint = m_design.library.findFootprint(placement.footprint);
+            if (footprint == nullptr)
+                continue;
+            QList<SolidFace> faces = bodyFaces(*footprint);
+            for (SolidFace &face : faces) {
+                face.normal = placedPoint3(placement, face.normal, true);
+                for (Point3 &corner : face.corners)
+                    corner = placedPoint3(placement, corner, false);
+            }
+            if (faces.isEmpty())
+                continue;
+            (placement.side == m_near ? m_nearSolids : m_far).append(seenSolid(faces));
+        }
+        for (const WireLink &link : board.links) {
+            const QColor color = link.insulated ? INSULATED_WIRE_COLOR : BARE_WIRE_COLOR;
+            const double wire = nmToMm(WIRE_LINK_WIRE);
+            const QPointF from = toMm(link.from);
+            const QPointF to = toMm(link.to);
+            QList<SolidFace> faces;
+            for (const QPointF &end : {from, to}) {
+                const QRectF leg(end - QPointF(wire / 2, wire / 2), QSizeF(wire, wire));
+                faces.append(boxFaces(leg, 0, LINK_HEIGHT, color));
+            }
+            // Each part a convex solid of its own.
+            QList<Solid> &side = m_near == BoardSide::Top ? m_nearSolids : m_far;
+            for (int i = 0; i < 2; ++i)
+                side.append(seenSolid(faces.mid(i * 6, 6)));
+            side.append(seenSolid(barFaces(from, to, LINK_HEIGHT, wire, color)));
+        }
+
+        // The edge of the board: a wall under each side of its outline.
+        QPolygonF polygon = m_outline.toFillPolygon();
+        if (!polygon.isEmpty() && !polygon.isClosed())
+            polygon.append(polygon.first());
+        double area = 0;
+        for (int i = 0; i + 1 < polygon.size(); ++i)
+            area += polygon.at(i).x() * polygon.at(i + 1).y()
+                    - polygon.at(i + 1).x() * polygon.at(i).y();
+        for (int i = 0; i + 1 < polygon.size(); ++i) {
+            const QPointF a = polygon.at(i);
+            const QPointF b = polygon.at(i + 1);
+            const QPointF d = b - a;
+            if (QLineF(a, b).length() <= 0)
+                continue;
+            const Point3 out = area > 0 ? Point3{d.y(), -d.x(), 0} : Point3{-d.y(), d.x(), 0};
+            m_walls.append(seenSolid({face({{a.x(), a.y(), -BOARD_THICKNESS},
+                                            {b.x(), b.y(), -BOARD_THICKNESS},
+                                            {b.x(), b.y(), 0},
+                                            {a.x(), a.y(), 0}},
+                                           out, EDGE_COLOR)}));
+        }
+    }
+
+    void paintSolids(QPainter &painter, const QList<Solid> &solids) const
+    {
+        painter.setWorldTransform(m_base);
+        for (const Solid &solid : solids) {
+            for (const SolidFace &face : solid.faces) {
+                if (!seesFace(face))
+                    continue;
+                QPolygonF polygon;
+                for (const Point3 &corner : face.corners)
+                    polygon.append(m_shift + screenOf(corner) * m_scale);
+                fillFace(painter, face, polygon);
+            }
+        }
+    }
+
+    // Draws on the plane of the board's side seen, 'lift' over it, in the
+    // board's millimetres; false when that plane cannot be drawn on.
+    bool onSide(QPainter &painter, double lift) const
+    {
+        // The plane 'lift' over the side seen, in perspective and fitted:
+        // taken by where the corners of the board's rectangle go.
+        QPolygonF plane;
+        QPolygonF drawn;
+        for (const QPointF &corner : boardRectCorners()) {
+            plane.append(corner);
+            drawn.append(screenOf(onPlane(corner, lift)));
+        }
+        QTransform projection;
+        if (!QTransform::quadToQuad(plane, drawn, projection))
+            return false;
+        const QTransform fitted(m_scale, 0, 0, m_scale, m_shift.x(), m_shift.y());
+        painter.setWorldTransform(projection * fitted * m_base);
+        return true;
+    }
+
+    void paintNearSide(QPainter &painter) const
+    {
+        const Board &board = m_design.board;
+        const Library &library = m_design.library;
+        const BoardSide side = m_near;
+        // The board's face, its holes open.
+        if (!onSide(painter, 0))
+            return;
+        if (!m_outline.isEmpty()) {
+            QPainterPath face = m_outline;
+            face.setFillRule(Qt::OddEvenFill);
+            for (const DrillHole &hole : drillHoles(board, library, m_design.project.rules)) {
+                const double radius = nmToMm(hole.diameter) / 2;
+                face.addEllipse(toMm(hole.at), radius, radius);
+            }
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(paintcolor::maskTop());
+            painter.drawPath(face);
+        }
+        // The tracks and the poured copper under the mask.
+        onSide(painter, TRACK_LIFT);
+        painter.setBrush(Qt::NoBrush);
+        for (const Track &track : board.tracks) {
+            if (track.side != side)
+                continue;
+            QPen pen(TRACK_COLOR, nmToMm(track.width), Qt::SolidLine, Qt::RoundCap);
+            painter.setPen(pen);
+            painter.drawLine(toMm(track.from), toMm(track.to));
+        }
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(TRACK_COLOR);
+        for (const Zone &zone : board.zones) {
+            if (zone.side != side)
+                continue;
+            QPolygonF polygon;
+            for (const Point &corner : zone.points)
+                polygon.append(toMm(corner));
+            painter.drawPolygon(polygon);
+        }
+        // The pads, tinned, their holes open.
+        onSide(painter, TIN_LIFT);
+        painter.setBrush(TIN_COLOR);
+        for (const CopperPad &pad : copperPads(board, library, side)) {
+            const QPointF at = toMm(pad.at);
+            const QSizeF size(nmToMm(pad.sizeX), nmToMm(pad.sizeY));
+            const QRectF rect(at - QPointF(size.width() / 2, size.height() / 2), size);
+            QPainterPath path;
+            path.setFillRule(Qt::OddEvenFill);
+            switch (pad.shape) {
+            case PadShape::Circle:
+                path.addEllipse(rect);
+                break;
+            case PadShape::Rect:
+                path.addRect(rect);
+                break;
+            case PadShape::Oval: {
+                const double round = std::min(rect.width(), rect.height()) / 2;
+                path.addRoundedRect(rect, round, round);
+                break;
+            }
+            }
+            if (pad.drill > 0) {
+                const double radius = nmToMm(pad.drill) / 2;
+                path.addEllipse(at, radius, radius);
+            }
+            painter.drawPath(path);
+        }
+        onSide(painter, SILKSCREEN_LIFT);
+        paintSilkscreenLayer(painter, board, library, side, paintcolor::silkscreenTop());
+    }
+
+    const Design &m_design;
+    BoardView m_view;
+    BoardSide m_near;
+    // From the board's X and Y to the viewer's.
+    QTransform m_xy;
+    QPainterPath m_outline;
+    // The solids beyond the board, its edge, and those on the side seen,
+    // each the far ones first.
+    QList<Solid> m_far;
+    QList<Solid> m_walls;
+    QList<Solid> m_nearSolids;
+    // The middle of the picture, the viewer, and how far apart they are.
+    Point3 m_middle;
+    Point3 m_eye;
+    double m_eyeDistance = 1;
+    QTransform m_base;
+    double m_scale = 1;
+    QPointF m_shift;
+};
+
+} // namespace
+
+void paintBoard3d(QPainter &painter, const Design &design, const BoardView &view,
+                  const QRectF &target, double zoom, const QPointF &pan)
+{
+    BoardScene(design, view).paint(painter, target, zoom, pan);
 }
 
 } // namespace ppcb

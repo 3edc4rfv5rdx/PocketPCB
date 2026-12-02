@@ -12,6 +12,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QSignalBlocker>
+#include <QStyle>
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
@@ -20,11 +21,13 @@ namespace ppcb {
 
 namespace {
 
-// The id a tab keeps; the tab of the board keeps the null id.
+// The id a tab keeps; the tab of the board keeps the null id, and so does
+// that of the board in three dimensions, which keeps this text besides.
 ObjectId tabId(const QTabBar *bar, int tab)
 {
     return ObjectId{bar->tabData(tab).toULongLong()};
 }
+const char BOARD_3D_TAB[] = "3d";
 
 } // namespace
 
@@ -58,6 +61,10 @@ SheetTabs::SheetTabs(Document *document, SheetEditor *editor, QWidget *parent)
     // dragged; 'tabBarClicked' adds the click on the current tab, which
     // brings the project back from a library file.
     const auto choose = [this](int tab) {
+        if (isBoard3dTab(tab)) {
+            emit board3dChosen();
+            return;
+        }
         const int page = tab >= 0 ? pageOfTab(tab) : -1;
         if (page >= 0)
             emit pageChosen(page);
@@ -77,7 +84,7 @@ SheetTabs::SheetTabs(Document *document, SheetEditor *editor, QWidget *parent)
 void SheetTabs::updatePages()
 {
     const QList<Sheet> &sheets = m_document->design().schematic.sheets;
-    const int count = int(sheets.size()) + 1;
+    const int count = int(sheets.size()) + 1 + (m_board3dOpen ? 1 : 0);
     // The tabs are relabelled in place, not made anew, so that a drag just
     // let go is not cut short.
     const QSignalBlocker blocker(m_bar);
@@ -92,6 +99,61 @@ void SheetTabs::updatePages()
     const int board = int(sheets.size());
     m_bar->setTabText(board, tr("Board"));
     m_bar->setTabData(board, QVariant::fromValue(ObjectId().value));
+    if (m_board3dOpen) {
+        m_bar->setTabText(board + 1, board3dTitle());
+        m_bar->setTabData(board + 1, QString::fromLatin1(BOARD_3D_TAB));
+    }
+    // The button closing it is on its tab alone: a tab dragged takes its
+    // button along.
+    const auto side = QTabBar::ButtonPosition(
+        m_bar->style()->styleHint(QStyle::SH_TabBar_CloseButtonPosition, nullptr, m_bar));
+    for (int tab = 0; tab < m_bar->count(); ++tab) {
+        QWidget *button = m_bar->tabButton(tab, side);
+        if (isBoard3dTab(tab) && button == nullptr) {
+            QToolButton *close = new QToolButton(m_bar);
+            close->setText(QStringLiteral("×"));
+            close->setToolTip(tr("Close"));
+            close->setAutoRaise(true);
+            // No taller than the text, so that the tabs keep their height.
+            const int size = m_bar->fontMetrics().height();
+            close->setFixedSize(size, size);
+            connect(close, &QToolButton::clicked, this, &SheetTabs::board3dClosed);
+            m_bar->setTabButton(tab, side, close);
+        } else if (!isBoard3dTab(tab) && button != nullptr) {
+            m_bar->setTabButton(tab, side, nullptr);
+            button->deleteLater();
+        }
+    }
+}
+
+QString SheetTabs::board3dTitle()
+{
+    return tr("3D");
+}
+
+void SheetTabs::setBoard3dOpen(bool open)
+{
+    if (m_board3dOpen == open)
+        return;
+    m_board3dOpen = open;
+    updatePages();
+}
+
+void SheetTabs::setBoard3dCurrent()
+{
+    for (int tab = 0; tab < m_bar->count(); ++tab) {
+        if (isBoard3dTab(tab)) {
+            const QSignalBlocker blocker(m_bar);
+            m_bar->setCurrentIndex(tab);
+            return;
+        }
+    }
+}
+
+bool SheetTabs::isBoard3dTab(int tab) const
+{
+    return tab >= 0 && tab < m_bar->count()
+           && m_bar->tabData(tab).toString() == QLatin1String(BOARD_3D_TAB);
 }
 
 void SheetTabs::setCurrentPage(int page)
@@ -125,7 +187,7 @@ bool SheetTabs::eventFilter(QObject *watched, QEvent *event)
 
 int SheetTabs::pageOfTab(int tab) const
 {
-    if (tab < 0 || tab >= m_bar->count())
+    if (tab < 0 || tab >= m_bar->count() || isBoard3dTab(tab))
         return -1;
     const ObjectId id = tabId(m_bar, tab);
     if (id.isNull())
@@ -140,7 +202,7 @@ int SheetTabs::tabOfPage(int page) const
         return -1;
     const ObjectId id = page < sheets.size() ? sheets.at(page).id : ObjectId();
     for (int tab = 0; tab < m_bar->count(); ++tab) {
-        if (tabId(m_bar, tab) == id)
+        if (tabId(m_bar, tab) == id && !isBoard3dTab(tab))
             return tab;
     }
     return -1;
@@ -344,11 +406,15 @@ void SheetTabs::applyTabOrder()
     for (int i = 0; i < order.size() && i < sheets.size(); ++i)
         moved = moved || order.at(i) != sheets.at(i).id;
     if (!moved || order.size() != sheets.size()) {
-        // Only the tab of the board moved, or nothing did: it goes back to
-        // the end.
+        // Only the tab of the board moved, or of the board in three
+        // dimensions, or nothing did: they go back to the end.
+        const bool board3d = isBoard3dTab(m_bar->currentIndex());
         const int page = pageOfTab(m_bar->currentIndex());
         updatePages();
-        setCurrentPage(page);
+        if (board3d)
+            setBoard3dCurrent();
+        else
+            setCurrentPage(page);
         return;
     }
 

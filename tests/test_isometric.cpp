@@ -19,6 +19,21 @@ int seen(const QList<SolidFace> &faces)
     return count;
 }
 
+// Whether 'image' has a pixel mostly of red, or of blue with 'blue'.
+bool hasColor(const QImage &image, bool blue)
+{
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor color = image.pixelColor(x, y);
+            const int main = blue ? color.blue() : color.red();
+            const int other = blue ? color.red() : color.blue();
+            if (main > 2 * std::max(other, color.green()) + 20 && main > 60)
+                return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 class TestIsometric : public QObject
@@ -84,6 +99,50 @@ private slots:
             }
         }
         QVERIFY(red);
+    }
+
+    void aBoardShowsThePartsOfTheSideSeen()
+    {
+        Design design;
+        const Coord mm = 1000000;
+        for (const Point &at : {Point{0, 0}, Point{40 * mm, 0}, Point{40 * mm, 30 * mm},
+                                Point{0, 30 * mm}})
+            design.board.outline.append(OutlineCorner{at, 0});
+        // A red body on the top, a blue one under the board, both well inside it.
+        for (const bool top : {true, false}) {
+            Footprint footprint;
+            Body body;
+            body.shape = BodyShape::Box;
+            body.sizeX = body.sizeY = 8 * mm;
+            body.height = 4 * mm;
+            body.color = top ? QStringLiteral("#d02020") : QStringLiteral("#2020d0");
+            footprint.body = body;
+            const QString name = top ? QStringLiteral("red") : QStringLiteral("blue");
+            design.library.footprints.insert(name, footprint);
+            Placement placement;
+            placement.footprint = name;
+            placement.at = top ? Point{12 * mm, 15 * mm} : Point{28 * mm, 15 * mm};
+            placement.side = top ? BoardSide::Top : BoardSide::Bottom;
+            design.board.placements.append(placement);
+        }
+        const auto painted = [&design](const BoardView &view) {
+            QImage image(300, 240, QImage::Format_RGB32);
+            image.fill(Qt::white);
+            QPainter painter(&image);
+            paintBoard3d(painter, design, view, QRectF(0, 0, 300, 240));
+            painter.end();
+            return image;
+        };
+        for (const bool plan : {false, true}) {
+            for (int corner = 0; corner < 4; ++corner) {
+                const QImage top = painted(BoardView{corner, false, plan});
+                QVERIFY(hasColor(top, false));
+                QVERIFY(!hasColor(top, true));
+                const QImage bottom = painted(BoardView{corner, true, plan});
+                QVERIFY(hasColor(bottom, true));
+                QVERIFY(!hasColor(bottom, false));
+            }
+        }
     }
 };
 

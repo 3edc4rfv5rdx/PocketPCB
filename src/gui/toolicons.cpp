@@ -412,6 +412,15 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.drawLine(QPointF(2, 12), QPointF(7, 12));
         painter.drawLine(QPointF(17, 12), QPointF(22, 12));
         break;
+    case ToolIcon::Board3d:
+        // A board seen from a corner, its edge below, a box standing on it.
+        painter.drawPolygon(polygon({{2, 14}, {12, 9}, {22, 14}, {12, 19}}));
+        painter.drawPolyline(polygon({{2, 14}, {2, 16}, {12, 21}, {22, 16}, {22, 14}}));
+        painter.drawLine(QPointF(12, 19), QPointF(12, 21));
+        painter.drawPolygon(polygon({{8, 9}, {12, 7}, {16, 9}, {12, 11}}));
+        painter.drawPolyline(polygon({{8, 9}, {8, 12}, {12, 14}, {16, 12}, {16, 9}}));
+        painter.drawLine(QPointF(12, 11), QPointF(12, 14));
+        break;
     }
 }
 

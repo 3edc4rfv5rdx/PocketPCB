@@ -767,6 +767,10 @@
 <context>
     <name>ppcb::MainWindow</name>
     <message>
+        <source>3D view</source>
+        <translation>3D-вид</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <translation>Версия %1</translation>
     </message>
@@ -1376,6 +1380,14 @@
 </context>
 <context>
     <name>ppcb::SheetTabs</name>
+    <message>
+        <source>3D</source>
+        <translation>3D</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
     <message>
         <source>Landscape</source>
         <translation>Альбомная</translation>
@@ -3174,6 +3186,41 @@
     <message>
         <source>The name of the power symbol in the library panel</source>
         <translation>Название символа питания в панели библиотеки</translation>
+    </message>
+</context>
+<context>
+    <name>ppcb::Board3dView</name>
+    <message>
+        <source>Top view</source>
+        <translation>Сверху</translation>
+    </message>
+    <message>
+        <source>Shows the board straight from above, not from a corner</source>
+        <translation>Показывает плату прямо сверху, а не с угла</translation>
+    </message>
+    <message>
+        <source>Turn left</source>
+        <translation>Повернуть влево</translation>
+    </message>
+    <message>
+        <source>Turn right</source>
+        <translation>Повернуть вправо</translation>
+    </message>
+    <message>
+        <source>Bottom side</source>
+        <translation>Снизу</translation>
+    </message>
+    <message>
+        <source>Shows the board from below</source>
+        <translation>Показывает плату снизу</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Вписать</translation>
+    </message>
+    <message>
+        <source>Fits the board into the window</source>
+        <translation>Вписывает плату в окно</translation>
     </message>
 </context>
 </TS>
