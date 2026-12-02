@@ -14,9 +14,10 @@ namespace ppcb {
 class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
-// of its own beside the board's. A column of buttons on the right shows it
-// straight from above or from the side, turns it over, turns it a quarter,
-// fits it and shows it at its real size; the wheel zooms about the
+// of its own beside the board's. Rows of buttons on the right choose how it
+// is seen (from a corner, straight on, from the side) and which side is
+// turned to the viewer, turn it a quarter, fit it and show it at its real
+// size; the wheel zooms about the
 // cursor, a drag with any button moves it, a double click fits it again. What it shows follows every change of the project;
 // how it is seen is not kept anywhere.
 class Board3dView : public QWidget

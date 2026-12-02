@@ -3191,6 +3191,18 @@
 <context>
     <name>ppcb::Board3dView</name>
     <message>
+        <source>Turns the top side to you</source>
+        <translation>Поворачивает плату к тебе верхом</translation>
+    </message>
+    <message>
+        <source>Top side</source>
+        <translation>Верх</translation>
+    </message>
+    <message>
+        <source>Shows the board from a corner</source>
+        <translation>Показывает плату с угла</translation>
+    </message>
+    <message>
         <source>Shows the middle of the board at its real size</source>
         <translation>Показывает середину платы в натуральную величину</translation>
     </message>
@@ -3207,8 +3219,8 @@
         <translation>Сверху</translation>
     </message>
     <message>
-        <source>Shows the board straight from above, not from a corner</source>
-        <translation>Показывает плату прямо сверху, а не с угла</translation>
+        <source>Shows the side chosen straight on</source>
+        <translation>Показывает выбранную сторону прямо</translation>
     </message>
     <message>
         <source>Turn left</source>
@@ -3220,11 +3232,11 @@
     </message>
     <message>
         <source>Bottom side</source>
-        <translation>Снизу</translation>
+        <translation>Низ</translation>
     </message>
     <message>
-        <source>Shows the board from below</source>
-        <translation>Показывает плату снизу</translation>
+        <source>Turns the bottom side to you</source>
+        <translation>Поворачивает плату к тебе низом</translation>
     </message>
     <message>
         <source>Fit</source>

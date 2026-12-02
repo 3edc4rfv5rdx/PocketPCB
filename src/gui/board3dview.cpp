@@ -3,7 +3,10 @@
 #include "canvasview.h"
 #include "document.h"
 #include "screensizedialog.h"
+#include "sheettabs.h"
+#include "toolicons.h"
 
+#include <QButtonGroup>
 #include <QGridLayout>
 #include <QMouseEvent>
 #include <QPainter>
@@ -11,6 +14,7 @@
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 namespace ppcb {
@@ -43,56 +47,60 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     };
     QToolButton *left = button(QStringLiteral("↺"), tr("Turn left"));
     QToolButton *right = button(QStringLiteral("↻"), tr("Turn right"));
-    m_bottomButton = button(tr("Bottom side"), tr("Shows the board from below"));
-    m_bottomButton->setCheckable(true);
-    QToolButton *topButton =
-        button(tr("Top view"), tr("Shows the board straight from above, not from a corner"));
+    // How it is seen, one of three pressed, and which side is turned to the
+    // viewer, one of two.
+    QToolButton *cornerButton =
+        button(SheetTabs::board3dTitle(), tr("Shows the board from a corner"));
+    QToolButton *topButton = button(tr("Top view"), tr("Shows the side chosen straight on"));
     QToolButton *sideButton =
         button(tr("Side view"), tr("Shows the board from the side, its edge to you"));
-    // Pressed, one leaves the other: neither pressed is from a corner.
-    struct AngleButton
-    {
-        QToolButton *pressed;
-        QToolButton *other;
-        BoardAngle angle;
-    };
-    for (const AngleButton &each : {AngleButton{topButton, sideButton, BoardAngle::Top},
-                                    AngleButton{sideButton, topButton, BoardAngle::Side}}) {
-        each.pressed->setCheckable(true);
-        QToolButton *other = each.other;
-        const BoardAngle angle = each.angle;
-        connect(each.pressed, &QToolButton::toggled, this, [this, other, angle](bool on) {
-            if (on)
-                other->setChecked(false);
-            if (on || m_view.angle == angle) {
-                m_view.angle = on ? angle : BoardAngle::Corner;
-                m_pan = QPointF();
-                update();
-            }
-        });
+    QToolButton *topSideButton = button(tr("Top side"), tr("Turns the top side to you"));
+    m_bottomButton = button(tr("Bottom side"), tr("Turns the bottom side to you"));
+    QButtonGroup *angles = new QButtonGroup(this);
+    for (const auto &[each, angle] : {std::pair{cornerButton, BoardAngle::Corner},
+                                      std::pair{topButton, BoardAngle::Top},
+                                      std::pair{sideButton, BoardAngle::Side}}) {
+        each->setCheckable(true);
+        angles->addButton(each, int(angle));
     }
+    cornerButton->setChecked(true);
+    connect(angles, &QButtonGroup::idClicked, this, [this](int angle) {
+        m_view.angle = BoardAngle(angle);
+        m_pan = QPointF();
+        update();
+    });
+    QButtonGroup *sides = new QButtonGroup(this);
+    for (QToolButton *each : {topSideButton, m_bottomButton}) {
+        each->setCheckable(true);
+        sides->addButton(each);
+    }
+    topSideButton->setChecked(true);
+    connect(m_bottomButton, &QToolButton::toggled, this, &Board3dView::setBottom);
     QToolButton *fitButton = button(tr("Fit"), tr("Fits the board into the window"));
     QToolButton *actualButton =
         button(QStringLiteral("1:1"), tr("Shows the middle of the board at its real size"));
-    // A column on the right, out of the board's way: the sides, the turns
-    // side by side, the fit; as wide as each other.
+    // On the right, out of the board's way, a row for each: the ways it is
+    // seen, the sides, the turns, the fits; as wide as each other.
+    setStyleSheet(overlayButtonStyle(palette().color(QPalette::Highlight)));
     QGridLayout *layout = new QGridLayout(this);
     layout->setContentsMargins(BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN);
     layout->setColumnStretch(0, 1);
-    layout->setRowStretch(5, 1);
-    for (QToolButton *each :
-         {topButton, sideButton, m_bottomButton, left, right, fitButton, actualButton})
+    layout->setRowStretch(4, 1);
+    for (QToolButton *each : {cornerButton, topButton, sideButton, topSideButton, m_bottomButton,
+                              left, right, fitButton, actualButton})
         each->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    layout->addWidget(topButton, 0, 1, 1, 2);
-    layout->addWidget(sideButton, 1, 1, 1, 2);
-    layout->addWidget(m_bottomButton, 2, 1, 1, 2);
-    layout->addWidget(left, 3, 1);
-    layout->addWidget(right, 3, 2);
-    layout->addWidget(fitButton, 4, 1);
-    layout->addWidget(actualButton, 4, 2);
+    // Six columns: three buttons in a row take two each, two take three.
+    layout->addWidget(cornerButton, 0, 1, 1, 2);
+    layout->addWidget(topButton, 0, 3, 1, 2);
+    layout->addWidget(sideButton, 0, 5, 1, 2);
+    layout->addWidget(topSideButton, 1, 1, 1, 3);
+    layout->addWidget(m_bottomButton, 1, 4, 1, 3);
+    layout->addWidget(left, 2, 1, 1, 3);
+    layout->addWidget(right, 2, 4, 1, 3);
+    layout->addWidget(fitButton, 3, 1, 1, 3);
+    layout->addWidget(actualButton, 3, 4, 1, 3);
     connect(left, &QToolButton::clicked, this, [this] { turn(-1); });
     connect(right, &QToolButton::clicked, this, [this] { turn(1); });
-    connect(m_bottomButton, &QToolButton::toggled, this, &Board3dView::setBottom);
     connect(fitButton, &QToolButton::clicked, this, &Board3dView::fit);
     connect(actualButton, &QToolButton::clicked, this, &Board3dView::showActualSize);
     connect(m_document, &Document::designChanged, this, qOverload<>(&QWidget::update));

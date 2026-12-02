@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The 3D view buttons in two rows: 3D, top or side view, and top or bottom side, the pressed ones lit
 - N: 1:1 button in the 3D view: the middle of the board at its real size
 - N: 3D view from the side
 - F: The 3D view is moved with the right button too

@@ -518,10 +518,11 @@ void styleToolBar(QToolBar *bar)
                  pressed.name(), QString::number(MENU_ARROW_WIDTH)));
 }
 
-QString panelButtonStyle(const QString &scope)
+namespace {
+
+// The rules of the grey blue buttons for the buttons 'button' picks.
+QString greyBlueButtons(const QString &button)
 {
-    const QString button = scope.isEmpty() ? QStringLiteral("QPushButton")
-                                           : scope + QStringLiteral(" QPushButton");
     return QStringLiteral("%1 { background-color: #d3dde8; color: #1e2a36;"
                           " border: 1px solid #8fa3b8; border-radius: 3px; padding: 4px 10px; }"
                           "%1:hover { background-color: #c3d2e1; }"
@@ -529,6 +530,25 @@ QString panelButtonStyle(const QString &scope)
                           "%1:disabled { background-color: #e6e9ed; color: #9aa3ad;"
                           " border-color: #c4ccd5; }")
         .arg(button);
+}
+
+} // namespace
+
+QString panelButtonStyle(const QString &scope)
+{
+    return greyBlueButtons(scope.isEmpty() ? QStringLiteral("QPushButton")
+                                           : scope + QStringLiteral(" QPushButton"));
+}
+
+QString overlayButtonStyle(const QColor &highlight)
+{
+    // The tint of a pressed button of the strips, over white.
+    const double share = PRESSED_ALPHA / 255.0;
+    const auto over = [share](int value) { return int(value * share + 255 * (1 - share)); };
+    const QColor tint(over(highlight.red()), over(highlight.green()), over(highlight.blue()));
+    return greyBlueButtons(QStringLiteral("QToolButton"))
+           + QStringLiteral("QToolButton:checked { background-color: %1; border-color: %2; }")
+                 .arg(tint.name(), highlight.name());
 }
 
 } // namespace ppcb

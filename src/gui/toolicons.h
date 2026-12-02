@@ -81,6 +81,9 @@ void styleToolBar(QToolBar *bar);
 // 'scope' ("QDockWidget"), or all buttons when it is empty, the one grey
 // blue of the panels, to stand out from the lists round them.
 QString panelButtonStyle(const QString &scope);
+// Those buttons as tool buttons over a picture, such as the board in three
+// dimensions: one pressed is tinted with 'highlight' as on the strips.
+QString overlayButtonStyle(const QColor &highlight);
 // A bold question mark of 'color' for a question box, 'size' pixels high,
 // sharp on a screen of 'ratio' pixels to one.
 QPixmap questionPixmap(const QColor &color, int size, qreal ratio);
