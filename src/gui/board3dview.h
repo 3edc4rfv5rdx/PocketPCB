@@ -15,9 +15,10 @@ class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
 // of its own beside the board's. A column of buttons on the right shows it
-// straight from above, turns it over, turns it a quarter and fits it; the wheel zooms about the cursor, a drag
-// moves it, a double click fits it again. What it shows follows every
-// change of the project; how it is seen is not kept anywhere.
+// straight from above, turns it over, turns it a quarter and fits it; the
+// wheel zooms about the cursor, a drag with any button moves it, a double
+// click fits it again. What it shows follows every change of the project;
+// how it is seen is not kept anywhere.
 class Board3dView : public QWidget
 {
     Q_OBJECT

@@ -124,7 +124,8 @@ void Board3dView::wheelEvent(QWheelEvent *event)
 
 void Board3dView::mousePressEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
+    if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton
+        || event->button() == Qt::RightButton) {
         m_dragFrom = event->position();
         setCursor(Qt::ClosedHandCursor);
     }
