@@ -283,6 +283,17 @@ private slots:
         QVERIFY(problems.last().at == mm(3, 3));
     }
 
+    // What leaves the board wrong is an error, what may be meant a warning.
+    void errorsAndWarnings()
+    {
+        QVERIFY(ercIsError(ErcKind::UnconnectedPin));
+        QVERIFY(ercIsError(ErcKind::ShortedComponent));
+        QVERIFY(ercIsError(ErcKind::DuplicateDesignator));
+        QVERIFY(!ercIsError(ErcKind::EmptyValue));
+        QVERIFY(!ercIsError(ErcKind::LooseWireEnd));
+        QVERIFY(!ercIsError(ErcKind::WireLoop));
+    }
+
     void wiresAlongPins()
     {
         Schematic schematic;

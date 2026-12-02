@@ -2,6 +2,7 @@
 
 #include "boardeditor.h"
 #include "format.h"
+#include "paint.h"
 #include "rulescheck.h"
 
 #include <QHeaderView>
@@ -146,6 +147,7 @@ void DrcPanel::refresh()
         }
         QTreeWidgetItem *item = new QTreeWidgetItem(group, {problemText(problem)});
         item->setData(0, PROBLEM_ROLE, i);
+        item->setForeground(0, problem.error ? paintcolor::error() : paintcolor::warning());
     }
 }
 

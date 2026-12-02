@@ -1445,11 +1445,15 @@ void paintErcMarks(QPainter &painter, const QList<ErcProblem> &problems, int ind
 {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setPen(linePen(paintcolor::ercMark(), ERC_MARK_LINE_WIDTH));
     painter.setBrush(Qt::NoBrush);
-    for (const ErcProblem &problem : problems) {
-        if (problem.sheet == index)
-            painter.drawEllipse(toMm(problem.at), ERC_MARK_RADIUS, ERC_MARK_RADIUS);
+    // The warnings first, the errors over them, as on the board.
+    for (const bool errors : {false, true}) {
+        painter.setPen(linePen(errors ? paintcolor::ercMark() : paintcolor::drcWarning(),
+                               ERC_MARK_LINE_WIDTH));
+        for (const ErcProblem &problem : problems) {
+            if (problem.sheet == index && ercIsError(problem.kind) == errors)
+                painter.drawEllipse(toMm(problem.at), ERC_MARK_RADIUS, ERC_MARK_RADIUS);
+        }
     }
     painter.restore();
 }

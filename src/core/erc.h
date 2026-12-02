@@ -90,6 +90,11 @@ struct ErcProblem
 
 bool operator==(const ErcProblem &a, const ErcProblem &b);
 
+// Whether a problem of 'kind' is an error, which leaves the board wrong (a
+// pin joined to nothing, a short, a net named twice), else a warning, which
+// may be meant (an empty value, a loose piece of wire, a loop).
+bool ercIsError(ErcKind kind);
+
 // The problems of 'schematic' drawn with 'library', 'all' being its nets
 // (see nets()) in 'project', the designators of the wire links of its
 // board being 'links' (linkDesignators()): sheet by sheet, in the order of

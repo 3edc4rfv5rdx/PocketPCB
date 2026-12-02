@@ -583,6 +583,32 @@ bool operator==(const ErcProblem &a, const ErcProblem &b)
            && a.subject == b.subject;
 }
 
+bool ercIsError(ErcKind kind)
+{
+    switch (kind) {
+    case ErcKind::DuplicateDesignator:
+    case ErcKind::LinkDesignator:
+    case ErcKind::UnconnectedPin:
+    case ErcKind::OffBoardPinWithoutConnector:
+    case ErcKind::ShortedComponent:
+    case ErcKind::TwoNames:
+    case ErcKind::NameOfAnotherNet:
+        return true;
+    case ErcKind::EmptyValue:
+    case ErcKind::MissingUnit:
+    case ErcKind::MissingPowerUnit:
+    case ErcKind::MisplacedNoConnect:
+    case ErcKind::LooseLabel:
+    case ErcKind::LooseWireEnd:
+    case ErcKind::OverlappingWires:
+    case ErcKind::WireAlongPin:
+    case ErcKind::WireLoop:
+    case ErcKind::LostTableName:
+        break;
+    }
+    return false;
+}
+
 QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &library,
                                  const Project &project, const QList<Net> &all,
                                  const QStringList &links)

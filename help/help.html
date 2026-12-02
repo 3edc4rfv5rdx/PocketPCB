@@ -340,7 +340,9 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     (a project just opened waits for a change or <b>Check</b>): empty values, repeated designators, free
     pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, wires lying on wires or along a pin or closing a loop, a two-pin
     part shorted, a net with two names and so on.</li>
-  <li>While it is open the problems are ringed in red on the sheet; a problem chosen shows its place, and an empty
+  <li>Errors (a free pin, a short, a repeated designator, a net with two names) are red, warnings (an empty value,
+    a loose piece of wire, a loop) orange, in the panel and as rings on the sheet. While it is open the problems are
+    ringed on the sheet; a problem chosen shows its place, and an empty
     value opens for typing.</li>
 </ul>
 
@@ -575,7 +577,7 @@ choice.</p>
     open and the board is shown (a project just opened waits for a change or <b>Check</b>), against the
     project's rules: shorts, clearances between copper of different nets and to holes, copper near the board
     edge, narrow annular rings and tracks, drills not in the set, parts off the board and unrouted
-    connections. Errors come first, then warnings.</li>
+    connections. Errors come first, in red, then warnings, in orange.</li>
   <li>While it is open the problems are ringed on the board, red for errors and orange for warnings; a problem
     chosen shows its place with what it is about chosen. <b>Check</b> checks again and shows the board.</li>
   <li>The pads of one part are not checked against each other.</li>
