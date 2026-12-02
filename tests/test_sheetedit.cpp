@@ -782,6 +782,42 @@ private slots:
         QVERIFY(!placedPartDifference(project, source, QStringLiteral("other")).any());
     }
 
+    // A power symbol the library has otherwise is listed, told on placing,
+    // and updated in the project.
+    void powerSymbolsDifferFromTheLibrary()
+    {
+        const QString gnd = QStringLiteral("gnd");
+        Design design;
+        design.library.symbols.insert(gnd, Symbol());
+        PowerSymbol power;
+        power.id = id(60);
+        power.name = QStringLiteral("GND");
+        power.symbol = gnd;
+        Sheet sheet;
+        sheet.powerSymbols = {power};
+        design.schematic.sheets = {sheet};
+        QVERIFY(partDifferences(design, design.library).isEmpty());
+        QVERIFY(!placedPowerSymbolDifference(design.library, design.library, gnd).any());
+
+        Library source = design.library;
+        Graphic line;
+        line.kind = GraphicKind::Line;
+        line.b = Point{2540000, 0};
+        source.symbols[gnd].graphics.append(line);
+        const QList<PartDifference> differences = partDifferences(design, source);
+        QCOMPARE(differences.size(), 1);
+        QCOMPARE(differences.first().part, gnd);
+        QVERIFY(differences.first().powerSymbol && differences.first().drawing);
+        QVERIFY(placedPowerSymbolDifference(design.library, source, gnd).drawing);
+        // Not in the project yet: placing takes the library's.
+        QVERIFY(!placedPowerSymbolDifference(Library(), source, gnd).any());
+
+        const Design updated = withPowerSymbolsUpdated(design, source, {gnd});
+        QVERIFY(updated.library.symbols.value(gnd) == source.symbols.value(gnd));
+        QVERIFY(partDifferences(updated, source).isEmpty());
+        QVERIFY(withPowerSymbolsUpdated(design, source, {}) == design);
+    }
+
     // Outside GOST a power not the common one follows the value as text,
     // and the value's rectangle grows with it.
     void powerFollowsTheValueOutsideGost()

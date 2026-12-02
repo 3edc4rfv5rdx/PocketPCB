@@ -1827,10 +1827,11 @@ void MainWindow::updatePartsFromLibrary()
         return;
     }
     UpdatePartsDialog dialog(differences, m_library.items, this);
-    if (dialog.exec() != QDialog::Accepted || dialog.chosenParts().isEmpty())
+    if (dialog.exec() != QDialog::Accepted)
         return;
     m_document->change(UpdatePartsDialog::title(),
-                       withPartsUpdated(design, m_library.items, dialog.chosenParts()));
+                       UpdatePartsDialog::updated(design, m_library.items, dialog.chosenParts(),
+                                                  dialog.chosenPowerSymbols()));
 }
 
 void MainWindow::updateBoardFromSchematic()
@@ -2876,24 +2877,25 @@ bool MainWindow::placePart(LibraryPanel::Source source, const QString &part,
 {
     if (!canPlace())
         return false;
-    if (source == LibraryPanel::Source::Library && !askToUpdatePart(part))
+    if (source == LibraryPanel::Source::Library && !askToUpdateFromLibrary(part, false))
         return false;
     m_sheetEditor->startPlacing(sourceLibrary(source), part, footprint);
     m_canvas->setFocus();
     return m_sheetEditor->isPlacing();
 }
 
-bool MainWindow::askToUpdatePart(const QString &part)
+bool MainWindow::askToUpdateFromLibrary(const QString &name, bool powerSymbol)
 {
     const Design &design = m_document->design();
-    const PartDifference difference = placedPartDifference(design.library, m_library.items, part);
+    const PartDifference difference =
+        powerSymbol ? placedPowerSymbolDifference(design.library, m_library.items, name)
+                    : placedPartDifference(design.library, m_library.items, name);
     // Tests, which no one answers, place the project's version.
     if (!difference.any() || !Alerts::boxesShown())
         return true;
-    const Part *found = m_library.items.findPart(part);
-    const QString name = found != nullptr ? found->displayName(nameLanguages(), part) : part;
+    const QString shown = UpdatePartsDialog::displayName(difference, m_library.items);
     QMessageBox box(QMessageBox::Question, UpdatePartsDialog::title(),
-                    tr("The project has another version of %1").arg(name) + QStringLiteral(": ")
+                    tr("The project has another version of %1").arg(shown) + QStringLiteral(": ")
                         + UpdatePartsDialog::differenceText(difference) + QLatin1Char('.'),
                     QMessageBox::Cancel, this);
     box.setObjectName(QStringLiteral("updatePlacedPartBox"));
@@ -2902,8 +2904,11 @@ bool MainWindow::askToUpdatePart(const QString &part)
     box.setDefaultButton(qobject_cast<QPushButton *>(update));
     box.exec();
     if (box.clickedButton() == update) {
+        const QStringList names = {name};
         m_document->change(UpdatePartsDialog::title(),
-                           withPartsUpdated(design, m_library.items, {part}));
+                           UpdatePartsDialog::updated(design, m_library.items,
+                                                      powerSymbol ? QStringList() : names,
+                                                      powerSymbol ? names : QStringList()));
         return true;
     }
     return box.clickedButton() == keep;
@@ -2912,6 +2917,8 @@ bool MainWindow::askToUpdatePart(const QString &part)
 bool MainWindow::placePower(LibraryPanel::Source source, const QString &symbol)
 {
     if (!canPlace())
+        return false;
+    if (source == LibraryPanel::Source::Library && !askToUpdateFromLibrary(symbol, true))
         return false;
     m_sheetEditor->startPlacingPower(sourceLibrary(source), symbol);
     m_canvas->setFocus();

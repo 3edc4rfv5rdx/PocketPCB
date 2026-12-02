@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Power symbols changed in the library can be updated in a project, on placing or by Update parts
 - F: Autoplace with parts chosen places the parts beside the board too
 - N: Edit > Renumber designators, by GOST: sheet after sheet, down columns from left to right
 - F: ERC tells errors from warnings, red and orange in its panel and rings; DRC panel rows coloured the same

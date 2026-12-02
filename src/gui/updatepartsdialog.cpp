@@ -14,6 +14,8 @@ namespace {
 
 // The least width of the dialog, in pixels.
 const int MIN_DIALOG_WIDTH = 520;
+// Beside the name, whether a ticked line names a power symbol.
+const int POWER_SYMBOL_ROLE = Qt::UserRole + 1;
 
 } // namespace
 
@@ -28,14 +30,12 @@ UpdatePartsDialog::UpdatePartsDialog(const QList<PartDifference> &differences,
     intro->setWordWrap(true);
     m_list = new QListWidget(this);
     m_list->setObjectName(QStringLiteral("updatePartsList"));
-    const QStringList languages = nameLanguages();
     for (const PartDifference &difference : differences) {
-        const Part *part = library.findPart(difference.part);
-        const QString name =
-            part != nullptr ? part->displayName(languages, difference.part) : difference.part;
-        QListWidgetItem *item =
-            new QListWidgetItem(name + QStringLiteral(": ") + differenceText(difference), m_list);
+        QListWidgetItem *item = new QListWidgetItem(
+            displayName(difference, library) + QStringLiteral(": ") + differenceText(difference),
+            m_list);
         item->setData(Qt::UserRole, difference.part);
+        item->setData(POWER_SYMBOL_ROLE, difference.powerSymbol);
         item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         item->setCheckState(Qt::Checked);
     }
@@ -57,6 +57,19 @@ QString UpdatePartsDialog::title()
     return tr("Update parts from library");
 }
 
+QString UpdatePartsDialog::displayName(const PartDifference &difference,
+                                       const Library &library)
+{
+    const QStringList languages = nameLanguages();
+    if (difference.powerSymbol) {
+        const Symbol *symbol = library.findSymbol(difference.part);
+        return symbol != nullptr ? symbol->displayName(languages, difference.part)
+                                 : difference.part;
+    }
+    const Part *part = library.findPart(difference.part);
+    return part != nullptr ? part->displayName(languages, difference.part) : difference.part;
+}
+
 QString UpdatePartsDialog::differenceText(const PartDifference &difference)
 {
     QStringList what;
@@ -76,15 +89,33 @@ QString UpdatePartsDialog::nothingToUpdate()
     return tr("Every part of the project is as in the library");
 }
 
-QStringList UpdatePartsDialog::chosenParts() const
+QStringList UpdatePartsDialog::chosen(bool powerSymbols) const
 {
-    QStringList parts;
+    QStringList names;
     for (int i = 0; i < m_list->count(); ++i) {
         const QListWidgetItem *item = m_list->item(i);
-        if (item->checkState() == Qt::Checked)
-            parts.append(item->data(Qt::UserRole).toString());
+        if (item->checkState() == Qt::Checked
+            && item->data(POWER_SYMBOL_ROLE).toBool() == powerSymbols)
+            names.append(item->data(Qt::UserRole).toString());
     }
-    return parts;
+    return names;
+}
+
+QStringList UpdatePartsDialog::chosenParts() const
+{
+    return chosen(false);
+}
+
+QStringList UpdatePartsDialog::chosenPowerSymbols() const
+{
+    return chosen(true);
+}
+
+Design UpdatePartsDialog::updated(const Design &design, const Library &source,
+                                  const QStringList &parts, const QStringList &powerSymbols)
+{
+    return withPowerSymbolsUpdated(withPartsUpdated(design, source, parts), source,
+                                   powerSymbols);
 }
 
 } // namespace ppcb

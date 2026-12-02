@@ -875,7 +875,40 @@ QList<PartDifference> partDifferences(const Design &design, const Library &sourc
         if (difference.any())
             result.append(difference);
     }
+    QStringList symbols;
+    for (const Sheet &sheet : design.schematic.sheets) {
+        for (const PowerSymbol &power : sheet.powerSymbols) {
+            if (!symbols.contains(power.symbol))
+                symbols.append(power.symbol);
+        }
+    }
+    symbols.sort();
+    for (const QString &name : symbols) {
+        const PartDifference difference = powerSymbolDifference(design.library, source, name);
+        if (difference.any())
+            result.append(difference);
+    }
     return result;
+}
+
+PartDifference powerSymbolDifference(const Library &project, const Library &source,
+                                     const QString &name)
+{
+    PartDifference difference;
+    difference.part = name;
+    difference.powerSymbol = true;
+    const Symbol *fresh = source.findSymbol(name);
+    if (fresh == nullptr)
+        return difference;
+    const Symbol *kept = project.findSymbol(name);
+    difference.drawing = kept == nullptr || *kept != *fresh;
+    return difference;
+}
+
+PartDifference placedPowerSymbolDifference(const Library &project, const Library &source,
+                                           const QString &name)
+{
+    return powerSymbolDifference(withSymbolFrom(project, source, name), source, name);
 }
 
 PartDifference partDifference(const Library &project, const Library &source, const QString &name)
@@ -950,6 +983,17 @@ Design withPartsUpdated(const Design &design, const Library &source, const QStri
                     component.footprint = part->footprints.value(0);
             }
         }
+    }
+    return result;
+}
+
+Design withPowerSymbolsUpdated(const Design &design, const Library &source,
+                               const QStringList &symbols)
+{
+    Design result = design;
+    for (const QString &name : symbols) {
+        if (const Symbol *symbol = source.findSymbol(name))
+            result.library.symbols.insert(name, *symbol);
     }
     return result;
 }

@@ -259,7 +259,10 @@ Library withPartFrom(const Library &project, const Library &source, const QStrin
 // places or numbers of its pins, the footprints it lists.
 struct PartDifference
 {
+    // The part's name, or, for 'powerSymbol', the symbol's.
     QString part;
+    // A power symbol: only its drawing can differ.
+    bool powerSymbol = false;
     bool fields = false;
     bool drawing = false;
     bool pins = false;
@@ -269,9 +272,20 @@ struct PartDifference
 };
 
 // The parts the components of 'design' use, and the mating parts those
-// name, that 'source' has otherwise than the project library, by name; a
-// part 'source' lacks is left out.
+// name, that 'source' has otherwise than the project library, by name;
+// then, the same way, the symbols its power symbols are drawn with. What
+// 'source' lacks is left out.
 QList<PartDifference> partDifferences(const Design &design, const Library &source);
+
+// How the power symbol 'name' differs between 'project' and 'source';
+// nothing when 'source' lacks it.
+PartDifference powerSymbolDifference(const Library &project, const Library &source,
+                                     const QString &name);
+
+// How the power symbol 'name' placed from 'source' would differ from it:
+// the project's own copy is what a placed one takes (withSymbolFrom()).
+PartDifference placedPowerSymbolDifference(const Library &project, const Library &source,
+                                           const QString &name);
 
 // How the part 'name' differs between 'project' and 'source'; nothing when
 // 'source' lacks it.
@@ -290,6 +304,11 @@ PartDifference placedPartDifference(const Library &project, const Library &sourc
 // whose footprint the part no longer lists gets its first. Wires stay where
 // they are, also where pins have moved.
 Design withPartsUpdated(const Design &design, const Library &source, const QStringList &parts);
+
+// 'design' with the symbols 'symbols' of its power symbols taken from
+// 'source' into its library; parts drawn with one of them get it too.
+Design withPowerSymbolsUpdated(const Design &design, const Library &source,
+                               const QStringList &symbols);
 
 Library withSymbolFrom(const Library &project, const Library &source, const QString &symbolName);
 
