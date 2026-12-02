@@ -1,8 +1,10 @@
 #include "alerts.h"
 
 #include "appsettings.h"
+#include "paint.h"
 
 #include <QCheckBox>
+#include <QLabel>
 #include <QMessageBox>
 
 namespace ppcb {
@@ -14,12 +16,12 @@ bool boxesAreShown = true;
 } // namespace
 
 void Alerts::show(QWidget *parent, const Alert &alert,
-                  const std::function<void(const QString &)> &status)
+                  const std::function<void(const Alert &)> &status)
 {
     if (alert.isEmpty())
         return;
     if (status)
-        status(alert.text);
+        status(alert);
     if (alert.level == AlertLevel::Info || !boxesAreShown)
         return;
     const QString title = QCoreApplication::applicationName();
@@ -42,6 +44,17 @@ void Alerts::show(QWidget *parent, const Alert &alert,
         hidden.append(alert.key);
         AppSettings::setHiddenWarnings(hidden);
     }
+}
+
+void Alerts::showInLabel(QLabel *label, const Alert &alert)
+{
+    QString style;
+    if (alert.level == AlertLevel::Error)
+        style = QStringLiteral("color: %1;").arg(paintcolor::error().name());
+    else if (alert.level == AlertLevel::Warning)
+        style = QStringLiteral("color: %1;").arg(paintcolor::warning().name());
+    label->setStyleSheet(style);
+    label->setText(alert.text);
 }
 
 void Alerts::setBoxesShown(bool shown)

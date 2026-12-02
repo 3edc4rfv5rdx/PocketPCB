@@ -134,6 +134,21 @@ private slots:
         QSettings(AppSettings::filePath(), QSettings::IniFormat).clear();
     }
 
+    // An error red, a warning orange in a status bar's label; the next
+    // message takes the colour off.
+    void statusLabelColoursByLevel()
+    {
+        QLabel label;
+        Alerts::showInLabel(&label, Alert::error(QStringLiteral("e")));
+        QVERIFY(label.styleSheet().contains(paintcolor::error().name()));
+        QCOMPARE(label.text(), QStringLiteral("e"));
+        Alerts::showInLabel(&label, Alert::warning(QStringLiteral("w"), QString()));
+        QVERIFY(label.styleSheet().contains(paintcolor::warning().name()));
+        Alerts::showInLabel(&label, Alert::info(QStringLiteral("i")));
+        QVERIFY(label.styleSheet().isEmpty());
+        QCOMPARE(label.text(), QStringLiteral("i"));
+    }
+
     void windowOpens()
     {
         MainWindow window;

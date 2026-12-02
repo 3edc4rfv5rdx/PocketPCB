@@ -5,6 +5,7 @@
 
 #include <functional>
 
+class QLabel;
 class QWidget;
 
 namespace ppcb {
@@ -37,11 +38,15 @@ class Alerts
     Q_DECLARE_TR_FUNCTIONS(ppcb::Alerts)
 
 public:
-    // Tells 'alert': its text through 'status' (the status bar) always, and
-    // an error or a warning in a box over 'parent' as well, a warning with
+    // Tells 'alert': through 'status' (the status bar) always, and an
+    // error or a warning in a box over 'parent' as well, a warning with
     // "Do not show again" unless the user asked so. Nothing for an empty one.
     static void show(QWidget *parent, const Alert &alert,
-                     const std::function<void(const QString &)> &status);
+                     const std::function<void(const Alert &)> &status);
+    // Puts the text of 'alert' into 'label', a status bar's: an error red,
+    // a warning orange, anything else in the label's own colour. Whatever
+    // writes into such a label goes through here, so that no colour stays.
+    static void showInLabel(QLabel *label, const Alert &alert);
     // Whether the boxes show: tests, which no one answers, turn them off.
     static void setBoxesShown(bool shown);
     static bool boxesShown();

@@ -325,7 +325,8 @@ void BomPanel::exportPdf()
 
 void BomPanel::tell(const Alert &alert)
 {
-    Alerts::show(this, alert, [this](const QString &text) { m_message->setText(text); });
+    Alerts::show(this, alert,
+                 [this](const Alert &told) { Alerts::showInLabel(m_message, told); });
 }
 
 } // namespace ppcb

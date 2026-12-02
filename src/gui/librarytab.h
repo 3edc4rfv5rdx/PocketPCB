@@ -51,7 +51,7 @@ public:
     // whether it is still the built-in item.
     QString tabTip() const;
     // The last message it put into the status bar.
-    QString status() const { return m_status; }
+    Alert status() const { return m_status; }
     // Asks what to do with unsaved changes before it closes: save them, drop
     // them or stay. True when it may close; always true without changes.
     bool confirmClose();
@@ -79,6 +79,8 @@ public:
     void showStatus(const QString &text);
     // An error or a warning in a box as well (Alerts::show()).
     void alert(const Alert &alert);
+    // 'status' into the status bar of the window, coloured by its level.
+    void setStatus(const Alert &status);
 
 signals:
     // The item was written into the user's library as 'name'.
@@ -86,7 +88,7 @@ signals:
     // What its tab shows changed: its name or whether all is saved.
     void titleChanged();
     // A message for the status bar of the window.
-    void statusChanged(const QString &text);
+    void statusChanged(const ppcb::Alert &status);
 
 protected:
     // 'name' is the item's name in the library; empty for a new one, which
@@ -146,7 +148,7 @@ private:
     // item is not written.
     bool saveAsked(const QString &name);
 
-    QString m_status;
+    Alert m_status;
     // The name last asked for that the item could not be written under:
     // offered again the next time.
     QString m_triedName;

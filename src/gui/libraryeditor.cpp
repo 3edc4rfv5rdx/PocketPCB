@@ -94,7 +94,7 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     startExport->setObjectName(QStringLiteral("startExportLibrary"));
     connect(startExport, &QPushButton::clicked, this, [this] {
         Alerts::show(this, exportUserLibrary(this),
-                     [this](const QString &text) { m_status->setText(text); });
+                     [this](const Alert &told) { Alerts::showInLabel(m_status, told); });
     });
     QVBoxLayout *startLayout = new QVBoxLayout(m_start);
     startLayout->addStretch();
@@ -192,9 +192,9 @@ void LibraryEditor::addEditorTab(LibraryTab *editor)
 {
     connect(editor, &LibraryTab::titleChanged, this, [this, editor] { updateTab(editor); });
     connect(editor, &LibraryTab::saved, this, &LibraryEditor::saved);
-    connect(editor, &LibraryTab::statusChanged, this, [this, editor](const QString &text) {
+    connect(editor, &LibraryTab::statusChanged, this, [this, editor](const Alert &told) {
         if (m_tabs->currentWidget() == editor)
-            m_status->setText(text);
+            Alerts::showInLabel(m_status, told);
     });
     if (const ItemEditor *drawing = qobject_cast<ItemEditor *>(editor)) {
         connect(drawing->canvas(), &CanvasView::cursorMoved, this,
@@ -416,10 +416,11 @@ bool LibraryEditor::deleteFromLibrary(LibraryKind kind, const QString &name)
     }
     if (!QFile::remove(path)) {
         const Alert error = Alert::error(tr("Could not delete %1").arg(QDir::toNativeSeparators(path)));
-        Alerts::show(this, error, [this](const QString &text) { m_status->setText(text); });
+        Alerts::show(this, error,
+                     [this](const Alert &told) { Alerts::showInLabel(m_status, told); });
         return false;
     }
-    m_status->setText(tr("%1 deleted from your library").arg(name));
+    Alerts::showInLabel(m_status, Alert::info(tr("%1 deleted from your library").arg(name)));
     emit saved();
     return true;
 }
@@ -479,7 +480,7 @@ void LibraryEditor::showTabsOrStart()
 void LibraryEditor::tabShown(int index)
 {
     LibraryTab *editor = qobject_cast<LibraryTab *>(m_tabs->widget(index));
-    m_status->setText(editor != nullptr ? editor->status() : QString());
+    Alerts::showInLabel(m_status, editor != nullptr ? editor->status() : Alert());
     // The keys of a tab work while the keyboard is in it.
     if (editor != nullptr)
         editor->takeFocus();

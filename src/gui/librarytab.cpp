@@ -139,13 +139,18 @@ QString LibraryTab::tabTip() const
 
 void LibraryTab::showStatus(const QString &text)
 {
-    m_status = text;
-    emit statusChanged(text);
+    setStatus(Alert::info(text));
+}
+
+void LibraryTab::setStatus(const Alert &status)
+{
+    m_status = status;
+    emit statusChanged(status);
 }
 
 void LibraryTab::alert(const Alert &alert)
 {
-    Alerts::show(this, alert, [this](const QString &text) { showStatus(text); });
+    Alerts::show(this, alert, [this](const Alert &told) { setStatus(told); });
 }
 
 bool LibraryTab::save()

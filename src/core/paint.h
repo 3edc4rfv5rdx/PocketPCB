@@ -85,8 +85,10 @@ inline QColor bareHole() { return QColor(100, 100, 100); }
 inline QColor platedWall() { return QColor(255, 255, 255); }
 // What stands in for a symbol or a footprint the project library lacks.
 inline QColor missing() { return QColor(220, 0, 0); }
-// A count that tells of a problem, as of connections left unrouted.
-inline QColor problemCount() { return QColor(210, 0, 0); }
+// An error and a warning wherever they are told by colour: the rings of
+// the rules checks, the status bar, a count of connections left unrouted.
+inline QColor error() { return QColor(220, 0, 0); }
+inline QColor warning() { return QColor(255, 140, 0); }
 // A count to look at, as of wire links laid.
 inline QColor noteCount() { return QColor(0, 80, 210); }
 // The selection and the rectangle drawn to choose with.
@@ -96,9 +98,9 @@ inline QColor litNet() { return QColor(255, 140, 0); }
 // The question mark of a question asked before deleting much.
 inline QColor deleteQuestion() { return QColor(255, 140, 0); }
 // The ring around a problem the rules check found.
-inline QColor ercMark() { return QColor(220, 0, 0); }
+inline QColor ercMark() { return error(); }
 // The ring around a warning of the board's rules check.
-inline QColor drcWarning() { return QColor(255, 140, 0); }
+inline QColor drcWarning() { return warning(); }
 } // namespace paintcolor
 
 QPointF toMm(const Point &point);

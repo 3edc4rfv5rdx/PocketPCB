@@ -2451,7 +2451,7 @@ void MainWindow::routeBoard(bool chosen)
     report += QStringLiteral("<table>") + row(tr("Connections"), QString::number(result.total))
               + row(tr("Routed"), QString::number(result.routed))
               + row(tr("Unrouted"), QString::number(result.unrouted),
-                    result.unrouted > 0 ? paintcolor::problemCount() : QColor())
+                    result.unrouted > 0 ? paintcolor::error() : QColor())
               + row(BoardEditor::viasCountName(), QString::number(result.vias))
               + row(tr("Wire links"), QString::number(result.links),
                     result.links > 0 ? paintcolor::noteCount() : QColor())
@@ -2857,12 +2857,13 @@ void MainWindow::updateSavedMark()
 
 void MainWindow::showStatus(const QString &text)
 {
-    m_statusText->setText(text);
+    Alerts::showInLabel(m_statusText, Alert::info(text));
 }
 
 void MainWindow::alert(const Alert &alert)
 {
-    Alerts::show(this, alert, [this](const QString &text) { showStatus(text); });
+    Alerts::show(this, alert,
+                 [this](const Alert &told) { Alerts::showInLabel(m_statusText, told); });
 }
 
 QString MainWindow::statusText() const
