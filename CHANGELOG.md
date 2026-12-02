@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Unrouted connections in red and wire links in blue at the end of routing; View > Last routing result shows that box again
 - N: Measure (M) on the board: length, across and up and down between two clicks, taking pads, holes, vias, track ends and outline corners
 - N: View > Full screen, F11
 - N: A KT-13 footprint with E-C-B pins, as of KT315, for NPN and PNP transistors

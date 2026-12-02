@@ -206,6 +206,8 @@ private:
     // Runs the autorouter over every net, or over the nets of what is chosen,
     // as one step; Esc or Stop in its progress box stops it.
     void routeBoard(bool chosen);
+    // The box of what the last routing did (m_lastRouteReport).
+    void showRouteReport();
     // The whole page, or the library file, fills the canvas.
     void fitView();
     // What is drawn on the page, without the empty paper round it, or the
@@ -412,6 +414,9 @@ private:
     // The mode buttons of the board, by the tool each stands for, and the
     // actions that work only while the board is edited.
     QHash<int, QAction *> m_boardToolActions;
+    // What the last routing of the project open did, as its box shows it;
+    // empty before one. Kept for this window only.
+    QString m_lastRouteReport;
     QList<QAction *> m_boardActions;
     // The one button of the outline tools: it shows the mode on, else the
     // tool chosen last from its arrow.

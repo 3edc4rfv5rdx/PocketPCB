@@ -847,6 +847,10 @@ void MainWindow::createMenus()
     unrouted->setCheckable(true);
     connect(unrouted, &QAction::toggled, this,
             [this](bool bright) { m_designItem->setRatsnestBright(bright); });
+    // What the last routing did, shown again.
+    QAction *routeReport = viewMenu->addAction(tr("Last routing result"));
+    routeReport->setObjectName(QStringLiteral("actionRouteReport"));
+    connect(routeReport, &QAction::triggered, this, &MainWindow::showRouteReport);
 
     QAction *arcsAction = viewMenu->addAction(tr("Unrouted as arcs"));
     arcsAction->setObjectName(QStringLiteral("actionRatsnestArcs"));
@@ -1446,6 +1450,7 @@ void MainWindow::newProject()
     m_views.clear();
     m_shownViewKey.clear();
     m_document->startNew();
+    m_lastRouteReport.clear();
     showPage(0);
     updateTitle();
     showStatus(QString());
@@ -1464,6 +1469,7 @@ bool MainWindow::openProject(const QString &path)
     }
     m_views = readProjectView(path);
     m_shownViewKey.clear();
+    m_lastRouteReport.clear();
     showPage(fromBoard ? m_designItem->boardPage() : 0);
     updateTitle();
     AppSettings::addRecentProject(path);
@@ -2172,12 +2178,14 @@ void MainWindow::createToolBar()
     bar->addAction(autoroute);
     QMenu *routeMenu = new QMenu(this);
     routeMenu->addActions({findChild<QAction *>(QStringLiteral("actionRouteAll")),
-                           findChild<QAction *>(QStringLiteral("actionRouteChosen"))});
+                           findChild<QAction *>(QStringLiteral("actionRouteChosen")),
+                           findChild<QAction *>(QStringLiteral("actionRouteReport"))});
     auto *routeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoroute));
     Q_ASSERT(routeButton != nullptr);
     routeButton->setMenu(routeMenu);
     routeButton->setPopupMode(QToolButton::MenuButtonPopup);
-    for (const char *name : {"actionAutoroute", "actionRouteAll", "actionRouteChosen"})
+    for (const char *name :
+         {"actionAutoroute", "actionRouteAll", "actionRouteChosen", "actionRouteReport"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     // What is shown of the board, in View and the menu of the empty board.
     for (const char *name :
@@ -2272,6 +2280,8 @@ void MainWindow::updateTools()
         action->setEnabled(board);
         action->setVisible(board);
     }
+    findChild<QAction *>(QStringLiteral("actionRouteReport"))
+        ->setEnabled(board && !m_lastRouteReport.isEmpty());
     const int sheetTool = int(m_sheetEditor->tool());
     for (auto it = m_toolActions.cbegin(); it != m_toolActions.cend(); ++it)
         it.value()->setChecked(sheet && it.key() == sheetTool);
@@ -2425,23 +2435,40 @@ void MainWindow::routeBoard(bool chosen)
     m_boardEditor->applyRouted(result.board);
     const QString routed = tr("Routed") + QStringLiteral(": %1").arg(result.routed);
     showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
-    // What was done, in a box.
-    const auto row = [](const QString &name, const QString &value) {
-        return QStringLiteral("<tr><td>%1:</td><td align=\"right\">&nbsp;%2</td></tr>")
-            .arg(name.toHtmlEscaped(), value);
+    // What was done, in a box; connections left unrouted red, wire links
+    // laid blue.
+    const auto row = [](const QString &name, const QString &value,
+                        const QColor &color = QColor()) {
+        const QString style = color.isValid()
+                                  ? QStringLiteral(" style=\"color:%1\"").arg(color.name())
+                                  : QString();
+        return QStringLiteral("<tr><td%3>%1:</td><td align=\"right\"%3>&nbsp;%2</td></tr>")
+            .arg(name.toHtmlEscaped(), value, style);
     };
     QString report;
     if (result.stopped)
         report += QStringLiteral("<p>%1.</p>").arg(tr("Routing stopped").toHtmlEscaped());
     report += QStringLiteral("<table>") + row(tr("Connections"), QString::number(result.total))
               + row(tr("Routed"), QString::number(result.routed))
-              + row(tr("Unrouted"), QString::number(result.unrouted))
+              + row(tr("Unrouted"), QString::number(result.unrouted),
+                    result.unrouted > 0 ? paintcolor::problemCount() : QColor())
               + row(BoardEditor::viasCountName(), QString::number(result.vias))
-              + row(tr("Wire links"), QString::number(result.links))
+              + row(tr("Wire links"), QString::number(result.links),
+                    result.links > 0 ? paintcolor::noteCount() : QColor())
               + row(tr("Time"), QLocale().toString(clock.elapsed() / 1000.0, 'f', 1)
                                     + QLatin1Char(' ') + tr("s"))
               + QStringLiteral("</table>");
-    QMessageBox::information(this, title, report);
+    m_lastRouteReport = report;
+    updateTools();
+    showRouteReport();
+}
+
+void MainWindow::showRouteReport()
+{
+    if (m_lastRouteReport.isEmpty())
+        return;
+    QMessageBox::information(this, BoardEditor::actionName(BoardEditor::Action::Autoroute),
+                             m_lastRouteReport);
 }
 
 void MainWindow::fitView()

@@ -1179,6 +1179,10 @@
         <translation>Розвести все</translation>
     </message>
     <message>
+        <source>Last routing result</source>
+        <translation>Підсумок останнього розведення</translation>
+    </message>
+    <message>
         <source>Route chosen</source>
         <translation>Розвести вибране</translation>
     </message>

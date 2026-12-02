@@ -85,6 +85,10 @@ inline QColor bareHole() { return QColor(100, 100, 100); }
 inline QColor platedWall() { return QColor(255, 255, 255); }
 // What stands in for a symbol or a footprint the project library lacks.
 inline QColor missing() { return QColor(220, 0, 0); }
+// A count that tells of a problem, as of connections left unrouted.
+inline QColor problemCount() { return QColor(210, 0, 0); }
+// A count to look at, as of wire links laid.
+inline QColor noteCount() { return QColor(0, 80, 210); }
 // The selection and the rectangle drawn to choose with.
 inline QColor selection() { return QColor(0, 120, 215); }
 // The net lit: under the mouse, or chosen in the table of nets.
