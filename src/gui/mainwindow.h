@@ -20,7 +20,6 @@ class QTimer;
 class QComboBox;
 class QDockWidget;
 class QLabel;
-class QPushButton;
 class QToolButton;
 class QMenu;
 
@@ -312,9 +311,9 @@ private:
     // sheet has moved; when the sheet is gone, the one in its place is.
     void keepShownPage();
     void updateTitle();
-    // The mark in the bottom left corner: saved, not saved, or new.
-    // Also colours the background of the Save button.
-    void updateSavedMark();
+    // Colours the background of the Save button red while something is not
+    // saved.
+    void updateSaveButton();
     // The connections still to be routed and all there are, in the status
     // bar while the board is shown.
     void updateUnrouted();
@@ -366,7 +365,6 @@ private:
     std::unique_ptr<QTemporaryDir> m_versionFolder;
     QString m_versionTitle;
     QLabel *m_positionLabel = nullptr;
-    QPushButton *m_savedMark = nullptr;
     QLabel *m_statusText = nullptr;
     QComboBox *m_gridStepBox = nullptr;
     QMenu *m_recentMenu = nullptr;

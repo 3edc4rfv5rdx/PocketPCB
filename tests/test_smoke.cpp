@@ -38,6 +38,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QToolBar>
 #include <QGraphicsScene>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -567,31 +568,28 @@ private slots:
         QVERIFY(!copy.showVersionCopy(2, dir.filePath(QStringLiteral("none.zip")), projectPath));
     }
 
-    void theSavedMarkTellsWhetherTheProjectIsSaved()
+    void theSaveButtonIsRedWhileSomethingIsNotSaved()
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         MainWindow window;
-        const QPushButton *mark = window.findChild<QPushButton *>(QStringLiteral("savedMark"));
-        QVERIFY(mark != nullptr);
-        QCOMPARE(mark->text(), QStringLiteral("New"));
-
         QVERIFY(window.saveProjectAs(dir.path(), QStringLiteral("marked")));
-        QCOMPARE(mark->text(), QStringLiteral("Saved"));
+        const QAction *saveAction = window.findChild<QAction *>(QStringLiteral("actionSaveProject"));
+        const QWidget *save = nullptr;
+        for (const QToolBar *bar : window.findChildren<QToolBar *>()) {
+            if (QWidget *button = bar->widgetForAction(const_cast<QAction *>(saveAction)))
+                save = button;
+        }
+        QVERIFY(save != nullptr);
+        QVERIFY(save->styleSheet().isEmpty());
 
         Design changed = window.document()->design();
         changed.schematic.sheets[0].title = QStringLiteral("Power");
         window.document()->change(QStringLiteral("Rename"), changed);
-        QCOMPARE(mark->text(), QStringLiteral("Not saved"));
+        QVERIFY(!save->styleSheet().isEmpty());
 
         window.document()->undoStack()->undo();
-        QCOMPARE(mark->text(), QStringLiteral("Saved"));
-
-        // A click on the mark saves.
-        window.document()->change(QStringLiteral("Rename"), changed);
-        QCOMPARE(mark->text(), QStringLiteral("Not saved"));
-        const_cast<QPushButton *>(mark)->click();
-        QCOMPARE(mark->text(), QStringLiteral("Saved"));
+        QVERIFY(save->styleSheet().isEmpty());
     }
 
     void saveProjectDialogShowsThePlaceOrTheProblem()

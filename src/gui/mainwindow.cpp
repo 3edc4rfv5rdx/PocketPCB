@@ -129,17 +129,12 @@ const char SHEET_MENU_STYLE[] =
 
 const char APP_TITLE[] = "PocketPCB";
 
-// The saved mark: white bold text on soft green, red or grey.
-const char SAVED_MARK_STYLE[] =
-    "QPushButton { color: white; font-weight: bold; padding: 0px 6px; border: none;"
-    " border-radius: 2px; background: %1; }";
-const char SAVED_COLOR[] = "#5f9462";
 // The count of unrouted connections: black, with a gap after it.
 const char UNROUTED_STYLE[] = "QLabel { color: black; margin-right: 12px; }";
 const char VERSION_BAND_STYLE[] =
     "QLabel { background-color: #f0b44a; color: #2b1d05; font-weight: bold; padding: 5px 10px; }";
+// The Save button while something is not saved.
 const char NOT_SAVED_COLOR[] = "#c25450";
-const char NEW_COLOR[] = "#8c8c8c";
 
 // A piece of paper of 'color' with a wire and a symbol on it, edged in
 // black so that a pale one stands out from the menu.
@@ -942,12 +937,6 @@ void MainWindow::createStatusBar()
 {
     // On the left, the saved mark, then the messages.
     // A click on the mark saves, as File > Save does.
-    m_savedMark = new QPushButton(this);
-    m_savedMark->setObjectName(QStringLiteral("savedMark"));
-    m_savedMark->setCursor(Qt::PointingHandCursor);
-    m_savedMark->setFocusPolicy(Qt::NoFocus);
-    connect(m_savedMark, &QPushButton::clicked, this, &MainWindow::saveProject);
-    statusBar()->addWidget(m_savedMark);
     m_statusText = new QLabel(this);
     statusBar()->addWidget(m_statusText, 1);
 
@@ -2008,7 +1997,7 @@ void MainWindow::createToolBar()
     m_saveButton = qobject_cast<QToolButton *>(
         bar->widgetForAction(put("actionSaveProject", ToolIcon::Save)));
     // On red while something is not saved.
-    updateSavedMark();
+    updateSaveButton();
     // Print and PDF act on the page shown: the schematic's commands, or on
     // the board the dialog of its print (see updateTools()).
     struct PageTool
@@ -2828,24 +2817,11 @@ void MainWindow::updateTitle()
     // "[*]" is where Qt puts the mark of unsaved changes.
     setWindowTitle(name + QStringLiteral("[*] — ") + QLatin1String(APP_TITLE));
     setWindowModified(m_document->isModified());
-    updateSavedMark();
+    updateSaveButton();
 }
 
-void MainWindow::updateSavedMark()
+void MainWindow::updateSaveButton()
 {
-    if (m_savedMark == nullptr)
-        return;
-    const char *color = SAVED_COLOR;
-    if (m_document->isModified()) {
-        m_savedMark->setText(tr("Not saved"));
-        color = NOT_SAVED_COLOR;
-    } else if (m_document->projectPath().isEmpty()) {
-        m_savedMark->setText(tr("New"));
-        color = NEW_COLOR;
-    } else {
-        m_savedMark->setText(tr("Saved"));
-    }
-    m_savedMark->setStyleSheet(QString::fromLatin1(SAVED_MARK_STYLE).arg(QLatin1String(color)));
     // The Save button stands on red while something is not saved.
     if (m_saveButton != nullptr) {
         m_saveButton->setStyleSheet(

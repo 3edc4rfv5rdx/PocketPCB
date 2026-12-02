@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The Saved / Not saved mark is gone from the status bar; the red Save button tells it
 - F: Errors are red and warnings orange in the status bar
 - N: Unrouted connections in red and wire links in blue at the end of routing; View > Last routing result shows that box again
 - N: Measure (M) on the board: length, across and up and down between two clicks, taking pads, holes, vias, track ends and outline corners
