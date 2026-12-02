@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Schematic wires and symbol lines are 0.5 mm thick, junction dots 1.6 mm
 - E: Saving moves library files the project no longer has into the backup folder, so a restored version matches itself
 - E: ERC reports a part with no designator, and renumbering parts apart units that shared one
 - E: Power symbols changed in the library can be updated in a project, on placing or by Update parts
