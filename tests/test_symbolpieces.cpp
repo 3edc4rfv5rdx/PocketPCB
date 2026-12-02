@@ -33,11 +33,14 @@ private slots:
         QCOMPARE(capacitor.graphics.at(1).a.x - capacitor.graphics.at(0).a.x, 1500000);
         QCOMPARE(capacitor.graphics.at(0).b.y - capacitor.graphics.at(0).a.y, 8000000);
         QCOMPARE(pinBodyEnd(capacitor.pins.first()), (Point{-750000, 0}));
-        // An electrolytic one's plates are frames 1.5 mm thick, 1.5 mm apart.
+        // An electrolytic one's plates are solid, 8 x 0.4 mm, 1.5 mm apart.
         const Symbol electrolytic = pieceSymbol(SymbolPiece::ElectrolyticCapacitor);
-        QCOMPARE(electrolytic.graphics.at(0).b.x - electrolytic.graphics.at(0).a.x, 1500000);
-        QCOMPARE(electrolytic.graphics.at(1).a.x - electrolytic.graphics.at(0).b.x, 1500000);
-        QCOMPARE(pinBodyEnd(electrolytic.pins.first()), (Point{-2250000, 0}));
+        QVERIFY(electrolytic.graphics.at(0).filled && electrolytic.graphics.at(1).filled);
+        const QList<Point> &first = electrolytic.graphics.at(0).points;
+        QCOMPARE(first.at(1).x - first.at(0).x, 400000);
+        QCOMPARE(first.at(2).y - first.at(1).y, 8000000);
+        QCOMPARE(electrolytic.graphics.at(1).points.at(0).x - first.at(1).x, 1500000);
+        QCOMPARE(pinBodyEnd(electrolytic.pins.first()), (Point{-1150000, 0}));
         const Symbol diode = pieceSymbol(SymbolPiece::Diode);
         QCOMPARE(diode.graphics.at(1).b.y - diode.graphics.at(1).a.y, 4000000);
         QCOMPARE(pinBodyEnd(diode.pins.first()), (Point{-2000000, 0}));

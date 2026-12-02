@@ -65,14 +65,21 @@ Symbol capacitor()
     return symbol;
 }
 
-// GOST 2.728: plates frames 8 mm long and 1.5 mm thick, 1.5 mm apart, a
-// plus by plate 1.
+// A solid plate of an electrolytic capacitor, between 'left' and 'right'.
+Graphic solidPlate(double left, double right)
+{
+    Graphic plate = polygonOf({mm(left, -4), mm(right, -4), mm(right, 4), mm(left, 4)});
+    plate.filled = true;
+    return plate;
+}
+
+// Solid plates 8 mm long and 0.4 mm thick, 1.5 mm apart, a plus by
+// plate 1.
 Symbol electrolyticCapacitor()
 {
     Symbol symbol = twoPins(QStringLiteral("1"), QStringLiteral("2"), 2 * PIN_GRID,
-                            2 * PIN_GRID - mmToNm(2.25));
-    symbol.graphics = {rectBetween(mm(-2.25, -4), mm(-0.75, 4)),
-                       rectBetween(mm(0.75, -4), mm(2.25, 4)),
+                            2 * PIN_GRID - mmToNm(1.15));
+    symbol.graphics = {solidPlate(-1.15, -0.75), solidPlate(0.75, 1.15),
                        lineBetween(mm(-4.25, -3), mm(-2.75, -3)),
                        lineBetween(mm(-3.5, -3.75), mm(-3.5, -2.25))};
     symbol.refAt = mm(0, -6.35);

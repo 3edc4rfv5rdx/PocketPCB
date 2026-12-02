@@ -10,8 +10,8 @@ namespace ppcb {
 // new symbol from or to put into one being drawn. Their bodies keep the
 // sizes of the standard; their pins end on PIN_GRID.
 //   Resistor: a rectangle 10 x 4 mm (GOST 2.728).
-//   Capacitor: plates 8 mm long, 1.5 mm apart; an electrolytic one's
-//   plates frames 1.5 mm thick (GOST 2.728).
+//   Capacitor: plates 8 mm long, 1.5 mm apart (GOST 2.728); an
+//   electrolytic one's plates solid, 8 x 0.4 mm.
 //   Diode: a triangle 4 x 4 mm crossed by the line, its bar as long
 //   (GOST 2.730).
 //   Transistor: a circle 12 mm across, its base 5 mm (GOST 2.730).

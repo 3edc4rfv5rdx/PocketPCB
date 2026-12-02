@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The plates of an electrolytic capacitor are solid black bars 8 x 0.4 mm instead of empty frames
 - I: 24-ToLocalUpdates.sh linked here, so the AppImage is published to the local update server
 ## v0.19.452 (2026-11-29)
 - F: A new board text offers title-rev.revision-date without dashes in the date, is 1.905 mm high at first, and is typed in a wider line
