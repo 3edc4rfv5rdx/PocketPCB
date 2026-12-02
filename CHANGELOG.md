@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Saving moves library files the project no longer has into the backup folder, so a restored version matches itself
 - E: ERC reports a part with no designator, and renumbering parts apart units that shared one
 - E: Power symbols changed in the library can be updated in a project, on placing or by Update parts
 - F: Autoplace with parts chosen places the parts beside the board too

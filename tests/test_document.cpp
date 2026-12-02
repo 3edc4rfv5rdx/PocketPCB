@@ -353,7 +353,7 @@ private slots:
         QVERIFY(isGarbage(schematicPath));
     }
 
-    void saveWritesTheLibraryAndNeverRemovesItsFiles()
+    void saveWritesTheLibraryAndMovesDroppedFilesAside()
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -388,14 +388,22 @@ private slots:
         QVERIFY2(LibraryFile::read(second, item, error), qPrintable(error));
         QVERIFY(item.symbol == changed);
 
-        // Dropped from the library, kept on disk, and the project is saved.
+        // A file the program did not write stays where it is.
+        const QString foreign = dir.filePath(QStringLiteral("library/symbols/foreign.json"));
+        QVERIFY(writeGarbage(foreign));
+
+        // Dropped from the library, its files go to the backup folder, and
+        // the project is saved.
         document.undoStack()->undo();
         document.undoStack()->undo();
         QVERIFY(document.design().library.symbols.isEmpty());
         QVERIFY2(document.save(error), qPrintable(error));
         QVERIFY(!document.isModified());
-        QVERIFY(isGarbage(first));
-        QVERIFY(QFile::exists(second));
+        QVERIFY(!QFile::exists(first));
+        QVERIFY(!QFile::exists(second));
+        QVERIFY(isGarbage(dir.filePath(QStringLiteral("backup/library/symbols/first.json"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("backup/library/symbols/second.json"))));
+        QVERIFY(isGarbage(foreign));
     }
 
     void saveKeepsBackupCopies()

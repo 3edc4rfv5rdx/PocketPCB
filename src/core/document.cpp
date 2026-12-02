@@ -53,6 +53,49 @@ bool backUp(const QString &path, const QString &folder, int count, QString &erro
     return true;
 }
 
+// Moves the files of the items of 'saved' that 'kept' lacks out of the
+// subfolder 'subfolder' of the library folder 'library' into the same
+// subfolder of 'aside' (a file of that name there is replaced). Nothing to
+// do for an item whose file is not there.
+template <typename Item>
+bool moveDroppedItems(const QString &library, const QString &aside, const char *subfolder,
+                      const QMap<QString, Item> &saved, const QMap<QString, Item> &kept,
+                      QString &error)
+{
+    for (auto it = saved.constBegin(); it != saved.constEnd(); ++it) {
+        if (kept.contains(it.key()))
+            continue;
+        const QString from = LibraryFolder::itemPath(library, subfolder, it.key());
+        if (!QFileInfo::exists(from))
+            continue;
+        const QString to = LibraryFolder::itemPath(aside, subfolder, it.key());
+        if (!JsonFile::makeFolder(QFileInfo(to).path(), error))
+            return false;
+        QFile::remove(to);
+        if (!QFile::rename(from, to)) {
+            error = withPlace(from, Document::tr("cannot move it into the backup folder"));
+            return false;
+        }
+    }
+    return true;
+}
+
+// Moves the library files of the items 'saved' has and 'library' no longer
+// has, from the library folder 'folder' into the library folder of the
+// backup folder 'backup': the library folder then holds what the design
+// does, as after a version is restored.
+bool moveDroppedLibrary(const QString &folder, const QString &backup, const Library &saved,
+                        const Library &library, QString &error)
+{
+    const QString aside = QDir(backup).filePath(QLatin1String(PROJECT_LIBRARY_FOLDER));
+    return moveDroppedItems(folder, aside, LIBRARY_SYMBOLS_FOLDER, saved.symbols, library.symbols,
+                            error)
+           && moveDroppedItems(folder, aside, LIBRARY_FOOTPRINTS_FOLDER, saved.footprints,
+                               library.footprints, error)
+           && moveDroppedItems(folder, aside, LIBRARY_PARTS_FOLDER, saved.parts, library.parts,
+                               error);
+}
+
 // Removes the file 'name' from 'folder'; a name with a folder in it is left
 // alone, since the names come from a file.
 void removeFileIn(QDir folder, const QString &name)
@@ -458,10 +501,13 @@ bool Document::write(const QString &projectPath, bool everything, QString &error
     // written, so after a failure the next save writes only the rest.
     // Whether one of the three files got written.
     bool wrote = false;
-    bool ok = LibraryFolder::write(DesignFiles::libraryPath(projectPath), m_design.library,
-                                         m_saved.library, everything, error);
-    // Items dropped from the library stay on disk, unused: files are never
-    // removed. They no longer count as part of the saved content.
+    const QString libraryPath = DesignFiles::libraryPath(projectPath);
+    // Items dropped from the library (a version restored, a placing undone)
+    // go to the backup folder, so that the folder holds what the design does.
+    bool ok = moveDroppedLibrary(libraryPath, backupFolder, m_saved.library, m_design.library,
+                                 error)
+              && LibraryFolder::write(libraryPath, m_design.library, m_saved.library, everything,
+                                      error);
     if (ok)
         m_saved.library = m_design.library;
     if (ok && (everything || m_design.schematic != m_saved.schematic

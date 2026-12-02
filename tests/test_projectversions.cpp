@@ -1,3 +1,4 @@
+#include "document.h"
 #include "jsonio.h"
 #include "objectid.h"
 #include "projectversions.h"
@@ -169,6 +170,38 @@ private slots:
 
         QVERIFY(!readProjectVersion(QDir(dir.path()).filePath(QStringLiteral("none.zip")),
                                     restored, error));
+    }
+
+    // Restored and saved, the project is the version again: a library item
+    // that came after it does not stay in the library folder.
+    void aRestoredVersionMatchesItself()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString projectPath = QDir(dir.path()).filePath(QStringLiteral("amp.ppcb"));
+        Document document;
+        QString error;
+        Design design = document.design();
+        design.library.symbols.insert(QStringLiteral("a"), Symbol());
+        document.change(QStringLiteral("Add"), design);
+        QVERIFY2(document.saveAs(projectPath, error), qPrintable(error));
+        const QDateTime made(QDate(2026, 12, 2), QTime(12, 0));
+        QString path;
+        QVERIFY(saveProjectVersion(projectPath, document.design().project, QString(), made, path,
+                                   error));
+
+        design = document.design();
+        design.library.symbols.insert(QStringLiteral("c"), Symbol());
+        document.change(QStringLiteral("Add"), design);
+        QVERIFY2(document.save(error), qPrintable(error));
+
+        Design restored;
+        QVERIFY2(readProjectVersion(path, restored, error), qPrintable(error));
+        document.change(QStringLiteral("Restore"), restored);
+        QVERIFY2(document.save(error), qPrintable(error));
+        bool changed = true;
+        QVERIFY(projectChangedSinceVersion(projectPath, document.design().project, changed, error));
+        QVERIFY(!changed);
     }
 
     // A file that cannot be read stops the version, naming the file.

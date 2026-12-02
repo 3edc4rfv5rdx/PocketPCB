@@ -267,6 +267,10 @@
         <source>cannot make the backup copy</source>
         <translation>не вдалося створити резервну копію</translation>
     </message>
+    <message>
+        <source>cannot move it into the backup folder</source>
+        <translation>не вдалося перенести до папки резервних копій</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::JsonFile</name>
