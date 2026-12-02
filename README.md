@@ -22,7 +22,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Update board from schematic (F8).
 - Autoplacer: moves the parts beside the board, or those chosen, onto it.
 - Autorouter, also for one-sided boards with wire links.
-- 3D view of the board from four corners or straight from above, either side.
+- 3D view of the board from four corners, straight from above or from the side, either side.
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.
 

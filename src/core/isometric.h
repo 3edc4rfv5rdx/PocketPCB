@@ -57,14 +57,16 @@ void paintIsometric(QPainter &painter, const QList<SolidFace> &faces, const QRec
 // How a whole board is seen (paintBoard3d()): from one of its four corners,
 // 'corner' 0 to 3, each the board turned a quarter on from the last, the
 // first as footprintFaces() is seen; from above, or with 'bottom' from
-// below, the board turned over left to right. With 'plan' it is seen
-// straight on, its X across and Y down the picture, turned by 'corner' as
-// well.
+// below, the board turned over left to right. Its 'angle' may instead be
+// straight from above, its X across and Y down the picture, or from the
+// side, its edge of the greatest Y nearest and its up up the picture; both
+// turned by 'corner' as well.
+enum class BoardAngle { Corner, Top, Side };
 struct BoardView
 {
     int corner = 0;
     bool bottom = false;
-    bool plan = false;
+    BoardAngle angle = BoardAngle::Corner;
 };
 
 // Paints the board of 'design' in three dimensions as 'view' sees it: the
@@ -77,5 +79,9 @@ struct BoardView
 // middle and moved by 'pan', in the painter's units.
 void paintBoard3d(QPainter &painter, const Design &design, const BoardView &view,
                   const QRectF &target, double zoom = 1, const QPointF &pan = QPointF());
+// The zoom of paintBoard3d() at which a millimetre across the middle of
+// the board's face is 'pixelsPerMm' long: its real size on the screen.
+double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,
+                         double pixelsPerMm);
 
 } // namespace ppcb

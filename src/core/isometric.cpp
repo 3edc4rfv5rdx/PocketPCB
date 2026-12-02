@@ -400,17 +400,42 @@ public:
         placeEye();
     }
 
-    void paint(QPainter &painter, const QRectF &target, double zoom, const QPointF &pan)
+    // The rectangle of everything drawn, before it is fitted; null when
+    // nothing is.
+    QRectF drawnBounds() const
     {
         QRectF bounds;
         for (const Point3 &point : corners()) {
             const QRectF dot(screenOf(point), QSizeF(1e-9, 1e-9));
             bounds = bounds.isNull() ? dot : bounds.united(dot);
         }
+        return bounds;
+    }
+    // How many times what is drawn is made larger to fit 'target'.
+    double fitScale(const QRectF &target) const
+    {
+        const QRectF bounds = drawnBounds();
         if (bounds.isNull() || target.isEmpty())
+            return 0;
+        return FILL_SHARE * std::min(target.width() / std::max(bounds.width(), 1e-9),
+                                     target.height() / std::max(bounds.height(), 1e-9));
+    }
+    // How long a millimetre along X at the middle of the board's face is
+    // drawn, before it is fitted.
+    double millimetreDrawn() const
+    {
+        const QPointF middle = boardBounds(m_design.board, m_design.library).center();
+        return QLineF(screenOf(onPlane(middle, 0)),
+                      screenOf(onPlane(middle + QPointF(1, 0), 0)))
+            .length();
+    }
+
+    void paint(QPainter &painter, const QRectF &target, double zoom, const QPointF &pan)
+    {
+        const QRectF bounds = drawnBounds();
+        const double fit = fitScale(target);
+        if (fit <= 0)
             return;
-        const double fit = FILL_SHARE * std::min(target.width() / std::max(bounds.width(), 1e-9),
-                                                 target.height() / std::max(bounds.height(), 1e-9));
         m_scale = fit * zoom;
         m_shift = target.center() - bounds.center() * m_scale + pan;
 
@@ -436,20 +461,32 @@ private:
         const QPointF xy = m_xy.map(QPointF(n.x, n.y)) - m_xy.map(QPointF(0, 0));
         return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -n.z : n.z});
     }
-    // Seen straight on (BoardView::plan), the board is tilted so that its
-    // up points at the viewer of an isometric drawing and its X and Y run
-    // across and down the picture; else 'p' as it is.
+    // Seen from above or from the side (BoardView::angle), the board is
+    // tilted so that its up, or its Y, points at the viewer of an isometric
+    // drawing, its X runs across the picture and the rest down or up it;
+    // else 'p' as it is.
     Point3 tilted(const Point3 &p) const
     {
-        if (!m_view.plan)
-            return p;
-        // The picture's across and down, and the way to the viewer.
-        static const double across = 1 / std::sqrt(2.0);
-        static const double down = 1 / std::sqrt(6.0);
-        static const double towards = 1 / std::sqrt(3.0);
-        return Point3{p.x * across + p.y * down + p.z * towards,
-                      -p.x * across + p.y * down + p.z * towards,
-                      -2 * p.y * down + p.z * towards};
+        // The picture's across and down, and the way to the viewer, in the
+        // space of an isometric drawing.
+        static const Point3 across{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
+        static const Point3 down{1 / std::sqrt(6.0), 1 / std::sqrt(6.0), -2 / std::sqrt(6.0)};
+        static const Point3 towards{1 / std::sqrt(3.0), 1 / std::sqrt(3.0), 1 / std::sqrt(3.0)};
+        const auto sum = [](double x, const Point3 &a, double y, const Point3 &b, double z,
+                            const Point3 &c) {
+            return Point3{x * a.x + y * b.x + z * c.x, x * a.y + y * b.y + z * c.y,
+                          x * a.z + y * b.z + z * c.z};
+        };
+        switch (m_view.angle) {
+        case BoardAngle::Corner:
+            break;
+        case BoardAngle::Top:
+            return sum(p.x, across, p.y, down, p.z, towards);
+        case BoardAngle::Side:
+            // Y towards the viewer, up up the picture.
+            return sum(p.x, across, p.y, towards, -p.z, down);
+        }
+        return p;
     }
     // 'faces' of the board as a solid in the viewer's space.
     Solid seenSolid(const QList<SolidFace> &faces) const
@@ -639,6 +676,10 @@ private:
         const Board &board = m_design.board;
         const Library &library = m_design.library;
         const BoardSide side = m_near;
+        // Nothing of it from under its plane, as from the side.
+        const QPointF middle = boardBounds(board, library).center();
+        if (dot(tilted(Point3{0, 0, 1}), minus(m_eye, onPlane(middle, 0))) <= 1e-9)
+            return;
         // The board's face, its holes open.
         if (!onSide(painter, 0))
             return;
@@ -731,6 +772,14 @@ void paintBoard3d(QPainter &painter, const Design &design, const BoardView &view
                   const QRectF &target, double zoom, const QPointF &pan)
 {
     BoardScene(design, view).paint(painter, target, zoom, pan);
+}
+
+double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,
+                         double pixelsPerMm)
+{
+    const BoardScene scene(design, view);
+    const double drawn = scene.fitScale(target) * scene.millimetreDrawn();
+    return drawn > 0 ? pixelsPerMm / drawn : 1;
 }
 
 } // namespace ppcb

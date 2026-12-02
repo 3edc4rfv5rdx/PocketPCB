@@ -3,6 +3,8 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: 1:1 button in the 3D view: the middle of the board at its real size
+- N: 3D view from the side
 - F: The 3D view is moved with the right button too
 - E: The routing result box really colours unrouted connections red and wire links blue
 - N: 3D view of the board on a tab of its own, from four corners or straight from above, either side

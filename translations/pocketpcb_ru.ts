@@ -3191,6 +3191,18 @@
 <context>
     <name>ppcb::Board3dView</name>
     <message>
+        <source>Shows the middle of the board at its real size</source>
+        <translation>Показывает середину платы в натуральную величину</translation>
+    </message>
+    <message>
+        <source>Side view</source>
+        <translation>Сбоку</translation>
+    </message>
+    <message>
+        <source>Shows the board from the side, its edge to you</source>
+        <translation>Показывает плату сбоку, с торца</translation>
+    </message>
+    <message>
         <source>Top view</source>
         <translation>Сверху</translation>
     </message>

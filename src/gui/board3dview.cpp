@@ -2,6 +2,7 @@
 
 #include "canvasview.h"
 #include "document.h"
+#include "screensizedialog.h"
 
 #include <QGridLayout>
 #include <QMouseEvent>
@@ -44,32 +45,56 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     QToolButton *right = button(QStringLiteral("↻"), tr("Turn right"));
     m_bottomButton = button(tr("Bottom side"), tr("Shows the board from below"));
     m_bottomButton->setCheckable(true);
-    QToolButton *planButton =
+    QToolButton *topButton =
         button(tr("Top view"), tr("Shows the board straight from above, not from a corner"));
-    planButton->setCheckable(true);
+    QToolButton *sideButton =
+        button(tr("Side view"), tr("Shows the board from the side, its edge to you"));
+    // Pressed, one leaves the other: neither pressed is from a corner.
+    struct AngleButton
+    {
+        QToolButton *pressed;
+        QToolButton *other;
+        BoardAngle angle;
+    };
+    for (const AngleButton &each : {AngleButton{topButton, sideButton, BoardAngle::Top},
+                                    AngleButton{sideButton, topButton, BoardAngle::Side}}) {
+        each.pressed->setCheckable(true);
+        QToolButton *other = each.other;
+        const BoardAngle angle = each.angle;
+        connect(each.pressed, &QToolButton::toggled, this, [this, other, angle](bool on) {
+            if (on)
+                other->setChecked(false);
+            if (on || m_view.angle == angle) {
+                m_view.angle = on ? angle : BoardAngle::Corner;
+                m_pan = QPointF();
+                update();
+            }
+        });
+    }
     QToolButton *fitButton = button(tr("Fit"), tr("Fits the board into the window"));
+    QToolButton *actualButton =
+        button(QStringLiteral("1:1"), tr("Shows the middle of the board at its real size"));
     // A column on the right, out of the board's way: the sides, the turns
     // side by side, the fit; as wide as each other.
     QGridLayout *layout = new QGridLayout(this);
     layout->setContentsMargins(BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN);
     layout->setColumnStretch(0, 1);
-    layout->setRowStretch(4, 1);
-    for (QToolButton *each : {planButton, m_bottomButton, left, right, fitButton})
+    layout->setRowStretch(5, 1);
+    for (QToolButton *each :
+         {topButton, sideButton, m_bottomButton, left, right, fitButton, actualButton})
         each->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    layout->addWidget(planButton, 0, 1, 1, 2);
-    layout->addWidget(m_bottomButton, 1, 1, 1, 2);
-    layout->addWidget(left, 2, 1);
-    layout->addWidget(right, 2, 2);
-    layout->addWidget(fitButton, 3, 1, 1, 2);
+    layout->addWidget(topButton, 0, 1, 1, 2);
+    layout->addWidget(sideButton, 1, 1, 1, 2);
+    layout->addWidget(m_bottomButton, 2, 1, 1, 2);
+    layout->addWidget(left, 3, 1);
+    layout->addWidget(right, 3, 2);
+    layout->addWidget(fitButton, 4, 1);
+    layout->addWidget(actualButton, 4, 2);
     connect(left, &QToolButton::clicked, this, [this] { turn(-1); });
     connect(right, &QToolButton::clicked, this, [this] { turn(1); });
     connect(m_bottomButton, &QToolButton::toggled, this, &Board3dView::setBottom);
-    connect(planButton, &QToolButton::toggled, this, [this](bool plan) {
-        m_view.plan = plan;
-        m_pan = QPointF();
-        update();
-    });
     connect(fitButton, &QToolButton::clicked, this, &Board3dView::fit);
+    connect(actualButton, &QToolButton::clicked, this, &Board3dView::showActualSize);
     connect(m_document, &Document::designChanged, this, qOverload<>(&QWidget::update));
 }
 
@@ -97,6 +122,16 @@ void Board3dView::fit()
     update();
 }
 
+void Board3dView::showActualSize()
+{
+    if (screen() == nullptr)
+        return;
+    m_zoom = board3dActualZoom(m_document->design(), m_view, QRectF(rect()),
+                               screenPixelsPerMm(screen()));
+    m_pan = QPointF();
+    update();
+}
+
 void Board3dView::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -110,10 +145,11 @@ void Board3dView::wheelEvent(QWheelEvent *event)
     const int delta = event->angleDelta().y();
     if (delta == 0)
         return;
+    // Within the limits, or those widened by the real size.
     const double zoom =
         std::clamp(m_zoom * std::pow(CanvasView::ZOOM_STEP,
                                      double(delta) / QWheelEvent::DefaultDeltasPerStep),
-                   MIN_ZOOM, MAX_ZOOM);
+                   std::min(MIN_ZOOM, m_zoom), std::max(MAX_ZOOM, m_zoom));
     // The point under the cursor stays there: it is drawn this far from
     // the middle moved by the pan, a distance that grows with the zoom.
     const QPointF away = event->position() - QRectF(rect()).center();

@@ -133,16 +133,42 @@ private slots:
             painter.end();
             return image;
         };
-        for (const bool plan : {false, true}) {
+        for (const BoardAngle angle : {BoardAngle::Corner, BoardAngle::Top}) {
             for (int corner = 0; corner < 4; ++corner) {
-                const QImage top = painted(BoardView{corner, false, plan});
+                const QImage top = painted(BoardView{corner, false, angle});
                 QVERIFY(hasColor(top, false));
                 QVERIFY(!hasColor(top, true));
-                const QImage bottom = painted(BoardView{corner, true, plan});
+                const QImage bottom = painted(BoardView{corner, true, angle});
                 QVERIFY(hasColor(bottom, true));
                 QVERIFY(!hasColor(bottom, false));
             }
         }
+        // From the side both show, one over the board and one under it.
+        for (int corner = 0; corner < 4; ++corner) {
+            const QImage side = painted(BoardView{corner, false, BoardAngle::Side});
+            QVERIFY(hasColor(side, false));
+            QVERIFY(hasColor(side, true));
+            int redLow = 0;
+            int blueHigh = side.height();
+            for (int y = 0; y < side.height(); ++y) {
+                for (int x = 0; x < side.width(); ++x) {
+                    const QColor color = side.pixelColor(x, y);
+                    if (color.red() > 2 * std::max(color.blue(), color.green()) + 20)
+                        redLow = std::max(redLow, y);
+                    if (color.blue() > 2 * std::max(color.red(), color.green()) + 20)
+                        blueHigh = std::min(blueHigh, y);
+                }
+            }
+            QVERIFY(redLow < blueHigh);
+        }
+
+        // The real size: a millimetre of the board fitted into 300 pixels
+        // of a 40 mm board is some pixels; twice the pixels, twice the zoom.
+        const BoardView view;
+        const QRectF target(0, 0, 300, 240);
+        const double one = board3dActualZoom(design, view, target, 4);
+        QVERIFY(one > 0.1 && one < 10);
+        QVERIFY(std::abs(board3dActualZoom(design, view, target, 8) - 2 * one) < 1e-9);
     }
 };
 

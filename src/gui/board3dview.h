@@ -15,9 +15,9 @@ class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
 // of its own beside the board's. A column of buttons on the right shows it
-// straight from above, turns it over, turns it a quarter and fits it; the
-// wheel zooms about the cursor, a drag with any button moves it, a double
-// click fits it again. What it shows follows every change of the project;
+// straight from above or from the side, turns it over, turns it a quarter,
+// fits it and shows it at its real size; the wheel zooms about the
+// cursor, a drag with any button moves it, a double click fits it again. What it shows follows every change of the project;
 // how it is seen is not kept anywhere.
 class Board3dView : public QWidget
 {
@@ -34,6 +34,8 @@ public:
     void setBottom(bool bottom);
     // Fits the board into the widget again.
     void fit();
+    // Shows the middle of the board at its real size, in the middle.
+    void showActualSize();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
