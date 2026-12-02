@@ -445,6 +445,15 @@ QIcon sharpIcon(const QColor &color, Drawing drawing)
 
 } // namespace
 
+void showNotSaved(QWidget *button, bool notSaved)
+{
+    // The red of the Save button while something is not saved.
+    static const char NOT_SAVED_COLOR[] = "#c25450";
+    button->setStyleSheet(notSaved ? QStringLiteral("QToolButton { background: %1; }")
+                                         .arg(QLatin1String(NOT_SAVED_COLOR))
+                                   : QString());
+}
+
 QIcon toolIcon(ToolIcon icon, const QColor &color)
 {
     return sharpIcon(color, [icon, &color](QPainter &painter) { draw(painter, icon, color); });

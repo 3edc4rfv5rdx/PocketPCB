@@ -896,8 +896,13 @@ private slots:
         QVERIFY(!copy->isSaved());
         QCOMPARE(copy->tabTitle(), FootprintEditor::newFootprintTitle() + QLatin1Char('*'));
         QCOMPARE(libraryWindow->tabs()->count(), 2);
+        // Its Save button stands on red until it is saved.
+        const QToolButton *saveButton = copy->findChild<QToolButton *>(QStringLiteral("saveItemButton"));
+        QVERIFY(saveButton != nullptr);
+        QVERIFY(!saveButton->styleSheet().isEmpty());
         // Dropped without asking.
         copy->undoStack()->setClean();
+        QVERIFY(saveButton->styleSheet().isEmpty());
         QVERIFY(libraryWindow->closeTab(1));
         libraryWindow->close();
         QFile::remove(path);

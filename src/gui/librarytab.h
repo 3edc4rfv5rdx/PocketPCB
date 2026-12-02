@@ -15,6 +15,7 @@ class QAction;
 class QKeySequence;
 class QMenu;
 class QToolBar;
+class QToolButton;
 
 namespace ppcb {
 
@@ -103,9 +104,9 @@ protected:
                      std::optional<ToolIcon> icon, const std::function<void()> &slot);
     // A button of the strip with the action 'main' and 'menu' under its
     // arrow.
-    void addMenuButton(QToolBar *bar, QAction *main, QMenu *menu, const char *name);
-    // Save, its arrow offering Save as and Rename, then Undo and Redo, on
-    // 'bar'.
+    QToolButton *addMenuButton(QToolBar *bar, QAction *main, QMenu *menu, const char *name);
+    // Save, its arrow offering Save as and Rename, standing on red while the
+    // item is not saved, then Undo and Redo, on 'bar'.
     void addFileTools(QToolBar *bar);
 
     // What is typed in a field and not taken yet is taken into the item,

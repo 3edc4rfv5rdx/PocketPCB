@@ -74,7 +74,8 @@ QAction *LibraryTab::addTool(QToolBar *bar, const QString &text, const char *nam
     return result;
 }
 
-void LibraryTab::addMenuButton(QToolBar *bar, QAction *main, QMenu *menu, const char *name)
+QToolButton *LibraryTab::addMenuButton(QToolBar *bar, QAction *main, QMenu *menu,
+                                       const char *name)
 {
     QToolButton *button = new QToolButton(bar);
     button->setObjectName(QLatin1String(name));
@@ -82,6 +83,7 @@ void LibraryTab::addMenuButton(QToolBar *bar, QAction *main, QMenu *menu, const 
     button->setMenu(menu);
     button->setPopupMode(QToolButton::MenuButtonPopup);
     bar->addWidget(button);
+    return button;
 }
 
 void LibraryTab::addFileTools(QToolBar *bar)
@@ -103,7 +105,11 @@ void LibraryTab::addFileTools(QToolBar *bar)
     QMenu *saveMenu = new QMenu(this);
     saveMenu->addAction(saveAs);
     saveMenu->addAction(m_renameAction);
-    addMenuButton(bar, saveAction, saveMenu, "saveItemButton");
+    QToolButton *saveButton = addMenuButton(bar, saveAction, saveMenu, "saveItemButton");
+    // On red while the item is not saved.
+    const auto showSaved = [this, saveButton] { showNotSaved(saveButton, !m_undoStack.isClean()); };
+    connect(&m_undoStack, &QUndoStack::cleanChanged, saveButton, showSaved);
+    showSaved();
     QWidget *spacer = new QWidget(bar);
     spacer->setFixedWidth(TOOL_ICON_SIZE / 2);
     bar->addWidget(spacer);

@@ -4,6 +4,7 @@
 #include <QIcon>
 
 class QToolBar;
+class QWidget;
 
 namespace ppcb {
 
@@ -70,6 +71,8 @@ QIcon toolIcon(ToolIcon icon, const QColor &color);
 // The layer button: two sheets, 'front' over 'back', framed in 'color'.
 QIcon layerIcon(const QColor &front, const QColor &back, const QColor &color);
 constexpr int TOOL_ICON_SIZE = 24;
+// Stands the Save button 'button' on red while something is not saved.
+void showNotSaved(QWidget *button, bool notSaved);
 // Dresses 'bar' as a strip of tools over a canvas: pictures alone, of
 // TOOL_ICON_SIZE, the buttons lit under the mouse and framed while pressed.
 void styleToolBar(QToolBar *bar);

@@ -133,8 +133,6 @@ const char APP_TITLE[] = "PocketPCB";
 const char UNROUTED_STYLE[] = "QLabel { color: black; margin-right: 12px; }";
 const char VERSION_BAND_STYLE[] =
     "QLabel { background-color: #f0b44a; color: #2b1d05; font-weight: bold; padding: 5px 10px; }";
-// The Save button while something is not saved.
-const char NOT_SAVED_COLOR[] = "#c25450";
 
 // A piece of paper of 'color' with a wire and a symbol on it, edged in
 // black so that a pale one stands out from the menu.
@@ -2830,12 +2828,8 @@ void MainWindow::updateTitle()
 void MainWindow::updateSaveButton()
 {
     // The Save button stands on red while something is not saved.
-    if (m_saveButton != nullptr) {
-        m_saveButton->setStyleSheet(
-            m_document->isModified()
-                ? QStringLiteral("QToolButton { background: %1; }").arg(QLatin1String(NOT_SAVED_COLOR))
-                : QString());
-    }
+    if (m_saveButton != nullptr)
+        showNotSaved(m_saveButton, m_document->isModified());
 }
 
 void MainWindow::showStatus(const QString &text)
