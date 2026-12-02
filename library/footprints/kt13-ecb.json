@@ -1,0 +1,15 @@
+{
+  "type": "pocketpcb-footprint",
+  "format": 1,
+  "pads": [
+    {"number": "E", "at": [-2.54, 0], "shape": "circle", "size": [1.6, 1.6], "hole": 0.8},
+    {"number": "C", "at": [0, 0], "shape": "circle", "size": [1.6, 1.6], "hole": 0.8},
+    {"number": "B", "at": [2.54, 0], "shape": "circle", "size": [1.6, 1.6], "hole": 0.8}
+  ],
+  "graphics": [
+    {"kind": "rect", "from": [-3.6, -1.4], "to": [3.6, 1.4]}
+  ],
+  "refAt": [0, -2.5],
+  "valueAt": [0, 2.5],
+  "body": {"shape": "box", "size": [7.2, 2.8], "height": 6, "raised": 2.5, "color": "#f3c848"}
+}
