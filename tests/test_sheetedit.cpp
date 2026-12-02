@@ -755,6 +755,25 @@ private slots:
         QCOMPARE(after.board.placements.at(0).designator, QStringLiteral("R4"));
         // Numbered so already, it stays.
         QVERIFY(renumbered(after) == after);
+
+        // Two chips whose four units have no designator come apart, each
+        // with one unit of each kind.
+        Design blank = design;
+        Sheet units;
+        units.components = {component(30, QStringLiteral("dual"), QString(), 0, 0),
+                            component(31, QStringLiteral("dual"), QString(), 0, 10),
+                            component(32, QStringLiteral("dual"), QString(), 0, 20),
+                            component(33, QStringLiteral("dual"), QString(), 0, 30)};
+        units.components[1].unit = 1;
+        units.components[3].unit = 1;
+        blank.schematic.sheets = {units};
+        blank.board.placements.clear();
+        const Design numbered = renumbered(blank);
+        const QList<Component> &apart = numbered.schematic.sheets.at(0).components;
+        QCOMPARE(apart.at(0).designator, QStringLiteral("U1"));
+        QCOMPARE(apart.at(1).designator, QStringLiteral("U1"));
+        QCOMPARE(apart.at(2).designator, QStringLiteral("U2"));
+        QCOMPARE(apart.at(3).designator, QStringLiteral("U2"));
     }
 
     void placedPartDifferenceCountsTheProjectCopies()

@@ -17,6 +17,10 @@ namespace ppcb {
 enum class ErcKind {
     // A component whose part has a value (not Part::noValue) with none given.
     EmptyValue,
+    // A component with no designator, about its part's library name: on the
+    // board and in the bill of materials it cannot be told, and units of
+    // parts of several with none are taken for one chip.
+    EmptyDesignator,
     // A designator two or more components have; one problem for each of them.
     // The units of a part of several share theirs: only two of one unit, or
     // a component of another part, repeat it.

@@ -1216,6 +1216,44 @@ Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece)
     return result;
 }
 
+namespace {
+
+// The new designators of the groups of units being numbered: by the old
+// key of a group (unitGroupKey()), its chips, each a designator and the
+// units it has so far. A unit a chip already has starts another chip, so
+// that two chips that shared a designator, or had none, come apart.
+class UnitChips
+{
+public:
+    // The designator of a chip of 'group' still lacking 'unit', taking the
+    // unit; empty when there is none.
+    QString take(const QString &group, int unit)
+    {
+        for (Chip &chip : m_chips[group]) {
+            if (!chip.units.contains(unit)) {
+                chip.units.insert(unit);
+                return chip.designator;
+            }
+        }
+        return QString();
+    }
+    // A new chip of 'group' called 'designator', with 'unit'.
+    void add(const QString &group, int unit, const QString &designator)
+    {
+        m_chips[group].append(Chip{designator, {unit}});
+    }
+
+private:
+    struct Chip
+    {
+        QString designator;
+        QSet<int> units;
+    };
+    QHash<QString, QList<Chip>> m_chips;
+};
+
+} // namespace
+
 Design renumbered(const Design &design)
 {
     const Library &library = design.library;
@@ -1249,22 +1287,22 @@ Design renumbered(const Design &design)
     std::stable_sort(order.begin(), order.end(), [](const Place &a, const Place &b) {
         return std::tie(a.sheet, a.column, a.y, a.x) < std::tie(b.sheet, b.column, b.y, b.x);
     });
-    // The new designator of each group of units, by its old key.
-    QHash<QString, QString> groupNames;
+    UnitChips chips;
     QHash<ObjectId, QString> designators;
     for (const Place &place : order) {
         const Component &old = design.schematic.sheets.at(place.sheet).components.at(place.index);
         Component &component = result.schematic.sheets[place.sheet].components[place.index];
         const QString group = unitGroupKey(old, library);
-        if (!group.isEmpty() && groupNames.contains(group)) {
-            component.designator = groupNames.value(group);
+        const QString chip = group.isEmpty() ? QString() : chips.take(group, old.unit);
+        if (!chip.isEmpty()) {
+            component.designator = chip;
         } else {
             const Part *part = library.findPart(old.part);
             component.designator = nextDesignator(
                 taken, designatorPrefix(*part, design.project.designatorStyle), links);
             taken.sheets.first().components.append(component);
             if (!group.isEmpty())
-                groupNames.insert(group, component.designator);
+                chips.add(group, old.unit, component.designator);
         }
         designators.insert(component.id, component.designator);
     }
@@ -1284,20 +1322,21 @@ Sheet numberedOn(const Sheet &piece, const Schematic &schematic, const Library &
     Schematic taken = schematic;
     taken.sheets.append(Sheet());
     // The units of a part of several in the piece keep sharing a designator.
-    QHash<QString, QString> groupNames;
+    UnitChips chips;
     for (Component &component : result.components) {
         const Part *part = library.findPart(component.part);
         if (part == nullptr)
             continue;
         const QString group = unitGroupKey(component, library);
-        if (!group.isEmpty() && groupNames.contains(group)) {
-            component.designator = groupNames.value(group);
+        const QString chip = group.isEmpty() ? QString() : chips.take(group, component.unit);
+        if (!chip.isEmpty()) {
+            component.designator = chip;
             continue;
         }
         component.designator = nextDesignator(taken, designatorPrefix(*part, style), alsoTaken);
         taken.sheets.last().components.append(component);
         if (!group.isEmpty())
-            groupNames.insert(group, component.designator);
+            chips.add(group, component.unit, component.designator);
     }
     return result;
 }

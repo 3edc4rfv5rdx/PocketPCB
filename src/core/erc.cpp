@@ -136,6 +136,12 @@ void checkComponents(const Sheet &sheet, int index, const Library &library,
         }
     }
     for (const Component &component : sheet.components) {
+        if (component.designator.trimmed().isEmpty()) {
+            problems.append(problem(ErcKind::EmptyDesignator, index, component.at, component.id,
+                                    component.part));
+        }
+    }
+    for (const Component &component : sheet.components) {
         if (repeated.contains(component.designator)) {
             problems.append(problem(ErcKind::DuplicateDesignator, index, component.at,
                                     component.id, component.designator));
@@ -586,6 +592,7 @@ bool operator==(const ErcProblem &a, const ErcProblem &b)
 bool ercIsError(ErcKind kind)
 {
     switch (kind) {
+    case ErcKind::EmptyDesignator:
     case ErcKind::DuplicateDesignator:
     case ErcKind::LinkDesignator:
     case ErcKind::UnconnectedPin:

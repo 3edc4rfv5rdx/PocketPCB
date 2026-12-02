@@ -91,7 +91,8 @@ QList<ErcProblem> check(const Schematic &schematic, const Project &project = Pro
 QStringList describe(const QList<ErcProblem> &problems)
 {
     static const QStringList kinds = {
-        QStringLiteral("EmptyValue"),       QStringLiteral("DuplicateDesignator"),
+        QStringLiteral("EmptyValue"),       QStringLiteral("EmptyDesignator"),
+        QStringLiteral("DuplicateDesignator"),
         QStringLiteral("LinkDesignator"),   QStringLiteral("MissingUnit"),
         QStringLiteral("MissingPowerUnit"),
         QStringLiteral("UnconnectedPin"),   QStringLiteral("OffBoardPinWithoutConnector"),
@@ -142,6 +143,18 @@ private slots:
         QCOMPARE(describe(problems), QStringList({QStringLiteral("LinkDesignator R2")}));
         QCOMPARE(problems.at(0).sheet, 0);
         QVERIFY(problems.at(0).object == schematic.sheets.at(0).components.at(1).id);
+    }
+
+    // A component without a designator is an error, about its part.
+    void anEmptyDesignator()
+    {
+        Schematic schematic;
+        Sheet sheet = cleanSheet();
+        sheet.components[0].designator.clear();
+        schematic.sheets = {sheet};
+        const QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("EmptyDesignator two")}));
+        QVERIFY(problems.at(0).object == sheet.components.at(0).id);
     }
 
     void valuesAndDesignators()
@@ -289,6 +302,7 @@ private slots:
         QVERIFY(ercIsError(ErcKind::UnconnectedPin));
         QVERIFY(ercIsError(ErcKind::ShortedComponent));
         QVERIFY(ercIsError(ErcKind::DuplicateDesignator));
+        QVERIFY(ercIsError(ErcKind::EmptyDesignator));
         QVERIFY(!ercIsError(ErcKind::EmptyValue));
         QVERIFY(!ercIsError(ErcKind::LooseWireEnd));
         QVERIFY(!ercIsError(ErcKind::WireLoop));

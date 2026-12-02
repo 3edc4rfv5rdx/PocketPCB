@@ -315,8 +315,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     a grey VALUE mark (not on parts that need none, such as switches and connectors).</li>
   <li>A double click on a value edits it in place; the menu of a part does it too.</li>
   <li>Edit &gt; <b>Renumber designators</b> numbers every part anew as GOST 2.702 has it: sheet after sheet, on each
-    down the sheet in columns from left to right, each letter from 1; the units of a part stay together, and the
-    board takes the new designators. One step of Undo.</li>
+    down the sheet in columns from left to right, each letter from 1; the units of a part stay together (two units of one
+    kind under one designator become two parts), and the board takes the new designators. One step of Undo.</li>
   <li>The <b>Properties</b> panel edits the designator, value, footprint, off-board flag, lock, comment and,
     for resistors, the rated power of the parts chosen, several at once, and the <b>Unit</b> of one part of
     several; what is set goes to all units of a part. <b>Properties</b> in the menu of a part
@@ -341,10 +341,10 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
 <h3 id="erc">ERC</h3>
 <ul>
   <li>The <b>ERC</b> panel checks the schematic after every change while it is open and a sheet is shown
-    (a project just opened waits for a change or <b>Check</b>): empty values, repeated designators, free
+    (a project just opened waits for a change or <b>Check</b>): empty values, missing or repeated designators, free
     pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, wires lying on wires or along a pin or closing a loop, a two-pin
     part shorted, a net with two names and so on.</li>
-  <li>Errors (a free pin, a short, a repeated designator, a net with two names) are red, warnings (an empty value,
+  <li>Errors (a free pin, a short, a missing or repeated designator, a net with two names) are red, warnings (an empty value,
     a loose piece of wire, a loop) orange, in the panel and as rings on the sheet. While it is open the problems are
     ringed on the sheet; a problem chosen shows its place, and an empty
     value opens for typing.</li>

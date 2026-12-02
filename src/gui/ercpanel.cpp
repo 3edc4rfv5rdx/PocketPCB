@@ -69,6 +69,8 @@ QString ErcPanel::problemText(const ErcProblem &problem)
     switch (problem.kind) {
     case ErcKind::EmptyValue:
         return tr("%1 has no value").arg(problem.subject);
+    case ErcKind::EmptyDesignator:
+        return tr("Part %1 has no designator").arg(problem.subject);
     case ErcKind::DuplicateDesignator:
         return tr("Designator %1 repeats").arg(problem.subject);
     case ErcKind::LinkDesignator:

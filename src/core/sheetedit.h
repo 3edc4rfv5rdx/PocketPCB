@@ -183,8 +183,9 @@ Sheet withNewIds(const Sheet &piece);
 Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece);
 // 'piece' with its components numbered on after those of 'schematic' and
 // after each other, by the prefix their part has in 'library', skipping
-// the designators in 'alsoTaken' (those of the board's wire links). A
-// component whose part 'library' lacks keeps its designator.
+// the designators in 'alsoTaken' (those of the board's wire links); units
+// sharing a designator keep sharing one, as in renumbered(). A component
+// whose part 'library' lacks keeps its designator.
 Sheet numberedOn(const Sheet &piece, const Schematic &schematic, const Library &library,
                  DesignatorStyle style, const QStringList &alsoTaken = {});
 
@@ -194,7 +195,8 @@ constexpr Coord RENUMBER_COLUMN = 12700000;
 // 2.702 has it: sheet after sheet, on each by columns RENUMBER_COLUMN wide
 // from left to right and down each column, every prefix from 1, skipping
 // the designators of the board's wire links. The units of a part of several
-// keep sharing one designator; a component whose part the library lacks
+// keep sharing one designator, but a unit met twice in a group starts
+// another chip; a component whose part the library lacks
 // keeps its own, which the others skip. The placements on the board take
 // the designators of their components.
 Design renumbered(const Design &design);

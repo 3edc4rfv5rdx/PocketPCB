@@ -646,6 +646,10 @@
         <translation>Секция питания %1 не поставлена</translation>
     </message>
     <message>
+        <source>Part %1 has no designator</source>
+        <translation>У детали %1 нет обозначения</translation>
+    </message>
+    <message>
         <source>Designator %1 repeats</source>
         <translation>Обозначение %1 повторяется</translation>
     </message>

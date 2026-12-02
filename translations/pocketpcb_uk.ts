@@ -646,6 +646,10 @@
         <translation>Секцію живлення %1 не поставлено</translation>
     </message>
     <message>
+        <source>Part %1 has no designator</source>
+        <translation>Деталь %1 не має позначення</translation>
+    </message>
+    <message>
         <source>Designator %1 repeats</source>
         <translation>Позначення %1 повторюється</translation>
     </message>
