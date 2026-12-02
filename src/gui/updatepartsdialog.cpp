@@ -30,20 +30,11 @@ UpdatePartsDialog::UpdatePartsDialog(const QList<PartDifference> &differences,
     m_list->setObjectName(QStringLiteral("updatePartsList"));
     const QStringList languages = nameLanguages();
     for (const PartDifference &difference : differences) {
-        QStringList what;
-        if (difference.fields)
-            what.append(tr("part fields"));
-        if (difference.drawing)
-            what.append(symbolWord());
-        if (difference.pins)
-            what.append(tr("pins moved, wires stay where they are"));
-        if (difference.footprints)
-            what.append(footprintsWord());
         const Part *part = library.findPart(difference.part);
         const QString name =
             part != nullptr ? part->displayName(languages, difference.part) : difference.part;
         QListWidgetItem *item =
-            new QListWidgetItem(name + QStringLiteral(": ") + what.join(QStringLiteral(", ")), m_list);
+            new QListWidgetItem(name + QStringLiteral(": ") + differenceText(difference), m_list);
         item->setData(Qt::UserRole, difference.part);
         item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         item->setCheckState(Qt::Checked);
@@ -64,6 +55,20 @@ UpdatePartsDialog::UpdatePartsDialog(const QList<PartDifference> &differences,
 QString UpdatePartsDialog::title()
 {
     return tr("Update parts from library");
+}
+
+QString UpdatePartsDialog::differenceText(const PartDifference &difference)
+{
+    QStringList what;
+    if (difference.fields)
+        what.append(tr("part fields"));
+    if (difference.drawing)
+        what.append(symbolWord());
+    if (difference.pins)
+        what.append(tr("pins moved, wires stay where they are"));
+    if (difference.footprints)
+        what.append(footprintsWord());
+    return what.join(QStringLiteral(", "));
 }
 
 QString UpdatePartsDialog::nothingToUpdate()

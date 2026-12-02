@@ -9,7 +9,7 @@ namespace ppcb {
 
 namespace {
 
-bool boxesShown = true;
+bool boxesAreShown = true;
 
 } // namespace
 
@@ -20,7 +20,7 @@ void Alerts::show(QWidget *parent, const Alert &alert,
         return;
     if (status)
         status(alert.text);
-    if (alert.level == AlertLevel::Info || !boxesShown)
+    if (alert.level == AlertLevel::Info || !boxesAreShown)
         return;
     const QString title = QCoreApplication::applicationName();
     if (alert.level == AlertLevel::Error) {
@@ -46,7 +46,12 @@ void Alerts::show(QWidget *parent, const Alert &alert,
 
 void Alerts::setBoxesShown(bool shown)
 {
-    boxesShown = shown;
+    boxesAreShown = shown;
+}
+
+bool Alerts::boxesShown()
+{
+    return boxesAreShown;
 }
 
 QString Alerts::showWarningsAgainTitle()

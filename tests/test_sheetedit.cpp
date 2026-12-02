@@ -699,6 +699,33 @@ private slots:
         QVERIFY(withPartsUpdated(design, source, {}) == design);
     }
 
+    // A part placed from the library takes the project's copies: the
+    // difference counts them, also a symbol of a part the project lacks.
+    void placedPartDifferenceCountsTheProjectCopies()
+    {
+        const Library project = resistorLibrary();
+        QVERIFY(!placedPartDifference(project, project, QStringLiteral("resistor")).any());
+        // A part the library lacks: nothing.
+        QVERIFY(!placedPartDifference(project, project, QStringLiteral("none")).any());
+
+        Library source = project;
+        source.symbols[QStringLiteral("resistor")].pins[0].name = QStringLiteral("A");
+        PartDifference difference =
+            placedPartDifference(project, source, QStringLiteral("resistor"));
+        QVERIFY(difference.drawing && !difference.fields && !difference.pins);
+
+        // A new part sharing the symbol the project keeps otherwise.
+        Part other = source.parts.value(QStringLiteral("resistor"));
+        source.parts.insert(QStringLiteral("other"), other);
+        difference = placedPartDifference(project, source, QStringLiteral("other"));
+        QVERIFY(difference.drawing && !difference.fields);
+        // Its own symbol, which the project lacks: nothing.
+        source.symbols.insert(QStringLiteral("other"),
+                              source.symbols.value(QStringLiteral("resistor")));
+        source.parts[QStringLiteral("other")].symbol = QStringLiteral("other");
+        QVERIFY(!placedPartDifference(project, source, QStringLiteral("other")).any());
+    }
+
     // Outside GOST a power not the common one follows the value as text,
     // and the value's rectangle grows with it.
     void powerFollowsTheValueOutsideGost()

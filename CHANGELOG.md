@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Placing a part whose project copy differs from the library asks whether to update it in the project
 - N: A battery of cells in the library; the single one is now named a cell
 - F: The plates of an electrolytic capacitor are solid black bars 8 x 0.4 mm instead of empty frames
 - I: 24-ToLocalUpdates.sh linked here, so the AppImage is published to the local update server

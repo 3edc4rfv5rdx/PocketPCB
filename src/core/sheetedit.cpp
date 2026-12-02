@@ -866,6 +866,17 @@ QList<PartDifference> partDifferences(const Design &design, const Library &sourc
             used.append(kept->mating);
     }
     used.sort();
+    QList<PartDifference> result;
+    for (const QString &name : used) {
+        const PartDifference difference = partDifference(design.library, source, name);
+        if (difference.any())
+            result.append(difference);
+    }
+    return result;
+}
+
+PartDifference partDifference(const Library &project, const Library &source, const QString &name)
+{
     // The points wires join a symbol at, by pin number.
     const auto connections = [](const Symbol *symbol) {
         QMap<QString, Point> points;
@@ -875,36 +886,36 @@ QList<PartDifference> partDifferences(const Design &design, const Library &sourc
         }
         return points;
     };
-    const Library &project = design.library;
-    QList<PartDifference> result;
-    for (const QString &name : used) {
-        const Part *fresh = source.findPart(name);
-        if (fresh == nullptr)
-            continue;
-        const Part *kept = project.findPart(name);
-        PartDifference difference;
-        difference.part = name;
-        difference.fields = kept == nullptr || *kept != *fresh;
-        // Unit by unit, a unit one of them lacks counting as no symbol.
-        const int units = std::max(kept != nullptr ? kept->unitCount() : 1, fresh->unitCount());
-        for (int unit = 0; unit < units; ++unit) {
-            const Symbol *oldSymbol =
-                kept != nullptr ? project.findSymbol(kept->unitSymbol(unit)) : nullptr;
-            const Symbol *newSymbol = source.findSymbol(fresh->unitSymbol(unit));
-            difference.pins = difference.pins || connections(oldSymbol) != connections(newSymbol);
-            difference.drawing = difference.drawing || (oldSymbol == nullptr) != (newSymbol == nullptr)
-                                 || (oldSymbol != nullptr && *oldSymbol != *newSymbol);
-        }
-        for (const QString &footprint : fresh->footprints) {
-            const Footprint *oldFootprint = project.findFootprint(footprint);
-            const Footprint *newFootprint = source.findFootprint(footprint);
-            if (newFootprint != nullptr && (oldFootprint == nullptr || *oldFootprint != *newFootprint))
-                difference.footprints = true;
-        }
-        if (difference.fields || difference.drawing || difference.pins || difference.footprints)
-            result.append(difference);
+    PartDifference difference;
+    difference.part = name;
+    const Part *fresh = source.findPart(name);
+    if (fresh == nullptr)
+        return difference;
+    const Part *kept = project.findPart(name);
+    difference.fields = kept == nullptr || *kept != *fresh;
+    // Unit by unit, a unit one of them lacks counting as no symbol.
+    const int units = std::max(kept != nullptr ? kept->unitCount() : 1, fresh->unitCount());
+    for (int unit = 0; unit < units; ++unit) {
+        const Symbol *oldSymbol =
+            kept != nullptr ? project.findSymbol(kept->unitSymbol(unit)) : nullptr;
+        const Symbol *newSymbol = source.findSymbol(fresh->unitSymbol(unit));
+        difference.pins = difference.pins || connections(oldSymbol) != connections(newSymbol);
+        difference.drawing = difference.drawing || (oldSymbol == nullptr) != (newSymbol == nullptr)
+                             || (oldSymbol != nullptr && *oldSymbol != *newSymbol);
     }
-    return result;
+    for (const QString &footprint : fresh->footprints) {
+        const Footprint *oldFootprint = project.findFootprint(footprint);
+        const Footprint *newFootprint = source.findFootprint(footprint);
+        if (newFootprint != nullptr && (oldFootprint == nullptr || *oldFootprint != *newFootprint))
+            difference.footprints = true;
+    }
+    return difference;
+}
+
+PartDifference placedPartDifference(const Library &project, const Library &source,
+                                    const QString &name)
+{
+    return partDifference(withPartFrom(project, source, name), source, name);
 }
 
 Design withPartsUpdated(const Design &design, const Library &source, const QStringList &parts)

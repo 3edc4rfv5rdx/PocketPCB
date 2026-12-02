@@ -2847,9 +2847,37 @@ bool MainWindow::placePart(LibraryPanel::Source source, const QString &part,
 {
     if (!canPlace())
         return false;
+    if (source == LibraryPanel::Source::Library && !askToUpdatePart(part))
+        return false;
     m_sheetEditor->startPlacing(sourceLibrary(source), part, footprint);
     m_canvas->setFocus();
     return m_sheetEditor->isPlacing();
+}
+
+bool MainWindow::askToUpdatePart(const QString &part)
+{
+    const Design &design = m_document->design();
+    const PartDifference difference = placedPartDifference(design.library, m_library.items, part);
+    // Tests, which no one answers, place the project's version.
+    if (!difference.any() || !Alerts::boxesShown())
+        return true;
+    const Part *found = m_library.items.findPart(part);
+    const QString name = found != nullptr ? found->displayName(nameLanguages(), part) : part;
+    QMessageBox box(QMessageBox::Question, UpdatePartsDialog::title(),
+                    tr("The project has another version of %1").arg(name) + QStringLiteral(": ")
+                        + UpdatePartsDialog::differenceText(difference) + QLatin1Char('.'),
+                    QMessageBox::Cancel, this);
+    box.setObjectName(QStringLiteral("updatePlacedPartBox"));
+    QAbstractButton *update = box.addButton(tr("Update in project"), QMessageBox::AcceptRole);
+    QAbstractButton *keep = box.addButton(tr("Keep project's"), QMessageBox::RejectRole);
+    box.setDefaultButton(qobject_cast<QPushButton *>(update));
+    box.exec();
+    if (box.clickedButton() == update) {
+        m_document->change(UpdatePartsDialog::title(),
+                           withPartsUpdated(design, m_library.items, {part}));
+        return true;
+    }
+    return box.clickedButton() == keep;
 }
 
 bool MainWindow::placePower(LibraryPanel::Source source, const QString &symbol)

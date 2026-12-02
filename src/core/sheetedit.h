@@ -253,12 +253,24 @@ struct PartDifference
     bool drawing = false;
     bool pins = false;
     bool footprints = false;
+
+    bool any() const { return fields || drawing || pins || footprints; }
 };
 
 // The parts the components of 'design' use, and the mating parts those
 // name, that 'source' has otherwise than the project library, by name; a
 // part 'source' lacks is left out.
 QList<PartDifference> partDifferences(const Design &design, const Library &source);
+
+// How the part 'name' differs between 'project' and 'source'; nothing when
+// 'source' lacks it.
+PartDifference partDifference(const Library &project, const Library &source, const QString &name);
+
+// How the part 'name' placed from 'source' would differ from it: the
+// project's own copies of it, its symbols and footprints are what a placed
+// component takes (withPartFrom()).
+PartDifference placedPartDifference(const Library &project, const Library &source,
+                                    const QString &name);
 
 // 'design' with the parts 'parts' taken from 'source' into its library with
 // their symbols and footprints, which other parts sharing them get too, and

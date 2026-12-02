@@ -21,6 +21,8 @@ public:
 
     // The name of the dialog, of its command and of the step it makes.
     static QString title();
+    // What differs in 'difference', as a list of words.
+    static QString differenceText(const PartDifference &difference);
     // Said instead of the dialog when no part differs.
     static QString nothingToUpdate();
 

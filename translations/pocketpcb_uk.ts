@@ -767,6 +767,18 @@
         <translation>Повернути версію %1</translation>
     </message>
     <message>
+        <source>The project has another version of %1</source>
+        <translation>У проєкті інша версія: %1</translation>
+    </message>
+    <message>
+        <source>Update in project</source>
+        <translation>Оновити в проєкті</translation>
+    </message>
+    <message>
+        <source>Keep project's</source>
+        <translation>Залишити проєктну</translation>
+    </message>
+    <message>
         <source>Start revision %1</source>
         <translation>Почати ревізію %1</translation>
     </message>

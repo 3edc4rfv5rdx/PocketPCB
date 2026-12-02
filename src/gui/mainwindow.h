@@ -325,6 +325,11 @@ private:
     void updateLibraryPanel();
     // True when a sheet is shown to place on; else says so in the status bar.
     bool canPlace();
+    // Before 'part' is placed from the library: when the project keeps
+    // another version of it, of its symbols or footprints (which the placed
+    // component would take), asks to update it there first
+    // (withPartsUpdated(), a step of its own). False when the user cancels.
+    bool askToUpdatePart(const QString &part);
     // The library a part or power symbol of the panel is taken from.
     const Library &sourceLibrary(LibraryPanel::Source source) const;
     // Reads 'path' and puts it on the canvas; the common part of opening

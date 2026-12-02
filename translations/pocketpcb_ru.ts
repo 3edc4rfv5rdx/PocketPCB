@@ -767,6 +767,18 @@
         <translation>Вернуть версию %1</translation>
     </message>
     <message>
+        <source>The project has another version of %1</source>
+        <translation>В проекте другая версия: %1</translation>
+    </message>
+    <message>
+        <source>Update in project</source>
+        <translation>Обновить в проекте</translation>
+    </message>
+    <message>
+        <source>Keep project's</source>
+        <translation>Оставить проектную</translation>
+    </message>
+    <message>
         <source>Start revision %1</source>
         <translation>Начать ревизию %1</translation>
     </message>

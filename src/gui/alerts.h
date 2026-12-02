@@ -44,6 +44,7 @@ public:
                      const std::function<void(const QString &)> &status);
     // Whether the boxes show: tests, which no one answers, turn them off.
     static void setBoxesShown(bool shown);
+    static bool boxesShown();
     // The menu item that brings back the warnings the user hid.
     static QString showWarningsAgainTitle();
 };
