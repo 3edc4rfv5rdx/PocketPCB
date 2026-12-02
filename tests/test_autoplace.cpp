@@ -134,18 +134,20 @@ private slots:
     }
 
     // With a choice, the parts chosen are placed, on the board or not,
-    // except a locked one.
+    // except a locked one, and the parts beside the board with them.
     void partsToPlaceChosen()
     {
         Design design = emptyBoard();
         const ObjectId inside = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
                                         mm(20.32, 15.24), QStringLiteral("A"), QStringLiteral("B"));
-        addPart(design, QStringLiteral("R2"), QStringLiteral("res"), mm(60.96, 15.24),
+        const ObjectId outside = addPart(design, QStringLiteral("R2"), QStringLiteral("res"),
+                                         mm(60.96, 15.24), QStringLiteral("A"), QStringLiteral("B"));
+        addPart(design, QStringLiteral("R4"), QStringLiteral("res"), mm(30.48, 15.24),
                 QStringLiteral("A"), QStringLiteral("B"));
         const ObjectId locked = addPart(design, QStringLiteral("R3"), QStringLiteral("res"),
                                         mm(10.16, 7.62), QStringLiteral("A"), QStringLiteral("B"));
         design.board.placements.last().locked = true;
-        QCOMPARE(partsToPlace(design, {inside, locked}), QSet<ObjectId>{inside});
+        QCOMPARE(partsToPlace(design, {inside, locked}), (QSet<ObjectId>{inside, outside}));
     }
 
     // A board without an outline is left as it is.

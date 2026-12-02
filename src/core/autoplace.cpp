@@ -179,9 +179,9 @@ bool placesPart(const Placement &placement, const Library &library, const QPolyg
 {
     if (placement.locked || library.findFootprint(placement.footprint) == nullptr)
         return false;
-    if (!chosen.isEmpty())
-        return chosen.contains(placement.id);
-    return !rectInside(polygon, sides, placementBodyRect(placement, library));
+    // The parts beside the board need placing anyway: a choice adds to them.
+    return chosen.contains(placement.id)
+           || !rectInside(polygon, sides, placementBodyRect(placement, library));
 }
 
 // Where a part stands: the grid point its pad 1 lands on and its turn,

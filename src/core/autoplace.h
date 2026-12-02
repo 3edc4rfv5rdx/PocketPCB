@@ -29,10 +29,9 @@ namespace ppcb {
 // its side; its pad 1 lands on the board's grid. The tracks of the parts
 // placed are taken up (tracksOfPads()). The outline is never changed.
 
-// The placements 'design' places: those of 'chosen' that are not locked,
-// when some are chosen; else every one not locked that does not lie
-// wholly inside the outline. Placements whose footprint the library
-// lacks are none of them.
+// The placements 'design' places: every one not locked that does not lie
+// wholly inside the outline, and those of 'chosen' that are not locked.
+// Placements whose footprint the library lacks are none of them.
 QSet<ObjectId> partsToPlace(const Design &design, const QSet<ObjectId> &chosen);
 
 struct AutoplaceResult
