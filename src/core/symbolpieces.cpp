@@ -167,29 +167,39 @@ Symbol potentiometer()
     return symbol;
 }
 
-// GOST 2.730: a circle 12 mm across, the base 5 mm; the arrow of the
-// emitter out of it for NPN, into it for PNP.
+// GOST 2.730: a circle 10 mm across; the base a bar 2/3 of it long, a
+// third of it in from the left; the collector and the emitter at 60 degrees
+// to the bar, leaving the circle a third further on, where their pins go
+// on along the pin grid. The arrow of the emitter at the circle for NPN,
+// into the bar for PNP.
 Symbol transistor(bool npn)
 {
-    const double bar = -1.27;
+    const double across = 10;
+    const double radius = across / 2;
+    const double exitX = 2.54;
+    const double centerX = exitX - across / 6;
+    const double bar = centerX - across / 6;
+    const double exitY = std::sqrt(radius * radius - (exitX - centerX) * (exitX - centerX));
+    const double leaveY = exitY - (exitX - bar) / std::tan(M_PI / 3);
     Symbol symbol;
     symbol.pins = {pinAt(QStringLiteral("B"), Point{-3 * PIN_GRID, 0}, PinSide::Left,
                          3 * PIN_GRID - mmToNm(-bar)),
                    pinAt(QStringLiteral("C"), Point{PIN_GRID, -3 * PIN_GRID}, PinSide::Up,
-                         3 * PIN_GRID / 2),
+                         3 * PIN_GRID - mmToNm(exitY)),
                    pinAt(QStringLiteral("E"), Point{PIN_GRID, 3 * PIN_GRID}, PinSide::Down,
-                         3 * PIN_GRID / 2)};
+                         3 * PIN_GRID - mmToNm(exitY))};
     symbol.showPinNumbers = false;
     symbol.showPinNames = false;
-    const QPointF emitterFrom(bar, 1.27);
-    const QPointF emitterTo(2.54, 3.81);
+    const QPointF emitterFrom(bar, leaveY);
+    const QPointF emitterTo(exitX, exitY);
+    const Point center = mm(centerX, 0);
     symbol.graphics = {
-        circleThrough(Point{}, mm(6, 0)),
-        lineBetween(mm(bar, -2.5), mm(bar, 2.5)),
-        lineBetween(mm(bar, -1.27), mm(2.54, -3.81)),
+        circleThrough(center, center + Point{mmToNm(radius), 0}),
+        lineBetween(mm(bar, -across / 3), mm(bar, across / 3)),
+        lineBetween(mm(bar, -leaveY), mm(exitX, -exitY)),
         lineBetween(mm(emitterFrom.x(), emitterFrom.y()), mm(emitterTo.x(), emitterTo.y())),
-        npn ? arrowOn(emitterFrom, emitterTo, 0.85, false)
-            : arrowOn(emitterFrom, emitterTo, 0.4, true),
+        npn ? arrowOn(emitterFrom, emitterTo, 1.0, false)
+            : arrowOn(emitterFrom, emitterTo, 0.35, true),
     };
     symbol.refAt = mm(10.16, -1.27);
     symbol.valueAt = mm(10.16, 1.27);

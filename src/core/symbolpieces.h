@@ -14,7 +14,8 @@ namespace ppcb {
 //   electrolytic one's plates solid, 8 x 0.4 mm.
 //   Diode: a triangle 4 x 4 mm crossed by the line, its bar as long
 //   (GOST 2.730).
-//   Transistor: a circle 12 mm across, its base 5 mm (GOST 2.730).
+//   Transistor: a circle 10 mm across, its base 2/3 of it, the collector
+//   and the emitter at 60 degrees (GOST 2.730).
 //   Inductor: half circles of 2.54 mm radius (GOST 2.723).
 //   Chip: a box with pins 5.08 mm apart (GOST 2.743, its 5 mm on the pin
 //   grid), see chipSymbol().

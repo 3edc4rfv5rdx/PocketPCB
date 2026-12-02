@@ -1,6 +1,7 @@
 #include "paint.h"
 #include "symboledit.h"
 #include "symbolpieces.h"
+#include "units.h"
 
 #include <QtTest>
 
@@ -61,8 +62,12 @@ private slots:
         QCOMPARE(potentiometer.pins.size(), 3);
         QCOMPARE(pinBodyEnd(potentiometer.pins.at(2)), (Point{0, 2000000}));
         const Symbol npn = pieceSymbol(SymbolPiece::NpnTransistor);
-        QCOMPARE(npn.graphics.first().radius, 6000000);
-        QCOMPARE(pinBodyEnd(npn.pins.at(1)), (Point{2540000, -3810000}));
+        QCOMPARE(npn.graphics.first().radius, 5000000);
+        // The base bar 2/3 of the circle long; the collector leaves the
+        // circle where its pin begins.
+        QCOMPARE(npn.graphics.at(1).b.y - npn.graphics.at(1).a.y, 2 * mmToNm(10.0 / 3));
+        QCOMPARE(npn.graphics.at(2).b, pinBodyEnd(npn.pins.at(1)));
+        QCOMPARE(pinBodyEnd(npn.pins.at(1)).x, 2540000);
     }
 
     // An inductor of 2, 3 or 4 half circles of the pin grid's radius, its

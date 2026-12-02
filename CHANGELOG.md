@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: NPN and PNP transistors are drawn by GOST in a circle 10 mm across, collector and emitter at 60 degrees
 - N: A dinistor and an anode-gate thyristor in the library; thyristor and triac gates turn off 5 mm past the bar, the diac has its middle line, by GOST
 - N: ERC finds a wire lying along the line of a part's pin
 - F: Placing a part whose project copy differs from the library asks whether to update it in the project
