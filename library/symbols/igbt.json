@@ -2,7 +2,7 @@
   "type": "pocketpcb-symbol",
   "format": 1,
   "graphics": [
-    {"kind": "circle", "center": [0, 0], "radius": 6},
+    {"kind": "circle", "center": [0, 0], "radius": 5},
     {"kind": "line", "from": [-2.54, -2.5], "to": [-2.54, 2.5]},
     {"kind": "line", "from": [-1.27, -2.5], "to": [-1.27, 2.5]},
     {"kind": "line", "from": [-1.27, -1.27], "to": [2.54, -3.81]},

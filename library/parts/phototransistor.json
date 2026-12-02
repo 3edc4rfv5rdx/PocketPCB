@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "phototransistor",
+  "footprints": ["phototransistor-5mm", "phototransistor-3mm"],
+  "prefix": "Q",
+  "prefixGost": "VT",
+  "value": "",
+  "connector": false,
+  "group": "optoelectronics",
+  "name": {"en": "Phototransistor", "uk": "Фототранзистор", "ru": "Фототранзистор"}
+}

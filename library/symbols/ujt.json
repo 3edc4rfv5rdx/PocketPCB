@@ -2,15 +2,15 @@
   "type": "pocketpcb-symbol",
   "format": 1,
   "graphics": [
-    {"kind": "circle", "center": [0, 0], "radius": 6},
+    {"kind": "circle", "center": [0, 0], "radius": 5},
     {"kind": "line", "from": [0, -3], "to": [0, 3]},
     {"kind": "line", "from": [0, -2.3], "to": [2.54, -2.3]},
     {"kind": "line", "from": [0, 2.3], "to": [2.54, 2.3]},
-    {"kind": "line", "from": [-5, 2.54], "to": [-1.337, 0.679]},
-    {"kind": "polygon", "points": [[0, 0], [-1.111, 1.125], [-1.564, 0.234]], "filled": true}
+    {"kind": "line", "from": [-4.307, 2.54], "to": [-1.292, 0.762]},
+    {"kind": "polygon", "points": [[0, 0], [-1.038, 1.193], [-1.546, 0.331]], "filled": true}
   ],
   "pins": [
-    {"number": "E", "name": "E", "at": [-7.62, 2.54], "side": "left", "length": 2.62},
+    {"number": "E", "name": "E", "at": [-7.62, 2.54], "side": "left", "length": 3.313},
     {"number": "B2", "name": "B2", "at": [2.54, -7.62], "side": "up", "length": 5.32},
     {"number": "B1", "name": "B1", "at": [2.54, 7.62], "side": "down", "length": 5.32}
   ],
