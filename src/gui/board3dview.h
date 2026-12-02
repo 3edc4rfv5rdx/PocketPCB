@@ -16,11 +16,12 @@ class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
 // of its own beside the board's. A drag with the left button turns it round
-// and raises or lowers the viewer over it; one with the right or the middle
-// button moves it; the wheel zooms about the cursor. Rows of buttons on the
-// right put the viewer at a corner, straight over it or at its side (the
-// one there pressed), turn the top or the bottom side to him, turn it a
-// quarter, fit it (as a double click does) and show it at its real size.
+// and raises or lowers the viewer, from straight over it down past its edge
+// to straight under it; one with the right or the middle button moves it;
+// the wheel zooms about the cursor. Rows of buttons on the right put the
+// viewer at a corner, straight over it or at its side, over or under it
+// (those of where he is pressed), turn it a quarter, fit it (as a double
+// click does) and show it at its real size.
 // What it shows follows every change of the project; how it is seen is not
 // kept anywhere.
 class Board3dView : public QWidget
@@ -34,7 +35,7 @@ public:
     // Turns the board a quarter: to the left with 'step' -1, to the right
     // with 1.
     void turn(int step);
-    // Shows the side 'bottom' says.
+    // Puts the viewer as high on the side 'bottom' says.
     void setBottom(bool bottom);
     // Fits the board into the widget again.
     void fit();
@@ -70,6 +71,7 @@ private:
     // The drag turns it rather than moves it.
     bool m_turning = false;
     QList<AngleButton> m_angleButtons;
+    QToolButton *m_topSideButton = nullptr;
     QToolButton *m_bottomButton = nullptr;
 };
 

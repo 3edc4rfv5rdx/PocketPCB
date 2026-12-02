@@ -113,11 +113,10 @@ private slots:
         hole.at = Point{20 * mm, 20 * mm};
         hole.drill = 20 * mm;
         design.board.holes.append(hole);
-        for (const bool bottom : {false, true}) {
+        for (const double tilt : {50.0, -50.0}) {
             BoardView view;
             view.turn = 30;
-            view.tilt = 50;
-            view.bottom = bottom;
+            view.tilt = tilt;
             QImage image(300, 300, QImage::Format_RGB32);
             image.fill(Qt::white);
             QPainter painter(&image);
@@ -160,11 +159,11 @@ private slots:
             painter.end();
             return image;
         };
+        // Under the board with 'bottom'.
         const auto seenFrom = [](double turn, double tilt, bool bottom) {
             BoardView view;
             view.turn = turn;
-            view.tilt = tilt;
-            view.bottom = bottom;
+            view.tilt = bottom ? -tilt : tilt;
             return view;
         };
         // From any way round, from a corner's height or straight over it.

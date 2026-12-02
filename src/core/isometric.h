@@ -62,13 +62,12 @@ constexpr double ISOMETRIC_TILT = 35.264389682754654;
 // 0 from the middle of its edge of the greatest Y, 90 from that of the
 // least X, and so on the way the board's corners go seen from the top (45
 // is how footprintFaces() is seen); 'tilt' degrees over it, 0 from the
-// side, 90 straight from above, its Y down the picture then. With 'bottom'
-// the board is turned over left to right first, its bottom side up.
+// side, 90 straight from above, its Y down the picture then, -90 straight
+// from below; below it the bottom side is the one seen.
 struct BoardView
 {
     double turn = 45;
     double tilt = ISOMETRIC_TILT;
-    bool bottom = false;
 };
 
 // Paints the board of 'design' in three dimensions as 'view' sees it: the

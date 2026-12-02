@@ -6,7 +6,6 @@
 #include "sheettabs.h"
 #include "toolicons.h"
 
-#include <QButtonGroup>
 #include <QGridLayout>
 #include <QMouseEvent>
 #include <QPainter>
@@ -29,7 +28,7 @@ const double MAX_ZOOM = 40;
 const double QUARTER = 90;
 const double CORNER_TURN = 45;
 // How far a drag of a pixel turns it, in degrees.
-const double DEGREES_PER_PIXEL = 0.4;
+const double DEGREES_PER_PIXEL = 0.25;
 // How near a preset's height the viewer is for its button to be pressed.
 const double TILT_MATCH = 0.01;
 // Behind the board.
@@ -53,14 +52,14 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     };
     QToolButton *left = button(QStringLiteral("↺"), tr("Turn left"));
     QToolButton *right = button(QStringLiteral("↻"), tr("Turn right"));
-    // Where the viewer is, the button of his height pressed, and which side
-    // is turned to him, one of two.
+    // How high the viewer is, over or under the board, and which side he
+    // is on: the buttons of where he is pressed.
     QToolButton *cornerButton =
         button(SheetTabs::board3dTitle(), tr("Shows the board from a corner"));
     QToolButton *topButton = button(tr("Top view"), tr("Shows the side chosen straight on"));
     QToolButton *sideButton =
         button(tr("Side view"), tr("Shows the board from the side, its edge to you"));
-    QToolButton *topSideButton = button(tr("Top side"), tr("Turns the top side to you"));
+    m_topSideButton = button(tr("Top side"), tr("Turns the top side to you"));
     m_bottomButton = button(tr("Bottom side"), tr("Turns the bottom side to you"));
     // Each puts the viewer that high, turned to the nearest corner or edge.
     m_angleButtons = {AngleButton{cornerButton, ISOMETRIC_TILT, CORNER_TURN},
@@ -70,19 +69,18 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
         const double tilt = each.tilt;
         const double offset = each.turnOffset;
         connect(each.button, &QToolButton::clicked, this, [this, tilt, offset] {
-            m_view.tilt = tilt;
+            // On the side he is on.
+            m_view.tilt = m_view.tilt < 0 ? -tilt : tilt;
             m_view.turn = offset + QUARTER * std::round((m_view.turn - offset) / QUARTER);
             m_pan = QPointF();
             viewChanged();
         });
     }
-    QButtonGroup *sides = new QButtonGroup(this);
-    for (QToolButton *each : {topSideButton, m_bottomButton}) {
+    for (QToolButton *each : {m_topSideButton, m_bottomButton}) {
         each->setCheckable(true);
-        sides->addButton(each);
+        connect(each, &QToolButton::clicked, this,
+                [this, each] { setBottom(each == m_bottomButton); });
     }
-    topSideButton->setChecked(true);
-    connect(m_bottomButton, &QToolButton::toggled, this, &Board3dView::setBottom);
     QToolButton *fitButton = button(tr("Fit"), tr("Fits the board into the window"));
     QToolButton *actualButton =
         button(QStringLiteral("1:1"), tr("Shows the middle of the board at its real size"));
@@ -94,14 +92,14 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     layout->setContentsMargins(BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN);
     layout->setColumnStretch(0, 1);
     layout->setRowStretch(4, 1);
-    for (QToolButton *each : {cornerButton, topButton, sideButton, topSideButton, m_bottomButton,
+    for (QToolButton *each : {cornerButton, topButton, sideButton, m_topSideButton, m_bottomButton,
                               left, right, fitButton, actualButton})
         each->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     // Six columns: three buttons in a row take two each, two take three.
     layout->addWidget(cornerButton, 0, 1, 1, 2);
     layout->addWidget(topButton, 0, 3, 1, 2);
     layout->addWidget(sideButton, 0, 5, 1, 2);
-    layout->addWidget(topSideButton, 1, 1, 1, 3);
+    layout->addWidget(m_topSideButton, 1, 1, 1, 3);
     layout->addWidget(m_bottomButton, 1, 4, 1, 3);
     layout->addWidget(left, 2, 1, 1, 3);
     layout->addWidget(right, 2, 4, 1, 3);
@@ -124,19 +122,23 @@ void Board3dView::turn(int step)
 
 void Board3dView::viewChanged()
 {
+    const double height = std::abs(m_view.tilt);
     for (const AngleButton &each : std::as_const(m_angleButtons))
-        each.button->setChecked(std::abs(m_view.tilt - each.tilt) < TILT_MATCH);
+        each.button->setChecked(std::abs(height - each.tilt) < TILT_MATCH);
+    // At its side he is on neither.
+    m_topSideButton->setChecked(m_view.tilt >= TILT_MATCH);
+    m_bottomButton->setChecked(m_view.tilt <= -TILT_MATCH);
     update();
 }
 
 void Board3dView::setBottom(bool bottom)
 {
-    if (m_view.bottom == bottom)
-        return;
-    m_view.bottom = bottom;
+    // As high on the other side; from the side, as high as from a corner.
+    const double height = std::abs(m_view.tilt) < TILT_MATCH ? ISOMETRIC_TILT
+                                                              : std::abs(m_view.tilt);
+    m_view.tilt = bottom ? -height : height;
     m_pan = QPointF();
-    m_bottomButton->setChecked(bottom);
-    update();
+    viewChanged();
 }
 
 void Board3dView::fit()
@@ -203,9 +205,10 @@ void Board3dView::mouseMoveEvent(QMouseEvent *event)
         update();
         return;
     }
-    // Across turns it round, down raises the viewer over it.
+    // Across turns it round, down raises the viewer, up lowers him, under
+    // the board at last.
     m_view.turn = std::fmod(m_view.turn - moved.x() * DEGREES_PER_PIXEL, 360.0);
-    m_view.tilt = std::clamp(m_view.tilt + moved.y() * DEGREES_PER_PIXEL, 0.0, 90.0);
+    m_view.tilt = std::clamp(m_view.tilt + moved.y() * DEGREES_PER_PIXEL, -90.0, 90.0);
     viewChanged();
 }
 

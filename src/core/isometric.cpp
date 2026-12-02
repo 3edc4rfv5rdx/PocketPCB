@@ -309,6 +309,11 @@ const double TIN_LIFT = 0.02;
 const double SILKSCREEN_LIFT = 0.03;
 // A wire link: straight up from its pads, across this high over the board.
 const double LINK_HEIGHT = 1.0;
+// The across, down and way to the viewer of an isometric picture, in its
+// space (projected()).
+const Point3 PICTURE_ACROSS{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
+const Point3 PICTURE_DOWN{1 / std::sqrt(6.0), 1 / std::sqrt(6.0), -2 / std::sqrt(6.0)};
+const Point3 PICTURE_TOWARDS{1 / std::sqrt(3.0), 1 / std::sqrt(3.0), 1 / std::sqrt(3.0)};
 // The viewer stands this many times the size of the whole picture away
 // from its middle: near enough for what is far to look smaller.
 const double EYE_DISTANCE = 2.5;
@@ -389,21 +394,27 @@ class BoardScene
 public:
     BoardScene(const Design &design, const BoardView &view)
         : m_design(design)
-        , m_view(view)
-        , m_near(view.bottom ? BoardSide::Bottom : BoardSide::Top)
+        , m_bottom(view.tilt < 0)
+        , m_near(m_bottom ? BoardSide::Bottom : BoardSide::Top)
     {
         const Board &board = design.board;
         const QRectF bounds = boardBounds(board, design.library);
         m_xy = QTransform::fromTranslate(-bounds.center().x(), -bounds.center().y());
-        if (view.bottom)
+        if (m_bottom)
             m_xy *= QTransform::fromScale(-1, 1);
         // The viewer's right, down and way to him, on the board.
         const double turn = qDegreesToRadians(view.turn);
-        const double tilt = qDegreesToRadians(std::clamp(view.tilt, 0.0, 90.0));
+        const double tilt = qDegreesToRadians(std::clamp(view.tilt, -90.0, 90.0));
         m_towards = Point3{std::cos(tilt) * std::sin(turn), std::cos(tilt) * std::cos(turn),
                            std::sin(tilt)};
         m_right = Point3{std::cos(turn), -std::sin(turn), 0};
         m_down = cross(m_towards, m_right);
+        // From below, in the space of the bottom side up: the board turned
+        // over left to right, the viewer with it.
+        if (m_bottom) {
+            for (Point3 *axis : {&m_towards, &m_right, &m_down})
+                *axis = Point3{-axis->x, axis->y, -axis->z};
+        }
         if (!board.outline.isEmpty())
             m_outline = outlinePath(board.outline);
         makeSolids();
@@ -412,23 +423,17 @@ public:
 
     // The rectangle of everything drawn, before it is fitted; null when
     // nothing is.
-    QRectF drawnBounds() const
-    {
-        QRectF bounds;
-        for (const Point3 &point : corners()) {
-            const QRectF dot(screenOf(point), QSizeF(1e-9, 1e-9));
-            bounds = bounds.isNull() ? dot : bounds.united(dot);
-        }
-        return bounds;
-    }
-    // How many times what is drawn is made larger to fit 'target'.
+    // How many times what is drawn is made larger to fit 'target': the
+    // ball round everything, so that the board keeps its size from
+    // wherever it is seen.
     double fitScale(const QRectF &target) const
     {
-        const QRectF bounds = drawnBounds();
-        if (bounds.isNull() || target.isEmpty())
+        if (m_radius <= 0 || target.isEmpty())
             return 0;
-        return FILL_SHARE * std::min(target.width() / std::max(bounds.width(), 1e-9),
-                                     target.height() / std::max(bounds.height(), 1e-9));
+        // The ball's widest, nearest the viewer, as projected() draws it.
+        const double drawn = 2 * m_radius * std::sqrt(1.5) * m_eyeDistance
+                             / std::max(m_eyeDistance - m_radius, 1e-6);
+        return FILL_SHARE * std::min(target.width(), target.height()) / drawn;
     }
     // How long a millimetre along X at the middle of the board's face is
     // drawn, before it is fitted.
@@ -442,12 +447,12 @@ public:
 
     void paint(QPainter &painter, const QRectF &target, double zoom, const QPointF &pan)
     {
-        const QRectF bounds = drawnBounds();
         const double fit = fitScale(target);
         if (fit <= 0)
             return;
         m_scale = fit * zoom;
-        m_shift = target.center() - bounds.center() * m_scale + pan;
+        // The middle of the ball, drawn at the origin, in the middle.
+        m_shift = target.center() + pan;
 
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -464,27 +469,37 @@ private:
     Point3 seen(const Point3 &p) const
     {
         const QPointF xy = m_xy.map(QPointF(p.x, p.y));
-        return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -BOARD_THICKNESS - p.z : p.z});
+        return tilted(Point3{xy.x(), xy.y(), m_bottom ? -BOARD_THICKNESS - p.z : p.z});
     }
     Point3 seenNormal(const Point3 &n) const
     {
         const QPointF xy = m_xy.map(QPointF(n.x, n.y)) - m_xy.map(QPointF(0, 0));
-        return tilted(Point3{xy.x(), xy.y(), m_view.bottom ? -n.z : n.z});
+        return tilted(Point3{xy.x(), xy.y(), m_bottom ? -n.z : n.z});
     }
     // 'p', already on the board's side seen, in the space of an isometric
     // drawing that has the viewer where the BoardView puts him: its right,
     // down and way to him the picture's across, down and way to its viewer.
     Point3 tilted(const Point3 &p) const
     {
-        static const Point3 across{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
-        static const Point3 down{1 / std::sqrt(6.0), 1 / std::sqrt(6.0), -2 / std::sqrt(6.0)};
-        static const Point3 towards{1 / std::sqrt(3.0), 1 / std::sqrt(3.0), 1 / std::sqrt(3.0)};
-        const double x = dot(p, m_right);
-        const double y = dot(p, m_down);
-        const double z = dot(p, m_towards);
-        return Point3{x * across.x + y * down.x + z * towards.x,
-                      x * across.y + y * down.y + z * towards.y,
-                      x * across.z + y * down.z + z * towards.z};
+        return inBasis(p, m_right, m_down, m_towards, PICTURE_ACROSS, PICTURE_DOWN,
+                       PICTURE_TOWARDS);
+    }
+    // The other way: from that space back to the board's side seen.
+    Point3 untilted(const Point3 &p) const
+    {
+        return inBasis(p, PICTURE_ACROSS, PICTURE_DOWN, PICTURE_TOWARDS, m_right, m_down,
+                       m_towards);
+    }
+    // 'p' measured along the square axes 'a', 'b' and 'c', made of 'x',
+    // 'y' and 'z' as much.
+    static Point3 inBasis(const Point3 &p, const Point3 &a, const Point3 &b, const Point3 &c,
+                          const Point3 &x, const Point3 &y, const Point3 &z)
+    {
+        const double along = dot(p, a);
+        const double down = dot(p, b);
+        const double up = dot(p, c);
+        return Point3{along * x.x + down * y.x + up * z.x, along * x.y + down * y.y + up * z.y,
+                      along * x.z + down * y.z + up * z.z};
     }
     // 'faces' of the board as a solid in the viewer's space.
     Solid seenSolid(const QList<SolidFace> &faces) const
@@ -535,22 +550,29 @@ private:
         return tilted(Point3{at.x(), at.y(), lift});
     }
 
-    // The viewer looks at the middle of the picture from where an
-    // isometric drawing looks, EYE_DISTANCE times its size away; the
-    // solids are put in the order they are painted, the farthest first.
+    // The viewer looks at the middle of everything drawn from where an
+    // isometric drawing looks, EYE_DISTANCE times the width of the ball
+    // round it away; the middle and the ball are taken on the board, not
+    // as it is seen, so that they stay wherever it is seen from. The solids
+    // are put in the order they are painted, the farthest first.
     void placeEye()
     {
         const QList<Point3> all = corners();
         if (all.isEmpty())
             return;
-        Point3 low = all.first();
-        Point3 high = all.first();
-        for (const Point3 &p : all) {
+        Point3 low = untilted(all.first());
+        Point3 high = low;
+        for (const Point3 &each : std::as_const(all)) {
+            const Point3 p = untilted(each);
             low = Point3{std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
             high = Point3{std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
         }
-        m_middle = Point3{(low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2};
-        m_eyeDistance = std::max(EYE_DISTANCE * length(minus(high, low)), 1.0);
+        m_middle =
+            tilted(Point3{(low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2});
+        m_radius = 0;
+        for (const Point3 &each : std::as_const(all))
+            m_radius = std::max(m_radius, length(minus(each, m_middle)));
+        m_eyeDistance = std::max(EYE_DISTANCE * 2 * m_radius, 1.0);
         const double step = m_eyeDistance / std::sqrt(3.0);
         m_eye = Point3{m_middle.x + step, m_middle.y + step, m_middle.z + step};
         const auto farFirst = [this](const Solid &a, const Solid &b) {
@@ -764,7 +786,8 @@ private:
     }
 
     const Design &m_design;
-    BoardView m_view;
+    // Seen from below: the bottom side is the one seen.
+    bool m_bottom;
     BoardSide m_near;
     // From the board's X and Y to those of the side seen, the middle at 0.
     QTransform m_xy;
@@ -782,6 +805,8 @@ private:
     Point3 m_middle;
     Point3 m_eye;
     double m_eyeDistance = 1;
+    // How far from the middle the farthest corner is.
+    double m_radius = 0;
     QTransform m_base;
     // The plane onSide() last chose, to the device.
     mutable QTransform m_onSide;
