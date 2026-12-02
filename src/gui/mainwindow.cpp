@@ -2431,13 +2431,17 @@ void MainWindow::routeBoard(bool chosen)
     showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
     // What was done, in a box; connections left unrouted red, wire links
     // laid blue.
+    // The colour on the text itself: the rich text of a label does not
+    // take it from a cell's style.
     const auto row = [](const QString &name, const QString &value,
                         const QColor &color = QColor()) {
-        const QString style = color.isValid()
-                                  ? QStringLiteral(" style=\"color:%1\"").arg(color.name())
-                                  : QString();
-        return QStringLiteral("<tr><td%3>%1:</td><td align=\"right\"%3>&nbsp;%2</td></tr>")
-            .arg(name.toHtmlEscaped(), value, style);
+        const auto inked = [&color](const QString &text) {
+            return color.isValid()
+                       ? QStringLiteral("<font color=\"%1\">%2</font>").arg(color.name(), text)
+                       : text;
+        };
+        return QStringLiteral("<tr><td>%1</td><td align=\"right\">&nbsp;%2</td></tr>")
+            .arg(inked(name.toHtmlEscaped() + QLatin1Char(':')), inked(value));
     };
     QString report;
     if (result.stopped)

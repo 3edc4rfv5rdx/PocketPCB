@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The routing result box really colours unrouted connections red and wire links blue
 - N: Library editor: Delete… under the arrow of Save deletes the item of the tab from your library
 - N: Library editor: the arrow beside Open… lists the recent items
 - F: The library editor's Save button is red while the item is not saved
