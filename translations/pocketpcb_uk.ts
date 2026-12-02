@@ -863,6 +863,10 @@
         <translation>Вписати схему</translation>
     </message>
     <message>
+        <source>Full screen</source>
+        <translation>Повний екран</translation>
+    </message>
+    <message>
         <source>Actual size</source>
         <translation>Справжній розмір</translation>
     </message>

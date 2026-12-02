@@ -377,6 +377,9 @@ MainWindow::MainWindow(QWidget *parent)
     // Both do nothing when given data that was never saved.
     restoreGeometry(AppSettings::windowGeometry());
     restoreState(AppSettings::windowState());
+    // The window may come back full screen.
+    if (QAction *fullScreen = findChild<QAction *>(QStringLiteral("actionFullScreen")))
+        fullScreen->setChecked(isFullScreen());
     m_designItem->setErcMarksShown(!m_ercDock->isHidden());
     m_designItem->setDrcMarksShown(!m_drcDock->isHidden());
 }
@@ -775,6 +778,15 @@ void MainWindow::createMenus()
     actualSizeAction->setObjectName(QStringLiteral("actionActualSize"));
     actualSizeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
     connect(actualSizeAction, &QAction::triggered, this, &MainWindow::showActualSize);
+    // Kept maximized under it: leaving full screen goes back to that.
+    QAction *fullScreenAction = viewMenu->addAction(tr("Full screen"));
+    fullScreenAction->setObjectName(QStringLiteral("actionFullScreen"));
+    fullScreenAction->setCheckable(true);
+    fullScreenAction->setShortcut(QKeySequence(Qt::Key_F11));
+    connect(fullScreenAction, &QAction::toggled, this, [this](bool on) {
+        setWindowState(on ? windowState() | Qt::WindowFullScreen
+                          : windowState() & ~Qt::WindowFullScreen);
+    });
     viewMenu->addSeparator();
 
     QAction *warpAction = viewMenu->addAction(tr("Center and warp cursor on zoom"));
