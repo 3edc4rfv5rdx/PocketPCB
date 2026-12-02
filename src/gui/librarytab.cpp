@@ -102,9 +102,19 @@ void LibraryTab::addFileTools(QToolBar *bar)
     m_renameAction->setEnabled(canRename());
     connect(this, &LibraryTab::titleChanged, m_renameAction,
             [this] { m_renameAction->setEnabled(canRename()); });
+    QAction *deleteAction =
+        addTool(bar, SheetEditor::actionName(SheetEditor::Action::Delete) + QStringLiteral("…"),
+                "actionDeleteFromLibrary", QKeySequence(), std::nullopt,
+                [this] { emit deleteAsked(); });
+    deleteAction->setToolTip(tr("Deletes it from your library"));
+    deleteAction->setEnabled(canRename());
+    connect(this, &LibraryTab::titleChanged, deleteAction,
+            [this, deleteAction] { deleteAction->setEnabled(canRename()); });
     QMenu *saveMenu = new QMenu(this);
     saveMenu->addAction(saveAs);
     saveMenu->addAction(m_renameAction);
+    saveMenu->addSeparator();
+    saveMenu->addAction(deleteAction);
     QToolButton *saveButton = addMenuButton(bar, saveAction, saveMenu, "saveItemButton");
     // On red while the item is not saved.
     const auto showSaved = [this, saveButton] { showNotSaved(saveButton, !m_undoStack.isClean()); };

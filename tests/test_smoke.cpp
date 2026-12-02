@@ -916,8 +916,12 @@ private slots:
         window.openSymbolEditor(true);
         LibraryEditor *libraryWindow = window.libraryEditor();
         QVERIFY(libraryWindow != nullptr);
-        // A new item has no name and is not listed.
+        // A new item has no name and is not listed, nor can it be deleted.
         QVERIFY(AppSettings::recentLibraryItems().isEmpty());
+        const QAction *deleteAction =
+            libraryWindow->findChild<QAction *>(QStringLiteral("actionDeleteFromLibrary"));
+        QVERIFY(deleteAction != nullptr);
+        QVERIFY(!deleteAction->isEnabled());
 
         const QString absent = QStringLiteral("absent-footprint");
         AppSettings::addRecentLibraryItem(LibraryKind::Footprint, absent);

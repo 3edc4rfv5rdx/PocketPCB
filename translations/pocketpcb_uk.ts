@@ -2966,6 +2966,10 @@
         <source>from the built-in library</source>
         <translation>з вбудованої бібліотеки</translation>
     </message>
+    <message>
+        <source>Deletes it from your library</source>
+        <translation>Видаляє його з вашої бібліотеки</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SymbolEditor</name>

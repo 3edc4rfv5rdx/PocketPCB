@@ -192,6 +192,8 @@ void LibraryEditor::addEditorTab(LibraryTab *editor)
     connect(editor, &LibraryTab::saved, this, [editor](const QString &name) {
         AppSettings::addRecentLibraryItem(tabKind(editor), name);
     });
+    connect(editor, &LibraryTab::deleteAsked, this,
+            [this, editor] { deleteFromLibrary(tabKind(editor), editor->name()); });
     AppSettings::addRecentLibraryItem(tabKind(editor), editor->name());
     connect(editor, &LibraryTab::statusChanged, this, [this, editor](const Alert &told) {
         if (m_tabs->currentWidget() == editor)

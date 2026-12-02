@@ -73,7 +73,7 @@ public:
     bool renameItem();
     // The same to 'name', asking nothing.
     bool renameTo(const QString &name);
-    // Only one of the user's library can be renamed.
+    // Only one of the user's library can be renamed or deleted.
     bool canRename() const { return m_inUserLibrary && !m_name.isEmpty(); }
 
     // Puts 'text' into the status bar of the window.
@@ -90,6 +90,9 @@ signals:
     void titleChanged();
     // A message for the status bar of the window.
     void statusChanged(const ppcb::Alert &status);
+    // The user asked to delete the item from the user's library; the window
+    // does it (LibraryEditor::deleteFromLibrary()).
+    void deleteAsked();
 
 protected:
     // 'name' is the item's name in the library; empty for a new one, which
@@ -105,7 +108,7 @@ protected:
     // A button of the strip with the action 'main' and 'menu' under its
     // arrow.
     QToolButton *addMenuButton(QToolBar *bar, QAction *main, QMenu *menu, const char *name);
-    // Save, its arrow offering Save as and Rename, standing on red while the
+    // Save, its arrow offering Save as, Rename and Delete, standing on red while the
     // item is not saved, then Undo and Redo, on 'bar'.
     void addFileTools(QToolBar *bar);
 
