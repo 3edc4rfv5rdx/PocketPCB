@@ -36,28 +36,33 @@ QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSid
             copper.sizeX = across ? pad.sizeY : pad.sizeX;
             copper.sizeY = across ? pad.sizeX : pad.sizeY;
             copper.drill = pad.hole;
+            copper.net = placement.padNets.value(pad.number);
             pads.append(copper);
         }
     }
-    const auto round = [](CopperPad::Kind kind, const Point &at, Coord size, Coord drill) {
+    const auto round = [](CopperPad::Kind kind, const Point &at, Coord size, Coord drill,
+                          const QString &net) {
         CopperPad copper;
         copper.kind = kind;
         copper.at = at;
         copper.sizeX = copper.sizeY = size;
         copper.drill = drill;
+        copper.net = net;
         return copper;
     };
     for (const Via &via : board.vias)
-        pads.append(round(CopperPad::Kind::Via, via.at, via.size, via.drill));
+        pads.append(round(CopperPad::Kind::Via, via.at, via.size, via.drill, via.net));
     if (copperOn(board.copper, side)) {
         for (const WireLink &link : board.links) {
             for (const Point &end : {link.from, link.to})
-                pads.append(round(CopperPad::Kind::Link, end, link.size, link.drill));
+                pads.append(
+                    round(CopperPad::Kind::Link, end, link.size, link.drill, link.net));
         }
     }
     for (const MountingHole &hole : board.holes) {
         if (hole.ring > 0 && holePadOn(board, hole, side))
-            pads.append(round(CopperPad::Kind::Hole, hole.at, holeOuterDiameter(hole), hole.drill));
+            pads.append(round(CopperPad::Kind::Hole, hole.at, holeOuterDiameter(hole),
+                              hole.drill, hole.net));
     }
     return pads;
 }

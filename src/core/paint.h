@@ -4,6 +4,7 @@
 #include "drc.h"
 #include "erc.h"
 #include "project.h"
+#include "zonefill.h"
 
 #include <QColor>
 #include <QLineF>
@@ -359,10 +360,13 @@ QRectF layoutBounds(const Board &board, const Library &library);
 // is darker and under it. The wires of wire links and their designators,
 // though on the top silkscreen, go by 'linkWires' alone, so that the
 // screen shows them with the silkscreen hidden or hides them with it
-// shown; their pads are copper.
+// shown; their pads are copper. The copper areas are outlined dashed, and
+// filled under the tracks of their side with 'fills' (zoneFills()) when
+// given.
 void paintBoard(QPainter &painter, const Board &board, const Library &library,
                 const BoardLayerSet &shown = BoardLayerSet::all(), bool lockedMarked = false,
-                std::optional<BoardSide> bright = std::nullopt, bool linkWires = true);
+                std::optional<BoardSide> bright = std::nullopt, bool linkWires = true,
+                const QList<ZoneFill> *fills = nullptr);
 
 // Layer 'print.layer' of side 'print.side' of 'board', printed for a board
 // made at home (boardprint.h), in the board's millimetres and not

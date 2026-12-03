@@ -48,6 +48,7 @@ add_library(pocketpcb_core STATIC
     symbolpieces.h symbolpieces.cpp
     wiring.h wiringdetail.h wiregeometry.cpp wireroute.cpp wirefollow.cpp wireedit.cpp
     zipfile.h zipfile.cpp
+    zonefill.h zonefill.cpp
 )
 target_include_directories(pocketpcb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # zlib unpacks the zip archives of the project's versions.

@@ -1,0 +1,46 @@
+#pragma once
+
+#include "project.h"
+
+#include <QList>
+#include <QPainterPath>
+
+namespace ppcb {
+
+// The copper of the copper areas (Zone) as it is made. Each area is cut to
+// the board's outline less the rules' edge clearance and kept off the
+// copper of other nets, and off holes without a pad, by the larger of its
+// own clearance and that of their nets' classes. The pads of parts and of
+// wire links on its net stand in a gap as wide, joined to it across the
+// gap by thermal reliefs: a spoke each way, as wide as a track of its net;
+// its tracks, vias and the rings of holes are in it solid. Of what is left
+// only the pieces that reach copper of its net are kept; an area of no net
+// keeps all of them.
+
+struct ZoneFill
+{
+    ObjectId zone;
+    BoardSide side = BoardSide::Top;
+    QString net;
+    // In millimetres, filled odd-even.
+    QPainterPath copper;
+};
+
+// The fills of the copper areas of the board of 'design', in the order of
+// the areas; an area on a side without copper, or of which nothing is
+// left, has none.
+QList<ZoneFill> zoneFills(const Design &design);
+
+// zoneFills() made again only when the design has changed since.
+class ZoneFillCache
+{
+public:
+    const QList<ZoneFill> &fills(const Design &design);
+
+private:
+    bool m_made = false;
+    Design m_design;
+    QList<ZoneFill> m_fills;
+};
+
+} // namespace ppcb

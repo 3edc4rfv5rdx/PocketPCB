@@ -467,7 +467,13 @@ choice.</p>
 <ul>
   <li><b>Draw copper area</b>, at the bottom of the outline button's arrow (also in Edit), is drawn as the outline is:
     click each corner, then the first one (or double click, or right click) to close it, and choose its net from the menu that opens (<kbd>Esc</kbd>
-    leaves the corners drawn). It goes on the layer tracks are laid on and stays chosen. For now it is shown as a dashed line and is not filled yet.</li>
+    leaves the corners drawn). It goes on the layer tracks are laid on and stays chosen.</li>
+  <li>The area is filled by itself after every change; while something is dragged only its dashed edge shows. It
+    may be drawn past the board: the copper stops the edge clearance of the rules short of the outline.</li>
+  <li>The copper keeps the clearance (of the rules, or of the net classes, the larger) from copper of other nets and
+    from holes. Pads of its own net stand in a gap and are joined by thermal reliefs, a spoke each way as wide as
+    a track of the net, so that they solder easily; its tracks and vias are in it solid. Pieces that reach no copper
+    of its net are left out; an area of no net keeps them all.</li>
   <li>A click on its edge chooses it; its corners and edges are dragged as the outline's, also while the outline is
     locked. A frame or <kbd>Ctrl+A</kbd> chooses areas with the rest, to move them together.</li>
   <li>Its menu: <b>Copper area net</b>, <b>Copper area layer</b> (on a board of two sides), Delete.</li>

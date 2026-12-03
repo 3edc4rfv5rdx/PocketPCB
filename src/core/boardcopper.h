@@ -27,6 +27,8 @@ struct CopperPad
     Coord sizeY = 0;
     // The hole's diameter; 0 for a pad without one.
     Coord drill = 0;
+    // The net it is joined to; empty for none.
+    QString net;
 };
 
 // The pads with copper on 'side', in the order: parts (those whose

@@ -97,6 +97,8 @@ const int DIMMED_COPPER = 250;
 // radius.
 const double HOLE_CROSS_PART = 0.6;
 const double ZONE_LINE_WIDTH = 0.15;
+// The fill of copper areas lets their own tracks show through it.
+const int ZONE_FILL_ALPHA = 170;
 // A circle or an arc is found by the mouse along this many straight pieces.
 const int CURVE_PIECES = 32;
 const double FULL_TURN_DEGREES = 360.0;
@@ -1878,24 +1880,36 @@ QColor boardLayerColor(BoardLayer layer)
 
 void paintBoard(QPainter &painter, const Board &board, const Library &library,
                 const BoardLayerSet &shown, bool lockedMarked, std::optional<BoardSide> bright,
-                bool linkWires)
+                bool linkWires, const QList<ZoneFill> *fills)
 {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    // Zones are only outlined: nothing fills them yet.
-    painter.setBrush(Qt::NoBrush);
-    for (const Zone &zone : board.zones) {
-        if (!shown.contains(copperLayer(zone.side)))
-            continue;
-        painter.setPen(dashedPen(copperColor(zone.side), ZONE_LINE_WIDTH));
-        painter.drawPolygon(toPolygon(zone.points));
-    }
-
-    // The side shown bright over the other.
+    // The side shown bright over the other: the fills of a side, then its
+    // tracks.
     const BoardSide under = bright == BoardSide::Bottom ? BoardSide::Top : BoardSide::Bottom;
-    paintTracks(painter, board, under, shown, bright);
-    paintTracks(painter, board, otherSide(under), shown, bright);
+    for (const BoardSide side : {under, otherSide(under)}) {
+        if (!shown.contains(copperLayer(side)))
+            continue;
+        if (fills != nullptr) {
+            QColor fillColor = shownCopper(side, bright);
+            fillColor.setAlpha(ZONE_FILL_ALPHA);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(fillColor);
+            for (const ZoneFill &fill : *fills) {
+                if (fill.side == side)
+                    painter.drawPath(fill.copper);
+            }
+        }
+        painter.setBrush(Qt::NoBrush);
+        for (const Zone &zone : board.zones) {
+            if (zone.side != side)
+                continue;
+            painter.setPen(dashedPen(shownCopper(side, bright), ZONE_LINE_WIDTH));
+            painter.drawPolygon(toPolygon(zone.points));
+        }
+        paintTracks(painter, board, side, shown, bright);
+    }
     for (const Placement &placement : board.placements)
         paintPlacementPads(painter, library, placement, shown, bright);
     for (const Via &via : board.vias) {

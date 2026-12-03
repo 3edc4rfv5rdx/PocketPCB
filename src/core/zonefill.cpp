@@ -1,0 +1,275 @@
+#include "zonefill.h"
+
+#include "boardcopper.h"
+#include "paint.h"
+#include "trackedit.h"
+
+#include <QLineF>
+#include <QPainterPathStroker>
+#include <QPolygonF>
+
+#include <algorithm>
+#include <cmath>
+
+namespace ppcb {
+
+namespace {
+
+// Corners of the polygons standing for round copper, all round; drawn
+// outside the circle, so that a gap kept from them is kept from the circle.
+constexpr int ROUND_CORNERS = 32;
+
+// The arc of 'radius' about 'center' from 'from' to 'to' radians, in
+// 'corners' steps, its corners outside the circle; appended to 'polygon'.
+void addArc(QPolygonF &polygon, const QPointF &center, double radius, double from, double to,
+            int corners)
+{
+    const double outer = radius / std::cos(M_PI / ROUND_CORNERS);
+    for (int i = 0; i <= corners; ++i) {
+        const double angle = from + (to - from) * i / corners;
+        polygon.append(center + QPointF(std::cos(angle), std::sin(angle)) * outer);
+    }
+}
+
+// A rectangle 'width' by 'height' about 'center' with its corners rounded
+// by 'radius', no more than half its narrower side.
+QPolygonF roundedRect(const QPointF &center, double width, double height, double radius)
+{
+    radius = std::min(radius, std::min(width, height) / 2);
+    const double x = width / 2 - radius;
+    const double y = height / 2 - radius;
+    const int quarter = ROUND_CORNERS / 4;
+    QPolygonF polygon;
+    addArc(polygon, center + QPointF(x, y), radius, 0, M_PI / 2, quarter);
+    addArc(polygon, center + QPointF(-x, y), radius, M_PI / 2, M_PI, quarter);
+    addArc(polygon, center + QPointF(-x, -y), radius, M_PI, 3 * M_PI / 2, quarter);
+    addArc(polygon, center + QPointF(x, -y), radius, 3 * M_PI / 2, 2 * M_PI, quarter);
+    return polygon;
+}
+
+// A line from 'from' to 'to' with round ends of 'radius'.
+QPolygonF roundLine(const QPointF &from, const QPointF &to, double radius)
+{
+    const double along = std::atan2(to.y() - from.y(), to.x() - from.x());
+    const int half = ROUND_CORNERS / 2;
+    QPolygonF polygon;
+    addArc(polygon, to, radius, along - M_PI / 2, along + M_PI / 2, half);
+    addArc(polygon, from, radius, along + M_PI / 2, along + 3 * M_PI / 2, half);
+    return polygon;
+}
+
+// The copper of 'pad' grown by 'gap' all round.
+QPolygonF padGrown(const CopperPad &pad, double gap)
+{
+    const double width = nmToMm(pad.sizeX);
+    const double height = nmToMm(pad.sizeY);
+    const double corner = pad.shape == PadShape::Rect ? 0 : std::min(width, height) / 2;
+    return roundedRect(toMm(pad.at), width + 2 * gap, height + 2 * gap, corner + gap);
+}
+
+void addClosed(QPainterPath &path, const QPolygonF &polygon)
+{
+    path.addPolygon(polygon);
+    path.closeSubpath();
+}
+
+// The pieces of 'copper' apart: each outer edge with the holes in it.
+QList<QPainterPath> pieces(const QPainterPath &copper)
+{
+    const QList<QPolygonF> rings = copper.toSubpathPolygons();
+    // How many other rings hold each: an even number for an outer edge.
+    QList<int> depth(rings.size(), 0);
+    for (int i = 0; i < rings.size(); ++i) {
+        if (rings.at(i).isEmpty())
+            continue;
+        const QPointF probe = rings.at(i).first();
+        for (int j = 0; j < rings.size(); ++j) {
+            if (j != i && rings.at(j).containsPoint(probe, Qt::OddEvenFill))
+                ++depth[i];
+        }
+    }
+    QList<QPainterPath> result;
+    QList<int> outers;
+    for (int i = 0; i < rings.size(); ++i) {
+        if (!rings.at(i).isEmpty() && depth.at(i) % 2 == 0) {
+            QPainterPath piece;
+            piece.setFillRule(Qt::OddEvenFill);
+            addClosed(piece, rings.at(i));
+            result.append(piece);
+            outers.append(i);
+        }
+    }
+    // Each hole goes to the outer edge one less deep that holds it.
+    for (int i = 0; i < rings.size(); ++i) {
+        if (rings.at(i).isEmpty() || depth.at(i) % 2 == 0)
+            continue;
+        const QPointF probe = rings.at(i).first();
+        for (int k = 0; k < outers.size(); ++k) {
+            const int outer = outers.at(k);
+            if (depth.at(outer) == depth.at(i) - 1
+                && rings.at(outer).containsPoint(probe, Qt::OddEvenFill)) {
+                addClosed(result[k], rings.at(i));
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+class Filler
+{
+public:
+    explicit Filler(const Design &design)
+        : m_design(design)
+        , m_board(design.board)
+        , m_rules(design.project.rules)
+        , m_classes(design)
+    {
+        const QPainterPath outline = outlinePath(m_board.outline);
+        const double edge = nmToMm(m_rules.edgeClearance);
+        if (outline.isEmpty() || edge <= 0) {
+            m_inside = outline;
+            return;
+        }
+        QPainterPathStroker stroker;
+        stroker.setWidth(2 * edge);
+        stroker.setJoinStyle(Qt::RoundJoin);
+        m_inside = outline.subtracted(stroker.createStroke(outline));
+    }
+
+    QList<ZoneFill> fills()
+    {
+        QList<ZoneFill> result;
+        for (const Zone &zone : m_board.zones) {
+            if (zone.points.size() < 3 || !copperOn(m_board.copper, zone.side))
+                continue;
+            ZoneFill fill{zone.id, zone.side, zone.net, filled(zone)};
+            if (!fill.copper.isEmpty())
+                result.append(fill);
+        }
+        return result;
+    }
+
+private:
+    Coord netClearance(const QString &net) const
+    {
+        const NetClass *netClass = m_classes.of(net);
+        return netClass != nullptr ? netClass->clearance : m_rules.clearance;
+    }
+
+    QPainterPath filled(const Zone &zone) const
+    {
+        QPainterPath area;
+        addClosed(area, toPolygon(zone.points));
+        if (!m_board.outline.isEmpty())
+            area = area.intersected(m_inside);
+        if (area.isEmpty())
+            return area;
+
+        const bool netted = !zone.net.isEmpty();
+        const auto ours = [&zone, netted](const QString &net) {
+            return netted && net == zone.net;
+        };
+        const Coord own = std::max(zone.clearance, netClearance(zone.net));
+        const auto gapTo = [this, own](const QString &net) {
+            return nmToMm(std::max(own, netClearance(net)));
+        };
+        const NetClass *netClass = m_classes.of(zone.net);
+        const double spoke =
+            nmToMm(netClass != nullptr ? netClass->trackWidth : m_rules.defaultTrackWidth);
+
+        // Copper of other nets and holes without a pad, grown by their gaps;
+        // the gaps round the pads of the area's net; the spokes across them;
+        // the points of copper of its net a piece kept must reach.
+        QPainterPath others;
+        QPainterPath gaps;
+        QPainterPath spokes;
+        QList<QPointF> anchors;
+        for (const CopperPad &pad : copperPads(m_board, m_design.library, zone.side)) {
+            if (!ours(pad.net)) {
+                addClosed(others, padGrown(pad, gapTo(pad.net)));
+                continue;
+            }
+            anchors.append(toMm(pad.at));
+            if (pad.kind != CopperPad::Kind::Part && pad.kind != CopperPad::Kind::Link)
+                continue;
+            const double gap = nmToMm(own);
+            addClosed(gaps, padGrown(pad, gap));
+            // One bar each way through the middle, over the gap into the
+            // copper by a spoke's width.
+            const QPointF at = toMm(pad.at);
+            const double reachX = nmToMm(pad.sizeX) / 2 + gap + spoke;
+            const double reachY = nmToMm(pad.sizeY) / 2 + gap + spoke;
+            spokes.addRect(QRectF(at.x() - reachX, at.y() - spoke / 2, 2 * reachX, spoke));
+            spokes.addRect(QRectF(at.x() - spoke / 2, at.y() - reachY, spoke, 2 * reachY));
+        }
+        for (const Track &track : m_board.tracks) {
+            if (track.side != zone.side)
+                continue;
+            const QPointF from = toMm(track.from);
+            const QPointF to = toMm(track.to);
+            if (ours(track.net)) {
+                anchors << from << to << (from + to) / 2;
+                continue;
+            }
+            addClosed(others, roundLine(from, to, nmToMm(track.width) / 2 + gapTo(track.net)));
+        }
+        const double holeGap = nmToMm(std::max(own, m_rules.clearance));
+        for (const MountingHole &hole : m_board.holes) {
+            if (hole.ring > 0)
+                continue;
+            CopperPad bare;
+            bare.at = hole.at;
+            bare.sizeX = bare.sizeY = hole.drill;
+            addClosed(others, padGrown(bare, holeGap));
+        }
+        others.setFillRule(Qt::WindingFill);
+        gaps.setFillRule(Qt::WindingFill);
+        spokes.setFillRule(Qt::WindingFill);
+
+        const QPainterPath room = area.subtracted(others);
+        QPainterPath copper = room.subtracted(gaps);
+        if (!spokes.isEmpty())
+            copper = copper.united(room.intersected(spokes));
+        copper = copper.simplified();
+
+        QPainterPath kept;
+        kept.setFillRule(Qt::OddEvenFill);
+        for (const QPainterPath &piece : pieces(copper)) {
+            const bool reached = !netted
+                                 || std::any_of(anchors.cbegin(), anchors.cend(),
+                                                [&piece](const QPointF &at) {
+                                                    return piece.contains(at);
+                                                });
+            if (reached)
+                kept.addPath(piece);
+        }
+        return kept;
+    }
+
+    const Design &m_design;
+    const Board &m_board;
+    const Rules &m_rules;
+    const TrackClasses m_classes;
+    // The outline less the edge clearance; empty without an outline.
+    QPainterPath m_inside;
+};
+
+} // namespace
+
+QList<ZoneFill> zoneFills(const Design &design)
+{
+    return Filler(design).fills();
+}
+
+const QList<ZoneFill> &ZoneFillCache::fills(const Design &design)
+{
+    if (!m_made || design != m_design) {
+        m_design = design;
+        m_fills = zoneFills(design);
+        m_made = true;
+    }
+    return m_fills;
+}
+
+} // namespace ppcb

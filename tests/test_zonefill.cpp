@@ -1,0 +1,102 @@
+#include "outline.h"
+#include "zonefill.h"
+
+#include <QtTest>
+
+using namespace ppcb;
+
+namespace {
+
+constexpr Coord MM = 1000000;
+
+// A board 20 by 20 mm with an area all over it on the top, of 'net'; edge
+// clearance and clearance of 0.5 mm.
+Design boardWithArea(const QString &net)
+{
+    Design design;
+    design.project.rules.clearance = MM / 2;
+    design.project.rules.edgeClearance = MM / 2;
+    design.project.rules.defaultTrackWidth = MM / 2;
+    design.board.copper = CopperSides::Both;
+    design.board.outline = rectangleOutline(Point(), 20 * MM, 20 * MM);
+    Zone zone;
+    zone.id = newObjectId();
+    zone.net = net;
+    zone.clearance = MM / 2;
+    zone.points = {Point{-5 * MM, -5 * MM}, Point{25 * MM, -5 * MM}, Point{25 * MM, 25 * MM},
+                   Point{-5 * MM, 25 * MM}};
+    design.board.zones.append(zone);
+    return design;
+}
+
+Track track(const QString &net, const Point &from, const Point &to)
+{
+    Track piece;
+    piece.id = newObjectId();
+    piece.net = net;
+    piece.width = MM / 2;
+    piece.from = from;
+    piece.to = to;
+    return piece;
+}
+
+} // namespace
+
+class TestZoneFill : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // Cut to the outline less the edge clearance.
+    void areaKeepsOffTheEdge()
+    {
+        const QList<ZoneFill> fills = zoneFills(boardWithArea(QString()));
+        QCOMPARE(fills.size(), 1);
+        const QPainterPath &copper = fills.first().copper;
+        QVERIFY(copper.contains(QPointF(10, 10)));
+        QVERIFY(copper.contains(QPointF(0.6, 10)));
+        QVERIFY(!copper.contains(QPointF(0.4, 10)));
+        QVERIFY(!copper.contains(QPointF(21, 10)));
+    }
+
+    // A track of another net keeps its clearance; one on the other side
+    // does not count.
+    void otherNetKeepsClearance()
+    {
+        Design design = boardWithArea(QString());
+        design.board.tracks.append(track(QStringLiteral("A"), Point{2 * MM, 10 * MM},
+                                         Point{18 * MM, 10 * MM}));
+        Track under = track(QStringLiteral("B"), Point{10 * MM, 2 * MM}, Point{10 * MM, 8 * MM});
+        under.side = BoardSide::Bottom;
+        design.board.tracks.append(under);
+        const QPainterPath copper = zoneFills(design).first().copper;
+        // Half the width and the clearance: 0.75 mm from the middle line.
+        QVERIFY(!copper.contains(QPointF(10, 10.7)));
+        QVERIFY(copper.contains(QPointF(10, 10.8)));
+        QVERIFY(copper.contains(QPointF(10, 5)));
+    }
+
+    // Of an area cut in two by a track of another net, only the piece its
+    // own net reaches stays.
+    void islandsAreLeftOut()
+    {
+        Design design = boardWithArea(QStringLiteral("GND"));
+        design.board.tracks.append(track(QStringLiteral("A"), Point{-MM, 10 * MM},
+                                         Point{21 * MM, 10 * MM}));
+        design.board.tracks.append(track(QStringLiteral("GND"), Point{5 * MM, 3 * MM},
+                                         Point{15 * MM, 3 * MM}));
+        const QList<ZoneFill> fills = zoneFills(design);
+        QCOMPARE(fills.size(), 1);
+        QVERIFY(fills.first().copper.contains(QPointF(10, 5)));
+        QVERIFY(!fills.first().copper.contains(QPointF(10, 15)));
+    }
+
+    // Nothing reaches the net: no fill at all.
+    void areaOfNothingHasNoFill()
+    {
+        QVERIFY(zoneFills(boardWithArea(QStringLiteral("GND"))).isEmpty());
+    }
+};
+
+QTEST_APPLESS_MAIN(TestZoneFill)
+#include "test_zonefill.moc"
