@@ -53,7 +53,7 @@ QList<SolidFace> bodyFaces(const Footprint &footprint);
 // None without a body.
 QList<QList<SolidFace>> leadSolids(const Footprint &footprint);
 
-// The faces of 'footprint' on a piece of board 1.6 mm thick round it: the
+// The faces of 'footprint' on a piece of board 1.5 mm thick round it: the
 // board, its pads on the side of the part, and its body and leads if it
 // has a body.
 QList<SolidFace> footprintFaces(const Footprint &footprint);
@@ -79,7 +79,7 @@ struct BoardView
 };
 
 // Paints the board of 'design' in three dimensions as 'view' sees it: the
-// board within its outline, 1.6 mm thick, with its holes; on the side seen
+// board within its outline, 1.5 mm thick, with its holes; on the side seen
 // its tracks and poured copper under the solder mask, its pads tinned and
 // its silkscreen; the bodies of the parts (bodyFaces()), those of the other
 // side showing past the board's edge; the wires of wire links over the top.

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The 3D view shows the board 1.5 mm thick and the wire links lower over it
 - F: The dashed line from a part's text to the part is dark on the sheet
 - F: A copper area not yet joined to its net stays filled, and a right click inside it opens its menu
 - F: The dashed line from a part's text to the part is bright orange on the sheet and the board

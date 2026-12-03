@@ -22,7 +22,7 @@ namespace {
 const int ROUND_PIECES = 32;
 // The board under a footprint: its thickness, and how far it reaches
 // beyond the part.
-const double BOARD_THICKNESS = 1.6;
+const double BOARD_THICKNESS = 1.5;
 const double BOARD_MARGIN = 1.5;
 // Pads and holes lie just over the top of the board, so as to be seen on it.
 const double PAD_LIFT = 0.02;
@@ -512,7 +512,7 @@ const double TRACK_LIFT = 0.01;
 const double TIN_LIFT = 0.02;
 const double SILKSCREEN_LIFT = 0.03;
 // A wire link: straight up from its pads, across this high over the board.
-const double LINK_HEIGHT = 1.0;
+const double LINK_HEIGHT = 0.3;
 // The across, down and way to the viewer of an isometric picture, in its
 // space (projected()).
 const Point3 PICTURE_ACROSS{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
