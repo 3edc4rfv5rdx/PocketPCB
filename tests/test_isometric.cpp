@@ -101,6 +101,58 @@ private slots:
         QVERIFY(red);
     }
 
+    void leadsGoFromThePadsIntoTheBody()
+    {
+        const Coord mm = 1000000;
+        const auto pad = [](const QString &number, Coord x, Coord hole) {
+            Pad pad;
+            pad.number = number;
+            pad.at = Point{x, 0};
+            pad.sizeX = pad.sizeY = 2 * hole;
+            pad.hole = hole;
+            return pad;
+        };
+        // A lying resistor: two leads, each up and then level into its end,
+        // at the height of its axis.
+        Footprint resistor;
+        resistor.pads = {pad(QStringLiteral("1"), -4 * mm, mm), pad(QStringLiteral("2"), 4 * mm, mm)};
+        Body lying;
+        lying.shape = BodyShape::Lying;
+        lying.sizeX = 4 * mm;
+        lying.sizeY = 2 * mm;
+        lying.raised = mm / 2;
+        resistor.body = lying;
+        const QList<QList<SolidFace>> leads = leadSolids(resistor);
+        QVERIFY(leads.size() > 2);
+        double high = 0;
+        for (const QList<SolidFace> &piece : leads) {
+            for (const SolidFace &face : piece) {
+                for (const Point3 &corner : face.corners)
+                    high = std::max(high, corner.z);
+            }
+        }
+        // The axis 1.5 mm high, the wire 0.75 mm thick.
+        QVERIFY(std::abs(high - (1.5 + 0.375)) < 0.01);
+        // An upright body on the board over its pads: no leads seen; raised,
+        // one straight leg each.
+        Footprint led;
+        led.pads = {pad(QStringLiteral("1"), -mm, mm), pad(QStringLiteral("2"), mm, mm)};
+        Body upright;
+        upright.shape = BodyShape::Upright;
+        upright.sizeX = upright.sizeY = 5 * mm;
+        upright.height = 8 * mm;
+        led.body = upright;
+        QCOMPARE(leadSolids(led).size(), 0);
+        upright.raised = mm;
+        led.body = upright;
+        QCOMPARE(leadSolids(led).size(), 2);
+        // The hole of a screw has no lead; without a body nothing has.
+        led.pads.append(pad(QString(), 0, 3 * mm));
+        QCOMPARE(leadSolids(led).size(), 2);
+        led.body.reset();
+        QCOMPARE(leadSolids(led).size(), 0);
+    }
+
     void aHoleStaysOpenSeenAtASlant()
     {
         Design design;

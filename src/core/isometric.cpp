@@ -34,6 +34,15 @@ const double SHADOW = 0.35;
 // The share of the target the picture fills.
 const double FILL_SHARE = 0.92;
 const QColor HOLE_COLOR(40, 40, 40);
+// Bare wire: of wire links and of the leads of parts.
+const QColor BARE_WIRE_COLOR(200, 200, 200);
+// A lead is a round wire this share of its pad's hole thick, its round
+// side cut into this many pieces.
+const double LEAD_SHARE = 0.75;
+const int LEAD_PIECES = 12;
+// A lead bends round this many times its thickness, in this many pieces.
+const double LEAD_BEND = 1.5;
+const int BEND_PIECES = 6;
 
 const double COS30 = 0.8660254037844386;
 const double SIN30 = 0.5;
@@ -51,6 +60,26 @@ double dot(const Point3 &a, const Point3 &b)
 double length(const Point3 &a)
 {
     return std::sqrt(dot(a, a));
+}
+
+Point3 minus(const Point3 &a, const Point3 &b)
+{
+    return Point3{a.x - b.x, a.y - b.y, a.z - b.z};
+}
+
+Point3 cross(const Point3 &a, const Point3 &b)
+{
+    return Point3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
+Point3 scaled(const Point3 &a, double factor)
+{
+    return Point3{a.x * factor, a.y * factor, a.z * factor};
+}
+
+Point3 plus(const Point3 &a, const Point3 &b)
+{
+    return Point3{a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
 // The viewer stands towards +X, +Y and +Z.
@@ -130,6 +159,125 @@ QPolygonF padOutline(const Pad &pad)
     return QPolygonF(rect);
 }
 
+// The faces of a round wire 'width' thick from 'a' to 'b'.
+QList<SolidFace> rodFaces(const Point3 &a, const Point3 &b, double width, const QColor &color)
+{
+    const double span = length(minus(b, a));
+    if (span <= 1e-9)
+        return {};
+    const Point3 along = scaled(minus(b, a), 1 / span);
+    // Two ways square to it: one level when it is not upright.
+    Point3 side = cross(along, Point3{0, 0, 1});
+    side = length(side) > 1e-9 ? scaled(side, 1 / length(side)) : Point3{1, 0, 0};
+    const Point3 up = cross(side, along);
+    // The way out of its round side at 'angle'.
+    const auto out = [&](double angle) {
+        return plus(scaled(side, std::cos(angle)), scaled(up, std::sin(angle)));
+    };
+    const double radius = width / 2;
+    QList<SolidFace> faces;
+    QList<Point3> fromEnd;
+    QList<Point3> toEnd;
+    for (int i = 0; i < LEAD_PIECES; ++i) {
+        const double p = 2 * M_PI * i / LEAD_PIECES;
+        const double q = 2 * M_PI * (i + 1) / LEAD_PIECES;
+        const Point3 ap = plus(a, scaled(out(p), radius));
+        const Point3 aq = plus(a, scaled(out(q), radius));
+        const Point3 bp = plus(b, scaled(out(p), radius));
+        const Point3 bq = plus(b, scaled(out(q), radius));
+        faces.append(face({ap, aq, bq, bp}, out((p + q) / 2), color));
+        fromEnd.prepend(ap);
+        toEnd.append(bp);
+    }
+    faces.append(face(fromEnd, scaled(along, -1), color));
+    faces.append(face(toEnd, along, color));
+    return faces;
+}
+
+// The points of a wire along 'corners', each inner corner rounded by an
+// arc 'radius' or less, as much as half the pieces on either side allow.
+QList<Point3> roundedCorners(const QList<Point3> &corners, double radius)
+{
+    if (corners.size() < 3)
+        return corners;
+    QList<Point3> points{corners.first()};
+    for (int i = 1; i + 1 < corners.size(); ++i) {
+        const Point3 &before = corners.at(i - 1);
+        const Point3 &corner = corners.at(i);
+        const Point3 &after = corners.at(i + 1);
+        const double into = length(minus(corner, before));
+        const double outOf = length(minus(after, corner));
+        if (into <= 1e-9 || outOf <= 1e-9) {
+            points.append(corner);
+            continue;
+        }
+        const Point3 in = scaled(minus(corner, before), 1 / into);
+        const Point3 out = scaled(minus(after, corner), 1 / outOf);
+        // How far the arc starts before the corner: radius times the tangent
+        // of half the turn.
+        const double turn = std::acos(std::clamp(dot(in, out), -1.0, 1.0));
+        const double cut = std::min({radius * std::tan(turn / 2), into / 2, outOf / 2});
+        const Point3 start = minus(corner, scaled(in, cut));
+        const Point3 end = plus(corner, scaled(out, cut));
+        // A curve from start to end pulled towards the corner.
+        for (int k = 0; k <= BEND_PIECES; ++k) {
+            const double t = double(k) / BEND_PIECES;
+            points.append(plus(plus(scaled(start, (1 - t) * (1 - t)), scaled(corner, 2 * t * (1 - t))),
+                               scaled(end, t * t)));
+        }
+    }
+    points.append(corners.last());
+    return points;
+}
+
+// Whether the body over 'plan' stands over the point 'at' of the board.
+bool overPoint(BodyShape shape, const QRectF &plan, const QPointF &at)
+{
+    if (shape != BodyShape::Upright)
+        return plan.contains(at);
+    return QLineF(plan.center(), at).length() <= std::min(plan.width(), plan.height()) / 2;
+}
+
+// Where the lead of a pad at 'at', beside the body over 'plan' from
+// 'bottom' to 'top', goes into it, the lead 'width' across: out of the
+// middle of a box's nearest side, of a lying cylinder's end along its axis,
+// into an upright one's underside at its rim.
+Point3 leadEntry(BodyShape shape, const QRectF &plan, double bottom, double top,
+                 const QPointF &at, double width)
+{
+    const QPointF center = plan.center();
+    switch (shape) {
+    case BodyShape::Box: {
+        const QPointF side(std::clamp(at.x(), plan.left(), plan.right()),
+                           std::clamp(at.y(), plan.top(), plan.bottom()));
+        // A little into it, so that the ends meet.
+        const QLineF out(side, at);
+        const QPointF in = out.length() > 0 ? side - (at - side) * (width / 2 / out.length())
+                                            : side;
+        return Point3{in.x(), in.y(), (bottom + top) / 2};
+    }
+    case BodyShape::Lying: {
+        const bool alongX = plan.width() >= plan.height();
+        const double radius = (alongX ? plan.height() : plan.width()) / 2;
+        const double from = (alongX ? plan.left() : plan.top()) + width / 2;
+        const double to = (alongX ? plan.right() : plan.bottom()) - width / 2;
+        const double along = std::clamp(alongX ? at.x() : at.y(), std::min(from, to),
+                                        std::max(from, to));
+        return alongX ? Point3{along, center.y(), bottom + radius}
+                      : Point3{center.x(), along, bottom + radius};
+    }
+    case BodyShape::Upright: {
+        const QLineF out(center, at);
+        const double rim =
+            std::max(std::min(plan.width(), plan.height()) / 2 - width / 2, 0.0);
+        const QPointF in = out.length() > 0 ? center + (at - center) * (rim / out.length())
+                                            : center;
+        return Point3{in.x(), in.y(), std::max(bottom, width / 2)};
+    }
+    }
+    return Point3{center.x(), center.y(), bottom};
+}
+
 } // namespace
 
 QList<SolidFace> boxFaces(const QRectF &plan, double bottom, double top, const QColor &color)
@@ -206,6 +354,50 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
     return faces;
 }
 
+QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
+{
+    if (!footprint.body)
+        return {};
+    const Body &body = *footprint.body;
+    const QRectF plan = bodyPlan(footprint);
+    if (plan.isNull())
+        return {};
+    const double bottom = nmToMm(body.raised);
+    const double top = bottom + nmToMm(body.height);
+    QList<QList<SolidFace>> solids;
+    // A piece of round wire between each two points of 'path'.
+    const auto wire = [&solids](const QList<Point3> &path, double width) {
+        for (int i = 0; i + 1 < path.size(); ++i) {
+            const QList<SolidFace> faces =
+                rodFaces(path.at(i), path.at(i + 1), width, BARE_WIRE_COLOR);
+            if (!faces.isEmpty())
+                solids.append(faces);
+        }
+    };
+    for (const Pad &pad : footprint.pads) {
+        // Not the hole of a screw, nor a pad on the surface.
+        if (pad.hole <= 0 || pad.number.isEmpty())
+            continue;
+        const QPointF at = toMm(pad.at);
+        const double width = nmToMm(pad.hole) * LEAD_SHARE;
+        const Point3 foot{at.x(), at.y(), 0};
+        if (overPoint(body.shape, plan, at)) {
+            // Straight up into the body when it stands over the board.
+            if (bottom > 0)
+                wire({foot, Point3{at.x(), at.y(), bottom}}, width);
+            continue;
+        }
+        const Point3 entry = leadEntry(body.shape, plan, bottom, top, at, width);
+        // Up from the pad, then into the body: level out of a box or a lying
+        // cylinder, slanting into an upright one from half its height; bent
+        // round.
+        const double bend = body.shape == BodyShape::Upright ? entry.z / 2 : entry.z;
+        wire(roundedCorners({foot, Point3{at.x(), at.y(), bend}, entry}, LEAD_BEND * width),
+             width);
+    }
+    return solids;
+}
+
 QList<SolidFace> footprintFaces(const Footprint &footprint)
 {
     // The board reaches round the pads, the drawing and the body.
@@ -233,7 +425,26 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
             faces.append(flat(circlePolygon(toMm(pad.at), nmToMm(pad.hole) / 2), HOLE_LIFT,
                               HOLE_COLOR));
     }
-    faces.append(bodyFaces(footprint));
+    // The body and its leads, the farthest from the viewer first.
+    QList<QList<SolidFace>> solids = leadSolids(footprint);
+    solids.append(bodyFaces(footprint));
+    const auto nearness = [](const QList<SolidFace> &solid) {
+        double sum = 0;
+        int count = 0;
+        for (const SolidFace &face : solid) {
+            for (const Point3 &corner : face.corners) {
+                sum += corner.x + corner.y + corner.z;
+                ++count;
+            }
+        }
+        return count > 0 ? sum / count : 0;
+    };
+    std::stable_sort(solids.begin(), solids.end(),
+                     [&nearness](const QList<SolidFace> &a, const QList<SolidFace> &b) {
+                         return nearness(a) < nearness(b);
+                     });
+    for (const QList<SolidFace> &solid : std::as_const(solids))
+        faces.append(solid);
     return faces;
 }
 
@@ -295,7 +506,6 @@ namespace {
 const QColor TRACK_COLOR(70, 175, 95);
 const QColor TIN_COLOR(205, 205, 195);
 const QColor EDGE_COLOR(205, 190, 140);
-const QColor BARE_WIRE_COLOR(200, 200, 200);
 const QColor INSULATED_WIRE_COLOR(60, 90, 200);
 // The layers on the side seen lie just over the board, in this order.
 const double TRACK_LIFT = 0.01;
@@ -319,16 +529,6 @@ struct Solid
     // The middle of its corners.
     Point3 middle;
 };
-
-Point3 minus(const Point3 &a, const Point3 &b)
-{
-    return Point3{a.x - b.x, a.y - b.y, a.z - b.z};
-}
-
-Point3 cross(const Point3 &a, const Point3 &b)
-{
-    return Point3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
 
 // The faces of a bar 'width' square from 'a' to 'b' on the board, its
 // underside at 'bottom'.
@@ -600,15 +800,20 @@ private:
             const Footprint *footprint = m_design.library.findFootprint(placement.footprint);
             if (footprint == nullptr)
                 continue;
-            QList<SolidFace> faces = bodyFaces(*footprint);
-            for (SolidFace &face : faces) {
-                face.normal = placedPoint3(placement, face.normal, true);
-                for (Point3 &corner : face.corners)
-                    corner = placedPoint3(placement, corner, false);
+            // The body and each straight piece of its leads, a convex
+            // solid each.
+            QList<QList<SolidFace>> solids = leadSolids(*footprint);
+            solids.append(bodyFaces(*footprint));
+            for (QList<SolidFace> &faces : solids) {
+                if (faces.isEmpty())
+                    continue;
+                for (SolidFace &face : faces) {
+                    face.normal = placedPoint3(placement, face.normal, true);
+                    for (Point3 &corner : face.corners)
+                        corner = placedPoint3(placement, corner, false);
+                }
+                (placement.side == m_near ? m_nearSolids : m_far).append(seenSolid(faces));
             }
-            if (faces.isEmpty())
-                continue;
-            (placement.side == m_near ? m_nearSolids : m_far).append(seenSolid(faces));
         }
         for (const WireLink &link : board.links) {
             const QColor color = link.insulated ? INSULATED_WIRE_COLOR : BARE_WIRE_COLOR;

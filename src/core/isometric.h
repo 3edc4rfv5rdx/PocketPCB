@@ -45,8 +45,17 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
 // none when it has no body.
 QList<SolidFace> bodyFaces(const Footprint &footprint);
 
+// The leads of the body of 'footprint', in its millimetres, round wires,
+// each straight piece the faces of a convex solid: from each numbered pad
+// with a hole straight up into the body standing over it, or up and then,
+// bent round, into the body beside it (out of the middle of a box's side,
+// of a lying cylinder's end, slanting into an upright one's underside).
+// None without a body.
+QList<QList<SolidFace>> leadSolids(const Footprint &footprint);
+
 // The faces of 'footprint' on a piece of board 1.6 mm thick round it: the
-// board, its pads on the side of the part, and its body if it has one.
+// board, its pads on the side of the part, and its body and leads if it
+// has a body.
 QList<SolidFace> footprintFaces(const Footprint &footprint);
 
 // Paints the faces that face the viewer, the far ones first, each shaded by
