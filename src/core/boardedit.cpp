@@ -649,9 +649,19 @@ Zone newZone(const QList<Point> &points, BoardSide side, const QString &net, Coo
 {
     Zone zone;
     zone.id = newObjectId();
-    zone.side = side;
+    zone.sides = onlySide(side);
     zone.net = net;
     zone.clearance = clearance;
+    zone.points = points;
+    return zone;
+}
+
+Zone newKeepOut(const QList<Point> &points)
+{
+    Zone zone;
+    zone.id = newObjectId();
+    zone.keepOut = true;
+    zone.sides = CopperSides::Both;
     zone.points = points;
     return zone;
 }
@@ -666,7 +676,7 @@ QList<const Zone *> zonesInTakingOrder(const Board &board, const QSet<ObjectId> 
     QList<const Zone *> taken;
     QList<const Zone *> others;
     for (auto it = board.zones.crbegin(); it != board.zones.crend(); ++it) {
-        if (copperOn(sides, it->side))
+        if (sidesMeet(sides, it->sides))
             (first.contains(it->id) ? taken : others).append(&*it);
     }
     return taken + others;
@@ -699,7 +709,7 @@ ZoneEdge zoneSideAt(const Board &board, const QPointF &at, double reach,
 ObjectId zoneAt(const Board &board, const QPointF &at, CopperSides sides)
 {
     for (auto it = board.zones.crbegin(); it != board.zones.crend(); ++it) {
-        if (copperOn(sides, it->side)
+        if (sidesMeet(sides, it->sides)
             && toPolygon(it->points).containsPoint(at, Qt::OddEvenFill))
             return it->id;
     }
@@ -759,12 +769,12 @@ Board withZonesNet(const Board &board, const QSet<ObjectId> &ids, const QString 
     return result;
 }
 
-Board withZonesSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side)
+Board withZonesSides(const Board &board, const QSet<ObjectId> &ids, CopperSides sides)
 {
     Board result = board;
     for (Zone &zone : result.zones) {
-        if (ids.contains(zone.id))
-            zone.side = side;
+        if (ids.contains(zone.id) && (zone.keepOut || sides != CopperSides::Both))
+            zone.sides = sides;
     }
     return result;
 }

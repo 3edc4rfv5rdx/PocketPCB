@@ -9,7 +9,8 @@
 namespace ppcb {
 
 // The copper of the copper areas (Zone) as it is made. Each area is cut to
-// the board's outline less the rules' edge clearance and kept off the
+// the board's outline less the rules' edge clearance, less the keep-out
+// areas on its side, and kept off the
 // copper of other nets, and off holes without a pad, by the larger of its
 // own clearance and that of their nets' classes. The pads of parts and of
 // wire links on its net stand in a gap as wide, joined to it across the

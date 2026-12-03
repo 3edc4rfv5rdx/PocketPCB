@@ -174,6 +174,13 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.restore();
         break;
     }
+    case ToolIcon::KeepOut: {
+        // A keep-out area: the same outline, crossed out.
+        painter.drawPolygon(polygon({{4, 20}, {4, 4}, {14, 4}, {20, 10}, {20, 20}}));
+        painter.drawLine(QPointF(7, 7), QPointF(17, 17));
+        painter.drawLine(QPointF(7, 17), QPointF(17, 7));
+        break;
+    }
     case ToolIcon::RectangleBoard:
         // A board with its width marked over it.
         painter.drawRect(QRectF(4, 9, 16, 11));

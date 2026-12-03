@@ -35,6 +35,10 @@
         <translation>монтажное отверстие</translation>
     </message>
     <message>
+        <source>keep-out area</source>
+        <translation>запретная зона</translation>
+    </message>
+    <message>
         <source>mounting hole of %1</source>
         <translation>монтажное отверстие %1</translation>
     </message>
@@ -77,6 +81,10 @@
     <message>
         <source>Unrouted connection of %1</source>
         <translation>Неразведённое соединение %1</translation>
+    </message>
+    <message>
+        <source>%1 in a keep-out area</source>
+        <translation>%1 в запретной зоне</translation>
     </message>
     <message>
         <source>Errors</source>
@@ -376,6 +384,10 @@
     <message>
         <source>at least three points are expected</source>
         <translation>ожидается не менее трёх точек</translation>
+    </message>
+    <message>
+        <source>a copper area is on one side</source>
+        <translation>полигон лежит на одной стороне</translation>
     </message>
     <message>
         <source>a round pad must have equal width and height</source>
@@ -1957,6 +1969,14 @@
     <message>
         <source>Copper area layer</source>
         <translation>Слой полигона</translation>
+    </message>
+    <message>
+        <source>Draw keep-out area</source>
+        <translation>Нарисовать запретную зону</translation>
+    </message>
+    <message>
+        <source>Keep-out area sides</source>
+        <translation>Стороны запретной зоны</translation>
     </message>
     <message>
         <source>Cut out of the board</source>

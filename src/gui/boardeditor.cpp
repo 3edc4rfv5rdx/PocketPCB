@@ -196,6 +196,10 @@ QString BoardEditor::actionName(Action action)
         return tr("Copper area net");
     case Action::ZoneSide:
         return tr("Copper area layer");
+    case Action::DrawKeepOut:
+        return tr("Draw keep-out area");
+    case Action::KeepOutSides:
+        return tr("Keep-out area sides");
     case Action::LockParts:
         return lockPartsName(true);
     case Action::UnlockParts:
@@ -287,11 +291,21 @@ void BoardEditor::startCuttingOut()
 
 void BoardEditor::startDrawingZone()
 {
+    startDrawingArea(Tool::Zone);
+}
+
+void BoardEditor::startDrawingKeepOut()
+{
+    startDrawingArea(Tool::KeepOut);
+}
+
+void BoardEditor::startDrawingArea(Tool tool)
+{
     if (!m_active)
         return;
     chooseSelectTool();
     dropChosen();
-    m_tool = Tool::Zone;
+    m_tool = tool;
     // Where the cursor is now, before it moves.
     m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
     emit changed();
@@ -302,16 +316,19 @@ void BoardEditor::closeZone(const QString &net)
     const QList<OutlineCorner> drawn = sharpOutline(m_outlinePoints);
     if (!m_active || m_tool != Tool::Zone || outlineProblem(drawn) != OutlineProblem::None)
         return;
+    addZone(newZone(outlinePoints(drawn), trackSide(), net,
+                    m_document->design().project.rules.clearance));
+}
+
+void BoardEditor::addZone(const Zone &added)
+{
     m_outlinePoints.clear();
     m_tool = Tool::Select;
-    const Design &design = m_document->design();
-    const Zone added =
-        newZone(outlinePoints(drawn), trackSide(), net, design.project.rules.clearance);
-    Board board = design.board;
+    Board board = m_document->design().board;
     board.zones.append(added);
     dropChosen();
     m_chosen = {added.id};
-    applyBoard(Action::DrawZone, board, {added.id});
+    applyBoard(added.keepOut ? Action::DrawKeepOut : Action::DrawZone, board, {added.id});
     emit changed();
 }
 
@@ -1572,6 +1589,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     switch (m_tool) {
     case Tool::Outline:
     case Tool::Zone:
+    case Tool::KeepOut:
         outlineClick(m_canvas->snapped(at));
         return;
     case Tool::Hole:
@@ -2043,10 +2061,16 @@ std::optional<QString> BoardEditor::chosenZonesNet() const
                     [](const Zone &zone) { return zone.net; });
 }
 
-std::optional<BoardSide> BoardEditor::chosenZonesSide() const
+std::optional<CopperSides> BoardEditor::chosenZonesSides() const
 {
     return commonOf(m_document->design().board.zones, chosenZones(),
-                    [](const Zone &zone) { return zone.side; });
+                    [](const Zone &zone) { return zone.sides; });
+}
+
+std::optional<bool> BoardEditor::chosenZonesKeepOut() const
+{
+    return commonOf(m_document->design().board.zones, chosenZones(),
+                    [](const Zone &zone) { return zone.keepOut; });
 }
 
 void BoardEditor::setChosenZonesNet(const QString &net)
@@ -2058,13 +2082,14 @@ void BoardEditor::setChosenZonesNet(const QString &net)
         applyBoard(Action::ZoneNet, result, ids);
 }
 
-void BoardEditor::setChosenZonesSide(BoardSide side)
+void BoardEditor::setChosenZonesSides(CopperSides sides)
 {
     const QSet<ObjectId> ids = chosenZones();
     const Board &board = m_document->design().board;
-    const Board result = withZonesSide(board, ids, side);
+    const Board result = withZonesSides(board, ids, sides);
     if (result != board)
-        applyBoard(Action::ZoneSide, result, ids);
+        applyBoard(chosenZonesKeepOut() == true ? Action::KeepOutSides : Action::ZoneSide, result,
+                   ids);
 }
 
 Coord BoardEditor::chosenTracksWidth() const
@@ -2770,7 +2795,8 @@ void BoardEditor::outlineClick(const Point &at)
 
 bool BoardEditor::closeOutline()
 {
-    if ((m_tool != Tool::Outline && m_tool != Tool::Zone) || m_outlinePoints.size() < 3)
+    if ((m_tool != Tool::Outline && m_tool != Tool::Zone && m_tool != Tool::KeepOut)
+        || m_outlinePoints.size() < 3)
         return false;
     // Closed: the new outline takes the place of the old one; a new copper
     // area is added, chosen.
@@ -2781,6 +2807,10 @@ bool BoardEditor::closeOutline()
     }
     if (m_tool == Tool::Zone) {
         emit zoneNetWanted();
+        return true;
+    }
+    if (m_tool == Tool::KeepOut) {
+        addZone(newKeepOut(outlinePoints(drawn)));
         return true;
     }
     m_outlinePoints.clear();

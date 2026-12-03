@@ -2,6 +2,7 @@
 
 #include "alerts.h"
 #include "appsettings.h"
+#include "board.h"
 #include "library.h"
 #include "librarypanel.h"
 #include "projectview.h"
@@ -107,6 +108,10 @@ public:
     // 'current' checked: choosing one calls 'choose' with it.
     void fillNetMenu(QMenu *menu, const std::optional<QString> &current,
                      const std::function<void(const QString &)> &choose);
+    // "Both sides" (when 'both'), "Top" and "Bottom", 'current' checked:
+    // choosing one calls 'choose' with it.
+    void fillSidesMenu(QMenu *menu, const std::optional<CopperSides> &current, bool both,
+                       const std::function<void(CopperSides)> &choose);
     // The Power button shows the power symbol P places; its own picture
     // while that symbol cannot be found.
     void updatePowerIcon();

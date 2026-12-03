@@ -89,6 +89,7 @@ public:
         checkWidths();
         checkDrills();
         checkUnrouted();
+        checkKeepOuts();
         std::stable_sort(m_problems.begin(), m_problems.end(),
                          [](const DrcProblem &a, const DrcProblem &b) {
                              if (a.error != b.error)
@@ -384,6 +385,40 @@ private:
                     add(DrcKind::Unrouted, CheckLevel::Warning,
                         toNm((toMm(line.from) + toMm(line.to)) / 2)))
                 problem->name = line.net;
+        }
+    }
+
+    // Copper and bodies of parts in keep-out areas on their sides.
+    void checkKeepOuts()
+    {
+        for (const Zone &zone : m_board.zones) {
+            if (!zone.keepOut)
+                continue;
+            const QPolygonF area = toPolygon(zone.points);
+            const DrcItem areaItem{DrcItem::Kind::KeepOut, zone.id, QString(), QString()};
+            const auto found = [&](const DrcItem &item, const QPointF &at) {
+                if (DrcProblem *problem = add(DrcKind::KeepOut, CheckLevel::Error, toNm(at)))
+                    problem->items = {item, areaItem};
+            };
+            const bool top = copperOn(zone.sides, BoardSide::Top);
+            const bool bottom = copperOn(zone.sides, BoardSide::Bottom);
+            for (const Shape &shape : std::as_const(m_shapes)) {
+                if (shape.hole || !((shape.top && top) || (shape.bottom && bottom)))
+                    continue;
+                if (const std::optional<QPointF> at =
+                        pieceInArea(area, shape.from, shape.to, shape.radius))
+                    found(shape.item, *at);
+            }
+            for (const Placement &placement : m_board.placements) {
+                if (!copperOn(zone.sides, placement.side))
+                    continue;
+                const QPolygonF body(placementBodyRect(placement, m_design.library));
+                const QPolygonF over = body.intersected(area);
+                if (!over.isEmpty())
+                    found(DrcItem{DrcItem::Kind::Part, placement.id, placement.designator,
+                                  QString()},
+                          over.boundingRect().center());
+            }
         }
     }
 

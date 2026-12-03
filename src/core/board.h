@@ -231,7 +231,13 @@ struct BoardGraphic
 struct Zone
 {
     ObjectId id;
-    BoardSide side = BoardSide::Top;
+    // A keep-out area rather than one of copper: nothing of copper, no
+    // track, via or part may be in it, and the fills of copper areas leave
+    // it out. It has no net.
+    bool keepOut = false;
+    // The sides it is on: one for copper (zoneSide()), one or both for a
+    // keep-out.
+    CopperSides sides = CopperSides::Top;
     QString net;
     // Gap between the pour and the copper of other nets.
     Coord clearance = 0;
@@ -270,6 +276,12 @@ bool operator==(const Board &a, const Board &b);
 
 // True when 'sides' hold 'side'.
 bool copperOn(CopperSides sides, BoardSide side);
+// True when 'a' and 'b' have a side in common.
+bool sidesMeet(CopperSides a, CopperSides b);
+// The side of a copper area (one side only); of a keep-out on both, the top.
+BoardSide zoneSide(const Zone &zone);
+// The one side 'side' as sides.
+CopperSides onlySide(BoardSide side);
 // The sides a pad of a footprint has copper on, once its part is placed on
 // 'partSide': a pad's Front is the side the part is on.
 CopperSides padCopperSides(PadLayers layers, BoardSide partSide);

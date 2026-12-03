@@ -35,17 +35,21 @@ enum class DrcKind {
     OffBoard,
     // A connection of the ratsnest still to be laid; a warning.
     Unrouted,
+    // Copper, or the body of a part, in a keep-out area on its side; always
+    // an error. Its items: what is there, then the area.
+    KeepOut,
 };
 
 // Copper or a hole a problem is about.
 struct DrcItem
 {
-    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole };
+    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole, Part, KeepOut };
     Kind kind = Kind::Track;
-    // The track, via, wire link, mounting hole or, for a pad, placement.
+    // The track, via, wire link, mounting hole, keep-out area, or for a pad
+    // or a part, placement.
     ObjectId id;
-    // The pad's designator and number ("R1.2"), a wire link's designator,
-    // else empty.
+    // The pad's designator and number ("R1.2"), a wire link's or a part's
+    // designator, else empty.
     QString name;
     QString net;
 };

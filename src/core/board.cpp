@@ -77,6 +77,7 @@ const char KEY_RING[] = "ring";
 const char KEY_PAD_SIDES[] = "padSides";
 const char KEY_CLEARANCE[] = "clearance";
 const char KEY_POINTS[] = "points";
+const char KEY_KEEP_OUT[] = "keepOut";
 
 // An outline, of the board or of a zone.
 const int MIN_OUTLINE_POINTS = 3;
@@ -431,9 +432,13 @@ QJsonObject zoneToJson(const Zone &zone)
 
     QJsonObject object;
     object.insert(QLatin1String(KEY_ID), idToJson(zone.id));
-    object.insert(QLatin1String(KEY_SIDE), sideToJson(zone.side));
-    object.insert(QLatin1String(KEY_NET), zone.net);
-    object.insert(QLatin1String(KEY_CLEARANCE), mmToJson(zone.clearance));
+    if (zone.keepOut)
+        object.insert(QLatin1String(KEY_KEEP_OUT), true);
+    object.insert(QLatin1String(KEY_SIDE), copperSidesNames().at(int(zone.sides)));
+    if (!zone.keepOut) {
+        object.insert(QLatin1String(KEY_NET), zone.net);
+        object.insert(QLatin1String(KEY_CLEARANCE), mmToJson(zone.clearance));
+    }
     object.insert(QLatin1String(KEY_POINTS), points);
     return object;
 }
@@ -443,9 +448,17 @@ Zone zoneFromJson(const QJsonObject &object, const QString &where, ReadContext &
     JsonReader &reader = context.reader;
     Zone zone;
     zone.id = reader.uniqueId(object, KEY_ID, where, context.ids);
-    zone.side = sideFromJson(object, where, reader);
-    zone.net = reader.string(object, KEY_NET, where);
-    zone.clearance = reader.nonNegativeMm(object, KEY_CLEARANCE, where);
+    if (object.contains(QLatin1String(KEY_KEEP_OUT)))
+        zone.keepOut = reader.boolean(object, KEY_KEEP_OUT, where);
+    zone.sides = CopperSides(reader.choice(object, KEY_SIDE, where, copperSidesNames()));
+    if (reader.ok() && !zone.keepOut && zone.sides == CopperSides::Both) {
+        reader.fail(JsonReader::pathOf(where, KEY_SIDE),
+                    JsonReader::tr("a copper area is on one side"));
+    }
+    if (!zone.keepOut) {
+        zone.net = reader.string(object, KEY_NET, where);
+        zone.clearance = reader.nonNegativeMm(object, KEY_CLEARANCE, where);
+    }
     zone.points = reader.pointList(object, KEY_POINTS, where);
     if (reader.ok() && zone.points.size() < MIN_OUTLINE_POINTS) {
         reader.fail(JsonReader::pathOf(where, KEY_POINTS),
@@ -503,6 +516,21 @@ bool copperOn(CopperSides sides, BoardSide side)
            || (sides == CopperSides::Top) == (side == BoardSide::Top);
 }
 
+bool sidesMeet(CopperSides a, CopperSides b)
+{
+    return a == CopperSides::Both || b == CopperSides::Both || a == b;
+}
+
+BoardSide zoneSide(const Zone &zone)
+{
+    return zone.sides == CopperSides::Bottom ? BoardSide::Bottom : BoardSide::Top;
+}
+
+CopperSides onlySide(BoardSide side)
+{
+    return side == BoardSide::Top ? CopperSides::Top : CopperSides::Bottom;
+}
+
 CopperSides padCopperSides(PadLayers layers, BoardSide partSide)
 {
     switch (layers) {
@@ -538,8 +566,8 @@ bool operator==(const BoardGraphic &a, const BoardGraphic &b)
 
 bool operator==(const Zone &a, const Zone &b)
 {
-    return a.id == b.id && a.side == b.side && a.net == b.net && a.clearance == b.clearance
-           && a.points == b.points;
+    return a.id == b.id && a.keepOut == b.keepOut && a.sides == b.sides && a.net == b.net
+           && a.clearance == b.clearance && a.points == b.points;
 }
 
 bool operator==(const Board &a, const Board &b)

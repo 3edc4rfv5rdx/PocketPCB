@@ -240,6 +240,33 @@ private slots:
         QVERIFY(!unrouted.first().error);
         QCOMPARE(unrouted.first().name, QStringLiteral("A"));
     }
+
+    // A track in a keep-out on its side, or over its edge, is an error;
+    // one beside it, or on the other side, is not.
+    void copperInAKeepOutIsAnError()
+    {
+        Design d = design();
+        Zone keepOut;
+        keepOut.id = ObjectId{9};
+        keepOut.keepOut = true;
+        keepOut.sides = CopperSides::Top;
+        keepOut.points = {mm(10, 10), mm(20, 10), mm(20, 20), mm(10, 20)};
+        d.board.zones = {keepOut};
+        d.board.tracks = {track(1, QStringLiteral("A"), mm(5, 15), mm(15, 15)),
+                          track(2, QStringLiteral("A"), mm(5, 9.9), mm(15, 9.9)),
+                          track(3, QStringLiteral("A"), mm(5, 5), mm(15, 5)),
+                          track(4, QStringLiteral("A"), mm(12, 12), mm(12, 18), 0.5,
+                                BoardSide::Bottom)};
+        const QList<DrcProblem> found = ofKind(drcProblems(d), DrcKind::KeepOut);
+        QCOMPARE(found.size(), 2);
+        for (const DrcProblem &problem : found) {
+            QVERIFY(problem.error);
+            QCOMPARE(problem.items.size(), 2);
+            QCOMPARE(problem.items.at(1).id, ObjectId{9});
+            QVERIFY(problem.items.first().id == ObjectId{1}
+                    || problem.items.first().id == ObjectId{2});
+        }
+    }
 };
 
 QTEST_GUILESS_MAIN(TestDrc)

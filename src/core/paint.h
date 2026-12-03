@@ -98,6 +98,8 @@ inline QColor selection() { return QColor(0, 120, 215); }
 // board, dark on the sheet, whatever colour its background is.
 inline QColor textGuide() { return QColor(255, 130, 0); }
 inline QColor sheetTextGuide() { return QColor(90, 40, 0); }
+// The edge and the hatching of a keep-out area on the board.
+inline QColor keepOut() { return QColor(230, 40, 60); }
 // The net lit: under the mouse, or chosen in the table of nets.
 inline QColor litNet() { return QColor(255, 140, 0); }
 // The question mark of a question asked before deleting much.

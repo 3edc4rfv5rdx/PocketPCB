@@ -165,6 +165,28 @@ bool rectInside(const QPolygonF &polygon, const std::vector<QLineF> &sides, cons
     return true;
 }
 
+// True when 'rect' and the polygon of 'sides' have some room in common: a
+// corner of either lies in the other, or their sides cross.
+bool rectMeets(const QPolygonF &polygon, const std::vector<QLineF> &sides, const QRectF &rect)
+{
+    if (!polygon.boundingRect().intersects(rect))
+        return false;
+    for (const QPointF &corner :
+         {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.bottomLeft()}) {
+        if (polygon.containsPoint(corner, Qt::OddEvenFill))
+            return true;
+    }
+    for (const QLineF &side : sides) {
+        if (rect.contains(side.p1()))
+            return true;
+        for (const QLineF &edge : rectSides(rect)) {
+            if (side.intersects(edge, nullptr) == QLineF::BoundedIntersection)
+                return true;
+        }
+    }
+    return false;
+}
+
 // The outline of 'board' as a polygon in millimetres; empty when it is
 // missing or wrong.
 QPolygonF outlinePolygon(const Board &board)
@@ -228,6 +250,14 @@ public:
         m_polygon = outlinePolygon(board);
         m_sides = polygonSides(m_polygon);
         m_bounds = m_polygon.boundingRect();
+        // A part's pads go through the board: a keep-out on either side
+        // keeps it out.
+        for (const Zone &zone : board.zones) {
+            if (zone.keepOut) {
+                const QPolygonF area = toPolygon(zone.points);
+                m_keepOuts.emplace_back(area, polygonSides(area));
+            }
+        }
         m_step = std::max<Coord>(design.project.boardGridStep, 1);
         const Rules &rules = design.project.rules;
         m_gap = nmToMm(std::max(NEW_PLACEMENT_GAP, rules.defaultTrackWidth + 2 * rules.clearance));
@@ -475,6 +505,10 @@ private:
             if (!rectInside(m_polygon, m_sides,
                             rect.adjusted(-m_margin, -m_margin, m_margin, m_margin)))
                 return false;
+            for (const auto &[area, sides] : m_keepOuts) {
+                if (rectMeets(area, sides, rect))
+                    return false;
+            }
             const QRectF room = rect.adjusted(-half, -half, half, half);
             for (const QRectF &other : m_rects) {
                 if (room.intersects(other))
@@ -817,6 +851,8 @@ private:
     unsigned m_start = 1;
     QPolygonF m_polygon;
     std::vector<QLineF> m_sides;
+    // The keep-out areas and their sides.
+    std::vector<std::pair<QPolygonF, std::vector<QLineF>>> m_keepOuts;
     QRectF m_bounds;
     Coord m_step = 1;
     // In millimetres: the gap between parts, from the edge, and the

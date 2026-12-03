@@ -1903,12 +1903,23 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
         }
         painter.setBrush(Qt::NoBrush);
         for (const Zone &zone : board.zones) {
-            if (zone.side != side)
+            if (zone.keepOut || zoneSide(zone) != side)
                 continue;
             painter.setPen(dashedPen(shownCopper(side, bright), ZONE_LINE_WIDTH));
             painter.drawPolygon(toPolygon(zone.points));
         }
         paintTracks(painter, board, side, shown, bright);
+    }
+    // The keep-out areas on a side shown: hatched, their edge dashed.
+    painter.setPen(dashedPen(paintcolor::keepOut(), ZONE_LINE_WIDTH));
+    painter.setBrush(QBrush(paintcolor::keepOut(), Qt::BDiagPattern));
+    for (const Zone &zone : board.zones) {
+        const bool seen = (copperOn(zone.sides, BoardSide::Top)
+                           && shown.contains(copperLayer(BoardSide::Top)))
+                          || (copperOn(zone.sides, BoardSide::Bottom)
+                              && shown.contains(copperLayer(BoardSide::Bottom)));
+        if (zone.keepOut && seen)
+            painter.drawPolygon(toPolygon(zone.points));
     }
     for (const Placement &placement : board.placements)
         paintPlacementPads(painter, library, placement, shown, bright);

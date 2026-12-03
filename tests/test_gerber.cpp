@@ -183,7 +183,7 @@ private slots:
         design.project.rules.clearance = mmToNm(0.3);
         Zone zone;
         zone.id = newObjectId();
-        zone.side = BoardSide::Bottom;
+        zone.sides = CopperSides::Bottom;
         zone.clearance = mmToNm(0.3);
         zone.points = {Point{0, 0}, Point{mmToNm(20), 0}, Point{mmToNm(20), mmToNm(10)},
                        Point{0, mmToNm(10)}};

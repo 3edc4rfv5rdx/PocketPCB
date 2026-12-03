@@ -1,5 +1,6 @@
 #include "autoroute.h"
 
+#include "drc.h"
 #include "outline.h"
 #include "paint.h"
 #include "ratsnest.h"
@@ -408,6 +409,24 @@ private slots:
         }
     }
 
+    // A keep-out across the way on both sides is gone round.
+    void aKeepOutIsGoneRound()
+    {
+        Design design = twoParts();
+        Zone keepOut;
+        keepOut.id = newObjectId();
+        keepOut.keepOut = true;
+        keepOut.sides = CopperSides::Both;
+        keepOut.points = {mm(17, 8), mm(21, 8), mm(21, 22), mm(17, 22)};
+        design.board.zones.append(keepOut);
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after))
+            QVERIFY(problem.kind != DrcKind::KeepOut);
+    }
+
     // A copper area of net Y joined to nothing gets a track from the pad
     // of Y into it.
     void aTrackIsLaidIntoACopperAreaJoinedToNothing()
@@ -415,7 +434,7 @@ private slots:
         Design design = twoParts();
         Zone zone;
         zone.id = newObjectId();
-        zone.side = BoardSide::Bottom;
+        zone.sides = CopperSides::Bottom;
         zone.net = QStringLiteral("Y");
         zone.clearance = design.project.rules.clearance;
         zone.points = {mm(2, 2), mm(10, 2), mm(10, 8), mm(2, 8)};

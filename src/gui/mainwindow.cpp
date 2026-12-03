@@ -711,6 +711,8 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::CutOut, "actionCutOut", &BoardEditor::startCuttingOut);
     addBoardAction(BoardEditor::Action::DrawZone, "actionDrawZone",
                    &BoardEditor::startDrawingZone);
+    addBoardAction(BoardEditor::Action::DrawKeepOut, "actionDrawKeepOut",
+                   &BoardEditor::startDrawingKeepOut);
     QAction *rectangleAction = editMenu->addAction(
         BoardEditor::actionName(BoardEditor::Action::RectangleBoard) + QStringLiteral("…"));
     rectangleAction->setObjectName(QStringLiteral("actionRectangleBoard"));
@@ -1311,18 +1313,8 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         if (m_document->design().board.copper == CopperSides::Both) {
             QMenu *sides = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::PadSides));
             sides->setEnabled(!locked && pads && m_boardEditor->chosenHolesPlatedNone());
-            const std::optional<CopperSides> current = m_boardEditor->chosenHolesPadSides();
-            const QList<QPair<CopperSides, QString>> choices = {
-                {CopperSides::Both, tr("Both sides")},
-                {CopperSides::Top, tr("Top")},
-                {CopperSides::Bottom, tr("Bottom")}};
-            for (const auto &[value, text] : choices) {
-                QAction *choice = sides->addAction(text);
-                choice->setCheckable(true);
-                choice->setChecked(current == value);
-                connect(choice, &QAction::triggered, m_boardEditor,
-                        [this, value] { m_boardEditor->setChosenHolesPadSides(value); });
-            }
+            fillSidesMenu(sides, m_boardEditor->chosenHolesPadSides(), true,
+                          [this](CopperSides value) { m_boardEditor->setChosenHolesPadSides(value); });
         }
         QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::PadNet));
         net->setEnabled(!locked && pads);
@@ -1417,19 +1409,19 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         break;
     }
     case BoardEditor::MenuTarget::Zone: {
-        QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneNet));
-        fillNetMenu(net, m_boardEditor->chosenZonesNet(),
-                    [this](const QString &name) { m_boardEditor->setChosenZonesNet(name); });
+        // A net for copper areas only; both sides for keep-outs only.
+        const std::optional<bool> keepOut = m_boardEditor->chosenZonesKeepOut();
+        if (keepOut == false) {
+            QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneNet));
+            fillNetMenu(net, m_boardEditor->chosenZonesNet(),
+                        [this](const QString &name) { m_boardEditor->setChosenZonesNet(name); });
+        }
         if (m_document->design().board.copper == CopperSides::Both) {
-            QMenu *layer = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneSide));
-            const std::optional<BoardSide> current = m_boardEditor->chosenZonesSide();
-            for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
-                QAction *choice = layer->addAction(BoardEditor::sideName(side));
-                choice->setCheckable(true);
-                choice->setChecked(current == side);
-                connect(choice, &QAction::triggered, m_boardEditor,
-                        [this, side] { m_boardEditor->setChosenZonesSide(side); });
-            }
+            QMenu *layer = menu.addMenu(BoardEditor::actionName(
+                keepOut == true ? BoardEditor::Action::KeepOutSides
+                                : BoardEditor::Action::ZoneSide));
+            fillSidesMenu(layer, m_boardEditor->chosenZonesSides(), keepOut == true,
+                          [this](CopperSides sides) { m_boardEditor->setChosenZonesSides(sides); });
         }
         menu.addSeparator();
         add("actionDelete");
@@ -2234,6 +2226,7 @@ void MainWindow::createToolBar()
     QAction *drawOutline = dress("actionDrawOutline", ToolIcon::Outline);
     QAction *cutOut = dress("actionCutOut", ToolIcon::CutOut);
     QAction *drawZone = dress("actionDrawZone", ToolIcon::Zone);
+    QAction *drawKeepOut = dress("actionDrawKeepOut", ToolIcon::KeepOut);
     addModes({{int(BoardEditor::Tool::Outline), drawOutline},
               {int(BoardEditor::Tool::CutOut), cutOut}},
              m_boardToolActions, m_boardActions);
@@ -2241,16 +2234,18 @@ void MainWindow::createToolBar()
     // A locked outline is not drawn anew, cut or made a rectangle (see
     // updateTools()); these are the actions it stops.
     m_outlineActions = m_boardActions;
-    addModes({{int(BoardEditor::Tool::Zone), drawZone}}, m_boardToolActions, m_boardActions);
+    addModes({{int(BoardEditor::Tool::Zone), drawZone},
+              {int(BoardEditor::Tool::KeepOut), drawKeepOut}},
+             m_boardToolActions, m_boardActions);
     m_outlineButtonActions = m_outlineActions;
-    m_outlineButtonActions.append(drawZone);
+    m_outlineButtonActions << drawZone << drawKeepOut;
     auto *outlineButton = qobject_cast<QToolButton *>(bar->widgetForAction(rectangleBoard));
     Q_ASSERT(outlineButton != nullptr);
     m_outlineButton = outlineButton;
     QMenu *outlineMenu = new QMenu(this);
     outlineMenu->addActions({rectangleBoard, cutOut, drawOutline});
     outlineMenu->addSeparator();
-    outlineMenu->addAction(drawZone);
+    outlineMenu->addActions({drawZone, drawKeepOut});
     outlineButton->setMenu(outlineMenu);
     outlineButton->setPopupMode(QToolButton::MenuButtonPopup);
     connect(outlineMenu, &QMenu::triggered, outlineButton, &QToolButton::setDefaultAction);
@@ -3114,6 +3109,22 @@ void MainWindow::updatePowerIcon()
 bool MainWindow::placeLastPower()
 {
     return placePower(m_lastPowerSource, m_lastPowerSymbol);
+}
+
+void MainWindow::fillSidesMenu(QMenu *menu, const std::optional<CopperSides> &current, bool both,
+                               const std::function<void(CopperSides)> &choose)
+{
+    QList<QPair<CopperSides, QString>> choices;
+    if (both)
+        choices.append({CopperSides::Both, tr("Both sides")});
+    choices.append({CopperSides::Top, tr("Top")});
+    choices.append({CopperSides::Bottom, tr("Bottom")});
+    for (const auto &[value, text] : std::as_const(choices)) {
+        QAction *choice = menu->addAction(text);
+        choice->setCheckable(true);
+        choice->setChecked(current == value);
+        connect(choice, &QAction::triggered, this, [choose, value] { choose(value); });
+    }
 }
 
 void MainWindow::fillNetMenu(QMenu *menu, const std::optional<QString> &current,

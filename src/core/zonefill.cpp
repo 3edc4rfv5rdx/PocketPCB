@@ -98,9 +98,10 @@ public:
     {
         QList<ZoneFill> result;
         for (const Zone &zone : m_board.zones) {
-            if (zone.points.size() < 3 || !copperOn(m_board.copper, zone.side))
+            if (zone.keepOut || zone.points.size() < 3
+                || !copperOn(m_board.copper, zoneSide(zone)))
                 continue;
-            ZoneFill fill{zone.id, zone.side, zone.net, QPainterPath(), filled(zone)};
+            ZoneFill fill{zone.id, zoneSide(zone), zone.net, QPainterPath(), filled(zone)};
             fill.copper.setFillRule(Qt::OddEvenFill);
             for (const FillPiece &piece : std::as_const(fill.pieces))
                 fill.copper.addPath(piece.path());
@@ -119,10 +120,21 @@ private:
 
     QList<FillPiece> filled(const Zone &zone) const
     {
+        const BoardSide side = zoneSide(zone);
         QPainterPath area;
         addClosed(area, toPolygon(zone.points));
         if (!m_board.outline.isEmpty())
             area = area.intersected(m_inside);
+        // The keep-out areas on its side left out, up to their edges.
+        QPainterPath keptOut;
+        for (const Zone &other : m_board.zones) {
+            if (other.keepOut && copperOn(other.sides, side))
+                addClosed(keptOut, toPolygon(other.points));
+        }
+        if (!keptOut.isEmpty()) {
+            keptOut.setFillRule(Qt::WindingFill);
+            area = area.subtracted(keptOut);
+        }
         if (area.isEmpty())
             return {};
 
@@ -145,7 +157,7 @@ private:
         QPainterPath gaps;
         QPainterPath spokes;
         QList<QPointF> anchors;
-        for (const CopperPad &pad : copperPads(m_board, m_design.library, zone.side)) {
+        for (const CopperPad &pad : copperPads(m_board, m_design.library, side)) {
             if (!ours(pad.net)) {
                 addClosed(others, padGrown(pad, gapTo(pad.net)));
                 continue;
@@ -164,7 +176,7 @@ private:
             spokes.addRect(QRectF(at.x() - spoke / 2, at.y() - reachY, spoke, 2 * reachY));
         }
         for (const Track &track : m_board.tracks) {
-            if (track.side != zone.side)
+            if (track.side != side)
                 continue;
             const QPointF from = toMm(track.from);
             const QPointF to = toMm(track.to);

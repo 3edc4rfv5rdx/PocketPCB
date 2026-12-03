@@ -91,6 +91,31 @@ private slots:
         QVERIFY(!fills.first().copper.contains(QPointF(10, 15)));
     }
 
+    // A keep-out on its side is left out of the fill; one on the other
+    // side is not.
+    void keepOutIsLeftOut()
+    {
+        Design design = boardWithArea(QString());
+        Zone keepOut;
+        keepOut.id = newObjectId();
+        keepOut.keepOut = true;
+        keepOut.sides = CopperSides::Top;
+        keepOut.points = {Point{5 * MM, 5 * MM}, Point{10 * MM, 5 * MM},
+                          Point{10 * MM, 10 * MM}, Point{5 * MM, 10 * MM}};
+        design.board.zones.append(keepOut);
+        Zone under = keepOut;
+        under.id = newObjectId();
+        under.sides = CopperSides::Bottom;
+        for (Point &point : under.points)
+            point.x += 7 * MM;
+        design.board.zones.append(under);
+        const QList<ZoneFill> fills = zoneFills(design);
+        QCOMPARE(fills.size(), 1);
+        QVERIFY(!fills.first().copper.contains(QPointF(7.5, 7.5)));
+        QVERIFY(fills.first().copper.contains(QPointF(4.5, 7.5)));
+        QVERIFY(fills.first().copper.contains(QPointF(14.5, 7.5)));
+    }
+
     // Nothing reaches the net yet: all of it stays, to be joined.
     void areaNotJoinedYetIsFilled()
     {

@@ -35,6 +35,10 @@
         <translation>монтажний отвір</translation>
     </message>
     <message>
+        <source>keep-out area</source>
+        <translation>заборонена зона</translation>
+    </message>
+    <message>
         <source>mounting hole of %1</source>
         <translation>монтажний отвір %1</translation>
     </message>
@@ -77,6 +81,10 @@
     <message>
         <source>Unrouted connection of %1</source>
         <translation>Нерозведене з’єднання %1</translation>
+    </message>
+    <message>
+        <source>%1 in a keep-out area</source>
+        <translation>%1 у забороненій зоні</translation>
     </message>
     <message>
         <source>Errors</source>
@@ -376,6 +384,10 @@
     <message>
         <source>at least three points are expected</source>
         <translation>очікується не менше трьох точок</translation>
+    </message>
+    <message>
+        <source>a copper area is on one side</source>
+        <translation>полігон лежить на одному боці</translation>
     </message>
     <message>
         <source>a round pad must have equal width and height</source>
@@ -1957,6 +1969,14 @@
     <message>
         <source>Copper area layer</source>
         <translation>Шар полігона</translation>
+    </message>
+    <message>
+        <source>Draw keep-out area</source>
+        <translation>Намалювати заборонену зону</translation>
+    </message>
+    <message>
+        <source>Keep-out area sides</source>
+        <translation>Сторони забороненої зони</translation>
     </message>
     <message>
         <source>Cut out of the board</source>

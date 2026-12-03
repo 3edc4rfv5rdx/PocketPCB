@@ -79,6 +79,10 @@ QString DrcPanel::itemText(const DrcItem &item)
         return item.net.isEmpty() ? tr("mounting hole") : tr("mounting hole of %1").arg(item.net);
     case DrcItem::Kind::Hole:
         return tr("mounting hole");
+    case DrcItem::Kind::Part:
+        return item.name;
+    case DrcItem::Kind::KeepOut:
+        return tr("keep-out area");
     }
     return QString();
 }
@@ -111,6 +115,8 @@ QString DrcPanel::problemText(const DrcProblem &problem)
         return tr("%1 is off the board").arg(problem.name);
     case DrcKind::Unrouted:
         return tr("Unrouted connection of %1").arg(problem.name);
+    case DrcKind::KeepOut:
+        return capitalized(tr("%1 in a keep-out area").arg(first));
     }
     return QString();
 }

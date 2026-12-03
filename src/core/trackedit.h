@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QPointF>
+#include <QPolygonF>
 #include <QSet>
 
 #include <optional>
@@ -23,6 +24,13 @@ QPointF nearestOnPiece(const QPointF &from, const QPointF &to, const QPointF &at
 // How far apart the pieces 'a'-'b' and 'c'-'d' are (millimetres): 0 when
 // they cross.
 double piecesApart(const QPointF &a, const QPointF &b, const QPointF &c, const QPointF &d);
+// Where the piece 'from'-'to' grown by 'radius' (millimetres) has room in
+// common with 'area': an end of it inside, else a point of the edge it comes
+// over; nothing when they keep apart.
+std::optional<QPointF> pieceInArea(const QPolygonF &area, const QPointF &from, const QPointF &to,
+                                   double radius);
+// 'track' of 'board' has copper in a keep-out area on its side.
+bool trackInKeepOut(const Board &board, const Track &track);
 
 // Copper a track may start from or end on: a pad of a part, the pad of a
 // mounting hole, a via, or a point of a track.

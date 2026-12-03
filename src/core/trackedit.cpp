@@ -49,6 +49,31 @@ QPointF nearestOnPiece(const QPointF &from, const QPointF &to, const QPointF &at
     return from + along * t;
 }
 
+std::optional<QPointF> pieceInArea(const QPolygonF &area, const QPointF &from, const QPointF &to,
+                                   double radius)
+{
+    for (const QPointF &end : {from, to}) {
+        if (area.containsPoint(end, Qt::OddEvenFill))
+            return end;
+    }
+    for (int i = 0; i < area.size(); ++i) {
+        const QPointF &a = area.at(i);
+        const QPointF &b = area.at((i + 1) % area.size());
+        if (piecesApart(from, to, a, b) < radius)
+            return nearestOnPiece(a, b, nearestOnPiece(from, to, a));
+    }
+    return std::nullopt;
+}
+
+bool trackInKeepOut(const Board &board, const Track &track)
+{
+    return std::any_of(board.zones.cbegin(), board.zones.cend(), [&track](const Zone &zone) {
+        return zone.keepOut && copperOn(zone.sides, track.side)
+               && pieceInArea(toPolygon(zone.points), toMm(track.from), toMm(track.to),
+                              nmToMm(track.width) / 2);
+    });
+}
+
 double piecesApart(const QPointF &a, const QPointF &b, const QPointF &c, const QPointF &d)
 {
     const auto cross = [](const QPointF &o, const QPointF &p, const QPointF &q) {
@@ -1071,7 +1096,8 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
             if (was != nullptr && was->from == track.from && was->to == track.to)
                 continue;
             const Room room = roomOf(after, pads, outline, edge, track);
-            if (room.edge < edgeClearance || touchesOwnNet(after, track))
+            if (room.edge < edgeClearance || touchesOwnNet(after, track)
+                || trackInKeepOut(after, track))
                 return std::nullopt;
             least = std::min({least, room.copper, room.edge});
         }

@@ -176,6 +176,8 @@ public:
             }
         }
     }
+    // Nothing may go through 'node'.
+    void block(const GridNode &node) { m_occupants[std::size_t(key(node))] = BLOCKED; }
     void markAll(const GridNode &node)
     {
         for (int layer = 0; layer < m_layers; ++layer)
@@ -214,6 +216,7 @@ public:
         }
         // Room for the widest track of all, kept from everything.
         m_room = nmToMm(width) / 2 + nmToMm(clearance);
+        m_keepOutRoom = nmToMm(width) / 2;
         m_edgeRoom = nmToMm(width) / 2 + nmToMm(rules.edgeClearance);
         m_outline = outlinePath(m_board.outline);
         m_fills = zoneFills(design);
@@ -313,6 +316,8 @@ private:
     std::function<bool()> m_keepGoing;
     double m_room = 0;
     double m_edgeRoom = 0;
+    // How far the middle of the widest track keeps out of a keep-out area.
+    double m_keepOutRoom = 0;
     QPainterPath m_outline;
     QList<ZoneFill> m_fills;
     BoardSide m_singleSide = BoardSide::Top;
@@ -377,6 +382,37 @@ void Router::buildGrid()
         markTrack(track);
     for (const Via &via : m_board.vias)
         markVia(via);
+    // The keep-out areas, on their sides, and as near them as a track's
+    // half width; a via needs both sides clear (layerCost).
+    for (const Zone &zone : m_board.zones) {
+        if (!zone.keepOut)
+            continue;
+        const QPolygonF area = toPolygon(zone.points);
+        const QRectF around = area.boundingRect().adjusted(-m_keepOutRoom, -m_keepOutRoom,
+                                                           m_keepOutRoom, m_keepOutRoom);
+        const GridNode low = m_grid->nearest(Point{mmToNm(around.left()), mmToNm(around.top())}, 0);
+        const GridNode high =
+            m_grid->nearest(Point{mmToNm(around.right()), mmToNm(around.bottom())}, 0);
+        for (int row = std::max(low.row, 0); row <= std::min(high.row, rows - 1); ++row) {
+            for (int column = std::max(low.column, 0); column <= std::min(high.column, columns - 1);
+                 ++column) {
+                const QPointF at = toMm(m_grid->point(GridNode{column, row, 0}));
+                bool inside = area.containsPoint(at, Qt::OddEvenFill);
+                for (int i = 0; !inside && i < area.size(); ++i) {
+                    const QPointF &a = area.at(i);
+                    const QPointF &b = area.at((i + 1) % area.size());
+                    inside = QLineF(nearestOnPiece(a, b, at), at).length() < m_keepOutRoom;
+                }
+                if (!inside)
+                    continue;
+                for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+                    const int layer = layerOf(side);
+                    if (layer >= 0 && copperOn(zone.sides, side))
+                        m_grid->block(GridNode{column, row, layer});
+                }
+            }
+        }
+    }
 }
 
 bool Router::route(const RatsnestLine &line)
