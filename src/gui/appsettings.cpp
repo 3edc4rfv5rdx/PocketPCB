@@ -55,7 +55,7 @@ const char KEY_HIDDEN_WARNINGS[] = "view/hiddenWarnings";
 const char KEY_BACKUP_COUNT[] = "project/backupCount";
 const char KEY_AUTOSAVE_MINUTES[] = "project/autosaveMinutes";
 
-const int DEFAULT_AUTOSAVE_MINUTES = 5;
+const int DEFAULT_AUTOSAVE_MINUTES = 3;
 
 // Inside the home folder of the program (AppSettings::homeFolder()).
 const char USER_LIBRARY_FOLDER[] = "library";

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The project is autosaved every three minutes by default
 - N: The 3D view draws the leads of the parts from their pads into their bodies
 - F: A part whose footprint has no body shows no dark box in the 3D view and its preview
 - F: Routing result box shows the unrouted and wire link rows white on red and on blue
