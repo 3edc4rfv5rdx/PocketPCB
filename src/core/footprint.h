@@ -72,8 +72,8 @@ struct Footprint
     // Where the reference designator and the value are first placed.
     Point refAt;
     Point valueAt;
-    // None for a part drawn in three dimensions as a thin box over the
-    // drawing of its silkscreen.
+    // None for a part drawn in three dimensions without a body: only its
+    // pads and silkscreen.
     std::optional<Body> body;
 };
 

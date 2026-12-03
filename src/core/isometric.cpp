@@ -27,8 +27,6 @@ const double BOARD_MARGIN = 1.5;
 // Pads and holes lie just over the top of the board, so as to be seen on it.
 const double PAD_LIFT = 0.02;
 const double HOLE_LIFT = 0.04;
-// A part with no body: a box this high over the drawing of its silkscreen.
-const double NO_BODY_HEIGHT = 1.0;
 // The light comes from above, a little from the front and less from the
 // right; a face turned away from it keeps this much of its colour.
 const Point3 LIGHT{0.2, 0.5, 1.0};
@@ -241,12 +239,8 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
 
 QList<SolidFace> bodyFaces(const Footprint &footprint)
 {
-    if (!footprint.body) {
-        const QRectF drawing = footprintBodyBounds(footprint);
-        if (drawing.isNull())
-            return {};
-        return boxFaces(drawing, 0, NO_BODY_HEIGHT, QColor(QLatin1String(DEFAULT_BODY_COLOR)));
-    }
+    if (!footprint.body)
+        return {};
     const Body &body = *footprint.body;
     const QRectF plan = bodyPlan(footprint);
     if (plan.isNull())

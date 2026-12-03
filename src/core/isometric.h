@@ -42,12 +42,11 @@ QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, con
 QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color);
 
 // The body of 'footprint' over the board, in the footprint's millimetres;
-// a thin box over the drawing of its silkscreen when it has no body.
+// none when it has no body.
 QList<SolidFace> bodyFaces(const Footprint &footprint);
 
 // The faces of 'footprint' on a piece of board 1.6 mm thick round it: the
-// board, its pads on the side of the part, and its body; a thin box over
-// the drawing of its silkscreen when it has no body.
+// board, its pads on the side of the part, and its body if it has one.
 QList<SolidFace> footprintFaces(const Footprint &footprint);
 
 // Paints the faces that face the viewer, the far ones first, each shaded by
