@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Wire links in the 3D view are round wires bent smoothly, as the leads of the parts
 - N: Copper areas filled around other nets' copper, with thermal reliefs to their own pads and no islands
 - F: A double click or a short right click closes the board outline or copper area being drawn
 - N: Copper areas drawn on the board corner by corner as the outline is, with a net and a layer

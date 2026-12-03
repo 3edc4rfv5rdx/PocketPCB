@@ -530,37 +530,6 @@ struct Solid
     Point3 middle;
 };
 
-// The faces of a bar 'width' square from 'a' to 'b' on the board, its
-// underside at 'bottom'.
-QList<SolidFace> barFaces(const QPointF &a, const QPointF &b, double bottom, double width,
-                          const QColor &color)
-{
-    const QLineF line(a, b);
-    if (line.length() <= 0)
-        return {};
-    const QPointF along = (b - a) / line.length();
-    const QPointF across(-along.y(), along.x());
-    const QPointF half = across * (width / 2);
-    const double top = bottom + width;
-    const auto at = [](const QPointF &p, double z) { return Point3{p.x(), p.y(), z}; };
-    const QPointF a0 = a - half;
-    const QPointF a1 = a + half;
-    const QPointF b0 = b - half;
-    const QPointF b1 = b + half;
-    const Point3 out{across.x(), across.y(), 0};
-    const Point3 in{-across.x(), -across.y(), 0};
-    return {
-        face({at(a0, top), at(b0, top), at(b1, top), at(a1, top)}, {0, 0, 1}, color),
-        face({at(a0, bottom), at(a1, bottom), at(b1, bottom), at(b0, bottom)}, {0, 0, -1}, color),
-        face({at(a1, bottom), at(a1, top), at(b1, top), at(b1, bottom)}, out, color),
-        face({at(a0, bottom), at(b0, bottom), at(b0, top), at(a0, top)}, in, color),
-        face({at(b0, bottom), at(b1, bottom), at(b1, top), at(b0, top)},
-             {along.x(), along.y(), 0}, color),
-        face({at(a0, bottom), at(a0, top), at(a1, top), at(a1, bottom)},
-             {-along.x(), -along.y(), 0}, color),
-    };
-}
-
 // A footprint's point 'p' on the board as 'placement' puts it: turned over
 // left to right and under the board on the bottom side, turned and moved.
 Point3 placedPoint3(const Placement &placement, const Point3 &p, bool normal)
@@ -820,16 +789,20 @@ private:
             const double wire = nmToMm(WIRE_LINK_WIRE);
             const QPointF from = toMm(link.from);
             const QPointF to = toMm(link.to);
-            QList<SolidFace> faces;
-            for (const QPointF &end : {from, to}) {
-                const QRectF leg(end - QPointF(wire / 2, wire / 2), QSizeF(wire, wire));
-                faces.append(boxFaces(leg, 0, LINK_HEIGHT, color));
-            }
-            // Each part a convex solid of its own.
+            // A round wire up from each pad and across, bent round as the
+            // leads of parts are; each straight piece a convex solid of its
+            // own.
+            const double across = LINK_HEIGHT + wire / 2;
+            const QList<Point3> path = roundedCorners(
+                {Point3{from.x(), from.y(), 0}, Point3{from.x(), from.y(), across},
+                 Point3{to.x(), to.y(), across}, Point3{to.x(), to.y(), 0}},
+                LEAD_BEND * wire);
             QList<Solid> &side = m_near == BoardSide::Top ? m_nearSolids : m_far;
-            for (int i = 0; i < 2; ++i)
-                side.append(seenSolid(faces.mid(i * 6, 6)));
-            side.append(seenSolid(barFaces(from, to, LINK_HEIGHT, wire, color)));
+            for (int i = 0; i + 1 < path.size(); ++i) {
+                const QList<SolidFace> faces = rodFaces(path.at(i), path.at(i + 1), wire, color);
+                if (!faces.isEmpty())
+                    side.append(seenSolid(faces));
+            }
         }
 
         // The edge of the board: a wall under each side of its outline.
