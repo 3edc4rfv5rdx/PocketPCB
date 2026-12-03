@@ -36,6 +36,16 @@ const double LIT_PIN_RADIUS = 0.6;
 // A corner of the board outline is marked by a square this many pixels
 // across, at any zoom.
 const double CORNER_MARK_PIXELS = 7.0;
+// The line from a part's text chosen to the part: this many pixels wide
+// at any zoom.
+const double TEXT_GUIDE_PIXELS = 2.0;
+
+QPen textGuidePen()
+{
+    QPen pen(paintcolor::textGuide(), TEXT_GUIDE_PIXELS, Qt::DashLine);
+    pen.setCosmetic(true);
+    return pen;
+}
 // The edge of the board lit under the mouse, in pixels.
 const double LIT_EDGE_PIXELS = 4.0;
 // The width of a ratsnest line of a net lit, in pixels.
@@ -483,6 +493,7 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.drawRect(placementTextRect(*owner, text.text));
     if (const WireLink *owner = findById(board.links, text.owner))
         painter.drawRect(linkTextRect(*owner));
+    painter.setPen(textGuidePen());
     for (const QLineF &guide : editor->textGuides())
         painter.drawLine(guide);
     // What was kept from moving because it is locked, red for a moment.
@@ -625,7 +636,7 @@ void DesignViewItem::paintSelection(QPainter &painter, const Sheet &sheet) const
     }
     const QLineF guide = editor->textGuide();
     if (!guide.isNull()) {
-        painter.setPen(pen);
+        painter.setPen(textGuidePen());
         painter.drawLine(guide);
     }
     const QRectF rubber = editor->rubberBand();
