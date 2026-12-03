@@ -18,15 +18,6 @@ namespace ppcb {
 // only the pieces that reach copper of its net are kept; an area of no net,
 // or one no piece of which reaches its net yet, keeps all of them.
 
-struct ZoneFill
-{
-    ObjectId zone;
-    BoardSide side = BoardSide::Top;
-    QString net;
-    // In millimetres, filled odd-even.
-    QPainterPath copper;
-};
-
 // A piece of a fill apart from the others: its outer edge and the holes in
 // it, in millimetres.
 struct FillPiece
@@ -35,10 +26,22 @@ struct FillPiece
     QList<QPolygonF> holes;
     // The piece as a path, filled odd-even.
     QPainterPath path() const;
+    // 'at' (millimetres) lies in the copper of the piece.
+    bool contains(const QPointF &at) const;
 };
 // The pieces of 'copper', a path of edges that neither cross nor overlap
 // (as QPainterPath::simplified() leaves them).
 QList<FillPiece> fillPieces(const QPainterPath &copper);
+
+struct ZoneFill
+{
+    ObjectId zone;
+    BoardSide side = BoardSide::Top;
+    QString net;
+    // In millimetres, filled odd-even: all its pieces.
+    QPainterPath copper;
+    QList<FillPiece> pieces;
+};
 
 // The fills of the copper areas of the board of 'design', in the order of
 // the areas; an area on a side without copper, or of which nothing is

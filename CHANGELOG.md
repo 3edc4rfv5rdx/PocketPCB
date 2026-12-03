@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Ratsnest, DRC and the autorouter take what a copper area fill joins as joined
 - N: Copper area fills go into the Gerber copper files and the printed board
 - F: The 3D view shows the board 1.5 mm thick and the wire links lower over it
 - F: The dashed line from a part's text to the part is dark on the sheet

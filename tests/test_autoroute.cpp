@@ -408,6 +408,26 @@ private slots:
         }
     }
 
+    // A copper area of net Y joined to nothing gets a track from the pad
+    // of Y into it.
+    void aTrackIsLaidIntoACopperAreaJoinedToNothing()
+    {
+        Design design = twoParts();
+        Zone zone;
+        zone.id = newObjectId();
+        zone.side = BoardSide::Bottom;
+        zone.net = QStringLiteral("Y");
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 2), mm(10, 2), mm(10, 8), mm(2, 8)};
+        design.board.zones.append(zone);
+        QCOMPARE(ratsnest(design.board, design.library, zoneFills(design)).size(), 2);
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        Design after = design;
+        after.board = result.board;
+        QVERIFY(ratsnest(after.board, design.library, zoneFills(after)).isEmpty());
+    }
+
     void onlyTheNetsAskedForAreLaid()
     {
         const Design design = twoParts();

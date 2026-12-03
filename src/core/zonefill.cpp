@@ -100,8 +100,11 @@ public:
         for (const Zone &zone : m_board.zones) {
             if (zone.points.size() < 3 || !copperOn(m_board.copper, zone.side))
                 continue;
-            ZoneFill fill{zone.id, zone.side, zone.net, filled(zone)};
-            if (!fill.copper.isEmpty())
+            ZoneFill fill{zone.id, zone.side, zone.net, QPainterPath(), filled(zone)};
+            fill.copper.setFillRule(Qt::OddEvenFill);
+            for (const FillPiece &piece : std::as_const(fill.pieces))
+                fill.copper.addPath(piece.path());
+            if (!fill.pieces.isEmpty())
                 result.append(fill);
         }
         return result;
@@ -114,14 +117,14 @@ private:
         return netClass != nullptr ? netClass->clearance : m_rules.clearance;
     }
 
-    QPainterPath filled(const Zone &zone) const
+    QList<FillPiece> filled(const Zone &zone) const
     {
         QPainterPath area;
         addClosed(area, toPolygon(zone.points));
         if (!m_board.outline.isEmpty())
             area = area.intersected(m_inside);
         if (area.isEmpty())
-            return area;
+            return {};
 
         const bool netted = !zone.net.isEmpty();
         const auto ours = [&zone, netted](const QString &net) {
@@ -190,21 +193,20 @@ private:
             copper = copper.united(room.intersected(spokes));
         copper = copper.simplified();
 
-        QPainterPath kept;
-        kept.setFillRule(Qt::OddEvenFill);
-        for (const FillPiece &each : fillPieces(copper)) {
-            const QPainterPath piece = each.path();
+        const QList<FillPiece> all = fillPieces(copper);
+        QList<FillPiece> kept;
+        for (const FillPiece &piece : all) {
             const bool reached = !netted
                                  || std::any_of(anchors.cbegin(), anchors.cend(),
                                                 [&piece](const QPointF &at) {
                                                     return piece.contains(at);
                                                 });
             if (reached)
-                kept.addPath(piece);
+                kept.append(piece);
         }
         // An area no piece of which reaches its net yet keeps them all, to
         // be joined to it.
-        return kept.isEmpty() ? copper : kept;
+        return kept.isEmpty() ? all : kept;
     }
 
     const Design &m_design;
@@ -225,6 +227,15 @@ QPainterPath FillPiece::path() const
     for (const QPolygonF &hole : holes)
         addClosed(result, hole);
     return result;
+}
+
+bool FillPiece::contains(const QPointF &at) const
+{
+    if (!outer.containsPoint(at, Qt::OddEvenFill))
+        return false;
+    return std::none_of(holes.cbegin(), holes.cend(), [&at](const QPolygonF &hole) {
+        return hole.containsPoint(at, Qt::OddEvenFill);
+    });
 }
 
 QList<FillPiece> fillPieces(const QPainterPath &copper)

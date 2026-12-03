@@ -279,6 +279,40 @@ private slots:
                                 {mm(10, -2), mm(0, 0), QStringLiteral("A")}};
         QCOMPARE(ratsnestBends(reversed), (QList<int>{1, -1}));
     }
+
+    // A fill joins the pads of its net that lie in it; a piece joined to
+    // nothing is tied by a line to its corner nearest to the pads.
+    void fillsJoinPads()
+    {
+        Board board;
+        board.copper = CopperSides::Both;
+        for (const Coord x : {Coord(0), Coord(20000000)}) {
+            MountingHole hole;
+            hole.id = newObjectId();
+            hole.at = Point{x, 0};
+            hole.drill = 3000000;
+            hole.ring = 1000000;
+            hole.net = QStringLiteral("GND");
+            board.holes.append(hole);
+        }
+        QCOMPARE(ratsnest(board, Library()).size(), 1);
+        ZoneFill fill;
+        fill.side = BoardSide::Bottom;
+        fill.net = QStringLiteral("GND");
+        fill.pieces = {FillPiece{QPolygonF({QPointF(-5, -5), QPointF(25, -5), QPointF(25, 5),
+                                            QPointF(-5, 5)}),
+                                 {}}};
+        QVERIFY(ratsnest(board, Library(), {fill}).isEmpty());
+        fill.pieces = {FillPiece{QPolygonF({QPointF(30, 10), QPointF(40, 10), QPointF(40, 20),
+                                            QPointF(30, 20)}),
+                                 {}}};
+        const QList<RatsnestLine> lines = ratsnest(board, Library(), {fill});
+        QCOMPARE(lines.size(), 2);
+        const RatsnestLine &toArea = lines.at(0).area ? lines.at(0) : lines.at(1);
+        QVERIFY(toArea.area);
+        QCOMPARE(toArea.to, (Point{30000000, 10000000}));
+        QCOMPARE(toArea.from, (Point{20000000, 0}));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestRatsnest)

@@ -2,18 +2,22 @@
 
 #include "board.h"
 #include "library.h"
+#include "zonefill.h"
 
 #include <QList>
 #include <QSet>
 
 namespace ppcb {
 
-// A line of the ratsnest: two pads of 'net' still to be joined.
+// A line of the ratsnest: two pads of 'net' still to be joined, or a pad
+// and a piece of a copper area's fill not joined to its net yet ('area':
+// 'to' is the corner of the piece nearest to the pads of the net).
 struct RatsnestLine
 {
     Point from;
     Point to;
     QString net;
+    bool area = false;
 };
 bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 
@@ -21,7 +25,11 @@ bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 // every net, the shortest tree over the centres of its pads, each pad tied
 // to the nearest one already in the tree, with no line between pads the
 // copper joins already (copperGroups()). A net with one pad has none.
-QList<RatsnestLine> ratsnest(const Board &board, const Library &library);
+// A piece of 'fills' (zoneFills()) joins the copper of its net and side
+// that lies in it: the middles of pads and vias, the ends of tracks; a
+// piece that joins none of it is a point of the tree of its own.
+QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
+                             const QList<ZoneFill> &fills = {});
 // Which way each of 'lines' is bent when drawn as an arc: 1 to the left of
 // its way from 'from' to 'to', -1 to the right. At a point where lines
 // meet, each bends away from the line nearest to it in angle there, so that
@@ -37,7 +45,8 @@ struct RoutingProgress
     int unrouted = 0;
     int total = 0;
 };
-RoutingProgress routingProgress(const Board &board, const Library &library);
+RoutingProgress routingProgress(const Board &board, const Library &library,
+                                const QList<ZoneFill> &fills = {});
 
 // A pad of the board on a net: its centre and its size, in nanometres.
 struct NetPad

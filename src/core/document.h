@@ -1,6 +1,7 @@
 #pragma once
 
 #include "project.h"
+#include "zonefill.h"
 
 #include <QDate>
 #include <QObject>
@@ -33,6 +34,9 @@ public:
     explicit Document(QObject *parent = nullptr);
 
     const Design &design() const { return m_design; }
+    // The fills of the copper areas of design(), made again only after it
+    // changed.
+    const QList<ZoneFill> &zoneFills() const { return m_zoneFills.fills(m_design); }
     // Empty until the project is opened from a file or saved into one.
     QString projectPath() const { return m_projectPath; }
     // The content differs from what the files hold. A new project is not
@@ -163,6 +167,7 @@ private:
     void noteModified();
 
     Design m_design;
+    mutable ZoneFillCache m_zoneFills;
     // The content of the files, or of the new project as it was started.
     Design m_saved;
     QString m_projectPath;

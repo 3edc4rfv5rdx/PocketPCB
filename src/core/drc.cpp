@@ -378,7 +378,8 @@ private:
 
     void checkUnrouted()
     {
-        for (const RatsnestLine &line : ratsnest(m_board, m_design.library)) {
+        for (const RatsnestLine &line :
+             ratsnest(m_board, m_design.library, zoneFills(m_design))) {
             if (DrcProblem *problem =
                     add(DrcKind::Unrouted, CheckLevel::Warning,
                         toNm((toMm(line.from) + toMm(line.to)) / 2)))

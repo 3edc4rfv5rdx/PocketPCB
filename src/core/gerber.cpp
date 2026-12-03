@@ -237,7 +237,7 @@ QByteArray copperFile(const Board &board, const Library &library, const QList<Zo
     for (const ZoneFill &fill : fills) {
         if (fill.side != side)
             continue;
-        for (const FillPiece &piece : fillPieces(fill.copper)) {
+        for (const FillPiece &piece : fill.pieces) {
             writer.region(piece.outer);
             if (piece.holes.isEmpty())
                 continue;

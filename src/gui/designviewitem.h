@@ -1,7 +1,6 @@
 #pragma once
 
 #include "document.h"
-#include "zonefill.h"
 
 #include <QGraphicsItem>
 
@@ -100,8 +99,6 @@ private:
     int m_page = 0;
     bool m_ercMarksShown = false;
     bool m_drcMarksShown = false;
-    // The fills of the copper areas, made again after the design changes.
-    mutable ZoneFillCache m_zoneFills;
 };
 
 } // namespace ppcb

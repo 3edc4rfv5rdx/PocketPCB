@@ -472,6 +472,9 @@ choice.</p>
   <li>The area is filled by itself after every change; while something is dragged only its dashed edge shows. The
     fill goes into the copper of the Gerber files and of the printed board. It
     may be drawn past the board: the copper stops the edge clearance of the rules short of the outline.</li>
+  <li>The fill joins the pads, tracks and vias of its net that lie in it: the ratsnest, the unrouted count, DRC and the
+    autorouter take them as joined. A piece of it not joined to its net yet gets a ratsnest line to its corner nearest
+    to the net's pads, counted as unrouted; the autorouter lays the shortest track from the net's copper into it.</li>
   <li>The copper keeps the clearance (of the rules, or of the net classes, the larger) from copper of other nets and
     from holes. Pads of its own net stand in a gap and are joined by thermal reliefs, a spoke each way as wide as
     a track of the net, so that they solder easily; its tracks and vias are in it solid. Pieces that reach no copper

@@ -233,7 +233,7 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
     const Board shown = tracksShown ? board : withoutAnyTracks(board);
     // While something is dragged the copper areas are outlined only: the
     // fills are of the board as it is.
-    const QList<ZoneFill> *fills = board == design.board ? &m_zoneFills.fills(design) : nullptr;
+    const QList<ZoneFill> *fills = board == design.board ? &m_document->zoneFills() : nullptr;
     paintBoard(painter, shown, design.library, m_boardLayers, true, bright,
                editor == nullptr || editor->linkWiresShown(), fills);
     // Where the wires of wire pads go, also while not on the silkscreen.
@@ -271,7 +271,7 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
     const double endRadius = RATSNEST_END_PIXELS / painter.worldTransform().m11();
     // And the unrouted connections of the copper chosen whole.
     const QString joined = editor == nullptr ? QString() : editor->joinedChosenNet();
-    const QList<RatsnestLine> lines = ratsnest(board, design.library);
+    const QList<RatsnestLine> lines = ratsnest(board, design.library, m_document->zoneFills());
     const QList<int> bends = m_ratsnestArcs ? ratsnestBends(lines) : QList<int>();
     for (int i = 0; i < lines.size(); ++i) {
         const RatsnestLine &line = lines.at(i);
