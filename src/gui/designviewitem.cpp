@@ -40,9 +40,9 @@ const double CORNER_MARK_PIXELS = 7.0;
 // at any zoom.
 const double TEXT_GUIDE_PIXELS = 2.0;
 
-QPen textGuidePen()
+QPen textGuidePen(const QColor &color)
 {
-    QPen pen(paintcolor::textGuide(), TEXT_GUIDE_PIXELS, Qt::DashLine);
+    QPen pen(color, TEXT_GUIDE_PIXELS, Qt::DashLine);
     pen.setCosmetic(true);
     return pen;
 }
@@ -493,7 +493,7 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.drawRect(placementTextRect(*owner, text.text));
     if (const WireLink *owner = findById(board.links, text.owner))
         painter.drawRect(linkTextRect(*owner));
-    painter.setPen(textGuidePen());
+    painter.setPen(textGuidePen(paintcolor::textGuide()));
     for (const QLineF &guide : editor->textGuides())
         painter.drawLine(guide);
     // What was kept from moving because it is locked, red for a moment.
@@ -636,7 +636,7 @@ void DesignViewItem::paintSelection(QPainter &painter, const Sheet &sheet) const
     }
     const QLineF guide = editor->textGuide();
     if (!guide.isNull()) {
-        painter.setPen(textGuidePen());
+        painter.setPen(textGuidePen(paintcolor::sheetTextGuide()));
         painter.drawLine(guide);
     }
     const QRectF rubber = editor->rubberBand();
