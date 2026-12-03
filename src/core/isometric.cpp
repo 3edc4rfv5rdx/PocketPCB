@@ -555,8 +555,11 @@ Point3 placedPoint3(const Placement &placement, const Point3 &p, bool normal)
 class BoardScene
 {
 public:
-    BoardScene(const Design &design, const BoardView &view)
+    // 'fills' are those of the copper areas painted; none when only sized.
+    BoardScene(const Design &design, const BoardView &view,
+               const QList<ZoneFill> *fills = nullptr)
         : m_design(design)
+        , m_fills(fills)
         , m_bottom(view.tilt < 0)
         , m_near(m_bottom ? BoardSide::Bottom : BoardSide::Top)
     {
@@ -917,13 +920,11 @@ private:
         }
         painter.setPen(Qt::NoPen);
         painter.setBrush(TRACK_COLOR);
-        for (const Zone &zone : board.zones) {
-            if (zone.side != side)
-                continue;
-            QPolygonF polygon;
-            for (const Point &corner : zone.points)
-                polygon.append(toMm(corner));
-            painter.drawPolygon(polygon);
+        if (m_fills != nullptr) {
+            for (const ZoneFill &fill : *m_fills) {
+                if (fill.side == side)
+                    fillOnSide(painter, fill.copper);
+            }
         }
         // The pads, tinned, their holes open.
         onSide(painter, TIN_LIFT);
@@ -958,6 +959,7 @@ private:
     }
 
     const Design &m_design;
+    const QList<ZoneFill> *m_fills = nullptr;
     // Seen from below: the bottom side is the one seen.
     bool m_bottom;
     BoardSide m_near;
@@ -988,10 +990,10 @@ private:
 
 } // namespace
 
-void paintBoard3d(QPainter &painter, const Design &design, const BoardView &view,
-                  const QRectF &target, double zoom, const QPointF &pan)
+void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill> &fills,
+                  const BoardView &view, const QRectF &target, double zoom, const QPointF &pan)
 {
-    BoardScene(design, view).paint(painter, target, zoom, pan);
+    BoardScene(design, view, &fills).paint(painter, target, zoom, pan);
 }
 
 double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,

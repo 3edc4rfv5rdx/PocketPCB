@@ -2,6 +2,7 @@
 
 #include "footprint.h"
 #include "project.h"
+#include "zonefill.h"
 
 #include <QColor>
 #include <QList>
@@ -80,14 +81,16 @@ struct BoardView
 
 // Paints the board of 'design' in three dimensions as 'view' sees it: the
 // board within its outline, 1.5 mm thick, with its holes; on the side seen
-// its tracks and poured copper under the solder mask, its pads tinned and
+// its tracks and the fills of its copper areas ('fills', zoneFills()) under
+// the solder mask, its pads tinned and
 // its silkscreen; the bodies of the parts (bodyFaces()), those of the other
 // side showing past the board's edge; the wires of wire links over the top.
 // In perspective, from where an isometric drawing is seen: what is farther
 // is smaller. Fitted into 'target', then made 'zoom' times as large about its
 // middle and moved by 'pan', in the painter's units.
-void paintBoard3d(QPainter &painter, const Design &design, const BoardView &view,
-                  const QRectF &target, double zoom = 1, const QPointF &pan = QPointF());
+void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill> &fills,
+                  const BoardView &view, const QRectF &target, double zoom = 1,
+                  const QPointF &pan = QPointF());
 // The zoom of paintBoard3d() at which a millimetre across the middle of
 // the board's face is 'pixelsPerMm' long: its real size on the screen.
 double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,

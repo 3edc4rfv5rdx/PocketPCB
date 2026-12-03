@@ -172,7 +172,7 @@ private slots:
             QImage image(300, 300, QImage::Format_RGB32);
             image.fill(Qt::white);
             QPainter painter(&image);
-            paintBoard3d(painter, design, view, QRectF(0, 0, 300, 300));
+            paintBoard3d(painter, design, {}, view, QRectF(0, 0, 300, 300));
             painter.end();
             // The middle of the picture is the hole: the white behind it.
             QCOMPARE(image.pixelColor(150, 150), QColor(Qt::white));
@@ -207,7 +207,7 @@ private slots:
             QImage image(300, 240, QImage::Format_RGB32);
             image.fill(Qt::white);
             QPainter painter(&image);
-            paintBoard3d(painter, design, view, QRectF(0, 0, 300, 240));
+            paintBoard3d(painter, design, {}, view, QRectF(0, 0, 300, 240));
             painter.end();
             return image;
         };

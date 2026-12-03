@@ -162,7 +162,8 @@ void Board3dView::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.fillRect(rect(), BACKGROUND);
-    paintBoard3d(painter, m_document->design(), m_view, QRectF(rect()), m_zoom, m_pan);
+    paintBoard3d(painter, m_document->design(), m_document->zoneFills(), m_view, QRectF(rect()),
+                 m_zoom, m_pan);
 }
 
 void Board3dView::wheelEvent(QWheelEvent *event)
