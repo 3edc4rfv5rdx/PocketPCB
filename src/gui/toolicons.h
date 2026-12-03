@@ -27,6 +27,7 @@ enum class ToolIcon {
     NoConnect,
     Outline,
     CutOut,
+    Zone,
     RectangleBoard,
     Hole,
     Track,

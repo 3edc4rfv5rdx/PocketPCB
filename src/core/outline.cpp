@@ -128,6 +128,22 @@ QList<OutlineCorner> rectangleOutline(const Point &topLeft, Coord width, Coord h
             OutlineCorner{topLeft + Point{0, height}, 0}};
 }
 
+QList<OutlineCorner> sharpOutline(const QList<Point> &points)
+{
+    QList<OutlineCorner> outline;
+    for (const Point &point : points)
+        outline.append(OutlineCorner{point, 0});
+    return outline;
+}
+
+QList<Point> outlinePoints(const QList<OutlineCorner> &outline)
+{
+    QList<Point> points;
+    for (const OutlineCorner &corner : outline)
+        points.append(corner.at);
+    return points;
+}
+
 OutlineProblem outlineProblem(const QList<OutlineCorner> &outline)
 {
     const int count = int(outline.size());

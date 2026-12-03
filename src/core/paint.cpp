@@ -521,6 +521,14 @@ QRectF padRect(const Pad &pad)
     return QRectF(at.x() - width / 2, at.y() - height / 2, width, height);
 }
 
+QPolygonF toPolygon(const QList<Point> &points)
+{
+    QPolygonF polygon;
+    for (const Point &point : points)
+        polygon.append(toMm(point));
+    return polygon;
+}
+
 namespace {
 
 // What shows through a hole, and the colour of a pad's number over it.
@@ -621,14 +629,6 @@ QTransform placementTransform(const Placement &placement)
     if (placement.side == BoardSide::Bottom)
         transform.scale(-1, 1);
     return transform;
-}
-
-QPolygonF toPolygon(const QList<Point> &points)
-{
-    QPolygonF polygon;
-    for (const Point &point : points)
-        polygon.append(toMm(point));
-    return polygon;
 }
 
 // A square around 'center' with a question mark in it.

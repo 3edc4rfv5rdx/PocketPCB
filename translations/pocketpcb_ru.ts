@@ -1931,6 +1931,34 @@
         <translation>Нарисовать контур платы</translation>
     </message>
     <message>
+        <source>Draw copper area</source>
+        <translation>Нарисовать полигон</translation>
+    </message>
+    <message>
+        <source>Move copper area corner</source>
+        <translation>Переместить угол полигона</translation>
+    </message>
+    <message>
+        <source>Move copper area edge</source>
+        <translation>Переместить край полигона</translation>
+    </message>
+    <message>
+        <source>Move copper areas</source>
+        <translation>Переместить полигоны</translation>
+    </message>
+    <message>
+        <source>Delete copper areas</source>
+        <translation>Удалить полигоны</translation>
+    </message>
+    <message>
+        <source>Copper area net</source>
+        <translation>Цепь полигона</translation>
+    </message>
+    <message>
+        <source>Copper area layer</source>
+        <translation>Слой полигона</translation>
+    </message>
+    <message>
         <source>Cut out of the board</source>
         <translation>Вырез в плате</translation>
     </message>

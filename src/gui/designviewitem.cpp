@@ -321,18 +321,54 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setBrush(Qt::NoBrush);
         painter.drawPolygon(corners);
     }
-    const int side = editor->litSide();
+    const double half = CORNER_MARK_PIXELS * pixel / 2;
+    const auto cornerMark = [&painter, half](const Point &at) {
+        painter.drawRect(QRectF(toMm(at) - QPointF(half, half), QSizeF(2 * half, 2 * half)));
+    };
+    const bool outlineLit = editor->litZone().isNull();
+    const int side = outlineLit ? editor->litSide() : -1;
     if (editor->showsCorners() && side >= 0 && side < count) {
         painter.setPen(QPen(band, LIT_EDGE_PIXELS * pixel, Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(toMm(outline.at(side).at), toMm(outline.at((side + 1) % count).at));
     }
     if (editor->showsCorners()) {
-        const double half = CORNER_MARK_PIXELS * pixel / 2;
         for (int i = 0; i < count; ++i) {
             painter.setPen(pen);
-            painter.setBrush(i == editor->litCorner() ? paintcolor::selection() : fill);
-            painter.drawRect(QRectF(toMm(outline.at(i).at) - QPointF(half, half),
-                                    QSizeF(2 * half, 2 * half)));
+            painter.setBrush(outlineLit && i == editor->litCorner() ? paintcolor::selection()
+                                                                    : fill);
+            cornerMark(outline.at(i).at);
+        }
+    }
+    // The copper areas chosen: a band all round each and their corners
+    // marked; the side or the corner of an area lit, chosen or not.
+    if (editor->showsZoneCorners()) {
+        const QSet<ObjectId> chosenZones = editor->chosenZones();
+        for (const Zone &zone : board.zones) {
+            const bool chosen = chosenZones.contains(zone.id);
+            const bool lit = zone.id == editor->litZone();
+            if (!chosen && !lit)
+                continue;
+            const QPolygonF corners = toPolygon(zone.points);
+            const int zoneCount = int(corners.size());
+            if (chosen) {
+                painter.setPen(QPen(band, LIT_EDGE_PIXELS * pixel, Qt::SolidLine, Qt::RoundCap,
+                                    Qt::RoundJoin));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPolygon(corners);
+            }
+            const int zoneSide = lit ? editor->litSide() : -1;
+            if (zoneSide >= 0 && zoneSide < zoneCount) {
+                painter.setPen(QPen(band, LIT_EDGE_PIXELS * pixel, Qt::SolidLine, Qt::RoundCap));
+                painter.drawLine(corners.at(zoneSide), corners.at((zoneSide + 1) % zoneCount));
+            }
+            painter.setPen(pen);
+            for (int i = 0; i < zoneCount; ++i) {
+                const bool litCorner = lit && i == editor->litCorner();
+                if (!chosen && !litCorner)
+                    continue;
+                painter.setBrush(litCorner ? paintcolor::selection() : fill);
+                cornerMark(zone.points.at(i));
+            }
         }
     }
     const QPolygonF drawn = editor->drawnOutline();
@@ -340,7 +376,6 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setPen(QPen(paintcolor::boardOutline(), 0));
         painter.setBrush(Qt::NoBrush);
         painter.drawPolyline(drawn);
-        const double half = CORNER_MARK_PIXELS * pixel / 2;
         painter.setPen(pen);
         painter.setBrush(fill);
         for (const QPointF &point : drawn)

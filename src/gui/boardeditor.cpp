@@ -25,14 +25,6 @@ namespace {
 // How many via steps the side is followed back through (sideFollowed()).
 const int VIA_STEPS_KEPT = 100;
 
-QList<OutlineCorner> sharpOutline(const QList<Point> &points)
-{
-    QList<OutlineCorner> outline;
-    for (const Point &point : points)
-        outline.append(OutlineCorner{point, 0});
-    return outline;
-}
-
 // The letters the line typing a text of the board holds at least.
 const int TEXT_EDIT_LETTERS = 36;
 
@@ -190,6 +182,20 @@ QString BoardEditor::actionName(Action action)
         return SheetEditor::actionName(SheetEditor::Action::Paste);
     case Action::Duplicate:
         return SheetEditor::actionName(SheetEditor::Action::Duplicate);
+    case Action::DrawZone:
+        return tr("Draw copper area");
+    case Action::MoveZoneCorner:
+        return tr("Move copper area corner");
+    case Action::MoveZoneSide:
+        return tr("Move copper area edge");
+    case Action::MoveZones:
+        return tr("Move copper areas");
+    case Action::DeleteZones:
+        return tr("Delete copper areas");
+    case Action::ZoneNet:
+        return tr("Copper area net");
+    case Action::ZoneSide:
+        return tr("Copper area layer");
     case Action::LockParts:
         return lockPartsName(true);
     case Action::UnlockParts:
@@ -276,6 +282,36 @@ void BoardEditor::startCuttingOut()
     m_tool = Tool::CutOut;
     // Where the cursor is now, before it moves.
     m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
+    emit changed();
+}
+
+void BoardEditor::startDrawingZone()
+{
+    if (!m_active)
+        return;
+    chooseSelectTool();
+    dropChosen();
+    m_tool = Tool::Zone;
+    // Where the cursor is now, before it moves.
+    m_cursor = Point{m_canvas->cursorX(), m_canvas->cursorY()};
+    emit changed();
+}
+
+void BoardEditor::closeZone(const QString &net)
+{
+    const QList<OutlineCorner> drawn = sharpOutline(m_outlinePoints);
+    if (!m_active || m_tool != Tool::Zone || outlineProblem(drawn) != OutlineProblem::None)
+        return;
+    m_outlinePoints.clear();
+    m_tool = Tool::Select;
+    const Design &design = m_document->design();
+    const Zone added =
+        newZone(outlinePoints(drawn), trackSide(), net, design.project.rules.clearance);
+    Board board = design.board;
+    board.zones.append(added);
+    dropChosen();
+    m_chosen = {added.id};
+    applyBoard(Action::DrawZone, board, {added.id});
     emit changed();
 }
 
@@ -703,6 +739,13 @@ QSet<ObjectId> BoardEditor::chosenHoles() const
     return chosen;
 }
 
+QSet<ObjectId> BoardEditor::chosenZones() const
+{
+    if (!m_active)
+        return QSet<ObjectId>();
+    return zonesOf(m_document->design().board, m_chosen);
+}
+
 QSet<ObjectId> BoardEditor::chosenTexts() const
 {
     if (!m_active)
@@ -887,7 +930,9 @@ void BoardEditor::deleteChosen()
     const QSet<ObjectId> tracks = chosenTracks().unite(
         tracksOfPads(board, design.library, QSet<ObjectId>(parts).unite(holes)));
     const QSet<ObjectId> texts = chosenTexts();
-    if (holes.isEmpty() && parts.isEmpty() && tracks.isEmpty() && texts.isEmpty()) {
+    const QSet<ObjectId> zones = chosenZones();
+    if (holes.isEmpty() && parts.isEmpty() && tracks.isEmpty() && texts.isEmpty()
+        && zones.isEmpty()) {
         if (!chosenPlacements().isEmpty())
             emit message(partLockedMessage());
         else
@@ -898,15 +943,18 @@ void BoardEditor::deleteChosen()
     m_chosen.subtract(holes);
     m_chosen.subtract(tracks);
     m_chosen.subtract(texts);
+    m_chosen.subtract(zones);
     const Board result = withPlacementsPacked(
-        withoutBoardTexts(withoutTracks(withoutHoles(board, holes), tracks), texts),
+        withoutZones(withoutBoardTexts(withoutTracks(withoutHoles(board, holes), tracks), texts),
+                     zones),
         design.library, parts, design.project.boardGridStep);
     const Action action = !parts.isEmpty()    ? Action::MovePartsOff
                           : !holes.isEmpty()  ? Action::DeleteHoles
                           : !tracks.isEmpty() ? Action::DeleteTracks
-                                              : Action::DeleteTexts;
+                          : !texts.isEmpty()  ? Action::DeleteTexts
+                                              : Action::DeleteZones;
     applyBoard(action, result,
-               QSet<ObjectId>(holes).unite(parts).unite(tracks).unite(texts));
+               QSet<ObjectId>(holes).unite(parts).unite(tracks).unite(texts).unite(zones));
     emit changed();
 }
 
@@ -1129,7 +1177,9 @@ Board BoardEditor::shownBoard() const
     if (m_movedBoard)
         return *m_movedBoard;
     Board board = m_document->design().board;
-    if (m_preview)
+    if (m_preview && !m_dragZone.isNull())
+        board = withZoneCorners(board, m_dragZone, *m_preview);
+    else if (m_preview)
         board.outline = *m_preview;
     // The copy at the cursor, as it would be put.
     if (m_active && m_tool == Tool::Paste)
@@ -1425,6 +1475,7 @@ Board BoardEditor::draggedBoard(const QPointF &at) const
     Board moved = withPlacementsMoved(board, chosenPlacements(), delta);
     moved = withHolesMoved(moved, chosenHoles(), delta);
     moved = withBoardTextsMoved(moved, chosenTexts(), delta);
+    moved = withZonesMoved(moved, chosenZones(), delta);
     if (outlineChosen() && !isOutlineLocked())
         moved.outline = outlineMoved(board.outline, delta);
     // The tracks and vias chosen go along whole, unless a part or a hole
@@ -1461,6 +1512,58 @@ void BoardEditor::chooseOutline()
     emit changed();
 }
 
+QList<OutlineCorner> BoardEditor::draggedCorners() const
+{
+    if (m_dragZone.isNull())
+        return outline();
+    const Zone *zone = findById(m_document->design().board.zones, m_dragZone);
+    return zone != nullptr ? sharpOutline(zone->points) : QList<OutlineCorner>();
+}
+
+ZoneEdge BoardEditor::zoneCornerUnder(const QPointF &at) const
+{
+    const Board &board = m_document->design().board;
+    return zoneCornerAt(board, at, m_canvas->pixelsToMm(CanvasView::END_PIXELS), m_chosen,
+                        board.copper);
+}
+
+ZoneEdge BoardEditor::zoneSideUnder(const QPointF &at) const
+{
+    const Board &board = m_document->design().board;
+    return zoneSideAt(board, at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS), m_chosen,
+                      board.copper);
+}
+
+void BoardEditor::pressZone(const ZoneEdge &edge, bool adding)
+{
+    m_chosenText = PlacementText();
+    m_outlineChosen = false;
+    if (adding) {
+        // Only chosen or taken away: nothing is dragged.
+        if (m_chosen.contains(edge.zone))
+            m_chosen.remove(edge.zone);
+        else
+            m_chosen.insert(edge.zone);
+        m_pressed = false;
+        emit changed();
+        return;
+    }
+    if (!m_chosen.contains(edge.zone))
+        m_chosen = {edge.zone};
+    m_dragZone = edge.zone;
+    m_dragCorner = edge.corner;
+    m_dragSide = edge.side;
+    if (m_dragSide >= 0) {
+        const QList<OutlineCorner> corners = draggedCorners();
+        const int count = int(corners.size());
+        const QPointF start = toMm(corners.at(m_dragSide).at);
+        const QPointF end = toMm(corners.at((m_dragSide + 1) % count).at);
+        m_dragSideEnd = QLineF(m_pressAt, end).length() < QLineF(m_pressAt, start).length();
+    }
+    setLit(m_dragCorner, m_dragSide, m_dragZone);
+    emit changed();
+}
+
 void BoardEditor::press(const QPointF &at, bool adding, bool joined)
 {
     if (!m_active)
@@ -1468,6 +1571,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     m_valueEdit.close(true);
     switch (m_tool) {
     case Tool::Outline:
+    case Tool::Zone:
         outlineClick(m_canvas->snapped(at));
         return;
     case Tool::Hole:
@@ -1515,14 +1619,36 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     m_lastAt = at;
     m_pressGrid = m_canvas->snapped(at);
     m_dragBase = m_document->design().board;
-    m_dragCorner = outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
-    // A placement, its text or a hole lies over the sides of the outline.
+    // A corner of a copper area chosen comes before the outline's, which
+    // comes before the others' unless it is locked, as hoverMouse() lights
+    // them.
+    const ZoneEdge zoneCorner = zoneCornerUnder(at);
+    const bool chosenCorner = !zoneCorner.isNull() && m_chosen.contains(zoneCorner.zone);
+    const bool outlineFirst = !isOutlineLocked();
+    if (!chosenCorner && (outlineFirst || zoneCorner.isNull()))
+        m_dragCorner =
+            outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
+    if (m_dragCorner < 0 && !zoneCorner.isNull()) {
+        pressZone(zoneCorner, adding);
+        return;
+    }
+    // A placement, its text or a hole lies over the sides of the outline
+    // and of the copper areas.
     if (m_dragCorner < 0 && pressChoosable(at, adding, joined)) {
         emit changed();
         return;
     }
-    if (m_dragCorner < 0)
+    const ZoneEdge zoneSide = m_dragCorner < 0 ? zoneSideUnder(at) : ZoneEdge();
+    if (!zoneSide.isNull() && m_chosen.contains(zoneSide.zone)) {
+        pressZone(zoneSide, adding);
+        return;
+    }
+    if (m_dragCorner < 0 && (outlineFirst || zoneSide.isNull()))
         m_dragSide = outlineSideAt(outline(), at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS));
+    if (m_dragSide < 0 && m_dragCorner < 0 && !zoneSide.isNull()) {
+        pressZone(zoneSide, adding);
+        return;
+    }
     if (m_dragSide >= 0) {
         const int count = int(outline().size());
         const QPointF start = toMm(outline().at(m_dragSide).at);
@@ -1580,7 +1706,7 @@ void BoardEditor::move(const QPointF &at)
             const bool holesGo =
                 !holes.isEmpty() && !areHolesLocked(m_document->design().board, holes);
             if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo
-                && !linksChosen() && chosenTexts().isEmpty()) {
+                && !linksChosen() && chosenTexts().isEmpty() && chosenZones().isEmpty()) {
                 if (!m_lockTold) {
                     flashLocked();
                     if (!placements.isEmpty())
@@ -1595,7 +1721,7 @@ void BoardEditor::move(const QPointF &at)
             if (!m_dragText && m_dragTrack.isNull())
                 flashLocked();
             m_dragging = true;
-        } else if (isOutlineLocked()) {
+        } else if (m_dragZone.isNull() && isOutlineLocked()) {
             if (!m_lockTold)
                 refuseLocked();
             m_lockTold = true;
@@ -1603,7 +1729,7 @@ void BoardEditor::move(const QPointF &at)
         }
         if (!takes && !m_pressEmpty) {
             m_dragging = true;
-            m_preview = outline();
+            m_preview = draggedCorners();
         }
     }
     if (m_framing) {
@@ -1622,11 +1748,12 @@ void BoardEditor::move(const QPointF &at)
     }
     // Where the outline would go wrong, it stays as it was last right.
     const Point cursor = m_canvas->snapped(at);
+    const QList<OutlineCorner> corners = draggedCorners();
     std::optional<QList<OutlineCorner>> moved;
     if (m_dragCorner >= 0)
-        moved = withOutlineCornerMoved(outline(), m_dragCorner, cursor);
+        moved = withOutlineCornerMoved(corners, m_dragCorner, cursor);
     else
-        moved = withOutlineSideMoved(outline(), m_dragSide, cursor - m_pressGrid);
+        moved = withOutlineSideMoved(corners, m_dragSide, cursor - m_pressGrid);
     if (moved && *moved != *m_preview) {
         m_preview = moved;
         emit changed();
@@ -1652,7 +1779,8 @@ void BoardEditor::release(const QPointF &at)
                                           .unite(boardTextsInside(design.board, m_frame,
                                                                   shownSilkscreen()))
                                           .unite(m_tracksShown ? tracksInside(design.board, m_frame)
-                                                               : QSet<ObjectId>());
+                                                               : QSet<ObjectId>())
+                                          .unite(zonesInside(design.board, m_frame));
         if (m_frameAdding)
             m_chosen.unite(inside);
         else
@@ -1685,6 +1813,7 @@ void BoardEditor::release(const QPointF &at)
         const QSet<ObjectId> ids = chosenPlacements();
         const QSet<ObjectId> holes = chosenHoles();
         const QSet<ObjectId> texts = chosenTexts();
+        const QSet<ObjectId> zones = chosenZones();
         const bool linkText =
             m_dragText && findById(m_document->design().board.links, m_chosenText.owner);
         const Action action = linkText           ? Action::MoveLinkText
@@ -1693,10 +1822,12 @@ void BoardEditor::release(const QPointF &at)
                               : !holes.isEmpty() ? Action::MoveHoles
                               : linksChosen()    ? Action::MoveLinks
                               : !texts.isEmpty() ? Action::MoveTexts
+                              : !zones.isEmpty() ? Action::MoveZones
                                                  : Action::MoveOutline;
-        const QSet<ObjectId> touched = m_dragText ? QSet<ObjectId>{m_chosenText.owner}
-                                                  : QSet<ObjectId>(ids).unite(holes).unite(
-                                                        chosenTracks()).unite(texts);
+        const QSet<ObjectId> touched =
+            m_dragText ? QSet<ObjectId>{m_chosenText.owner}
+                       : QSet<ObjectId>(ids).unite(holes).unite(chosenTracks()).unite(texts).unite(
+                             zones);
         const QSet<ObjectId> movedHoles = m_dragText ? QSet<ObjectId>() : holes;
         dropDrag();
         // Holes dragged with a ring onto copper of another net stay.
@@ -1707,8 +1838,20 @@ void BoardEditor::release(const QPointF &at)
         return;
     }
     const std::optional<QList<OutlineCorner>> moved = m_dragging ? m_preview : std::nullopt;
-    const Action action = m_dragCorner >= 0 ? Action::MoveCorner : Action::MoveSide;
+    const ObjectId zone = m_dragZone;
     const bool clicked = m_pressed && !m_dragging;
+    if (!zone.isNull()) {
+        const bool corner = m_dragCorner >= 0;
+        const QList<OutlineCorner> was = draggedCorners();
+        dropDrag();
+        if (moved && *moved != was)
+            applyBoard(corner ? Action::MoveZoneCorner : Action::MoveZoneSide,
+                       withZoneCorners(m_document->design().board, zone, *moved), {zone});
+        m_lastClickAt.reset();
+        emit changed();
+        return;
+    }
+    const Action action = m_dragCorner >= 0 ? Action::MoveCorner : Action::MoveSide;
     dropDrag();
     if (moved && *moved != outline())
         apply(action, *moved);
@@ -1793,6 +1936,8 @@ void BoardEditor::chooseAll()
         m_chosen.insert(via.id);
     for (const WireLink &link : m_document->design().board.links)
         m_chosen.insert(link.id);
+    for (const Zone &zone : m_document->design().board.zones)
+        m_chosen.insert(zone.id);
     QSet<ObjectId> graphics;
     for (const BoardGraphic &item : m_document->design().board.graphics)
         graphics.insert(item.id);
@@ -1835,12 +1980,27 @@ BoardEditor::MenuTarget BoardEditor::chooseForMenu(const QPointF &at)
         }
         return isCopper(design.board, hit) ? MenuTarget::Track : MenuTarget::Placement;
     }
+    // A copper area chosen comes before the outline, the outline before
+    // the other areas, as for a press.
+    ZoneEdge zone = zoneCornerUnder(at);
+    if (zone.isNull())
+        zone = zoneSideUnder(at);
+    const auto menuOnZone = [this, &zone] {
+        if (!m_chosen.contains(zone.zone)) {
+            dropChosen();
+            m_chosen = {zone.zone};
+        }
+        emit changed();
+        return MenuTarget::Zone;
+    };
+    if (!zone.isNull() && m_chosen.contains(zone.zone))
+        return menuOnZone();
     m_menuCorner = outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
     const bool side =
         m_menuCorner < 0
         && outlineSideAt(outline(), at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS)) >= 0;
     if (m_menuCorner < 0 && !side)
-        return MenuTarget::None;
+        return zone.isNull() ? MenuTarget::None : menuOnZone();
     if (!outlineChosen())
         chooseOutline();
     return m_menuCorner >= 0 ? MenuTarget::Corner : MenuTarget::Side;
@@ -1867,6 +2027,36 @@ auto commonOf(const QList<Item> &items, const QSet<ObjectId> &ids, Property prop
 }
 
 } // namespace
+
+std::optional<QString> BoardEditor::chosenZonesNet() const
+{
+    return commonOf(m_document->design().board.zones, chosenZones(),
+                    [](const Zone &zone) { return zone.net; });
+}
+
+std::optional<BoardSide> BoardEditor::chosenZonesSide() const
+{
+    return commonOf(m_document->design().board.zones, chosenZones(),
+                    [](const Zone &zone) { return zone.side; });
+}
+
+void BoardEditor::setChosenZonesNet(const QString &net)
+{
+    const QSet<ObjectId> ids = chosenZones();
+    const Board &board = m_document->design().board;
+    const Board result = withZonesNet(board, ids, net);
+    if (result != board)
+        applyBoard(Action::ZoneNet, result, ids);
+}
+
+void BoardEditor::setChosenZonesSide(BoardSide side)
+{
+    const QSet<ObjectId> ids = chosenZones();
+    const Board &board = m_document->design().board;
+    const Board result = withZonesSide(board, ids, side);
+    if (result != board)
+        applyBoard(Action::ZoneSide, result, ids);
+}
 
 Coord BoardEditor::chosenTracksWidth() const
 {
@@ -2447,15 +2637,37 @@ void BoardEditor::hoverMouse(const QPointF &at)
     if (!m_active || m_tool != Tool::Select || m_pressed)
         return;
     hoverNet(at);
-    // A locked outline is not offered for dragging.
-    if (isOutlineLocked()) {
-        setLit(-1, -1);
+    // What a press would take is lit (press()): a corner of a copper area
+    // chosen, of the outline, of another area; then a side the same way. A
+    // locked outline is not offered for dragging.
+    const bool outlineFree = !isOutlineLocked();
+    const double sideReach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
+    const ZoneEdge zoneCorner = zoneCornerUnder(at);
+    if (!zoneCorner.isNull() && m_chosen.contains(zoneCorner.zone)) {
+        setLit(zoneCorner.corner, -1, zoneCorner.zone);
         return;
     }
-    const double sideReach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
     const int corner =
-        outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS));
-    setLit(corner, corner >= 0 ? -1 : outlineSideAt(outline(), at, sideReach));
+        outlineFree ? outlineCornerAt(outline(), at, m_canvas->pixelsToMm(CanvasView::END_PIXELS))
+                    : -1;
+    if (corner >= 0) {
+        setLit(corner, -1);
+        return;
+    }
+    if (!zoneCorner.isNull()) {
+        setLit(zoneCorner.corner, -1, zoneCorner.zone);
+        return;
+    }
+    const ZoneEdge zoneSide = zoneSideUnder(at);
+    if (!zoneSide.isNull() && m_chosen.contains(zoneSide.zone)) {
+        setLit(-1, zoneSide.side, zoneSide.zone);
+        return;
+    }
+    const int side = outlineFree ? outlineSideAt(outline(), at, sideReach) : -1;
+    if (side < 0 && !zoneSide.isNull())
+        setLit(-1, zoneSide.side, zoneSide.zone);
+    else
+        setLit(-1, side);
 }
 
 void BoardEditor::cancel()
@@ -2544,10 +2756,15 @@ void BoardEditor::outlineClick(const Point &at)
         emit changed();
         return;
     }
-    // Closed: the new outline takes the place of the old one.
+    // Closed: the new outline takes the place of the old one; a new copper
+    // area is added, chosen.
     const QList<OutlineCorner> drawn = sharpOutline(m_outlinePoints);
     if (outlineProblem(drawn) != OutlineProblem::None) {
         emit message(tr("The outline crosses itself"));
+        return;
+    }
+    if (m_tool == Tool::Zone) {
+        emit zoneNetWanted();
         return;
     }
     m_outlinePoints.clear();
@@ -2612,6 +2829,7 @@ void BoardEditor::dropDrag()
     m_dragging = false;
     m_dragCorner = -1;
     m_dragSide = -1;
+    m_dragZone = ObjectId();
     m_dragWhole = false;
     m_preview.reset();
     m_dragPlacements = false;
@@ -2623,14 +2841,16 @@ void BoardEditor::dropDrag()
     m_pressEmpty = false;
     m_litCorner = -1;
     m_litSide = -1;
+    m_litZone = ObjectId();
 }
 
-void BoardEditor::setLit(int corner, int side)
+void BoardEditor::setLit(int corner, int side, const ObjectId &zone)
 {
-    if (corner == m_litCorner && side == m_litSide)
+    if (corner == m_litCorner && side == m_litSide && zone == m_litZone)
         return;
     m_litCorner = corner;
     m_litSide = side;
+    m_litZone = zone;
     emit changed();
 }
 

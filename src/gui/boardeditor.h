@@ -42,7 +42,9 @@ class CanvasView;
 // straight piece and one at 45 degrees up to it (Shift: one piece at any
 // angle), as one step, and a click on copper ends it; V puts a via and goes
 // on on the other side. Drawing the outline: every click sets a corner on
-// the grid; a click on the first corner closes it. Cutting
+// the grid; a click on the first corner closes it. Copper areas (Zone) are
+// drawn the same way, and their corners and sides dragged as the
+// outline's; a click on a side chooses one. Cutting
 // out: a rectangle drawn across the edge is taken off the board. Each
 // change is one step. Positions come in scene millimetres.
 class BoardEditor : public QObject
@@ -111,6 +113,13 @@ public:
         TextSide,
         Paste,
         Duplicate,
+        DrawZone,
+        MoveZoneCorner,
+        MoveZoneSide,
+        MoveZones,
+        DeleteZones,
+        ZoneNet,
+        ZoneSide,
     };
     static QString actionName(Action action);
     // Asks for a hole's diameter in millimetres, after a wrong one.
@@ -128,13 +137,18 @@ public:
 
     // What the mouse does now.
     // Paste: a copy follows the cursor (copyChosen(), paste()).
-    enum class Tool { Select, Outline, CutOut, Hole, Track, Paste, Measure };
+    enum class Tool { Select, Outline, Zone, CutOut, Hole, Track, Paste, Measure };
     Tool tool() const { return m_tool; }
     void chooseSelectTool();
     // Drawing a new outline, which takes the place of the old one once
     // closed.
     void startDrawingOutline();
     void startCuttingOut();
+    // Drawing a new copper area on the side chosen (trackSide()). Closing
+    // it asks for its net (zoneNetWanted()); closeZone() then adds it,
+    // chosen. Until then its corners stay drawn.
+    void startDrawingZone();
+    void closeZone(const QString &net);
     // Placing holes of the diameter holeDrill().
     void startPlacingHoles();
     // The diameter of the holes placed: the one chosen last, DEFAULT_HOLE_DRILL
@@ -230,6 +244,15 @@ public:
     void setChosenContactLabelsOnSilkscreen(bool on);
     // The holes chosen, of those the board has.
     QSet<ObjectId> chosenHoles() const;
+    // The copper areas chosen, of those the board has.
+    QSet<ObjectId> chosenZones() const;
+    // The net, or the side, of every copper area chosen; nothing when they
+    // differ or none is.
+    std::optional<QString> chosenZonesNet() const;
+    std::optional<BoardSide> chosenZonesSide() const;
+    // Given to the copper areas chosen as one step.
+    void setChosenZonesNet(const QString &net);
+    void setChosenZonesSide(BoardSide side);
     // The texts of the board's own chosen (boardTextsOf()). They are chosen,
     // dragged, turned, flipped and deleted as the placements are, with
     // them; they hide with the silkscreen.
@@ -346,7 +369,7 @@ public:
     // would, unless it is chosen already: a placement (also by one of its
     // texts), a hole, a corner or a side of the outline, or nothing (what is
     // chosen then stays).
-    enum class MenuTarget { None, Placement, Hole, Track, Text, Corner, Side };
+    enum class MenuTarget { None, Placement, Hole, Track, Text, Corner, Side, Zone };
     MenuTarget chooseForMenu(const QPointF &at);
     // The corner of the outline the menu was opened on; -1 for none.
     int menuCorner() const { return m_menuCorner; }
@@ -441,6 +464,11 @@ public:
     }
     int litCorner() const { return m_litCorner; }
     int litSide() const { return m_litSide; }
+    // The copper area whose corner or side is lit; null for the outline.
+    ObjectId litZone() const { return m_litZone; }
+    // The corners of the copper areas are marked while they are chosen, and
+    // dragged whatever the lock of the outline.
+    bool showsZoneCorners() const { return m_active && m_tool == Tool::Select; }
 
 signals:
     // What the canvas shows of the editing changed: redraw.
@@ -451,12 +479,24 @@ signals:
     void alert(const ppcb::Alert &alert);
     // problems() changed.
     void problemsChanged();
+    // The copper area drawn is closed: its net is to be chosen.
+    void zoneNetWanted();
 
 private:
     // What the line typed in place is for.
     enum class Typed { None, Radius, Drill, Ring, TrackWidth, NewText, Text, TextHeight };
 
     const QList<OutlineCorner> &outline() const { return m_document->design().board.outline; }
+    // The corners dragged: of the copper area 'm_dragZone', else of the
+    // outline.
+    QList<OutlineCorner> draggedCorners() const;
+    // The copper areas within reach of 'at', on the sides of copper the
+    // board has: the chosen ones first.
+    ZoneEdge zoneCornerUnder(const QPointF &at) const;
+    ZoneEdge zoneSideUnder(const QPointF &at) const;
+    // A press on the corner or the side 'edge' of a copper area: the area is
+    // chosen (with 'adding', added or taken away) and the drag changes it.
+    void pressZone(const ZoneEdge &edge, bool adding);
     int boardPage() const;
     // Makes 'outline' the board's as one step named after 'action'.
     void apply(Action action, const QList<OutlineCorner> &outline);
@@ -544,7 +584,7 @@ private:
     void chooseOutline();
     // Drops a drag and what is lit: the board changed under them.
     void dropDrag();
-    void setLit(int corner, int side);
+    void setLit(int corner, int side, const ObjectId &zone = ObjectId());
 
     Document *m_document;
     CanvasView *m_canvas;
@@ -571,6 +611,8 @@ private:
     Point m_pressGrid;
     int m_dragCorner = -1;
     int m_dragSide = -1;
+    // The copper area whose corner or side is taken; null for the outline.
+    ObjectId m_dragZone;
     // The side was taken nearer to its end corner than to its start.
     bool m_dragSideEnd = false;
     // The press took the outline chosen whole: a drag moves it all.
@@ -613,6 +655,7 @@ private:
 
     int m_litCorner = -1;
     int m_litSide = -1;
+    ObjectId m_litZone;
 
     // The line typed in place: a corner's radius, the diameter of the holes
     // chosen or the width of their rings.

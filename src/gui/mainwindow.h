@@ -12,7 +12,9 @@
 #include <QPointer>
 #include <QTemporaryDir>
 
+#include <functional>
 #include <memory>
+#include <optional>
 
 class QActionGroup;
 class QFileSystemWatcher;
@@ -102,9 +104,9 @@ public:
     // it; with 'chosenHoles' it is given to the holes chosen instead.
     void fillHoleMenu(QMenu *menu, bool chosenHoles);
     // "No net", then the nets of the board, those of the power class first,
-    // the one of the holes chosen checked: choosing one gives it to their
-    // pads.
-    void fillPadNetMenu(QMenu *menu);
+    // 'current' checked: choosing one calls 'choose' with it.
+    void fillNetMenu(QMenu *menu, const std::optional<QString> &current,
+                     const std::function<void(const QString &)> &choose);
     // The Power button shows the power symbol P places; its own picture
     // while that symbol cannot be found.
     void updatePowerIcon();
@@ -440,7 +442,9 @@ private:
     QLabel *m_unroutedLabel = nullptr;
     // The band under the canvas of a copy of a version.
     QLabel *m_versionBand = nullptr;
-    // The actions of the outline's button, stopped while it is locked.
+    // The actions of the outline's button, and of those the ones stopped
+    // while the outline is locked (all but drawing a copper area).
+    QList<QAction *> m_outlineButtonActions;
     QList<QAction *> m_outlineActions;
 
     QFileSystemWatcher *m_libraryWatcher = nullptr;

@@ -15,6 +15,11 @@ namespace ppcb {
 
 // A rectangle 'width' by 'height' with its top left corner at 'topLeft'.
 QList<OutlineCorner> rectangleOutline(const Point &topLeft, Coord width, Coord height);
+// An outline of sharp corners at 'points', and back: so that a copper area
+// (Zone), whose corners have no radii, is drawn and changed by the same
+// functions as the board's edge.
+QList<OutlineCorner> sharpOutline(const QList<Point> &points);
+QList<Point> outlinePoints(const QList<OutlineCorner> &outline);
 
 enum class OutlineProblem {
     None,

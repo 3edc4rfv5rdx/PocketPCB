@@ -53,6 +53,7 @@
 #include <QActionGroup>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QCursor>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDockWidget>
@@ -228,6 +229,16 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_boardEditor, &BoardEditor::changed, this, [this] { m_designItem->update(); });
     connect(m_boardEditor, &BoardEditor::message, this, &MainWindow::showStatus);
     connect(m_boardEditor, &BoardEditor::alert, this, &MainWindow::alert);
+    // Queued: the menu opens after the click that closed the area is done.
+    connect(
+        m_boardEditor, &BoardEditor::zoneNetWanted, this,
+        [this] {
+            QMenu menu(this);
+            fillNetMenu(&menu, std::nullopt,
+                        [this](const QString &name) { m_boardEditor->closeZone(name); });
+            menu.exec(QCursor::pos());
+        },
+        Qt::QueuedConnection);
     connect(m_sheetEditor, &SheetEditor::message, this, &MainWindow::showStatus);
     connect(m_document, &Document::stepApplied, this, &MainWindow::showStep);
     connect(m_document, &Document::stepMade, this, &MainWindow::recordStep);
@@ -690,6 +701,8 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::DrawOutline, "actionDrawOutline",
                    &BoardEditor::startDrawingOutline);
     addBoardAction(BoardEditor::Action::CutOut, "actionCutOut", &BoardEditor::startCuttingOut);
+    addBoardAction(BoardEditor::Action::DrawZone, "actionDrawZone",
+                   &BoardEditor::startDrawingZone);
     QAction *rectangleAction = editMenu->addAction(
         BoardEditor::actionName(BoardEditor::Action::RectangleBoard) + QStringLiteral("…"));
     rectangleAction->setObjectName(QStringLiteral("actionRectangleBoard"));
@@ -1258,7 +1271,8 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::PadNet));
         net->setEnabled(!locked && pads);
-        fillPadNetMenu(net);
+        fillNetMenu(net, m_boardEditor->chosenHolesNet(),
+                    [this](const QString &name) { m_boardEditor->setChosenHolesNet(name); });
         menu.addSeparator();
         add("actionCopy");
         add("actionDuplicate");
@@ -1344,6 +1358,25 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         menu.addSeparator();
         add("actionCopy");
         add("actionDuplicate");
+        add("actionDelete");
+        break;
+    }
+    case BoardEditor::MenuTarget::Zone: {
+        QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneNet));
+        fillNetMenu(net, m_boardEditor->chosenZonesNet(),
+                    [this](const QString &name) { m_boardEditor->setChosenZonesNet(name); });
+        if (m_document->design().board.copper == CopperSides::Both) {
+            QMenu *layer = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneSide));
+            const std::optional<BoardSide> current = m_boardEditor->chosenZonesSide();
+            for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+                QAction *choice = layer->addAction(BoardEditor::sideName(side));
+                choice->setCheckable(true);
+                choice->setChecked(current == side);
+                connect(choice, &QAction::triggered, m_boardEditor,
+                        [this, side] { m_boardEditor->setChosenZonesSide(side); });
+            }
+        }
+        menu.addSeparator();
         add("actionDelete");
         break;
     }
@@ -2180,11 +2213,12 @@ void MainWindow::createToolBar()
                put("actionPlaceNoConnect", ToolIcon::NoConnect)}},
              m_toolActions, m_sheetActions);
     // The outline of the board is drawn, cut and made a rectangle from one
-    // button: it does what was chosen last from its arrow, the first of it,
-    // Rectangular board, at first.
+    // button, and copper areas drawn the same way: it does what was chosen
+    // last from its arrow, the first of it, Rectangular board, at first.
     QAction *rectangleBoard = put("actionRectangleBoard", ToolIcon::RectangleBoard);
     QAction *drawOutline = dress("actionDrawOutline", ToolIcon::Outline);
     QAction *cutOut = dress("actionCutOut", ToolIcon::CutOut);
+    QAction *drawZone = dress("actionDrawZone", ToolIcon::Zone);
     addModes({{int(BoardEditor::Tool::Outline), drawOutline},
               {int(BoardEditor::Tool::CutOut), cutOut}},
              m_boardToolActions, m_boardActions);
@@ -2192,11 +2226,16 @@ void MainWindow::createToolBar()
     // A locked outline is not drawn anew, cut or made a rectangle (see
     // updateTools()); these are the actions it stops.
     m_outlineActions = m_boardActions;
+    addModes({{int(BoardEditor::Tool::Zone), drawZone}}, m_boardToolActions, m_boardActions);
+    m_outlineButtonActions = m_outlineActions;
+    m_outlineButtonActions.append(drawZone);
     auto *outlineButton = qobject_cast<QToolButton *>(bar->widgetForAction(rectangleBoard));
     Q_ASSERT(outlineButton != nullptr);
     m_outlineButton = outlineButton;
     QMenu *outlineMenu = new QMenu(this);
     outlineMenu->addActions({rectangleBoard, cutOut, drawOutline});
+    outlineMenu->addSeparator();
+    outlineMenu->addAction(drawZone);
     outlineButton->setMenu(outlineMenu);
     outlineButton->setPopupMode(QToolButton::MenuButtonPopup);
     connect(outlineMenu, &QMenu::triggered, outlineButton, &QToolButton::setDefaultAction);
@@ -2370,13 +2409,18 @@ void MainWindow::updateTools()
         it.value()->setChecked(board && it.key() == boardTool);
     // A mode of the outline on shows on its button, pressed.
     if (QAction *on = m_boardToolActions.value(boardTool); board && on != nullptr
-        && m_outlineActions.contains(on) && m_outlineButton != nullptr
+        && m_outlineButtonActions.contains(on) && m_outlineButton != nullptr
         && m_outlineButton->defaultAction() != on)
         m_outlineButton->setDefaultAction(on);
-    // A locked outline is not drawn anew, cut or made a rectangle.
+    // A locked outline is not drawn anew, cut or made a rectangle; its
+    // button draws copper areas then, which it does not stop.
     if (board && m_boardEditor->isOutlineLocked()) {
         for (QAction *action : std::as_const(m_outlineActions))
             action->setEnabled(false);
+        if (m_outlineButton != nullptr
+            && m_outlineActions.contains(m_outlineButton->defaultAction()))
+            m_outlineButton->setDefaultAction(
+                findChild<QAction *>(QStringLiteral("actionDrawZone")));
     }
     // The layer button shows the side chosen in front, and goes only on a
     // board with copper on both sides.
@@ -3056,7 +3100,8 @@ bool MainWindow::placeLastPower()
     return placePower(m_lastPowerSource, m_lastPowerSymbol);
 }
 
-void MainWindow::fillPadNetMenu(QMenu *menu)
+void MainWindow::fillNetMenu(QMenu *menu, const std::optional<QString> &current,
+                             const std::function<void(const QString &)> &choose)
 {
     const Design &design = m_document->design();
     // The nets of the board: of the pads of its parts and of its holes.
@@ -3082,13 +3127,11 @@ void MainWindow::fillPadNetMenu(QMenu *menu)
     });
     names.prepend(QString());
 
-    const std::optional<QString> current = m_boardEditor->chosenHolesNet();
     for (const QString &name : std::as_const(names)) {
         QAction *choice = menu->addAction(name.isEmpty() ? tr("No net") : name);
         choice->setCheckable(true);
         choice->setChecked(current == name);
-        connect(choice, &QAction::triggered, m_boardEditor,
-                [this, name] { m_boardEditor->setChosenHolesNet(name); });
+        connect(choice, &QAction::triggered, m_boardEditor, [choose, name] { choose(name); });
     }
 }
 

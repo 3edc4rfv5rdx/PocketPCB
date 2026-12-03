@@ -2,6 +2,7 @@
 
 #include "bom.h"
 #include "grid.h"
+#include "outline.h"
 #include "ratsnest.h"
 
 #include <QLineF>
@@ -642,6 +643,127 @@ QSet<ObjectId> pieceIds(const Board &piece)
     for (const BoardGraphic &item : piece.graphics)
         ids.insert(item.id);
     return ids;
+}
+
+Zone newZone(const QList<Point> &points, BoardSide side, const QString &net, Coord clearance)
+{
+    Zone zone;
+    zone.id = newObjectId();
+    zone.side = side;
+    zone.net = net;
+    zone.clearance = clearance;
+    zone.points = points;
+    return zone;
+}
+
+namespace {
+
+// The copper areas of 'board' on 'sides' in the order they are taken: those
+// among 'first', then the others, each the one drawn last first.
+QList<const Zone *> zonesInTakingOrder(const Board &board, const QSet<ObjectId> &first,
+                                       CopperSides sides)
+{
+    QList<const Zone *> taken;
+    QList<const Zone *> others;
+    for (auto it = board.zones.crbegin(); it != board.zones.crend(); ++it) {
+        if (copperOn(sides, it->side))
+            (first.contains(it->id) ? taken : others).append(&*it);
+    }
+    return taken + others;
+}
+
+} // namespace
+
+ZoneEdge zoneCornerAt(const Board &board, const QPointF &at, double reach,
+                      const QSet<ObjectId> &first, CopperSides sides)
+{
+    for (const Zone *zone : zonesInTakingOrder(board, first, sides)) {
+        const int corner = outlineCornerAt(sharpOutline(zone->points), at, reach);
+        if (corner >= 0)
+            return ZoneEdge{zone->id, corner, -1};
+    }
+    return ZoneEdge();
+}
+
+ZoneEdge zoneSideAt(const Board &board, const QPointF &at, double reach,
+                    const QSet<ObjectId> &first, CopperSides sides)
+{
+    for (const Zone *zone : zonesInTakingOrder(board, first, sides)) {
+        const int side = outlineSideAt(sharpOutline(zone->points), at, reach);
+        if (side >= 0)
+            return ZoneEdge{zone->id, -1, side};
+    }
+    return ZoneEdge();
+}
+
+QSet<ObjectId> zonesOf(const Board &board, const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> zones;
+    for (const Zone &zone : board.zones) {
+        if (ids.contains(zone.id))
+            zones.insert(zone.id);
+    }
+    return zones;
+}
+
+QSet<ObjectId> zonesInside(const Board &board, const QRectF &rect)
+{
+    QSet<ObjectId> inside;
+    for (const Zone &zone : board.zones) {
+        if (rect.contains(toPolygon(zone.points).boundingRect()))
+            inside.insert(zone.id);
+    }
+    return inside;
+}
+
+Board withZonesMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta)
+{
+    Board result = board;
+    for (Zone &zone : result.zones) {
+        if (!ids.contains(zone.id))
+            continue;
+        for (Point &point : zone.points)
+            point = point + delta;
+    }
+    return result;
+}
+
+Board withZoneCorners(const Board &board, const ObjectId &id,
+                      const QList<OutlineCorner> &corners)
+{
+    Board result = board;
+    for (Zone &zone : result.zones) {
+        if (zone.id == id)
+            zone.points = outlinePoints(corners);
+    }
+    return result;
+}
+
+Board withZonesNet(const Board &board, const QSet<ObjectId> &ids, const QString &net)
+{
+    Board result = board;
+    for (Zone &zone : result.zones) {
+        if (ids.contains(zone.id))
+            zone.net = net;
+    }
+    return result;
+}
+
+Board withZonesSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side)
+{
+    Board result = board;
+    for (Zone &zone : result.zones) {
+        if (ids.contains(zone.id))
+            zone.side = side;
+    }
+    return result;
+}
+
+Board withoutZones(const Board &board, const QSet<ObjectId> &ids)
+{
+    Board result = board;
+    result.zones.removeIf([&ids](const Zone &zone) { return ids.contains(zone.id); });
+    return result;
 }
 
 } // namespace ppcb

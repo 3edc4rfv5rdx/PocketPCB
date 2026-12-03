@@ -1931,6 +1931,34 @@
         <translation>Намалювати контур плати</translation>
     </message>
     <message>
+        <source>Draw copper area</source>
+        <translation>Намалювати полігон</translation>
+    </message>
+    <message>
+        <source>Move copper area corner</source>
+        <translation>Перемістити кут полігона</translation>
+    </message>
+    <message>
+        <source>Move copper area edge</source>
+        <translation>Перемістити край полігона</translation>
+    </message>
+    <message>
+        <source>Move copper areas</source>
+        <translation>Перемістити полігони</translation>
+    </message>
+    <message>
+        <source>Delete copper areas</source>
+        <translation>Видалити полігони</translation>
+    </message>
+    <message>
+        <source>Copper area net</source>
+        <translation>Коло полігона</translation>
+    </message>
+    <message>
+        <source>Copper area layer</source>
+        <translation>Шар полігона</translation>
+    </message>
+    <message>
         <source>Cut out of the board</source>
         <translation>Виріз у платі</translation>
     </message>

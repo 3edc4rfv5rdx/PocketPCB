@@ -120,6 +120,8 @@ QRectF footprintBounds(const Footprint &footprint);
 QRectF footprintBodyBounds(const Footprint &footprint);
 // The rectangle of the copper of 'pad', in millimetres.
 QRectF padRect(const Pad &pad);
+// 'points' in millimetres.
+QPolygonF toPolygon(const QList<Point> &points);
 // The rectangle 'graphic' covers, its line included, in millimetres.
 QRectF graphicRect(const Graphic &graphic);
 // The line 'graphic' is found by, in millimetres: its outline, circles and

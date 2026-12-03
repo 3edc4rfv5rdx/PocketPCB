@@ -161,6 +161,19 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.drawPolyline(polygon({{9, 9}, {9, 3}, {15, 3}, {15, 9}}));
         break;
     }
+    case ToolIcon::Zone: {
+        // A copper area: an outline drawn corner by corner, hatched inside.
+        const QPolygonF area = polygon({{4, 20}, {4, 4}, {14, 4}, {20, 10}, {20, 20}});
+        painter.drawPolygon(area);
+        painter.save();
+        QPainterPath clip;
+        clip.addPolygon(area);
+        painter.setClipPath(clip);
+        for (int x = -16; x <= 20; x += 5)
+            painter.drawLine(QPointF(x, 22), QPointF(x + 18, 4));
+        painter.restore();
+        break;
+    }
     case ToolIcon::RectangleBoard:
         // A board with its width marked over it.
         painter.drawRect(QRectF(4, 9, 16, 11));

@@ -180,6 +180,42 @@ Board withBoardText(const Board &board, const ObjectId &id, const QString &text)
 // The board without the texts 'ids'.
 Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids);
 
+// Copper areas (Zone): drawn and changed corner by corner as the outline
+// is (outline.h, sharpOutline()).
+
+// A new copper area with its corners at 'points', on 'side', joined to
+// 'net', kept 'clearance' from copper of other nets.
+Zone newZone(const QList<Point> &points, BoardSide side, const QString &net, Coord clearance);
+// The corner, or else the side, of a copper area within 'reach'
+// millimetres of 'at', on the sides 'sides': of those among 'first' before
+// the others, of the one drawn last before those under it.
+struct ZoneEdge
+{
+    ObjectId zone;
+    int corner = -1;
+    int side = -1;
+    bool isNull() const { return zone.isNull(); }
+};
+ZoneEdge zoneCornerAt(const Board &board, const QPointF &at, double reach,
+                      const QSet<ObjectId> &first, CopperSides sides);
+ZoneEdge zoneSideAt(const Board &board, const QPointF &at, double reach,
+                    const QSet<ObjectId> &first, CopperSides sides);
+// The copper areas among 'ids'.
+QSet<ObjectId> zonesOf(const Board &board, const QSet<ObjectId> &ids);
+// The copper areas lying wholly inside 'rect' (millimetres).
+QSet<ObjectId> zonesInside(const Board &board, const QRectF &rect);
+// The copper areas 'ids' moved by 'delta'.
+Board withZonesMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta);
+// The copper area 'id' with its corners at 'corners' (their radii left out).
+Board withZoneCorners(const Board &board, const ObjectId &id,
+                      const QList<OutlineCorner> &corners);
+// The copper areas 'ids' joined to 'net'.
+Board withZonesNet(const Board &board, const QSet<ObjectId> &ids, const QString &net);
+// The copper areas 'ids' on 'side'.
+Board withZonesSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side);
+// The board without the copper areas 'ids'.
+Board withoutZones(const Board &board, const QSet<ObjectId> &ids);
+
 // Copying: a piece of the board holds the holes and the texts of the
 // board's own copied, which is all of it that is copied (the placements
 // come from the schematic, the copper goes with them).
