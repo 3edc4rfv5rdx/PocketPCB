@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Capacitor footprint with leads 12.7 mm apart
 - N: Keep-out areas: no fill, track, via or part in them, checked by DRC
 - F: The 3D view shows copper areas as they are filled, with their gaps and holes
 - N: Ratsnest, DRC and the autorouter take what a copper area fill joins as joined
