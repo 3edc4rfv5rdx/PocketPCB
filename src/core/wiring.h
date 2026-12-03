@@ -117,6 +117,8 @@ QList<Point> busJunctions(const Sheet &sheet);
 // The points where three or more ends, pins and wires meet: where a dot is
 // drawn. A wire passing through a point counts twice, so a wire ending on
 // the middle of another makes a dot, and so do three wire ends on one point.
+// A pin with no line (a wire pad's) is a mark on the wire, not a branch, and
+// is not counted.
 QList<Point> junctions(const Sheet &sheet, const Library &library);
 
 // Two or more wires crossing at 'point' without a dot: passing through it,

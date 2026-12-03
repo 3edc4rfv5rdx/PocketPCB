@@ -2,10 +2,11 @@
   "type": "pocketpcb-symbol",
   "format": 1,
   "graphics": [
-    {"kind": "circle", "center": [0, 0], "radius": 0.635}
+    {"kind": "circle", "center": [0, 0], "radius": 1.016},
+    {"kind": "line", "from": [-0.718, 0.718], "to": [0.718, -0.718]}
   ],
   "pins": [
-    {"number": "1", "at": [-2.54, 0], "side": "left", "length": 1.905}
+    {"number": "1", "at": [0, 0], "side": "left", "length": 0}
   ],
   "refAt": [0, -2.54],
   "valueAt": [0, 2.54],

@@ -485,8 +485,10 @@ QList<Point> junctions(const Sheet &sheet, const Library &library)
         addEnd(wire.points.first());
         addEnd(wire.points.last());
     }
-    for (const Point &pin : pinPoints(sheet, library))
-        addEnd(pin);
+    for (const SheetPin &pin : sheetPins(sheet, library)) {
+        if (pin.at != pin.bodyEnd)
+            addEnd(pin.at);
+    }
 
     QList<Point> found;
     for (const Point &point : candidates) {
