@@ -2364,6 +2364,17 @@ void MainWindow::createToolBar()
     QAction *newFootprint = footprintMenu->addAction(FootprintEditor::newFootprintTitle());
     newFootprint->setObjectName(QStringLiteral("actionNewFootprint"));
     connect(newFootprint, &QAction::triggered, this, [this] { openFootprintEditor(true); });
+    QAction *editFootprint = footprintMenu->addAction(tr("Edit footprint from library"));
+    editFootprint->setObjectName(QStringLiteral("actionEditFootprint"));
+    connect(editFootprint, &QAction::triggered, this, [this] {
+        // The footprint of the choice in sight; openFootprintEditor() would
+        // show the window empty without one.
+        if (!m_libraryDock->isVisible() || m_libraryPanel->currentFootprint().isEmpty()) {
+            showStatus(tr("Choose a part in the library panel first"));
+            return;
+        }
+        openFootprintEditor(false);
+    });
     footprintMenu->addSeparator();
     QAction *newPart = footprintMenu->addAction(PartEditor::newPartTitle());
     newPart->setObjectName(QStringLiteral("actionNewPart"));
@@ -2371,6 +2382,9 @@ void MainWindow::createToolBar()
     QAction *editPart = footprintMenu->addAction(tr("Edit part from library"));
     editPart->setObjectName(QStringLiteral("actionEditPart"));
     connect(editPart, &QAction::triggered, this, [this] { openPartEditor(false); });
+    // The parts of the project made like the library's again, as in File.
+    footprintMenu->addSeparator();
+    footprintMenu->addAction(findChild<QAction *>(QStringLiteral("actionUpdateParts")));
     QToolButton *footprintButton = new QToolButton(bar);
     footprintButton->setObjectName(QStringLiteral("footprintEditorButton"));
     footprintButton->setDefaultAction(footprintTool);

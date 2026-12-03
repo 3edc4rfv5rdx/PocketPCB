@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Edit footprint from library and Update parts from library in the Library editor button's menu
 - F: Capacitor footprint with leads 12.7 mm apart
 - N: Keep-out areas: no fill, track, via or part in them, checked by DRC
 - F: The 3D view shows copper areas as they are filled, with their gaps and holes

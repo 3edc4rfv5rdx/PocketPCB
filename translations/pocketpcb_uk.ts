@@ -1267,6 +1267,10 @@
         <translation>Змінити деталь з бібліотеки</translation>
     </message>
     <message>
+        <source>Edit footprint from library</source>
+        <translation>Змінити посадкове місце з бібліотеки</translation>
+    </message>
+    <message>
         <source>Choose a part in the library panel first</source>
         <translation>Спершу виберіть деталь на панелі бібліотеки</translation>
     </message>
