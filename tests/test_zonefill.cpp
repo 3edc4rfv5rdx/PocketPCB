@@ -91,10 +91,12 @@ private slots:
         QVERIFY(!fills.first().copper.contains(QPointF(10, 15)));
     }
 
-    // Nothing reaches the net: no fill at all.
-    void areaOfNothingHasNoFill()
+    // Nothing reaches the net yet: all of it stays, to be joined.
+    void areaNotJoinedYetIsFilled()
     {
-        QVERIFY(zoneFills(boardWithArea(QStringLiteral("GND"))).isEmpty());
+        const QList<ZoneFill> fills = zoneFills(boardWithArea(QStringLiteral("GND")));
+        QCOMPARE(fills.size(), 1);
+        QVERIFY(fills.first().copper.contains(QPointF(10, 10)));
     }
 };
 

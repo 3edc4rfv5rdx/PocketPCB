@@ -200,6 +200,9 @@ ZoneEdge zoneCornerAt(const Board &board, const QPointF &at, double reach,
                       const QSet<ObjectId> &first, CopperSides sides);
 ZoneEdge zoneSideAt(const Board &board, const QPointF &at, double reach,
                     const QSet<ObjectId> &first, CopperSides sides);
+// The copper area whose outline holds 'at' (millimetres), on the sides
+// 'sides', the one drawn last of several; null when there is none.
+ObjectId zoneAt(const Board &board, const QPointF &at, CopperSides sides);
 // The copper areas among 'ids'.
 QSet<ObjectId> zonesOf(const Board &board, const QSet<ObjectId> &ids);
 // The copper areas lying wholly inside 'rect' (millimetres).

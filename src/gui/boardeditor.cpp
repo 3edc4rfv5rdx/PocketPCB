@@ -2003,6 +2003,11 @@ BoardEditor::MenuTarget BoardEditor::chooseForMenu(const QPointF &at)
     const bool side =
         m_menuCorner < 0
         && outlineSideAt(outline(), at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS)) >= 0;
+    // Inside a copper area, off everything else: the area.
+    if (m_menuCorner < 0 && !side && zone.isNull()) {
+        const Board &board = m_document->design().board;
+        zone.zone = zoneAt(board, at, board.copper);
+    }
     if (m_menuCorner < 0 && !side)
         return zone.isNull() ? MenuTarget::None : menuOnZone();
     if (!outlineChosen())

@@ -1179,6 +1179,53 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
             updateTools();
         });
     };
+    // What the empty board offers: a text, pasting, what is shown, the
+    // tracks; inside a copper area too, after its own items.
+    const auto addBoardItems = [this, &menu, &add] {
+        {
+            QAction *text = menu.addAction(
+                BoardEditor::actionName(BoardEditor::Action::PlaceText) + QStringLiteral("…"));
+            connect(text, &QAction::triggered, m_boardEditor, &BoardEditor::placeMenuText);
+            QAction *paste = menu.addAction(BoardEditor::actionName(BoardEditor::Action::Paste));
+            paste->setEnabled(m_boardEditor->hasClipboard());
+            connect(paste, &QAction::triggered, m_boardEditor, &BoardEditor::paste);
+        }
+        menu.addSeparator();
+        // What the board shows.
+        add("actionSilkscreen");
+        add("actionHideTracks");
+        add("actionHideLinks");
+        add("actionShowUnrouted");
+        add("actionRatsnestArcs");
+        menu.addSeparator();
+        {
+            QAction *spread =
+                menu.addAction(BoardEditor::actionName(BoardEditor::Action::SpreadTracks));
+            spread->setEnabled(!m_document->design().board.tracks.isEmpty());
+            connect(spread, &QAction::triggered, m_boardEditor, &BoardEditor::spreadTracks);
+        }
+        {
+            QAction *stubs =
+                menu.addAction(BoardEditor::actionName(BoardEditor::Action::DeleteTrackStubs));
+            stubs->setEnabled(m_boardEditor->hasTrackStubs());
+            connect(stubs, &QAction::triggered, m_boardEditor, &BoardEditor::deleteTrackStubs);
+        }
+        {
+            const QString title = BoardEditor::actionName(BoardEditor::Action::DeleteAllTracks);
+            QAction *clear = menu.addAction(title + QStringLiteral("…"));
+            const Board &board = m_document->design().board;
+            clear->setEnabled(!board.tracks.isEmpty() || !board.vias.isEmpty());
+            connect(clear, &QAction::triggered, this, [this, title] {
+                QMessageBox box(QMessageBox::NoIcon, title,
+                                title + QLatin1Char('?'),
+                                QMessageBox::Yes | QMessageBox::No, this);
+                box.setIconPixmap(questionPixmap(paintcolor::deleteQuestion(), QUESTION_PIXELS,
+                                                 devicePixelRatioF()));
+                if (box.exec() == QMessageBox::Yes)
+                    m_boardEditor->deleteAllTracks();
+            });
+        }
+    };
     switch (target) {
     case BoardEditor::MenuTarget::Placement: {
         add("actionRotate");
@@ -1386,6 +1433,8 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         menu.addSeparator();
         add("actionDelete");
+        menu.addSeparator();
+        addBoardItems();
         break;
     }
     case BoardEditor::MenuTarget::Corner:
@@ -1399,49 +1448,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         }
         break;
     case BoardEditor::MenuTarget::None:
-        {
-            QAction *text = menu.addAction(
-                BoardEditor::actionName(BoardEditor::Action::PlaceText) + QStringLiteral("…"));
-            connect(text, &QAction::triggered, m_boardEditor, &BoardEditor::placeMenuText);
-            QAction *paste = menu.addAction(BoardEditor::actionName(BoardEditor::Action::Paste));
-            paste->setEnabled(m_boardEditor->hasClipboard());
-            connect(paste, &QAction::triggered, m_boardEditor, &BoardEditor::paste);
-        }
-        menu.addSeparator();
-        // What the board shows.
-        add("actionSilkscreen");
-        add("actionHideTracks");
-        add("actionHideLinks");
-        add("actionShowUnrouted");
-        add("actionRatsnestArcs");
-        menu.addSeparator();
-        {
-            QAction *spread =
-                menu.addAction(BoardEditor::actionName(BoardEditor::Action::SpreadTracks));
-            spread->setEnabled(!m_document->design().board.tracks.isEmpty());
-            connect(spread, &QAction::triggered, m_boardEditor, &BoardEditor::spreadTracks);
-        }
-        {
-            QAction *stubs =
-                menu.addAction(BoardEditor::actionName(BoardEditor::Action::DeleteTrackStubs));
-            stubs->setEnabled(m_boardEditor->hasTrackStubs());
-            connect(stubs, &QAction::triggered, m_boardEditor, &BoardEditor::deleteTrackStubs);
-        }
-        {
-            const QString title = BoardEditor::actionName(BoardEditor::Action::DeleteAllTracks);
-            QAction *clear = menu.addAction(title + QStringLiteral("…"));
-            const Board &board = m_document->design().board;
-            clear->setEnabled(!board.tracks.isEmpty() || !board.vias.isEmpty());
-            connect(clear, &QAction::triggered, this, [this, title] {
-                QMessageBox box(QMessageBox::NoIcon, title,
-                                title + QLatin1Char('?'),
-                                QMessageBox::Yes | QMessageBox::No, this);
-                box.setIconPixmap(questionPixmap(paintcolor::deleteQuestion(), QUESTION_PIXELS,
-                                                 devicePixelRatioF()));
-                if (box.exec() == QMessageBox::Yes)
-                    m_boardEditor->deleteAllTracks();
-            });
-        }
+        addBoardItems();
         break;
     }
     menu.exec(globalPos);

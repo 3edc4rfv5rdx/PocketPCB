@@ -14,8 +14,8 @@ namespace ppcb {
 // wire links on its net stand in a gap as wide, joined to it across the
 // gap by thermal reliefs: a spoke each way, as wide as a track of its net;
 // its tracks, vias and the rings of holes are in it solid. Of what is left
-// only the pieces that reach copper of its net are kept; an area of no net
-// keeps all of them.
+// only the pieces that reach copper of its net are kept; an area of no net,
+// or one no piece of which reaches its net yet, keeps all of them.
 
 struct ZoneFill
 {

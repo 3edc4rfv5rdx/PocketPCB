@@ -244,7 +244,9 @@ private:
             if (reached)
                 kept.addPath(piece);
         }
-        return kept;
+        // An area no piece of which reaches its net yet keeps them all, to
+        // be joined to it.
+        return kept.isEmpty() ? copper : kept;
     }
 
     const Design &m_design;

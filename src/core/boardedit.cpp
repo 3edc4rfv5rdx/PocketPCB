@@ -696,6 +696,16 @@ ZoneEdge zoneSideAt(const Board &board, const QPointF &at, double reach,
     return ZoneEdge();
 }
 
+ObjectId zoneAt(const Board &board, const QPointF &at, CopperSides sides)
+{
+    for (auto it = board.zones.crbegin(); it != board.zones.crend(); ++it) {
+        if (copperOn(sides, it->side)
+            && toPolygon(it->points).containsPoint(at, Qt::OddEvenFill))
+            return it->id;
+    }
+    return ObjectId();
+}
+
 QSet<ObjectId> zonesOf(const Board &board, const QSet<ObjectId> &ids)
 {
     QSet<ObjectId> zones;

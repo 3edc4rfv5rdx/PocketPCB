@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A copper area not yet joined to its net stays filled, and a right click inside it opens its menu
 - F: The dashed line from a part's text to the part is bright orange on the sheet and the board
 - F: Wire links in the 3D view are round wires bent smoothly, as the leads of the parts
 - N: Copper areas filled around other nets' copper, with thermal reliefs to their own pads and no islands
