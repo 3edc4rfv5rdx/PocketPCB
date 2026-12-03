@@ -10,6 +10,7 @@ add_library(pocketpcb_core STATIC
     boardprint.h boardprint.cpp
     boardedit.h boardedit.cpp
     boardupdate.h boardupdate.cpp
+    gateswap.h gateswap.cpp
     trackedit.h trackedit.cpp
     bom.h bom.cpp
     contacts.h contacts.cpp

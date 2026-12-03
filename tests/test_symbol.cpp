@@ -103,6 +103,7 @@ Symbol fullSymbol()
     symbol.valueAt = Point{1270000, 5080000};
     symbol.showPinNumbers = false;
     symbol.showPinNames = true;
+    symbol.swappablePins = {{QStringLiteral("A1"), QStringLiteral("2")}};
     return symbol;
 }
 
@@ -219,6 +220,7 @@ private slots:
         other = symbol; other.valueAt.y += 1;             QVERIFY(other != symbol);
         other = symbol; other.showPinNumbers = true;      QVERIFY(other != symbol);
         other = symbol; other.showPinNames = false;       QVERIFY(other != symbol);
+        other = symbol; other.swappablePins.clear();      QVERIFY(other != symbol);
     }
 
     // A power symbol: one pin at the origin, its net name and its panel name.
@@ -331,6 +333,20 @@ private slots:
 
         error = errorAfter([](QJsonObject &o) { setInList(o, "pins", 0, "name", 5); });
         QVERIFY2(error.startsWith(QStringLiteral("symbol.pins[0].name: ")), qPrintable(error));
+
+        // Pins that swap: two or more of the symbol, none twice.
+        error = errorAfter([](QJsonObject &o) {
+            o.insert(QStringLiteral("swappablePins"), QJsonArray{QJsonArray{"1", "9"}});
+        });
+        QVERIFY2(error.startsWith(QStringLiteral("symbol.swappablePins[0]: ")), qPrintable(error));
+        error = errorAfter([](QJsonObject &o) {
+            o.insert(QStringLiteral("swappablePins"), QJsonArray{QJsonArray{"1"}});
+        });
+        QVERIFY2(error.startsWith(QStringLiteral("symbol.swappablePins[0]: ")), qPrintable(error));
+        error = errorAfter([](QJsonObject &o) {
+            o.insert(QStringLiteral("swappablePins"), QJsonArray{QJsonArray{"1", "2"}});
+        });
+        QCOMPARE(error, QString());
 
         // A pin of zero length and a pin on a negative grid node are fine.
         error = errorAfter([](QJsonObject &o) {

@@ -221,6 +221,19 @@ private:
     // (partsToPlace()), as one step; Esc or Stop in its progress box
     // stops it.
     void placeParts();
+    // The two gates chosen on the sheet swapped (withGatesSwapped()) as one
+    // step, the board updated too when it was in line with the schematic;
+    // why not in the status bar.
+    void swapChosenGates();
+    // The connections of the board shortened (connectionsShortened()) as
+    // one step, while the board is in line with the schematic; what was
+    // done in the status bar.
+    void shortenConnections();
+    // The same, with a progress box; what was done, for the status bar, or
+    // nothing when the board is not in line.
+    std::optional<QString> shortenedConnections();
+    static QString shortenTitle();
+    static QString swapGatesTitle();
     // Runs the autorouter over every net, or over the nets of what is chosen,
     // as one step; Esc or Stop in its progress box stops it.
     void routeBoard(bool chosen);

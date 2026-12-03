@@ -2,6 +2,7 @@
 
 #include "alerts.h"
 #include "autoplace.h"
+#include "gateswap.h"
 #include "autoroute.h"
 #include "board3dview.h"
 #include "boardeditor.h"
@@ -618,6 +619,9 @@ void MainWindow::createMenus()
     connect(renumberAction, &QAction::triggered, this, [this, renumberAction] {
         m_document->change(renumberAction->text(), renumbered(m_document->design()));
     });
+    QAction *swapGatesAction = editMenu->addAction(swapGatesTitle());
+    swapGatesAction->setObjectName(QStringLiteral("actionSwapGates"));
+    connect(swapGatesAction, &QAction::triggered, this, &MainWindow::swapChosenGates);
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Wire), "actionWire",
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
     addEditAction(tr("Draw bus"), "actionBus", QKeySequence(Qt::Key_B),
@@ -737,6 +741,9 @@ void MainWindow::createMenus()
         editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::Autoplace));
     placeAction->setObjectName(QStringLiteral("actionAutoplace"));
     connect(placeAction, &QAction::triggered, this, &MainWindow::placeParts);
+    QAction *shortenAction = editMenu->addAction(shortenTitle());
+    shortenAction->setObjectName(QStringLiteral("actionShorten"));
+    connect(shortenAction, &QAction::triggered, this, &MainWindow::shortenConnections);
     QAction *routeAll = editMenu->addAction(tr("Route all"));
     routeAll->setObjectName(QStringLiteral("actionRouteAll"));
     connect(routeAll, &QAction::triggered, this, [this] { routeBoard(false); });
@@ -1107,6 +1114,13 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
                 menu.addAction(SheetEditor::actionName(SheetEditor::Action::PlaceContacts));
             connect(contacts, &QAction::triggered, m_sheetEditor,
                     [this, offBoard] { m_sheetEditor->placeContacts(m_library.items, offBoard); });
+            menu.addSeparator();
+        }
+        // Two gates that may swap.
+        if (chosen.size() == 2
+            && gateSwapProblem(m_document->design(), chosen.at(0).id, chosen.at(1).id)
+                   == GateSwapProblem::None) {
+            add("actionSwapGates");
             menu.addSeparator();
         }
         // The units of a part of several that are not placed yet.
@@ -2285,8 +2299,16 @@ void MainWindow::createToolBar()
     layerButton->setMenu(layerMenu);
     layerButton->setPopupMode(QToolButton::MenuButtonPopup);
     // The autoplacer, before the autorouter.
-    put("actionAutoplace", ToolIcon::Autoplace);
-    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionAutoplace")));
+    // Its arrow shortens the connections of the parts as they stand.
+    QAction *autoplace = put("actionAutoplace", ToolIcon::Autoplace);
+    QMenu *placeMenu = new QMenu(this);
+    placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionShorten")));
+    auto *placeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoplace));
+    Q_ASSERT(placeButton != nullptr);
+    placeButton->setMenu(placeMenu);
+    placeButton->setPopupMode(QToolButton::MenuButtonPopup);
+    m_boardActions.append(autoplace);
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionShorten")));
     // The autorouter: the button lays every net, its arrow chooses which.
     QAction *autoroute =
         new QAction(BoardEditor::actionName(BoardEditor::Action::Autoroute), this);
@@ -2339,6 +2361,7 @@ void MainWindow::createToolBar()
     // Turning and deleting serve the board as well.
     dress("actionRotate", ToolIcon::Rotate);
     m_sheetActions.append(dress("actionMirror", ToolIcon::Mirror));
+    m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapGates")));
     dress("actionDelete", ToolIcon::Delete);
 
     // The switches of the panels, on the right, after the footprint
@@ -2519,6 +2542,75 @@ void MainWindow::makeRectangleBoard()
         m_boardEditor->makeRectangleBoard(dialog.boardWidth(), dialog.boardHeight());
 }
 
+QString MainWindow::swapGatesTitle()
+{
+    return tr("Swap gates");
+}
+
+void MainWindow::swapChosenGates()
+{
+    if (m_sheetEditor->sheet() < 0)
+        return;
+    const QList<Component> chosen = m_sheetEditor->chosenComponents();
+    if (chosen.size() != 2) {
+        showStatus(tr("Choose two gates to swap"));
+        return;
+    }
+    const Design &design = m_document->design();
+    switch (gateSwapProblem(design, chosen.at(0).id, chosen.at(1).id)) {
+    case GateSwapProblem::None:
+        break;
+    case GateSwapProblem::NotAlike:
+        showStatus(tr("Only gates of the same part, footprint and value swap"));
+        return;
+    case GateSwapProblem::OtherShape:
+        showStatus(tr("These units are not alike"));
+        return;
+    case GateSwapProblem::Same:
+        return;
+    }
+    m_document->change(swapGatesTitle(),
+                       withGatesSwapped(design, chosen.at(0).id, chosen.at(1).id,
+                                        boardInLine(design)),
+                       -1, {chosen.at(0).id, chosen.at(1).id});
+}
+
+QString MainWindow::shortenTitle()
+{
+    return tr("Shorten connections");
+}
+
+std::optional<QString> MainWindow::shortenedConnections()
+{
+    const Design &design = m_document->design();
+    if (!boardInLine(design))
+        return std::nullopt;
+    QProgressDialog box(shortenTitle(), tr("Stop"), 0, 0, this);
+    box.setWindowModality(Qt::WindowModal);
+    box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
+    // What is done so far, in the box and in the status bar after.
+    const auto done = [](int swaps, int turns) {
+        return tr("Gates swapped") + QStringLiteral(": %1, ").arg(swaps) + tr("parts turned over")
+               + QStringLiteral(": %1").arg(turns);
+    };
+    const Shortened shortened = connectionsShortened(design, [&box, &done](int swaps, int turns) {
+        box.setLabelText(done(swaps, turns));
+        QCoreApplication::processEvents();
+        return !box.wasCanceled();
+    });
+    box.reset();
+    m_document->change(shortenTitle(), shortened.design);
+    return done(shortened.swaps, shortened.turns);
+}
+
+void MainWindow::shortenConnections()
+{
+    if (!m_boardEditor->isActive())
+        return;
+    const std::optional<QString> done = shortenedConnections();
+    showStatus(done ? *done : tr("Update the board from the schematic first"));
+}
+
 void MainWindow::placeParts()
 {
     if (!m_boardEditor->isActive())
@@ -2549,8 +2641,12 @@ void MainWindow::placeParts()
     QString text = tr("Placed") + QStringLiteral(": %1").arg(result.placed);
     if (result.left > 0)
         text += QStringLiteral(", ") + tr("no room") + QStringLiteral(": %1").arg(result.left);
-    if (result.stopped)
+    if (result.stopped) {
         text = tr("Placing stopped") + QStringLiteral(". ") + text;
+    } else if (const std::optional<QString> done = shortenedConnections()) {
+        // Then the connections shortened, as a step of its own.
+        text += QStringLiteral(". ") + *done;
+    }
     showStatus(text);
 }
 

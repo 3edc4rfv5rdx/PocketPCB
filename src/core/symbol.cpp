@@ -1,5 +1,6 @@
 #include "symbol.h"
 
+#include <QJsonArray>
 #include <QSet>
 
 namespace ppcb {
@@ -15,6 +16,7 @@ const char KEY_SHOW_PIN_NAMES[] = "showPinNames";
 const char KEY_POWER[] = "power";
 const char KEY_HIDE_POWER_NAME[] = "hidePowerName";
 const char KEY_SYMBOL_NAME[] = "name";
+const char KEY_SWAPPABLE_PINS[] = "swappablePins";
 
 const char KEY_NUMBER[] = "number";
 const char KEY_NAME[] = "name";
@@ -74,7 +76,8 @@ bool operator==(const Symbol &a, const Symbol &b)
     return a.graphics == b.graphics && a.pins == b.pins && a.refAt == b.refAt
            && a.valueAt == b.valueAt && a.showPinNumbers == b.showPinNumbers
            && a.showPinNames == b.showPinNames && a.power == b.power
-           && a.hidePowerName == b.hidePowerName && a.name == b.name;
+           && a.hidePowerName == b.hidePowerName && a.name == b.name
+           && a.swappablePins == b.swappablePins;
 }
 
 QJsonObject symbolToJson(const Symbol &symbol)
@@ -93,6 +96,12 @@ QJsonObject symbolToJson(const Symbol &symbol)
     object.insert(QLatin1String(KEY_VALUE_AT), pointToJson(symbol.valueAt));
     object.insert(QLatin1String(KEY_SHOW_PIN_NUMBERS), symbol.showPinNumbers);
     object.insert(QLatin1String(KEY_SHOW_PIN_NAMES), symbol.showPinNames);
+    if (!symbol.swappablePins.isEmpty()) {
+        QJsonArray groups;
+        for (const QStringList &group : symbol.swappablePins)
+            groups.append(QJsonArray::fromStringList(group));
+        object.insert(QLatin1String(KEY_SWAPPABLE_PINS), groups);
+    }
     // Only power symbols have these.
     if (symbol.isPower()) {
         object.insert(QLatin1String(KEY_POWER), symbol.power);
@@ -137,6 +146,29 @@ Symbol symbolFromJson(const QJsonObject &object, const QString &where, JsonReade
         symbol.showPinNumbers = reader.boolean(object, KEY_SHOW_PIN_NUMBERS, where);
     if (object.contains(QLatin1String(KEY_SHOW_PIN_NAMES)))
         symbol.showPinNames = reader.boolean(object, KEY_SHOW_PIN_NAMES, where);
+    // Optional: no pins swap when absent.
+    if (object.contains(QLatin1String(KEY_SWAPPABLE_PINS))) {
+        const QJsonArray groups = reader.array(object, KEY_SWAPPABLE_PINS, where);
+        const QString groupsWhere = JsonReader::pathOf(where, KEY_SWAPPABLE_PINS);
+        QSet<QString> taken;
+        for (int i = 0; reader.ok() && i < groups.size(); ++i) {
+            QStringList group;
+            bool fine = groups.at(i).isArray() && groups.at(i).toArray().size() >= 2;
+            for (const QJsonValue &value : groups.at(i).toArray()) {
+                const QString number = value.toString();
+                fine = fine && value.isString() && numbers.contains(number)
+                       && !taken.contains(number);
+                taken.insert(number);
+                group.append(number);
+            }
+            if (!fine) {
+                reader.fail(JsonReader::pathOf(groupsWhere, i),
+                            JsonReader::tr("two or more pin numbers of the symbol are expected, "
+                                           "none in two groups"));
+            }
+            symbol.swappablePins.append(group);
+        }
+    }
     // Optional: a symbol of a part when absent.
     if (object.contains(QLatin1String(KEY_POWER))) {
         symbol.power = reader.nonEmptyString(object, KEY_POWER, where);

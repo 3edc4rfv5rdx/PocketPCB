@@ -57,6 +57,7 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
       <li><a href="#holes">Mounting holes</a></li>
       <li><a href="#texts">Texts</a></li>
       <li><a href="#tracks">Tracks</a></li>
+      <li><a href="#gateswap">Swapping gates, shorter connections</a></li>
       <li><a href="#autoplace">Autoplacer</a></li>
       <li><a href="#autoroute">Autorouter</a></li>
       <li><a href="#drc">DRC</a></li>
@@ -585,6 +586,21 @@ choice.</p>
     track</b> in its menu lays its connection as a track instead, when there is a way.</li>
   <li>Rest the mouse on copper for a second to light its whole net and see its name; while tracks are chosen,
     only the name shows.</li>
+</ul>
+
+<h3 id="gateswap">Swapping gates, shorter connections</h3>
+<ul>
+  <li>Gates (units drawn alike) of one chip, or of two chips of the same part, footprint and value, may change
+    places: each symbol stays on the sheet with its wires and takes the other's designator and unit (DD1.1 &harr;
+    DD2.3), so its nets go to the other gate's pads. The power unit never swaps.</li>
+  <li>On the sheet: choose two gates, then Edit or the right-click menu &gt; <b>Swap gates</b>. When the board was in
+    line with the schematic it is updated at once; else the next update brings it.</li>
+  <li>On the board: <b>Shorten connections</b>, under the arrow of the Autoplace button (also in Edit), swaps gates
+    and turns over by 180&deg; parts of two pads that may change places (resistors, non-polar capacitors, chokes,
+    fuses, crystals: a symbol marks its swappable pins), one change at a time, each time the one that shortens the
+    ratsnest most. Gates and parts with a track on a pad stay, and so do locked parts. The board must be in line
+    with the schematic (update it first). One Undo takes it back.</li>
+  <li>Autoplace runs it by itself when it is done, as a step of its own.</li>
 </ul>
 
 <h3 id="autoplace">Autoplacer</h3>

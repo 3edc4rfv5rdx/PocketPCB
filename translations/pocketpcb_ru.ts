@@ -386,6 +386,10 @@
         <translation>ожидается не менее трёх точек</translation>
     </message>
     <message>
+        <source>two or more pin numbers of the symbol are expected, none in two groups</source>
+        <translation>ожидаются два или больше номеров выводов символа, ни один не в двух группах</translation>
+    </message>
+    <message>
         <source>a copper area is on one side</source>
         <translation>полигон лежит на одной стороне</translation>
     </message>
@@ -1121,6 +1125,38 @@
     <message>
         <source>Renumber designators</source>
         <translation>Перенумеровать обозначения</translation>
+    </message>
+    <message>
+        <source>Swap gates</source>
+        <translation>Переставить вентили</translation>
+    </message>
+    <message>
+        <source>Shorten connections</source>
+        <translation>Укоротить связи</translation>
+    </message>
+    <message>
+        <source>parts turned over</source>
+        <translation>развёрнуто деталей</translation>
+    </message>
+    <message>
+        <source>Choose two gates to swap</source>
+        <translation>Выберите два вентиля для перестановки</translation>
+    </message>
+    <message>
+        <source>Only gates of the same part, footprint and value swap</source>
+        <translation>Переставляются только вентили одной детали, посадки и номинала</translation>
+    </message>
+    <message>
+        <source>These units are not alike</source>
+        <translation>Эти части детали не одинаковы</translation>
+    </message>
+    <message>
+        <source>Update the board from the schematic first</source>
+        <translation>Сначала обновите плату по схеме</translation>
+    </message>
+    <message>
+        <source>Gates swapped</source>
+        <translation>Переставлено вентилей</translation>
     </message>
     <message>
         <source>Place label</source>

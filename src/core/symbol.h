@@ -3,6 +3,7 @@
 #include "graphic.h"
 
 #include <QList>
+#include <QStringList>
 
 namespace ppcb {
 
@@ -41,6 +42,10 @@ struct Symbol
     // Off for parts like a resistor, where pin numbers and names say nothing.
     bool showPinNumbers = true;
     bool showPinNames = true;
+    // Groups of pin numbers whose pins may change places, doing the same:
+    // the two ends of a resistor, the inputs of a gate. Each group has two
+    // or more pins of the symbol, none in two groups.
+    QList<QStringList> swappablePins;
 
     // A power symbol (GND, +5V) when not empty: the net name it is placed
     // with. It has one pin, at its origin, and no part: it is placed by

@@ -386,6 +386,10 @@
         <translation>очікується не менше трьох точок</translation>
     </message>
     <message>
+        <source>two or more pin numbers of the symbol are expected, none in two groups</source>
+        <translation>очікуються два або більше номерів виводів символу, жоден не у двох групах</translation>
+    </message>
+    <message>
         <source>a copper area is on one side</source>
         <translation>полігон лежить на одному боці</translation>
     </message>
@@ -1121,6 +1125,38 @@
     <message>
         <source>Renumber designators</source>
         <translation>Перенумерувати позначення</translation>
+    </message>
+    <message>
+        <source>Swap gates</source>
+        <translation>Переставити вентилі</translation>
+    </message>
+    <message>
+        <source>Shorten connections</source>
+        <translation>Скоротити зв’язки</translation>
+    </message>
+    <message>
+        <source>parts turned over</source>
+        <translation>розвернуто деталей</translation>
+    </message>
+    <message>
+        <source>Choose two gates to swap</source>
+        <translation>Виберіть два вентилі для перестановки</translation>
+    </message>
+    <message>
+        <source>Only gates of the same part, footprint and value swap</source>
+        <translation>Переставляються лише вентилі однієї деталі, посадки й номіналу</translation>
+    </message>
+    <message>
+        <source>These units are not alike</source>
+        <translation>Ці частини деталі не однакові</translation>
+    </message>
+    <message>
+        <source>Update the board from the schematic first</source>
+        <translation>Спершу оновіть плату за схемою</translation>
+    </message>
+    <message>
+        <source>Gates swapped</source>
+        <translation>Переставлено вентилів</translation>
     </message>
     <message>
         <source>Place label</source>
