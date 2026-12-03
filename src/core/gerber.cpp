@@ -228,9 +228,25 @@ QString sideFunction(BoardSide side)
     return side == BoardSide::Top ? QStringLiteral("Top") : QStringLiteral("Bot");
 }
 
-QByteArray copperFile(const Board &board, const Library &library, BoardSide side, int layer)
+QByteArray copperFile(const Board &board, const Library &library, const QList<ZoneFill> &fills,
+                      BoardSide side, int layer)
 {
     GerberWriter writer(QStringLiteral("Copper,L%1,%2").arg(layer).arg(sideFunction(side)));
+    // The fills first: each piece a region, its holes cleared out of it
+    // before the next; the tracks and pads go over them.
+    for (const ZoneFill &fill : fills) {
+        if (fill.side != side)
+            continue;
+        for (const FillPiece &piece : fillPieces(fill.copper)) {
+            writer.region(piece.outer);
+            if (piece.holes.isEmpty())
+                continue;
+            writer.polarity(false);
+            for (const QPolygonF &hole : piece.holes)
+                writer.region(hole);
+            writer.polarity(true);
+        }
+    }
     for (const Track &track : board.tracks) {
         if (track.side == side)
             writer.line(toMm(track.from), toMm(track.to), nmToMm(track.width));
@@ -314,6 +330,11 @@ void GerberWriter::flash(PadShape shape, double sizeX, double sizeY, const QPoin
     select(aperture(definition));
     add(gerberPoint(at) + QStringLiteral("D03*"));
     m_at = at;
+}
+
+void GerberWriter::polarity(bool dark)
+{
+    add(dark ? QStringLiteral("%LPD*%") : QStringLiteral("%LPC*%"));
 }
 
 void GerberWriter::region(const QPolygonF &points)
@@ -429,13 +450,14 @@ QList<OutputFile> gerberFiles(const Design &design, const QString &baseName)
     const auto file = [&files, &baseName](const QString &ending, const QByteArray &data) {
         files.append(OutputFile{baseName + ending, data});
     };
+    const QList<ZoneFill> fills = zoneFills(design);
     int layer = 1;
     for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
         if (!copperOn(board.copper, side))
             continue;
         const bool top = side == BoardSide::Top;
         file(top ? QStringLiteral(".GTL") : QStringLiteral(".GBL"),
-             copperFile(board, library, side, layer++));
+             copperFile(board, library, fills, side, layer++));
         file(top ? QStringLiteral(".GTS") : QStringLiteral(".GBS"),
              maskFile(board, library, rules, side));
     }

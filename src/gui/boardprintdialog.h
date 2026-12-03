@@ -3,6 +3,7 @@
 #include "alerts.h"
 
 #include "boardprint.h"
+#include "zonefill.h"
 
 #include <QDialog>
 
@@ -61,6 +62,8 @@ private:
     void updatePreview();
 
     const Design &m_design;
+    // The fills of its copper areas, made once for the previews.
+    const QList<ZoneFill> m_fills;
     QLabel *m_preview = nullptr;
     QComboBox *m_layer = nullptr;
     QCheckBox *m_mirrored = nullptr;

@@ -1997,9 +1997,16 @@ void paintCopperPad(QPainter &painter, const CopperPad &pad, const QColor &ink)
 
 // The copper of 'print.side' in 'ink', with the centre holes in 'paper'.
 void paintCopperPrint(QPainter &painter, const Board &board, const Library &library,
-                      const BoardPrint &print, const QColor &ink, const QColor &paper)
+                      const QList<ZoneFill> &fills, const BoardPrint &print, const QColor &ink,
+                      const QColor &paper)
 {
     const BoardSide side = print.side;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(ink);
+    for (const ZoneFill &fill : fills) {
+        if (fill.side == side)
+            painter.drawPath(fill.copper);
+    }
     for (const Track &track : board.tracks) {
         if (track.side != side)
             continue;
@@ -2038,7 +2045,8 @@ void paintCopperPrint(QPainter &painter, const Board &board, const Library &libr
 } // namespace
 
 void paintBoardLayerPrint(QPainter &painter, const Board &board, const Library &library,
-                          const BoardPrint &print, const QRectF &area)
+                          const QList<ZoneFill> &fills, const BoardPrint &print,
+                          const QRectF &area)
 {
     const bool copper = print.layer == BoardPrintLayer::Copper;
     const bool inverted = copper && print.inverted;
@@ -2054,7 +2062,7 @@ void paintBoardLayerPrint(QPainter &painter, const Board &board, const Library &
         painter.drawRect(boardPrintCopyRect(area, marks));
     }
     if (copper) {
-        paintCopperPrint(painter, board, library, print, ink, paper);
+        paintCopperPrint(painter, board, library, fills, print, ink, paper);
     } else {
         paintSilkscreenLayer(painter, board, library, print.side);
     }

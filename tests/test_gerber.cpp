@@ -175,6 +175,31 @@ private slots:
         QVERIFY(mask.contains(QStringLiteral("X18000000Y-8000000D03*")));
     }
 
+    // A copper area over the board: a region before the track, with the
+    // hole without a pad cleared out of it.
+    void fillIsARegionWithHolesCleared()
+    {
+        Design design = smallDesign();
+        design.project.rules.clearance = mmToNm(0.3);
+        Zone zone;
+        zone.id = newObjectId();
+        zone.side = BoardSide::Bottom;
+        zone.clearance = mmToNm(0.3);
+        zone.points = {Point{0, 0}, Point{mmToNm(20), 0}, Point{mmToNm(20), mmToNm(10)},
+                       Point{0, mmToNm(10)}};
+        design.board.zones.append(zone);
+        QStringList copper;
+        for (const OutputFile &file : gerberFiles(design, QStringLiteral("amp"))) {
+            if (file.name == QStringLiteral("amp.GBL"))
+                copper = lines(file.data);
+        }
+        const qsizetype region = copper.indexOf(QStringLiteral("G36*"));
+        QVERIFY(region >= 0);
+        QVERIFY(region < copper.indexOf(QStringLiteral("X15000000Y-5000000D01*")));
+        QVERIFY(copper.contains(QStringLiteral("%LPC*%")));
+        QCOMPARE(copper.count(QStringLiteral("%LPD*%")), copper.count(QStringLiteral("%LPC*%")) + 1);
+    }
+
     // The silkscreen is what the board paints on it: a line of the
     // author's drawing becomes a line of its width.
     void silkscreenFromThePainting()

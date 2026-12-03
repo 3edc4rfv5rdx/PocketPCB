@@ -35,6 +35,9 @@ public:
     void flash(PadShape shape, double sizeX, double sizeY, const QPointF &at);
     // A filled region with the corners 'points'.
     void region(const QPolygonF &points);
+    // What is drawn after this adds copper ('dark'), or clears what was
+    // drawn before it.
+    void polarity(bool dark);
 
     // The whole file.
     QByteArray data() const;

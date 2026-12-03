@@ -73,49 +73,6 @@ void addClosed(QPainterPath &path, const QPolygonF &polygon)
     path.closeSubpath();
 }
 
-// The pieces of 'copper' apart: each outer edge with the holes in it.
-QList<QPainterPath> pieces(const QPainterPath &copper)
-{
-    const QList<QPolygonF> rings = copper.toSubpathPolygons();
-    // How many other rings hold each: an even number for an outer edge.
-    QList<int> depth(rings.size(), 0);
-    for (int i = 0; i < rings.size(); ++i) {
-        if (rings.at(i).isEmpty())
-            continue;
-        const QPointF probe = rings.at(i).first();
-        for (int j = 0; j < rings.size(); ++j) {
-            if (j != i && rings.at(j).containsPoint(probe, Qt::OddEvenFill))
-                ++depth[i];
-        }
-    }
-    QList<QPainterPath> result;
-    QList<int> outers;
-    for (int i = 0; i < rings.size(); ++i) {
-        if (!rings.at(i).isEmpty() && depth.at(i) % 2 == 0) {
-            QPainterPath piece;
-            piece.setFillRule(Qt::OddEvenFill);
-            addClosed(piece, rings.at(i));
-            result.append(piece);
-            outers.append(i);
-        }
-    }
-    // Each hole goes to the outer edge one less deep that holds it.
-    for (int i = 0; i < rings.size(); ++i) {
-        if (rings.at(i).isEmpty() || depth.at(i) % 2 == 0)
-            continue;
-        const QPointF probe = rings.at(i).first();
-        for (int k = 0; k < outers.size(); ++k) {
-            const int outer = outers.at(k);
-            if (depth.at(outer) == depth.at(i) - 1
-                && rings.at(outer).containsPoint(probe, Qt::OddEvenFill)) {
-                addClosed(result[k], rings.at(i));
-                break;
-            }
-        }
-    }
-    return result;
-}
-
 class Filler
 {
 public:
@@ -235,7 +192,8 @@ private:
 
         QPainterPath kept;
         kept.setFillRule(Qt::OddEvenFill);
-        for (const QPainterPath &piece : pieces(copper)) {
+        for (const FillPiece &each : fillPieces(copper)) {
+            const QPainterPath piece = each.path();
             const bool reached = !netted
                                  || std::any_of(anchors.cbegin(), anchors.cend(),
                                                 [&piece](const QPointF &at) {
@@ -258,6 +216,55 @@ private:
 };
 
 } // namespace
+
+QPainterPath FillPiece::path() const
+{
+    QPainterPath result;
+    result.setFillRule(Qt::OddEvenFill);
+    addClosed(result, outer);
+    for (const QPolygonF &hole : holes)
+        addClosed(result, hole);
+    return result;
+}
+
+QList<FillPiece> fillPieces(const QPainterPath &copper)
+{
+    const QList<QPolygonF> rings = copper.toSubpathPolygons();
+    // How many other rings hold each: an even number for an outer edge.
+    QList<int> depth(rings.size(), 0);
+    for (int i = 0; i < rings.size(); ++i) {
+        if (rings.at(i).isEmpty())
+            continue;
+        const QPointF probe = rings.at(i).first();
+        for (int j = 0; j < rings.size(); ++j) {
+            if (j != i && rings.at(j).containsPoint(probe, Qt::OddEvenFill))
+                ++depth[i];
+        }
+    }
+    QList<FillPiece> result;
+    QList<int> outers;
+    for (int i = 0; i < rings.size(); ++i) {
+        if (!rings.at(i).isEmpty() && depth.at(i) % 2 == 0) {
+            result.append(FillPiece{rings.at(i), {}});
+            outers.append(i);
+        }
+    }
+    // Each hole goes to the outer edge one less deep that holds it.
+    for (int i = 0; i < rings.size(); ++i) {
+        if (rings.at(i).isEmpty() || depth.at(i) % 2 == 0)
+            continue;
+        const QPointF probe = rings.at(i).first();
+        for (int k = 0; k < outers.size(); ++k) {
+            const int outer = outers.at(k);
+            if (depth.at(outer) == depth.at(i) - 1
+                && rings.at(outer).containsPoint(probe, Qt::OddEvenFill)) {
+                result[k].holes.append(rings.at(i));
+                break;
+            }
+        }
+    }
+    return result;
+}
 
 QList<ZoneFill> zoneFills(const Design &design)
 {

@@ -26,7 +26,7 @@ QImage printed(const Board &board, const BoardPrint &print)
     image.fill(Qt::white);
     QPainter painter(&image);
     painter.scale(DOTS_PER_MM, DOTS_PER_MM);
-    paintBoardLayerPrint(painter, board, Library(), print, QRectF(2, 2, 16, 16));
+    paintBoardLayerPrint(painter, board, Library(), {}, print, QRectF(2, 2, 16, 16));
     painter.end();
     return image;
 }

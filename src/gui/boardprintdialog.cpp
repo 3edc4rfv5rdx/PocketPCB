@@ -149,6 +149,7 @@ bool paintBoardPages(QPagedPaintDevice &device, const QSizeF &page, double dotsP
 {
     const Design &design = document.design();
     const Board &board = design.board;
+    const QList<ZoneFill> fills = zoneFills(design);
     const QRectF area = printArea(design);
     const QRectF copy = boardPrintCopyRect(area, print.registrationMarks);
     const QStringList drills = drillTable(design, print, page);
@@ -180,7 +181,7 @@ bool paintBoardPages(QPagedPaintDevice &device, const QSizeF &page, double dotsP
                 painter.rotate(90);
             }
             placeCopy(painter, copy, print.mirrored);
-            paintBoardLayerPrint(painter, board, design.library, print, area);
+            paintBoardLayerPrint(painter, board, design.library, fills, print, area);
             painter.restore();
         }
     }
@@ -260,6 +261,7 @@ Alert printBoard(QWidget *parent, const Document &document)
 BoardPrintDialog::BoardPrintDialog(const Design &design, QWidget *parent)
     : QDialog(parent)
     , m_design(design)
+    , m_fills(zoneFills(design))
 {
     setWindowTitle(printBoardTitle());
     const Board &board = design.board;
@@ -371,7 +373,7 @@ void BoardPrintDialog::updatePreview()
         QPainter painter(&image);
         painter.scale(scale * ratio, scale * ratio);
         placeCopy(painter, copy, print.mirrored);
-        paintBoardLayerPrint(painter, m_design.board, m_design.library, print, area);
+        paintBoardLayerPrint(painter, m_design.board, m_design.library, m_fills, print, area);
     }
     {
         QPainter painter(&image);

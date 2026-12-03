@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QPainterPath>
+#include <QPolygonF>
 
 namespace ppcb {
 
@@ -25,6 +26,19 @@ struct ZoneFill
     // In millimetres, filled odd-even.
     QPainterPath copper;
 };
+
+// A piece of a fill apart from the others: its outer edge and the holes in
+// it, in millimetres.
+struct FillPiece
+{
+    QPolygonF outer;
+    QList<QPolygonF> holes;
+    // The piece as a path, filled odd-even.
+    QPainterPath path() const;
+};
+// The pieces of 'copper', a path of edges that neither cross nor overlap
+// (as QPainterPath::simplified() leaves them).
+QList<FillPiece> fillPieces(const QPainterPath &copper);
 
 // The fills of the copper areas of the board of 'design', in the order of
 // the areas; an area on a side without copper, or of which nothing is
