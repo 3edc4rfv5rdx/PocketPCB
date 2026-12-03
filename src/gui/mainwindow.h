@@ -445,6 +445,8 @@ private:
     // The actions of the outline's button, and of those the ones stopped
     // while the outline is locked (all but drawing a copper area).
     QList<QAction *> m_outlineButtonActions;
+    // The menu of the nets of a copper area just closed is open.
+    bool m_zoneMenuOpen = false;
     QList<QAction *> m_outlineActions;
 
     QFileSystemWatcher *m_libraryWatcher = nullptr;

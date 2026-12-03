@@ -149,6 +149,11 @@ public:
     // chosen. Until then its corners stay drawn.
     void startDrawingZone();
     void closeZone(const QString &net);
+    // The outline or the copper area being drawn closed from its last
+    // corner to its first, as a click on the first does: by a double click
+    // or a short right click. False, and nothing done, while it has fewer
+    // than three corners or none is drawn.
+    bool closeOutline();
     // Placing holes of the diameter holeDrill().
     void startPlacingHoles();
     // The diameter of the holes placed: the one chosen last, DEFAULT_HOLE_DRILL

@@ -439,7 +439,8 @@ choice.</p>
     step a cell of the grid; any size may be typed.
     It replaces the outline there was.</li>
   <li><b>Outline</b> draws a board of any shape: click each corner on any grid point, the sides at any angle;
-    a click on the first corner closes it and the new outline replaces the old one. An outline that crosses
+    a click on the first corner closes it, and so does a double click or a short right click from the last corner,
+    and the new outline replaces the old one. An outline that crosses
     itself is refused. <kbd>Esc</kbd> drops the corners drawn.</li>
   <li><b>Cut-out</b>: drag a rectangle across the edge to take that piece off the board, for a notch or a
     cut corner. It must reach over the edge and must not cut the board in two; the status bar says why one is
@@ -465,7 +466,7 @@ choice.</p>
 <h3 id="zones">Copper areas</h3>
 <ul>
   <li><b>Draw copper area</b>, at the bottom of the outline button's arrow (also in Edit), is drawn as the outline is:
-    click each corner, then the first one to close it, and choose its net from the menu that opens (<kbd>Esc</kbd>
+    click each corner, then the first one (or double click, or right click) to close it, and choose its net from the menu that opens (<kbd>Esc</kbd>
     leaves the corners drawn). It goes on the layer tracks are laid on and stays chosen. For now it is shown as a dashed line and is not filled yet.</li>
   <li>A click on its edge chooses it; its corners and edges are dragged as the outline's, also while the outline is
     locked. A frame or <kbd>Ctrl+A</kbd> chooses areas with the rest, to move them together.</li>

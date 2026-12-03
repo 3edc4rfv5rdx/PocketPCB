@@ -1879,6 +1879,10 @@ void BoardEditor::doubleClick(const QPointF &at)
         emit changed();
         return;
     }
+    // The first click of the two set a corner there: the outline or the
+    // copper area closes.
+    if (closeOutline())
+        return;
     if (m_tool != Tool::Select) {
         press(at);
         return;
@@ -2756,21 +2760,29 @@ void BoardEditor::outlineClick(const Point &at)
         emit changed();
         return;
     }
+    closeOutline();
+}
+
+bool BoardEditor::closeOutline()
+{
+    if ((m_tool != Tool::Outline && m_tool != Tool::Zone) || m_outlinePoints.size() < 3)
+        return false;
     // Closed: the new outline takes the place of the old one; a new copper
     // area is added, chosen.
     const QList<OutlineCorner> drawn = sharpOutline(m_outlinePoints);
     if (outlineProblem(drawn) != OutlineProblem::None) {
         emit message(tr("The outline crosses itself"));
-        return;
+        return true;
     }
     if (m_tool == Tool::Zone) {
         emit zoneNetWanted();
-        return;
+        return true;
     }
     m_outlinePoints.clear();
     m_tool = Tool::Select;
     apply(Action::DrawOutline, drawn);
     emit changed();
+    return true;
 }
 
 void BoardEditor::cutOut(const Point &a, const Point &b)

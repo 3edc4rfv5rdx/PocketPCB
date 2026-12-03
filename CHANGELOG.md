@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A double click or a short right click closes the board outline or copper area being drawn
 - N: Copper areas drawn on the board corner by corner as the outline is, with a net and a layer
 - F: The project is autosaved every three minutes by default
 - N: The 3D view draws the leads of the parts from their pads into their bodies

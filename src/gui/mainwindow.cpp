@@ -233,10 +233,15 @@ MainWindow::MainWindow(QWidget *parent)
     connect(
         m_boardEditor, &BoardEditor::zoneNetWanted, this,
         [this] {
+            // A double click on the first corner asks twice: one menu.
+            if (m_zoneMenuOpen)
+                return;
+            m_zoneMenuOpen = true;
             QMenu menu(this);
             fillNetMenu(&menu, std::nullopt,
                         [this](const QString &name) { m_boardEditor->closeZone(name); });
             menu.exec(QCursor::pos());
+            m_zoneMenuOpen = false;
         },
         Qt::QueuedConnection);
     connect(m_sheetEditor, &SheetEditor::message, this, &MainWindow::showStatus);
@@ -249,11 +254,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_canvas, &CanvasView::cursorMoved, m_boardEditor,
             [this](Coord x, Coord y) { m_boardEditor->hover(Point{x, y}); });
     // A short right click ends placing and drawing wires, as Esc does; else
-    // it opens the menu of the sheet. On the board it ends drawing the
-    // outline or a cut-out.
+    // it opens the menu of the sheet. On the board it closes the outline or
+    // the copper area drawn, once it has three corners, and ends drawing
+    // anything else.
     connect(m_canvas, &CanvasView::contextMenuRequested, this, [this](const QPoint &globalPos) {
         // On the board it ends placing holes too.
         if (m_boardEditor->isActive()) {
+            if (m_boardEditor->closeOutline())
+                return;
             if (m_boardEditor->isDrawing())
                 m_boardEditor->cancel();
             else
