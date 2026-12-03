@@ -3,6 +3,7 @@
 #include "canvasview.h"
 #include "contacts.h"
 #include "format.h"
+#include "graphicedit.h"
 #include "sheetedit.h"
 #include "trackedit.h"
 #include "wiring.h"
@@ -1198,8 +1199,16 @@ void SheetEditor::startFloating(const Sheet &piece, const Library &source, Actio
 
 SheetEditor::Tool SheetEditor::tool() const
 {
-    if (m_wiring)
-        return m_drawingBus ? Tool::Bus : Tool::Wire;
+    if (m_wiring) {
+        switch (m_lines) {
+        case Lines::Wires:
+            return Tool::Wire;
+        case Lines::Buses:
+            return Tool::Bus;
+        case Lines::Drawing:
+            return Tool::Line;
+        }
+    }
     if (!m_placing)
         return Tool::Select;
     if (m_askLabelText)
@@ -1387,19 +1396,24 @@ void SheetEditor::placeFloating()
 
 void SheetEditor::startWiring()
 {
-    beginLines(false);
+    beginLines(Lines::Wires);
 }
 
 void SheetEditor::startDrawingBus()
 {
-    beginLines(true);
+    beginLines(Lines::Buses);
 }
 
-void SheetEditor::beginLines(bool bus)
+void SheetEditor::startDrawingLines()
+{
+    beginLines(Lines::Drawing);
+}
+
+void SheetEditor::beginLines(Lines lines)
 {
     if (currentSheet() == nullptr)
         return;
-    m_drawingBus = bus;
+    m_lines = lines;
     m_placing = false;
     m_dragging = false;
     m_rubberBanding = false;
@@ -1431,6 +1445,10 @@ void SheetEditor::toggleWireSlant()
 void SheetEditor::wireClick(const Point &at)
 {
     m_wireCursor = at;
+    if (m_lines == Lines::Drawing) {
+        lineClick(at);
+        return;
+    }
     if (m_wirePoints.isEmpty()) {
         m_wirePoints.append(at);
         updateWire();
@@ -1442,12 +1460,87 @@ void SheetEditor::wireClick(const Point &at)
     // another bus, which it branches off; a wire stops where it joins
     // something, or on a bus, which it enters.
     const Sheet &sheet = *currentSheet();
-    const bool joins = !m_drawingBus && isConnectionPoint(sheet, m_document->design().library, at);
+    const bool joins =
+        m_lines == Lines::Wires && isConnectionPoint(sheet, m_document->design().library, at);
     const bool entersBus = !joins && isOnBus(sheet, at);
     if (again || joins || entersBus)
         finishWire();
     else
         updateWire();
+}
+
+void SheetEditor::lineClick(const Point &at)
+{
+    if (m_wirePoints.isEmpty()) {
+        m_wirePoints = {at};
+        updateWire();
+        return;
+    }
+    const Point from = m_wirePoints.last();
+    if (at == from) {
+        m_wirePoints.clear();
+        updateWire();
+        return;
+    }
+    Design design = m_document->design();
+    Sheet &sheet = design.schematic.sheets[m_sheet];
+    SheetGraphic line;
+    line.id = newObjectId();
+    line.graphic = lineBetween(from, at);
+    line.graphic.width = m_nextLineWidth;
+    line.style = m_nextLineStyle;
+    sheet.graphics.append(line);
+    // The next line goes on from the end of this one.
+    m_wirePoints = {at};
+    const QString name = actionName(Action::Line) + QStringLiteral(" (")
+                         + sheetName(sheet, m_sheet) + QLatin1Char(')');
+    // The change rebuilds the preview from the new sheet.
+    m_document->change(name, design, m_sheet, {line.id});
+    updateWire();
+}
+
+QList<SheetGraphic> SheetEditor::chosenDrawings() const
+{
+    QList<SheetGraphic> drawings;
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return drawings;
+    for (const SheetGraphic &item : sheet->graphics) {
+        if (item.graphic.kind != GraphicKind::Text && m_selection.contains(item.id))
+            drawings.append(item);
+    }
+    return drawings;
+}
+
+void SheetEditor::setLineStyle(LineStyle style)
+{
+    m_nextLineStyle = style;
+    editChosenDrawings(Action::LineStyle, [style](SheetGraphic &item) { item.style = style; });
+}
+
+void SheetEditor::setLineWidth(Coord width)
+{
+    m_nextLineWidth = width;
+    editChosenDrawings(Action::LineWidth,
+                       [width](SheetGraphic &item) { item.graphic.width = width; });
+}
+
+void SheetEditor::editChosenDrawings(Action action,
+                                     const std::function<void(SheetGraphic &)> &edit)
+{
+    const Sheet *sheet = currentSheet();
+    if (sheet != nullptr) {
+        Sheet edited = *sheet;
+        for (SheetGraphic &item : edited.graphics) {
+            if (item.graphic.kind != GraphicKind::Text && m_selection.contains(item.id))
+                edit(item);
+        }
+        apply(actionName(action), edited);
+    }
+    // The preview of the line begun shows the new look.
+    if (isDrawingWire())
+        updateWire();
+    emit changed();
 }
 
 void SheetEditor::finishWire()
@@ -1463,7 +1556,7 @@ void SheetEditor::finishWire()
     ObjectId id = newObjectId();
     QSet<ObjectId> ids = {id};
     QString name;
-    if (m_drawingBus) {
+    if (m_lines == Lines::Buses) {
         Bus bus;
         bus.id = id;
         bus.points = points;
@@ -1521,11 +1614,19 @@ void SheetEditor::updateWire()
         return;
     }
     m_preview = *sheet;
-    if (!m_wirePoints.isEmpty()) {
+    if (m_lines == Lines::Drawing) {
+        if (!m_wirePoints.isEmpty() && m_wirePoints.last() != m_wireCursor) {
+            SheetGraphic line;
+            line.graphic = lineBetween(m_wirePoints.last(), m_wireCursor);
+            line.graphic.width = m_nextLineWidth;
+            line.style = m_nextLineStyle;
+            m_preview.graphics.append(line);
+        }
+    } else if (!m_wirePoints.isEmpty()) {
         Wire wire;
         wire.points = m_wirePoints
                       + wireRoute(m_wirePoints.last(), m_wireCursor, m_wireSwapped, m_wireSlanted);
-        if (wire.points.size() >= 2 && m_drawingBus) {
+        if (wire.points.size() >= 2 && m_lines == Lines::Buses) {
             Bus bus;
             bus.points = wire.points;
             bus.name = nextBusName(m_document->design().schematic);
@@ -1665,6 +1766,27 @@ QString SheetEditor::actionName(Action action)
         return tr("Place wire pads");
     case Action::Unit:
         return tr("Change unit");
+    case Action::Line:
+        return tr("Line");
+    case Action::LineStyle:
+        return tr("Change line style");
+    case Action::LineWidth:
+        return tr("Change line width");
+    }
+    return QString();
+}
+
+QString SheetEditor::lineStyleName(LineStyle style)
+{
+    switch (style) {
+    case LineStyle::Solid:
+        return tr("solid");
+    case LineStyle::Dashed:
+        return tr("dashed");
+    case LineStyle::DashDot:
+        return tr("dash-dot");
+    case LineStyle::Double:
+        return tr("double");
     }
     return QString();
 }

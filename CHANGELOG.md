@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Draw line on the sheet, solid, dashed, dash-dot or double, its style and width set from the arrow of its button
 - F: A wire pad on the sheet is a circle crossed at 45° on the pin's end, with no junction dot on it and no wire along its pin
 ## v0.21.502 (2026-12-03)
 - N: Gate swapping on the sheet, and Shorten connections on the board: gates swapped, resistors and the like turned over, also after Autoplace

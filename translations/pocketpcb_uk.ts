@@ -1314,6 +1314,10 @@
         <source>Place missing units</source>
         <translation>Поставити відсутні секції</translation>
     </message>
+    <message>
+        <source>Draw line</source>
+        <translation>Намалювати лінію</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SheetEditor</name>
@@ -1428,6 +1432,34 @@
     <message>
         <source>Change unit</source>
         <translation>Змінити секцію</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Лінія</translation>
+    </message>
+    <message>
+        <source>Change line style</source>
+        <translation>Змінити вид лінії</translation>
+    </message>
+    <message>
+        <source>solid</source>
+        <translation>суцільна</translation>
+    </message>
+    <message>
+        <source>dashed</source>
+        <translation>штрихова</translation>
+    </message>
+    <message>
+        <source>dash-dot</source>
+        <translation>штрихпунктирна</translation>
+    </message>
+    <message>
+        <source>double</source>
+        <translation>подвійна</translation>
+    </message>
+    <message>
+        <source>Change line width</source>
+        <translation>Змінити товщину лінії</translation>
     </message>
 </context>
 <context>

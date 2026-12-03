@@ -100,6 +100,11 @@ public:
     // symbols with their drawings, the one P places ticked; the one chosen
     // is placed and becomes it.
     void fillPowerMenu(QMenu *menu);
+    // The menu of the Line button's arrow, filled as it opens: the line
+    // styles, then the widths, those of the lines chosen ticked, or of the
+    // next lines with none chosen. One chosen goes to the lines chosen, and
+    // to the next ones; with no line chosen, lines are drawn next.
+    void fillLineMenu(QMenu *menu);
     // The diameters of the drill set of the project's rules, the one chosen
     // checked, and Other… for a diameter typed. Choosing one places holes of
     // it; with 'chosenHoles' it is given to the holes chosen instead.

@@ -5,6 +5,7 @@
 #include "wiring.h"
 
 #include <QCoreApplication>
+#include <QLineF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -49,6 +50,12 @@ const double DESCENT_SHARE = 1.0 / 3;
 // A dashed line: the length of a dash and of the gap after it.
 const double DASH_LENGTH = 1.5;
 const double DASH_GAP = 1.0;
+// A dash-dot line: a long dash, a gap, a dot and a gap.
+const double DASH_DOT_LENGTH = 4.0;
+const double DASH_DOT_GAP = 1.0;
+const double DASH_DOT_DOT = 0.3;
+// A double line: its two lines this far apart, centre to centre.
+const double DOUBLE_LINE_GAP = 0.8;
 // QPainter measures angles in sixteenths of a degree.
 const int QT_ANGLE_UNITS = 16;
 
@@ -235,6 +242,18 @@ QPen dashedPen(const QColor &color, double width)
     return pen;
 }
 
+// The same with a dot between the dashes.
+QPen dashDotPen(const QColor &color, double width)
+{
+    QPen pen = dashedPen(color, width);
+    if (width > 0)
+        pen.setDashPattern({DASH_DOT_LENGTH / width, DASH_DOT_GAP / width, DASH_DOT_DOT / width,
+                            DASH_DOT_GAP / width});
+    else
+        pen.setStyle(Qt::DashDotLine);
+    return pen;
+}
+
 QRectF circleRect(const QPointF &center, double radius)
 {
     return QRectF(center.x() - radius, center.y() - radius, 2 * radius, 2 * radius);
@@ -256,15 +275,18 @@ QPainterPath ovalPath(const QRectF &rect)
     return path;
 }
 
+// 'pen', when given, draws the line instead of the graphic's own.
 void paintGraphic(QPainter &painter, const Graphic &graphic, const QColor &color,
-                  bool upright = false, double minWidth = 0)
+                  bool upright = false, double minWidth = 0, const QPen *pen = nullptr)
 {
     const QPointF a = toMm(graphic.a);
     const QPointF b = toMm(graphic.b);
     const double radius = nmToMm(graphic.radius);
 
     const double width = lineWidth(graphic, minWidth);
-    painter.setPen(graphic.dashed ? dashedPen(color, width) : linePen(color, width));
+    painter.setPen(pen != nullptr      ? *pen
+                   : graphic.dashed ? dashedPen(color, width)
+                                    : linePen(color, width));
     painter.setBrush(Qt::NoBrush);
 
     switch (graphic.kind) {
@@ -330,6 +352,63 @@ QRectF graphicBounds(const Graphic &graphic, double minWidth = 0)
     }
     }
     return bounds.adjusted(-half, -half, half, half);
+}
+
+// The offset from a line drawn on a sheet to each of the two lines of its
+// double line: half their gap, square to it; none for a point.
+QPointF doubleLineOffset(const Graphic &line)
+{
+    const QLineF along(toMm(line.a), toMm(line.b));
+    if (along.length() == 0)
+        return QPointF();
+    const QLineF normal = along.normalVector().unitVector();
+    return (normal.p2() - normal.p1()) * (DOUBLE_LINE_GAP / 2);
+}
+
+// A drawing of a sheet in its style (LineStyle).
+void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor &color)
+{
+    const double width = lineWidth(item.graphic, 0);
+    switch (item.style) {
+    case LineStyle::Solid:
+        paintGraphic(painter, item.graphic, color);
+        return;
+    case LineStyle::Dashed: {
+        const QPen pen = dashedPen(color, width);
+        paintGraphic(painter, item.graphic, color, false, 0, &pen);
+        return;
+    }
+    case LineStyle::DashDot: {
+        const QPen pen = dashDotPen(color, width);
+        paintGraphic(painter, item.graphic, color, false, 0, &pen);
+        return;
+    }
+    case LineStyle::Double: {
+        if (item.graphic.kind != GraphicKind::Line) {
+            paintGraphic(painter, item.graphic, color);
+            return;
+        }
+        const QPointF offset = doubleLineOffset(item.graphic);
+        const QLineF line(toMm(item.graphic.a), toMm(item.graphic.b));
+        painter.setPen(linePen(color, width));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawLine(line.translated(offset));
+        painter.drawLine(line.translated(-offset));
+        return;
+    }
+    }
+}
+
+// The bounds of a drawing of a sheet, both lines of a double line in them.
+QRectF sheetGraphicBounds(const SheetGraphic &item)
+{
+    const QRectF bounds = graphicBounds(item.graphic);
+    if (item.style != LineStyle::Double || item.graphic.kind != GraphicKind::Line)
+        return bounds;
+    const QPointF offset = doubleLineOffset(item.graphic);
+    const double dx = qAbs(offset.x());
+    const double dy = qAbs(offset.y());
+    return bounds.adjusted(-dx, -dy, dx, dy);
 }
 
 // The line a drawing is found by: its outline, or nothing for one that is
@@ -1409,7 +1488,7 @@ void paintSheet(QPainter &painter, const Schematic &schematic, const Library &li
     painter.setRenderHint(QPainter::Antialiasing, true);
     paintFrame(painter, schematic, index, titleBlock);
     for (const SheetGraphic &item : sheet.graphics)
-        paintGraphic(painter, item.graphic, paintcolor::sheetGraphic());
+        paintSheetGraphic(painter, item, paintcolor::sheetGraphic());
 
     painter.setBrush(Qt::NoBrush);
     for (const Bus &bus : sheet.buses) {
@@ -1510,7 +1589,7 @@ QList<SheetObjectShape> sheetObjectShapes(const Sheet &sheet, const Library &lib
         shapes.append(SheetObjectShape{id, rect, QPolygonF(), body});
     };
     for (const SheetGraphic &item : sheet.graphics) {
-        shapes.append(SheetObjectShape{item.id, graphicBounds(item.graphic),
+        shapes.append(SheetObjectShape{item.id, sheetGraphicBounds(item),
                                        graphicLine(item.graphic), QRectF()});
     }
     for (const Bus &bus : sheet.buses)

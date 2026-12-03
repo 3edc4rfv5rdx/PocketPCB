@@ -482,6 +482,35 @@ private slots:
         QVERIFY(paperOnPage(QRectF(), QSizeF(297, 210)).isIdentity());
     }
 
+    // A line drawn on a sheet in its style: a double one is two lines with
+    // paper between them, held in its bounds; a dash-dot one has gaps.
+    void sheetLineIsDrawnInItsStyle()
+    {
+        Schematic schematic = emptySchematic();
+        SheetGraphic line;
+        line.graphic.a = Point{-8000000, -5000000};
+        line.graphic.b = Point{8000000, -5000000};
+        schematic.sheets[0].graphics.append(line);
+        const QColor ink = paintcolor::sheetGraphic();
+        QVERIFY(isColor(colorAt(render(schematic), 0, -5), ink));
+
+        schematic.sheets[0].graphics[0].style = LineStyle::Double;
+        const QImage twice = render(schematic);
+        QVERIFY(isColor(colorAt(twice, 0, -5), paintcolor::background()));
+        QVERIFY(isColor(colorAt(twice, 0, -5.4), ink));
+        QVERIFY(isColor(colorAt(twice, 0, -4.6), ink));
+        const QList<SheetObjectShape> shapes =
+            sheetObjectShapes(schematic.sheets[0], Library(), ComponentShown());
+        QCOMPARE(shapes.size(), 1);
+        QVERIFY(shapes.first().rect.top() <= -5.4);
+        QVERIFY(shapes.first().rect.bottom() >= -4.6);
+
+        schematic.sheets[0].graphics[0].style = LineStyle::DashDot;
+        const QImage dashDot = render(schematic);
+        QVERIFY(anyColor(dashDot, -8, -5, 8, -5, ink));
+        QVERIFY(anyColor(dashDot, -8, -5, 8, -5, paintcolor::background()));
+    }
+
     // Under MonochromeInk a wire and a bus are black; white text on the
     // plate of a loose label stays white.
     void monochromeInkDrawsBlack()

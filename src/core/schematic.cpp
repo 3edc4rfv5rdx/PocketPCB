@@ -47,9 +47,18 @@ const char KEY_NAME[] = "name";
 const char KEY_NAME_AT[] = "nameAt";
 const char KEY_NAMES_AT[] = "namesAt";
 const char KEY_SYMBOL[] = "symbol";
+const char KEY_STYLE[] = "style";
 
 // A wire or a bus.
 const int MIN_CHAIN_POINTS = 2;
+
+// In the order of LineStyle.
+const QStringList &lineStyleNames()
+{
+    static const QStringList names = {QStringLiteral("solid"), QStringLiteral("dashed"),
+                                      QStringLiteral("dash-dot"), QStringLiteral("double")};
+    return names;
+}
 
 // In the order of LabelScope.
 const QStringList &scopeNames()
@@ -279,6 +288,8 @@ QJsonObject sheetGraphicToJson(const SheetGraphic &item)
 {
     QJsonObject object = graphicToJson(item.graphic);
     object.insert(QLatin1String(KEY_ID), idToJson(item.id));
+    if (item.graphic.kind != GraphicKind::Text)
+        object.insert(QLatin1String(KEY_STYLE), lineStyleNames().at(int(item.style)));
     return object;
 }
 
@@ -288,6 +299,12 @@ SheetGraphic sheetGraphicFromJson(const QJsonObject &object, const QString &wher
     SheetGraphic item;
     item.id = context.reader.uniqueId(object, KEY_ID, where, context.ids);
     item.graphic = graphicFromJson(object, where, context.reader);
+    // Optional: solid, or dashed for a file that only says "dashed".
+    if (object.contains(QLatin1String(KEY_STYLE)))
+        item.style = LineStyle(context.reader.choice(object, KEY_STYLE, where, lineStyleNames()));
+    else if (item.graphic.dashed)
+        item.style = LineStyle::Dashed;
+    item.graphic.dashed = false;
     return item;
 }
 
@@ -384,7 +401,7 @@ bool operator==(const NoConnect &a, const NoConnect &b)
 
 bool operator==(const SheetGraphic &a, const SheetGraphic &b)
 {
-    return a.id == b.id && a.graphic == b.graphic;
+    return a.id == b.id && a.graphic == b.graphic && a.style == b.style;
 }
 
 bool operator==(const Sheet &a, const Sheet &b)

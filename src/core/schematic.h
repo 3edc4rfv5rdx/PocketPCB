@@ -104,11 +104,20 @@ struct NoConnect
     Point at;
 };
 
-// Free drawing on a sheet: comments, frames around blocks. Connects nothing.
+// How a line drawn on a sheet looks: solid; dashed, as a mechanical link;
+// dash-dot, as the edge of a screen or of a block; double, a mechanical link
+// where there is little room. Double makes two lines of a line only; other
+// kinds of drawing are drawn solid with it.
+enum class LineStyle { Solid, Dashed, DashDot, Double };
+
+// Free drawing on a sheet: comments, frames around blocks, mechanical links.
+// Connects nothing. Its look is 'style'; 'graphic.dashed' stays false on a
+// sheet (a file's "dashed" is read as LineStyle::Dashed).
 struct SheetGraphic
 {
     ObjectId id;
     Graphic graphic;
+    LineStyle style = LineStyle::Solid;
 };
 
 enum class PaperSize { A4, A3 };

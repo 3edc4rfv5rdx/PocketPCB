@@ -75,8 +75,13 @@ public:
         Unlock,
         PlaceContacts,
         Unit,
+        Line,
+        LineStyle,
+        LineWidth,
     };
     static QString actionName(Action action);
+    // The name of a line style, as the menu of the line tool offers it.
+    static QString lineStyleName(LineStyle style);
 
     // How wires are laid again when what they are joined to goes.
     void setWireRouting(WireRouting routing) { m_wireRouting = routing; }
@@ -159,11 +164,17 @@ public:
     // same point ends one, and it is put down as one step, named with
     // nextBusName(); a double click on the name renames it.
     void startDrawingBus();
+    // Drawing lines, which connect nothing, until cancel(): a click begins
+    // one, every next click ends it, as one step, and begins the next from
+    // there; a second click on the same point stops there, and cancel()
+    // drops the line begun. They are drawn in nextLineStyle(), as thick as
+    // nextLineWidth().
+    void startDrawingLines();
     bool isWiring() const { return m_wiring; }
     // What the mouse does now, as the strip of tools shows it: choosing, or
     // drawing wires or buses, or placing labels, power symbols or no-connect
     // marks; Other for placing parts or what is pasted.
-    enum class Tool { Select, Wire, Bus, Label, Power, NoConnect, Other };
+    enum class Tool { Select, Wire, Bus, Line, Label, Power, NoConnect, Other };
     Tool tool() const;
     // Back to choosing: what is placed or drawn, a wire begun or a text
     // being typed for a label put down, is dropped.
@@ -280,6 +291,17 @@ public:
     // nextBusName().
     void setBusName(const QSet<ObjectId> &ids, const QString &name);
 
+    // The drawings chosen on the sheet edited, other than texts, in the
+    // order of the sheet.
+    QList<SheetGraphic> chosenDrawings() const;
+    // The style and the width the next line is drawn with.
+    LineStyle nextLineStyle() const { return m_nextLineStyle; }
+    Coord nextLineWidth() const { return m_nextLineWidth; }
+    // The drawings chosen, other than texts, get 'style' or 'width', as one
+    // step, and the next lines are drawn with it.
+    void setLineStyle(LineStyle style);
+    void setLineWidth(Coord width);
+
     void selectAll();
     void rotateSelection();
     void mirrorSelection();
@@ -357,9 +379,15 @@ private:
     void updateFloating();
     void placeFloating();
     bool isDrawingWire() const { return m_wiring && !m_wirePoints.isEmpty(); }
-    // Begins drawing wires, or buses when 'bus'.
-    void beginLines(bool bus);
+    // What is drawn from click to click.
+    enum class Lines { Wires, Buses, Drawing };
+    void beginLines(Lines lines);
     void wireClick(const Point &at);
+    // A click while drawing lines (see startDrawingLines()).
+    void lineClick(const Point &at);
+    // 'edit' done to the drawings chosen, other than texts, as one step
+    // named 'action'; nothing happens when it changes none.
+    void editChosenDrawings(Action action, const std::function<void(SheetGraphic &)> &edit);
     // Puts the wire or the bus begun on the sheet as one step, when it has
     // a length.
     void finishWire();
@@ -469,8 +497,11 @@ private:
     Point m_wireCursor;
     bool m_wireSwapped = false;
     bool m_wireSlanted = false;
-    // What is drawn: buses rather than wires.
-    bool m_drawingBus = false;
+    // What is drawn: wires, buses or lines; for lines 'm_wirePoints' holds
+    // the start of the line begun, if any.
+    Lines m_lines = Lines::Wires;
+    LineStyle m_nextLineStyle = LineStyle::Solid;
+    Coord m_nextLineWidth = DEFAULT_LINE_WIDTH;
 
     // The text being edited in place: the line, and the component, power
     // symbol or label it belongs to.

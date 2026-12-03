@@ -101,6 +101,8 @@ namespace ppcb {
 namespace {
 
 const int DEFAULT_WIDTH = 1100;
+// The widths the Line button's arrow offers for lines on a sheet.
+const Coord SHEET_LINE_WIDTHS[] = {150000, 200000, 250000, 350000, 500000};
 const int DEFAULT_HEIGHT = 750;
 // Wait after a change of the watched file before reading it, milliseconds.
 const int RELOAD_DELAY_MS = 150;
@@ -626,6 +628,9 @@ void MainWindow::createMenus()
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
     addEditAction(tr("Draw bus"), "actionBus", QKeySequence(Qt::Key_B),
                   &SheetEditor::startDrawingBus);
+    // Lines that connect nothing: mechanical links, frames.
+    addEditAction(tr("Draw line"), "actionDrawSheetLine", QKeySequence(),
+                  &SheetEditor::startDrawingLines);
     QAction *cornerAction =
         addEditAction(tr("Turn the wire corner the other way"), "actionWireCorner",
                       QKeySequence(Qt::Key_Space), &SheetEditor::swapWireCorner);
@@ -1165,6 +1170,7 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
         menu.addSeparator();
         add("actionWire");
         add("actionBus");
+        add("actionDrawSheetLine");
         add("actionPlaceLabel");
         add("actionPlacePower");
         menu.addSeparator();
@@ -2231,7 +2237,8 @@ void MainWindow::createToolBar()
               {int(SheetEditor::Tool::Label), put("actionPlaceLabel", ToolIcon::Label)},
               {int(SheetEditor::Tool::Power), put("actionPlacePower", ToolIcon::Power)},
               {int(SheetEditor::Tool::NoConnect),
-               put("actionPlaceNoConnect", ToolIcon::NoConnect)}},
+               put("actionPlaceNoConnect", ToolIcon::NoConnect)},
+              {int(SheetEditor::Tool::Line), put("actionDrawSheetLine", ToolIcon::DrawLine)}},
              m_toolActions, m_sheetActions);
     // The outline of the board is drawn, cut and made a rectangle from one
     // button, and copper areas drawn the same way: it does what was chosen
@@ -2357,6 +2364,14 @@ void MainWindow::createToolBar()
     Q_ASSERT(powerButton != nullptr);
     powerButton->setMenu(powerMenu);
     powerButton->setPopupMode(QToolButton::MenuButtonPopup);
+    // The arrow of the Line button sets the style and the width of lines.
+    QMenu *lineMenu = new QMenu(this);
+    connect(lineMenu, &QMenu::aboutToShow, this, [this, lineMenu] { fillLineMenu(lineMenu); });
+    auto *lineButton = qobject_cast<QToolButton *>(
+        bar->widgetForAction(m_toolActions.value(int(SheetEditor::Tool::Line))));
+    Q_ASSERT(lineButton != nullptr);
+    lineButton->setMenu(lineMenu);
+    lineButton->setPopupMode(QToolButton::MenuButtonPopup);
     // In the menu and the menu of the sheet only, with their pictures.
     // Turning and deleting serve the board as well.
     dress("actionRotate", ToolIcon::Rotate);
@@ -3331,6 +3346,64 @@ void MainWindow::fillHoleMenu(QMenu *menu, bool chosenHoles)
         m_boardEditor->setHoleDrill(drill);
         updateTools();
     });
+}
+
+void MainWindow::fillLineMenu(QMenu *menu)
+{
+    menu->clear();
+    // The groups of the last time the menu opened.
+    qDeleteAll(menu->findChildren<QActionGroup *>(Qt::FindDirectChildrenOnly));
+    const QList<SheetGraphic> chosen = m_sheetEditor->chosenDrawings();
+    // The one all the lines chosen have, or the next one; none when they differ.
+    std::optional<LineStyle> style = m_sheetEditor->nextLineStyle();
+    std::optional<Coord> width = m_sheetEditor->nextLineWidth();
+    if (!chosen.isEmpty()) {
+        const SheetGraphic &first = chosen.first();
+        const auto sameStyle = [&first](const SheetGraphic &item) {
+            return item.style == first.style;
+        };
+        const auto sameWidth = [&first](const SheetGraphic &item) {
+            return item.graphic.width == first.graphic.width;
+        };
+        style = std::all_of(chosen.cbegin(), chosen.cend(), sameStyle)
+                    ? std::optional<LineStyle>(first.style)
+                    : std::nullopt;
+        width = std::all_of(chosen.cbegin(), chosen.cend(), sameWidth)
+                    ? std::optional<Coord>(first.graphic.width)
+                    : std::nullopt;
+    }
+    // With no line chosen, a choice goes on to draw lines; a line begun
+    // stays.
+    const auto drawAfter = [this, noneChosen = chosen.isEmpty()] {
+        if (noneChosen && m_sheetEditor->tool() != SheetEditor::Tool::Line) {
+            m_sheetEditor->startDrawingLines();
+            updateTools();
+        }
+    };
+    QActionGroup *styles = new QActionGroup(menu);
+    for (const LineStyle each :
+         {LineStyle::Solid, LineStyle::Dashed, LineStyle::DashDot, LineStyle::Double}) {
+        QAction *action = menu->addAction(SheetEditor::lineStyleName(each));
+        action->setCheckable(true);
+        action->setChecked(style == each);
+        styles->addAction(action);
+        connect(action, &QAction::triggered, this, [this, each, drawAfter] {
+            m_sheetEditor->setLineStyle(each);
+            drawAfter();
+        });
+    }
+    menu->addSeparator();
+    QActionGroup *widths = new QActionGroup(menu);
+    for (const Coord each : SHEET_LINE_WIDTHS) {
+        QAction *action = menu->addAction(formatMmShortUnit(each));
+        action->setCheckable(true);
+        action->setChecked(width == each);
+        widths->addAction(action);
+        connect(action, &QAction::triggered, this, [this, each, drawAfter] {
+            m_sheetEditor->setLineWidth(each);
+            drawAfter();
+        });
+    }
 }
 
 void MainWindow::fillPowerMenu(QMenu *menu)

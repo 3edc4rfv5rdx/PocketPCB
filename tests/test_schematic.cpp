@@ -87,7 +87,7 @@ Schematic fullSchematic()
     frame.graphic.a = Point{-1000000, -1000000};
     frame.graphic.b = Point{9000000, 5000000};
     frame.graphic.width = 250000;
-    frame.graphic.dashed = true;
+    frame.style = LineStyle::DashDot;
     first.graphics.append(frame);
 
     schematic.sheets.append(first);
@@ -225,7 +225,7 @@ private slots:
 
         CHANGED(other.sheets[0].graphics[0].id = id(1));
         CHANGED(other.sheets[0].graphics[0].graphic.width += 1);
-        CHANGED(other.sheets[0].graphics[0].graphic.dashed = false);
+        CHANGED(other.sheets[0].graphics[0].style = LineStyle::Double);
 #undef CHANGED
     }
 
@@ -437,6 +437,32 @@ private slots:
 
         error = errorOfChange("graphics", "kind", QStringLiteral("spline"));
         QVERIFY2(error.startsWith(QStringLiteral("sheets[0].graphics[0].kind: ")), qPrintable(error));
+    }
+
+    void sheetLineStyle()
+    {
+        QString error;
+        // A file that only says "dashed" is read as a dashed style.
+        QJsonObject root = withChange("graphics", "style", QJsonValue::Undefined);
+        QJsonArray sheets = root.value(QStringLiteral("sheets")).toArray();
+        QJsonObject sheet = sheets.at(0).toObject();
+        QJsonArray graphics = sheet.value(QStringLiteral("graphics")).toArray();
+        QJsonObject frame = graphics.at(0).toObject();
+        frame.insert(QStringLiteral("dashed"), true);
+        graphics.replace(0, frame);
+        sheet.insert(QStringLiteral("graphics"), graphics);
+        sheets.replace(0, sheet);
+        root.insert(QStringLiteral("sheets"), sheets);
+        const Schematic dashed = readBack(root, error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(dashed.sheets.at(0).graphics.at(0).style, LineStyle::Dashed);
+        QVERIFY(!dashed.sheets.at(0).graphics.at(0).graphic.dashed);
+        // Neither: solid.
+        const Schematic solid =
+            readBack(withChange("graphics", "style", QJsonValue::Undefined), error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(solid.sheets.at(0).graphics.at(0).style, LineStyle::Solid);
+        QVERIFY(!errorOfChange("graphics", "style", QStringLiteral("wavy")).isEmpty());
     }
 
     void sheetErrors()
