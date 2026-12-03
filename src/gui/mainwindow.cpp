@@ -2515,24 +2515,28 @@ void MainWindow::routeBoard(bool chosen)
     m_boardEditor->applyRouted(result.board);
     const QString routed = tr("Routed") + QStringLiteral(": %1").arg(result.routed);
     showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
-    // What was done, in a box; connections left unrouted red, wire links
-    // laid blue.
-    // The colour on the text itself: the rich text of a label does not
-    // take it from a cell's style.
+    // What was done, in a box; the row of connections left unrouted white
+    // on red, of wire links laid white on blue.
+    // The colours as attributes: the rich text of a label does not take
+    // them from a cell's style.
     const auto row = [](const QString &name, const QString &value,
                         const QColor &color = QColor()) {
         const auto inked = [&color](const QString &text) {
-            return color.isValid()
-                       ? QStringLiteral("<font color=\"%1\">%2</font>").arg(color.name(), text)
-                       : text;
+            return color.isValid() ? QStringLiteral("<font color=\"%1\">%2</font>")
+                                         .arg(QColor(Qt::white).name(), text)
+                                   : text;
         };
-        return QStringLiteral("<tr><td>%1</td><td align=\"right\">&nbsp;%2</td></tr>")
-            .arg(inked(name.toHtmlEscaped() + QLatin1Char(':')), inked(value));
+        const QString ground = color.isValid()
+                                   ? QStringLiteral(" bgcolor=\"%1\"").arg(color.name())
+                                   : QString();
+        return QStringLiteral("<tr><td%3>%1</td><td align=\"right\"%3>&nbsp;%2</td></tr>")
+            .arg(inked(name.toHtmlEscaped() + QLatin1Char(':')), inked(value), ground);
     };
     QString report;
     if (result.stopped)
         report += QStringLiteral("<p>%1.</p>").arg(tr("Routing stopped").toHtmlEscaped());
-    report += QStringLiteral("<table>") + row(tr("Connections"), QString::number(result.total))
+    report += QStringLiteral("<table cellspacing=\"0\" cellpadding=\"2\">")
+              + row(tr("Connections"), QString::number(result.total))
               + row(tr("Routed"), QString::number(result.routed))
               + row(tr("Unrouted"), QString::number(result.unrouted),
                     result.unrouted > 0 ? paintcolor::error() : QColor())

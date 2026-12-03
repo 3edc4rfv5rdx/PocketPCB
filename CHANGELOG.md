@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Routing result box shows the unrouted and wire link rows white on red and on blue
 ## v0.20.482 (2026-12-02)
 - F: Russian and Ukrainian user guides translated anew from the English one
 - N: The AppImage updates itself from the newest GitHub release
