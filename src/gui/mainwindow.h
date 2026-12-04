@@ -391,6 +391,10 @@ private:
 
     // Shows the sheet of the first of 'ids' with those of them on it chosen.
     void showComponents(const QSet<ObjectId> &ids);
+    // Shows the board centred on the placements of 'components', each unit
+    // finding its chip by designator, with them chosen; false when none of
+    // them is on the board.
+    bool showPlacements(const QList<Component> &components);
     // Undo or Redo of a step: its page is shown and what it touched chosen.
     void showStep(int page, const QSet<ObjectId> &ids);
     // A new step: written into the history of steps when it is kept.

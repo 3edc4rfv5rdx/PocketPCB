@@ -1166,6 +1166,15 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
                     [this, id] { m_sheetEditor->placeMissingUnits(id); });
             menu.addSeparator();
         }
+        // Where the parts chosen are on the board.
+        if (!chosen.isEmpty()) {
+            QAction *show = menu.addAction(tr("Show on board"));
+            connect(show, &QAction::triggered, this, [this, chosen] {
+                if (!showPlacements(chosen))
+                    showStatus(tr("Not on the board"));
+            });
+            menu.addSeparator();
+        }
         add("actionRotate");
         // Texts are not mirrored.
         if (!m_sheetEditor->onlyTextsChosen())
@@ -2008,6 +2017,29 @@ void MainWindow::showComponents(const QSet<ObjectId> &ids)
             }
         }
     }
+}
+
+bool MainWindow::showPlacements(const QList<Component> &components)
+{
+    QSet<QString> designators;
+    for (const Component &component : components)
+        designators.insert(component.designator);
+    QSet<ObjectId> found;
+    QRectF around;
+    for (const Placement &placement : m_document->design().board.placements) {
+        if (!designators.contains(placement.designator))
+            continue;
+        found.insert(placement.id);
+        const QRectF at(toMm(placement.at), QSizeF(0, 0));
+        around = around.isNull() ? at : around.united(at);
+    }
+    if (found.isEmpty())
+        return false;
+    if (m_designItem->page() != m_designItem->boardPage())
+        showPage(m_designItem->boardPage());
+    m_canvas->setView(around.center(), m_canvas->pixelsPerMm());
+    m_boardEditor->setChosen(found);
+    return true;
 }
 
 void MainWindow::showPage(int page, bool fit)

@@ -843,6 +843,14 @@
         <translation>Показати на схемі</translation>
     </message>
     <message>
+        <source>Show on board</source>
+        <translation>Показати на платі</translation>
+    </message>
+    <message>
+        <source>Not on the board</source>
+        <translation>Немає на платі</translation>
+    </message>
+    <message>
         <source>The library has no power symbols</source>
         <translation>У бібліотеці немає символів живлення</translation>
     </message>
