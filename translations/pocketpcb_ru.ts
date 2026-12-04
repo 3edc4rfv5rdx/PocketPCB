@@ -1307,6 +1307,14 @@
         <translation>с</translation>
     </message>
     <message>
+        <source>min</source>
+        <translation>мин</translation>
+    </message>
+    <message>
+        <source>h</source>
+        <translation>ч</translation>
+    </message>
+    <message>
         <source>Unrouted</source>
         <translation>Не разведено</translation>
     </message>

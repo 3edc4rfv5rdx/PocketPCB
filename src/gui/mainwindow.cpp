@@ -112,6 +112,9 @@ const Coord DEFAULT_BOARD_WIDTH = 100 * NM_PER_MM;
 const Coord DEFAULT_BOARD_HEIGHT = 80 * NM_PER_MM;
 // How long the autorouter runs before its progress box shows, milliseconds.
 const int ROUTE_BOX_DELAY_MS = 500;
+const int MS_PER_SECOND = 1000;
+const int SECONDS_PER_MINUTE = 60;
+const int MINUTES_PER_HOUR = 60;
 // The question mark of a question asked before deleting much, in pixels.
 const int QUESTION_PIXELS = 48;
 // The gaps between the file buttons and Undo, and between the zoom buttons
@@ -2636,6 +2639,24 @@ void MainWindow::swapChosenInputs()
                        -1, {chosen.first().id});
 }
 
+QString MainWindow::durationText(qint64 ms, bool tenths)
+{
+    const qint64 seconds = ms / MS_PER_SECOND;
+    if (seconds < SECONDS_PER_MINUTE && !tenths)
+        return QString::number(seconds) + QLatin1Char(' ') + tr("s");
+    if (seconds < SECONDS_PER_MINUTE)
+        return QLocale().toString(double(ms) / MS_PER_SECOND, 'f', 1) + QLatin1Char(' ') + tr("s");
+    const auto twoDigits = [](qint64 n) { return QStringLiteral("%1").arg(n, 2, 10, QLatin1Char('0')); };
+    const qint64 minutes = seconds / SECONDS_PER_MINUTE;
+    const qint64 hours = minutes / MINUTES_PER_HOUR;
+    const QString tail = twoDigits(seconds % SECONDS_PER_MINUTE) + QLatin1Char(' ') + tr("s");
+    if (hours == 0)
+        return QString::number(minutes) + QLatin1Char(' ') + tr("min") + QLatin1Char(' ') + tail;
+    return QString::number(hours) + QLatin1Char(' ') + tr("h") + QLatin1Char(' ')
+           + twoDigits(minutes % MINUTES_PER_HOUR) + QLatin1Char(' ') + tr("min") + QLatin1Char(' ')
+           + tail;
+}
+
 QString MainWindow::shortenTitle()
 {
     return tr("Shorten connections");
@@ -2770,8 +2791,7 @@ void MainWindow::routeBoard(bool chosen)
               + row(BoardEditor::viasCountName(), QString::number(result.vias))
               + row(tr("Wire links"), QString::number(result.links),
                     result.links > 0 ? paintcolor::noteCount() : QColor())
-              + row(tr("Time"), QLocale().toString(clock.elapsed() / 1000.0, 'f', 1)
-                                    + QLatin1Char(' ') + tr("s"))
+              + row(tr("Time"), durationText(clock.elapsed()))
               + QStringLiteral("</table>");
     m_lastRouteReport = report;
     updateTools();

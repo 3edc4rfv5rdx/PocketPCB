@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The routing time is shown in hours, minutes and seconds
 - E: The test of swapping the inputs of a gate compiles
 - N: The inputs of a gate swap their pin numbers by hand or in Shorten connections, the wires staying
 - F: Mirroring leaves texts on the sheet as they are, and the menu of texts has no Mirror
