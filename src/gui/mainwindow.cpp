@@ -2688,19 +2688,18 @@ void MainWindow::swapChosenInputs()
 QString MainWindow::durationText(qint64 ms, bool tenths)
 {
     const qint64 seconds = ms / MS_PER_SECOND;
-    if (seconds < SECONDS_PER_MINUTE && !tenths)
-        return QString::number(seconds) + QLatin1Char(' ') + tr("s");
-    if (seconds < SECONDS_PER_MINUTE)
-        return QLocale().toString(double(ms) / MS_PER_SECOND, 'f', 1) + QLatin1Char(' ') + tr("s");
+    if (seconds < SECONDS_PER_MINUTE) {
+        return tenths ? QLocale().toString(double(ms) / MS_PER_SECOND, 'f', 1)
+                      : QString::number(seconds);
+    }
     const auto twoDigits = [](qint64 n) { return QStringLiteral("%1").arg(n, 2, 10, QLatin1Char('0')); };
     const qint64 minutes = seconds / SECONDS_PER_MINUTE;
     const qint64 hours = minutes / MINUTES_PER_HOUR;
-    const QString tail = twoDigits(seconds % SECONDS_PER_MINUTE) + QLatin1Char(' ') + tr("s");
+    const QString tail = twoDigits(seconds % SECONDS_PER_MINUTE);
     if (hours == 0)
-        return QString::number(minutes) + QLatin1Char(' ') + tr("min") + QLatin1Char(' ') + tail;
-    return QString::number(hours) + QLatin1Char(' ') + tr("h") + QLatin1Char(' ')
-           + twoDigits(minutes % MINUTES_PER_HOUR) + QLatin1Char(' ') + tr("min") + QLatin1Char(' ')
-           + tail;
+        return QString::number(minutes) + QLatin1Char(':') + tail;
+    return QString::number(hours) + QLatin1Char(':') + twoDigits(minutes % MINUTES_PER_HOUR)
+           + QLatin1Char(':') + tail;
 }
 
 QString MainWindow::shortenTitle()

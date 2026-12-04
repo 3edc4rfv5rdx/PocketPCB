@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Routing times are written as [hh:[mm:]]ss
 - N: Show on board in the menu of parts on the sheet shows their placements chosen, the board centred on them
 - F: Stopped, the autorouter keeps the board with the fewest unrouted connections it came to
 - F: Stopped, the autorouter leaves its tracks unspread and so stops at once

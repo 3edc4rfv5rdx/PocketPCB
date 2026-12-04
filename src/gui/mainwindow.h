@@ -247,8 +247,8 @@ private:
     // nothing when the board is not in line.
     std::optional<QString> shortenedConnections();
     static QString shortenTitle();
-    // A time taken, 'ms' milliseconds: "12.3 s", "5 min 07 s", "1 h 05 min 07 s";
-    // without 'tenths' "12 s" under a minute too.
+    // A time taken, 'ms' milliseconds, as [hh:[mm:]]ss: "12.3", "5:07",
+    // "1:05:07"; without 'tenths' "12" under a minute too.
     static QString durationText(qint64 ms, bool tenths = true);
     static QString swapGatesTitle();
     static QString swapInputsTitle();
