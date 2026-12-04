@@ -765,11 +765,12 @@ Board withTracksOnNewFootprints(const Board &before, const Board &after, const L
 QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QSet<ObjectId> &ids)
 {
     const QList<PadPoint> pads = padPoints(board, design.library);
+    const TrackClasses classes(design);
     QSet<ObjectId> shorting;
     for (const Track &track : board.tracks) {
         if (!ids.contains(track.id))
             continue;
-        const NetClass *netClass = trackClass(design, track.net);
+        const NetClass *netClass = classes.of(track.net);
         const double clearance =
             nmToMm(netClass != nullptr ? netClass->clearance : design.project.rules.clearance);
         const double half = nmToMm(track.width) / 2;
@@ -877,9 +878,10 @@ QList<const Track *> piecesAt(const Board &board, BoardSide side, const Point &a
     return pieces;
 }
 
-bool padOrViaAt(const Board &board, const Library &library, BoardSide side, const Point &at)
+// Whether a via of 'board' or one of its pads 'pads' (padPoints()) on
+// 'side' is at 'at'.
+bool padOrViaAt(const Board &board, const QList<PadPoint> &pads, BoardSide side, const Point &at)
 {
-    const QList<PadPoint> pads = padPoints(board, library);
     return std::any_of(board.vias.cbegin(), board.vias.cend(),
                        [&at](const Via &via) { return via.at == at; })
            || std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
@@ -916,6 +918,8 @@ std::optional<Point> linesMeet(const Point &a, const Point &alongA, const Point 
 Board withPiecesMerged(const Board &board, const Library &library)
 {
     Board result = board;
+    // Only tracks change here, so the pads stay as they are.
+    const QList<PadPoint> pads = padPoints(board, library);
     QList<Track> &tracks = result.tracks;
     for (int i = 0; i < tracks.size(); ++i) {
         for (int j = int(tracks.size()) - 1; j > i; --j) {
@@ -933,7 +937,7 @@ Board withPiecesMerged(const Board &board, const Library &library)
                 const Track &track = tracks.at(i);
                 const Point end = atTo ? track.to : track.from;
                 const QList<const Track *> others = piecesAt(result, track.side, end, track.id);
-                if (others.size() != 1 || padOrViaAt(result, library, track.side, end))
+                if (others.size() != 1 || padOrViaAt(result, pads, track.side, end))
                     continue;
                 const Track &other = *others.first();
                 const Point far = atTo ? track.from : track.to;
@@ -963,7 +967,7 @@ ObjectId cornerNeighbour(const Board &board, const Library &library, const Objec
         return ObjectId();
     const Point at = atTo ? track->to : track->from;
     const QList<const Track *> others = piecesAt(board, track->side, at, id);
-    if (others.size() != 1 || padOrViaAt(board, library, track->side, at))
+    if (others.size() != 1 || padOrViaAt(board, padPoints(board, library), track->side, at))
         return ObjectId();
     return others.first()->id;
 }
@@ -1037,7 +1041,7 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
                 movedEnd = *meet;
                 continue;
             }
-        } else if (!padOrViaAt(board, library, track.side, end)
+        } else if (!padOrViaAt(board, padPoints(board, library), track.side, end)
                    && piecesAt(board, track.side, end, id).isEmpty()) {
             continue;
         }
