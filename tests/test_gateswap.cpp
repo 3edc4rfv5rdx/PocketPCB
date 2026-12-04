@@ -134,7 +134,7 @@ private slots:
         Sheet sheet;
         sheet.components = {component};
         d.schematic.sheets = {sheet};
-        QVERIFY(swappableInputs(d, ObjectId{1}) == QList<QList<int>>{QList<int>{0, 1}});
+        QVERIFY((swappableInputs(d, ObjectId{1}) == QList<QList<int>>{QList<int>{0, 1}}));
 
         const Design swapped = withInputsTurnedRound(d, ObjectId{1}, false);
         const Component &done = swapped.schematic.sheets.first().components.first();
