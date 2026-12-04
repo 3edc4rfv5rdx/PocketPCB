@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autorouter takes a connection it laid that stays unrouted as failed, instead of laying it again without end
 - E: A via joins a track that runs through it, not only one that ends in it
 - F: Routing times are written as [hh:[mm:]]ss
 - N: Show on board in the menu of parts on the sheet shows their placements chosen, the board centred on them

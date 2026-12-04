@@ -9,6 +9,7 @@
 #include <QLineF>
 #include <QPainterPath>
 #include <QPolygonF>
+#include <QSet>
 
 #include <algorithm>
 #include <cmath>
@@ -195,6 +196,16 @@ private:
     std::vector<int> m_near;
 };
 
+QString lineKey(const RatsnestLine &line)
+{
+    return QStringLiteral("%1 %2 %3 %4 %5")
+        .arg(line.net)
+        .arg(line.from.x)
+        .arg(line.from.y)
+        .arg(line.to.x)
+        .arg(line.to.y);
+}
+
 class Router
 {
 public:
@@ -237,7 +248,10 @@ public:
         return m_board.outline.isEmpty() || m_outline.contains(toMm(at));
     }
 
-    // Lays a track for 'line'; false when none is found.
+    // Lays a track for 'line'; false when none is found, and when it was
+    // laid before: copper is never taken away from a router, so a line that
+    // comes back was not joined by what was laid, and laying it again would
+    // not join it either.
     bool route(const RatsnestLine &line);
 
 private:
@@ -323,6 +337,8 @@ private:
     BoardSide m_singleSide = BoardSide::Top;
     std::optional<RouteGrid> m_grid;
     QHash<QString, int> m_nets;
+    // The lines laid, by lineKey().
+    QSet<QString> m_laid;
 };
 
 void Router::buildGrid()
@@ -417,6 +433,8 @@ void Router::buildGrid()
 
 bool Router::route(const RatsnestLine &line)
 {
+    if (m_laid.contains(lineKey(line)))
+        return false;
     const Library &library = m_design.library;
     const QList<NetPad> pads = netPads(m_board, library);
     const QList<int> groups = copperRoots(m_board, pads);
@@ -794,6 +812,7 @@ bool Router::route(const RatsnestLine &line)
     }
     layTrack(grid.point(corners.last()), own.value(grid.key(corners.last())),
              corners.last().layer);
+    m_laid.insert(lineKey(line));
     return true;
 }
 
@@ -808,16 +827,6 @@ const int RIP_UPS_PER_CONNECTION = 3;
 // How many times the wire links laid are gone over, each laid again
 // without one where that leaves the board better (withFewerLinks()).
 const int LINK_RETRY_ROUNDS = 3;
-
-QString lineKey(const RatsnestLine &line)
-{
-    return QStringLiteral("%1 %2 %3 %4 %5")
-        .arg(line.net)
-        .arg(line.from.x)
-        .arg(line.from.y)
-        .arg(line.to.x)
-        .arg(line.to.y);
-}
 
 // The tracks, the vias and the wire links of 'board' the autorouter laid and
 // no hand has touched since, of the nets 'nets' (of every net when it is
