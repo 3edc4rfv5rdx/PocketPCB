@@ -1299,9 +1299,14 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
             laid.insert(track.id);
     }
     // None laid, none spread: an empty set would spread every track there is.
-    // Stopped, the tracks are left as laid: stopping does not wait for it.
-    result.board = laid.isEmpty() || result.stopped ? router->board()
-                                  : withTracksSpread(router->board(), design, router->step(), laid);
+    // Stopped, the tracks are left as laid: stopping does not wait for it,
+    // and a stop while they are spread keeps what is spread so far.
+    result.board = laid.isEmpty() || result.stopped
+                       ? router->board()
+                       : withTracksSpread(router->board(), design, router->step(), laid,
+                                          keepGoing);
+    if (stop)
+        result.stopped = true;
     // The links laid named, and those laid before links had names.
     result.board = withLinkDesignators(result.board, design.schematic);
     // What is left to lay, however it is drawn now, and what was laid of

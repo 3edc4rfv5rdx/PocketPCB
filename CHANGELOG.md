@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The routing box keeps turning and counting time while the tracks laid are spread, and Stop stops that too
 - N: Prefer bottom, kept in the project, makes the autorouter keep to the bottom of a board of two sides
 - E: The autorouter takes a connection it laid that stays unrouted as failed, instead of laying it again without end
 - E: A via joins a track that runs through it, not only one that ends in it

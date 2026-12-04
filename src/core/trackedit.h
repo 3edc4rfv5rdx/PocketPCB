@@ -7,6 +7,8 @@
 #include <QPolygonF>
 #include <QSet>
 
+#include <functional>
+
 #include <optional>
 
 namespace ppcb {
@@ -195,8 +197,11 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
 // other nets on their side and to the edge of the board, keeping the
 // clearances: tracks put in the middle of the room they run in. Only a
 // piece between two corners (cornerNeighbour()) moves, so none is added.
+// 'keepGoing', when set, is asked before each piece: false stops it with
+// what is moved so far.
 Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
-                       const QSet<ObjectId> &ids = {});
+                       const QSet<ObjectId> &ids = {},
+                       const std::function<bool()> &keepGoing = {});
 // The tracks, the vias and the wire links 'ids' moved by 'delta'.
 Board withTracksMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta);
 // The tracks and the vias 'ids' as laid by hand: no longer the

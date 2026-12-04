@@ -1080,7 +1080,7 @@ bool touchesOwnNet(const Board &board, const Track &track)
 } // namespace
 
 Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
-                       const QSet<ObjectId> &ids)
+                       const QSet<ObjectId> &ids, const std::function<bool()> &keepGoing)
 {
     const Library &library = design.library;
     const QList<PadPoint> pads = padPoints(board, library);
@@ -1112,6 +1112,8 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
                 pieces.append(track.id);
         }
         for (const ObjectId &id : std::as_const(pieces)) {
+            if (keepGoing && !keepGoing())
+                return result;
             const Track *track = findById(result.tracks, id);
             if (track == nullptr || cornerNeighbour(result, library, id, false).isNull()
                 || cornerNeighbour(result, library, id, true).isNull())
