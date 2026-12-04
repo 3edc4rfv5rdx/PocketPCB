@@ -147,6 +147,87 @@ bool boardInLine(const Design &design)
     return update.sharedNames.isEmpty() && update.changes.isEmpty();
 }
 
+QList<QList<int>> swappableInputs(const Design &design, const ObjectId &component)
+{
+    QList<QList<int>> groups;
+    const Component *found = findComponent(design.schematic, component);
+    const Symbol *symbol = found != nullptr ? unitSymbolOf(design.library, *found) : nullptr;
+    if (symbol == nullptr)
+        return groups;
+    for (const QStringList &numbers : symbol->swappablePins) {
+        if (numbers.size() >= symbol->pins.size())
+            continue;
+        QList<int> group;
+        for (int i = 0; i < symbol->pins.size(); ++i) {
+            if (numbers.contains(symbol->pins.at(i).number))
+                group.append(i);
+        }
+        groups.append(group);
+    }
+    return groups;
+}
+
+namespace {
+
+// 'design' with the pin order of 'component' changed by 'change', given
+// the order it has now (each pin its own when it has none that fits).
+Design withPinOrder(const Design &design, const ObjectId &component,
+                    const std::function<void(QList<int> &order)> &change, bool updateBoard)
+{
+    Design result = design;
+    for (Sheet &sheet : result.schematic.sheets) {
+        for (Component &c : sheet.components) {
+            if (c.id != component)
+                continue;
+            const Symbol *symbol = unitSymbolOf(result.library, c);
+            if (symbol == nullptr)
+                return design;
+            QList<int> order = c.pinOrder;
+            if (!pinOrderFits(order, *symbol)) {
+                order.clear();
+                for (int i = 0; i < symbol->pins.size(); ++i)
+                    order.append(i);
+            }
+            change(order);
+            // Each pin its own again: nothing to write.
+            bool own = true;
+            for (int i = 0; i < order.size(); ++i)
+                own = own && order.at(i) == i;
+            c.pinOrder = own ? QList<int>() : order;
+        }
+    }
+    if (updateBoard) {
+        const BoardUpdate update = boardUpdatedFromSchematic(result);
+        result.board = update.board;
+        result.project = update.project;
+    }
+    return result;
+}
+
+} // namespace
+
+Design withInputsSwapped(const Design &design, const ObjectId &component, int a, int b,
+                         bool updateBoard)
+{
+    return withPinOrder(
+        design, component, [a, b](QList<int> &order) { order.swapItemsAt(a, b); }, updateBoard);
+}
+
+Design withInputsTurnedRound(const Design &design, const ObjectId &component, bool updateBoard)
+{
+    const QList<QList<int>> groups = swappableInputs(design, component);
+    return withPinOrder(
+        design, component,
+        [&groups](QList<int> &order) {
+            // Swapping each pin with the next moves the group round by one.
+            for (const QList<int> &group : groups) {
+                for (int i = 0; i + 1 < group.size(); ++i)
+                    order.swapItemsAt(group.at(i), group.at(i + 1));
+            }
+        },
+        updateBoard);
+}
+
 Placement turnedOver(const Placement &placement, const Library &library)
 {
     Placement result = placement;
@@ -199,7 +280,7 @@ QList<ObjectId> turnable(const Design &design)
 } // namespace
 
 Shortened connectionsShortened(const Design &design,
-                               const std::function<bool(int swaps, int turns)> &keepGoing)
+                               const std::function<bool(const Shortened &done)> &keepGoing)
 {
     Shortened shortened;
     Design &current = shortened.design;
@@ -218,10 +299,11 @@ Shortened connectionsShortened(const Design &design,
             }
         }
         std::optional<Design> best;
-        bool bestIsSwap = false;
+        // What the best change is: one of the counts of 'shortened'.
+        int Shortened::*bestKind = nullptr;
         double bestLength = length - LEAST_GAIN_MM;
         for (const ObjectId &id : turnable(current)) {
-            if (keepGoing && !keepGoing(shortened.swaps, shortened.turns))
+            if (keepGoing && !keepGoing(shortened))
                 return shortened;
             Design trial = current;
             for (Placement &placement : trial.board.placements) {
@@ -232,12 +314,39 @@ Shortened connectionsShortened(const Design &design,
             if (trialLength < bestLength) {
                 bestLength = trialLength;
                 best = trial;
-                bestIsSwap = false;
+                bestKind = &Shortened::turns;
+            }
+        }
+        // Inputs swap on any part on the board, of one unit or of several.
+        QList<ObjectId> withInputs;
+        for (const Sheet &sheet : current.schematic.sheets) {
+            for (const Component &component : sheet.components) {
+                if (!component.offBoard && !swappableInputs(current, component.id).isEmpty()
+                    && !hasTracks(current, component))
+                    withInputs.append(component.id);
+            }
+        }
+        for (const ObjectId &id : withInputs) {
+            for (const QList<int> &group : swappableInputs(current, id)) {
+                for (int i = 0; i < group.size(); ++i) {
+                    for (int j = i + 1; j < group.size(); ++j) {
+                        if (keepGoing && !keepGoing(shortened))
+                            return shortened;
+                        const Design trial =
+                            withInputsSwapped(current, id, group.at(i), group.at(j), true);
+                        const double trialLength = ratsnestLength(trial.board, trial.library);
+                        if (trialLength < bestLength) {
+                            bestLength = trialLength;
+                            best = trial;
+                            bestKind = &Shortened::inputs;
+                        }
+                    }
+                }
             }
         }
         for (int i = 0; i < gates.size(); ++i) {
             for (int j = i + 1; j < gates.size(); ++j) {
-                if (keepGoing && !keepGoing(shortened.swaps, shortened.turns))
+                if (keepGoing && !keepGoing(shortened))
                     return shortened;
                 if (gateSwapProblem(current, gates.at(i), gates.at(j)) != GateSwapProblem::None)
                     continue;
@@ -246,7 +355,7 @@ Shortened connectionsShortened(const Design &design,
                 if (trialLength < bestLength) {
                     bestLength = trialLength;
                     best = trial;
-                    bestIsSwap = true;
+                    bestKind = &Shortened::swaps;
                 }
             }
         }
@@ -254,7 +363,7 @@ Shortened connectionsShortened(const Design &design,
             return shortened;
         current = *best;
         length = bestLength;
-        ++(bestIsSwap ? shortened.swaps : shortened.turns);
+        ++(shortened.*bestKind);
     }
 }
 

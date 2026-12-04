@@ -160,13 +160,14 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
             const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
             if (symbol == nullptr)
                 continue;
-            for (const Pin &pin : symbol->pins) {
+            for (int i = 0; i < symbol->pins.size(); ++i) {
                 Node node;
                 node.kind = Node::Kind::Pin;
                 node.sheet = s;
                 node.id = component.id;
-                node.pin = NetPin{component.id, component.designator, pin.number};
-                points.append({componentPoint(component, pin.at), addNode(node)});
+                node.pin = NetPin{component.id, component.designator,
+                                  componentPinNumber(component, *symbol, i)};
+                points.append({componentPoint(component, symbol->pins.at(i).at), addNode(node)});
             }
         }
         for (const PowerSymbol &power : sheet.powerSymbols) {

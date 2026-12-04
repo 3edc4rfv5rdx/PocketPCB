@@ -1,5 +1,6 @@
 #include "gateswap.h"
 #include "ratsnest.h"
+#include "wiring.h"
 
 #include <QtTest>
 
@@ -112,6 +113,53 @@ private slots:
         QCOMPARE(placedPadPoint(turned, footprint.pads.at(1).at),
                  placedPadPoint(placement, footprint.pads.at(0).at));
         QCOMPARE(turned.at + turned.refAt, placement.at + placement.refAt);
+    }
+
+    // The inputs of a gate take each other's numbers; the wires stay.
+    void inputsSwap()
+    {
+        Design d = newDesign(QStringLiteral("t"));
+        Symbol gate;
+        gate.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000),
+                     pin(QStringLiteral("3"), 5080000)};
+        gate.swappablePins = {{QStringLiteral("1"), QStringLiteral("2")}};
+        d.library.symbols.insert(QStringLiteral("nand"), gate);
+        Part part;
+        part.symbol = QStringLiteral("nand");
+        d.library.parts.insert(QStringLiteral("n"), part);
+        Component component;
+        component.id = ObjectId{1};
+        component.part = QStringLiteral("n");
+        component.designator = QStringLiteral("D1");
+        Sheet sheet;
+        sheet.components = {component};
+        d.schematic.sheets = {sheet};
+        QVERIFY(swappableInputs(d, ObjectId{1}) == QList<QList<int>>{QList<int>{0, 1}});
+
+        const Design swapped = withInputsTurnedRound(d, ObjectId{1}, false);
+        const Component &done = swapped.schematic.sheets.first().components.first();
+        QCOMPARE(done.pinOrder, QList<int>({1, 0, 2}));
+        QCOMPARE(componentPinNumber(done, gate, 0), QStringLiteral("2"));
+        QCOMPARE(componentSymbol(done, gate).pins.at(1).number, QStringLiteral("1"));
+        // The pin at the top is number 2 now.
+        const QList<SheetPin> pins = sheetPins(swapped.schematic.sheets.first(), d.library);
+        QCOMPARE(pins.first().at, Point());
+        QCOMPARE(pins.first().number, QStringLiteral("2"));
+        // Swapped back, there is no order to write.
+        QVERIFY(withInputsSwapped(swapped, ObjectId{1}, 0, 1, false)
+                    .schematic.sheets.first()
+                    .components.first()
+                    .pinOrder.isEmpty());
+
+        // An order that moves the output does not fit and counts for nothing.
+        QVERIFY(!pinOrderFits({2, 1, 0}, gate));
+        Component wrong = component;
+        wrong.pinOrder = {2, 1, 0};
+        QCOMPARE(componentPinNumber(wrong, gate, 0), QStringLiteral("1"));
+
+        // The two ends of a resistor are no inputs.
+        d.library.symbols[QStringLiteral("nand")].pins.removeLast();
+        QVERIFY(swappableInputs(d, ObjectId{1}).isEmpty());
     }
 };
 

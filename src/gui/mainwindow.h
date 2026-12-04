@@ -235,6 +235,10 @@ private:
     // step, the board updated too when it was in line with the schematic;
     // why not in the status bar.
     void swapChosenGates();
+    // The inputs of the gate chosen on the sheet moved round by one
+    // (withInputsTurnedRound()) as one step, the board updated too when it
+    // was in line with the schematic.
+    void swapChosenInputs();
     // The connections of the board shortened (connectionsShortened()) as
     // one step, while the board is in line with the schematic; what was
     // done in the status bar.
@@ -244,6 +248,7 @@ private:
     std::optional<QString> shortenedConnections();
     static QString shortenTitle();
     static QString swapGatesTitle();
+    static QString swapInputsTitle();
     // Runs the autorouter over every net, or over the nets of what is chosen,
     // as one step; Esc or Stop in its progress box stops it.
     void routeBoard(bool chosen);

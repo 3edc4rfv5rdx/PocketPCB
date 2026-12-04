@@ -625,6 +625,9 @@ void MainWindow::createMenus()
     QAction *swapGatesAction = editMenu->addAction(swapGatesTitle());
     swapGatesAction->setObjectName(QStringLiteral("actionSwapGates"));
     connect(swapGatesAction, &QAction::triggered, this, &MainWindow::swapChosenGates);
+    QAction *swapInputsAction = editMenu->addAction(swapInputsTitle());
+    swapInputsAction->setObjectName(QStringLiteral("actionSwapInputs"));
+    connect(swapInputsAction, &QAction::triggered, this, &MainWindow::swapChosenInputs);
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Wire), "actionWire",
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
     addEditAction(tr("Draw bus"), "actionBus", QKeySequence(Qt::Key_B),
@@ -1129,6 +1132,12 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
             && gateSwapProblem(m_document->design(), chosen.at(0).id, chosen.at(1).id)
                    == GateSwapProblem::None) {
             add("actionSwapGates");
+            menu.addSeparator();
+        }
+        // A gate whose inputs may swap.
+        if (chosen.size() == 1
+            && !swappableInputs(m_document->design(), chosen.first().id).isEmpty()) {
+            add("actionSwapInputs");
             menu.addSeparator();
         }
         // The units of a part of several that are not placed yet.
@@ -2393,6 +2402,7 @@ void MainWindow::createToolBar()
     dress("actionRotate", ToolIcon::Rotate);
     m_sheetActions.append(dress("actionMirror", ToolIcon::Mirror));
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapGates")));
+    m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapInputs")));
     dress("actionDelete", ToolIcon::Delete);
 
     // The switches of the panels, on the right, after the footprint
@@ -2606,6 +2616,26 @@ void MainWindow::swapChosenGates()
                        -1, {chosen.at(0).id, chosen.at(1).id});
 }
 
+QString MainWindow::swapInputsTitle()
+{
+    return tr("Swap inputs");
+}
+
+void MainWindow::swapChosenInputs()
+{
+    if (m_sheetEditor->sheet() < 0)
+        return;
+    const QList<Component> chosen = m_sheetEditor->chosenComponents();
+    const Design &design = m_document->design();
+    if (chosen.size() != 1 || swappableInputs(design, chosen.first().id).isEmpty()) {
+        showStatus(tr("Choose a gate whose inputs may swap"));
+        return;
+    }
+    m_document->change(swapInputsTitle(),
+                       withInputsTurnedRound(design, chosen.first().id, boardInLine(design)),
+                       -1, {chosen.first().id});
+}
+
 QString MainWindow::shortenTitle()
 {
     return tr("Shorten connections");
@@ -2620,18 +2650,20 @@ std::optional<QString> MainWindow::shortenedConnections()
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
     // What is done so far, in the box and in the status bar after.
-    const auto done = [](int swaps, int turns) {
-        return tr("Gates swapped") + QStringLiteral(": %1, ").arg(swaps) + tr("parts turned over")
-               + QStringLiteral(": %1").arg(turns);
+    const auto done = [](const Shortened &so) {
+        return tr("Gates swapped") + QStringLiteral(": %1, ").arg(so.swaps) + tr("inputs swapped")
+               + QStringLiteral(": %1, ").arg(so.inputs) + tr("parts turned over")
+               + QStringLiteral(": %1").arg(so.turns);
     };
-    const Shortened shortened = connectionsShortened(design, [&box, &done](int swaps, int turns) {
-        box.setLabelText(done(swaps, turns));
-        QCoreApplication::processEvents();
-        return !box.wasCanceled();
-    });
+    const Shortened shortened =
+        connectionsShortened(design, [&box, &done](const Shortened &so) {
+            box.setLabelText(done(so));
+            QCoreApplication::processEvents();
+            return !box.wasCanceled();
+        });
     box.reset();
     m_document->change(shortenTitle(), shortened.design);
-    return done(shortened.swaps, shortened.turns);
+    return done(shortened);
 }
 
 void MainWindow::shortenConnections()

@@ -2,6 +2,8 @@
 
 #include "part.h"
 
+#include <algorithm>
+
 namespace ppcb {
 
 namespace {
@@ -27,6 +29,7 @@ const char KEY_PART[] = "part";
 const char KEY_UNIT[] = "unit";
 // A unit beyond those of its part is read, and drawn as a missing symbol.
 const int MAX_UNIT_INDEX = 999;
+const char KEY_PIN_ORDER[] = "pinOrder";
 const char KEY_FOOTPRINT[] = "footprint";
 const char KEY_DESIGNATOR[] = "designator";
 const char KEY_VALUE[] = "value";
@@ -104,6 +107,12 @@ QJsonObject componentToJson(const Component &component)
     object.insert(QLatin1String(KEY_LOCKED), component.locked);
     object.insert(QLatin1String(KEY_REF_AT), pointToJson(component.refAt));
     object.insert(QLatin1String(KEY_VALUE_AT), pointToJson(component.valueAt));
+    if (!component.pinOrder.isEmpty()) {
+        QJsonArray order;
+        for (const int index : component.pinOrder)
+            order.append(index);
+        object.insert(QLatin1String(KEY_PIN_ORDER), order);
+    }
     return object;
 }
 
@@ -134,6 +143,22 @@ Component componentFromJson(const QJsonObject &object, const QString &where, Rea
     // Optional: files written before locking have it off.
     if (object.contains(QLatin1String(KEY_LOCKED)))
         component.locked = reader.boolean(object, KEY_LOCKED, where);
+    // Optional: each pin its own number when absent.
+    if (object.contains(QLatin1String(KEY_PIN_ORDER))) {
+        const QJsonArray order = reader.array(object, KEY_PIN_ORDER, where);
+        QSet<int> seen;
+        for (const QJsonValue &value : order) {
+            const int index = value.toInt(-1);
+            if (!value.isDouble() || index < 0 || index >= order.size() || seen.contains(index))
+                break;
+            seen.insert(index);
+            component.pinOrder.append(index);
+        }
+        if (reader.ok() && component.pinOrder.size() != order.size()) {
+            reader.fail(JsonReader::pathOf(where, KEY_PIN_ORDER),
+                        JsonReader::tr("each pin index from 0 once is expected"));
+        }
+    }
     return component;
 }
 
@@ -379,7 +404,47 @@ bool operator==(const Component &a, const Component &b)
     return a.id == b.id && a.part == b.part && a.footprint == b.footprint
            && a.unit == b.unit && a.designator == b.designator && a.value == b.value && a.offBoard == b.offBoard && a.powerMw == b.powerMw && a.comment == b.comment && a.at == b.at && a.rotation == b.rotation
            && a.mirrored == b.mirrored && a.refAt == b.refAt && a.valueAt == b.valueAt
-           && a.locked == b.locked;
+           && a.locked == b.locked && a.pinOrder == b.pinOrder;
+}
+
+bool pinOrderFits(const QList<int> &order, const Symbol &symbol)
+{
+    if (order.size() != symbol.pins.size())
+        return false;
+    for (int i = 0; i < order.size(); ++i) {
+        if (order.at(i) == i)
+            continue;
+        const QString &number = symbol.pins.at(i).number;
+        const QString &other = symbol.pins.at(order.at(i)).number;
+        const bool swappable = std::any_of(
+            symbol.swappablePins.cbegin(), symbol.swappablePins.cend(),
+            [&](const QStringList &group) {
+                return group.contains(number) && group.contains(other);
+            });
+        if (!swappable)
+            return false;
+    }
+    return true;
+}
+
+QString componentPinNumber(const Component &component, const Symbol &symbol, int index)
+{
+    if (pinOrderFits(component.pinOrder, symbol))
+        index = component.pinOrder.at(index);
+    return symbol.pins.at(index).number;
+}
+
+Symbol componentSymbol(const Component &component, const Symbol &symbol)
+{
+    if (!pinOrderFits(component.pinOrder, symbol))
+        return symbol;
+    Symbol shown = symbol;
+    for (int i = 0; i < shown.pins.size(); ++i) {
+        const Pin &from = symbol.pins.at(component.pinOrder.at(i));
+        shown.pins[i].number = from.number;
+        shown.pins[i].name = from.name;
+    }
+    return shown;
 }
 
 bool operator==(const Wire &a, const Wire &b)

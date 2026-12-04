@@ -2,6 +2,7 @@
 
 #include "graphic.h"
 #include "objectid.h"
+#include "symbol.h"
 
 #include <QList>
 
@@ -40,7 +41,24 @@ struct Component
     Point valueAt;
     // It may not be moved, turned or mirrored until this is taken off.
     bool locked = false;
+    // Inputs swapped: pin i of its symbol carries the number and the name
+    // of pin pinOrder[i], a permutation of the indexes of the symbol's pins
+    // within its groups of pins that may change places
+    // (Symbol::swappablePins). Indexes, not numbers, so that it holds for
+    // the other gates of a chip, which are drawn alike. Empty, or not such
+    // a permutation for its symbol (pinOrderFits()): each pin its own. Not
+    // written when empty.
+    QList<int> pinOrder;
 };
+
+// 'order' is a Component::pinOrder that 'symbol' takes: one index for each
+// of its pins, moved only within a group of Symbol::swappablePins.
+bool pinOrderFits(const QList<int> &order, const Symbol &symbol);
+// The number pin 'index' of 'symbol' has on 'component', after its pins'
+// numbers changed places (Component::pinOrder).
+QString componentPinNumber(const Component &component, const Symbol &symbol, int index);
+// 'symbol' as 'component' shows it, with those numbers and names.
+Symbol componentSymbol(const Component &component, const Symbol &symbol);
 
 // A wire: a chain of points; every segment is horizontal, vertical or at 45 degrees.
 struct Wire

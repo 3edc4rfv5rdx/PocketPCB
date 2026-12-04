@@ -498,8 +498,10 @@ void checkShorts(const Sheet &sheet, int index, const Library &library,
         const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
         if (symbol == nullptr || symbol->pins.size() != 2)
             continue;
-        const int first = netOfPin.value(pinKey(component.id, symbol->pins.at(0).number), -1);
-        const int second = netOfPin.value(pinKey(component.id, symbol->pins.at(1).number), -1);
+        const int first =
+            netOfPin.value(pinKey(component.id, componentPinNumber(component, *symbol, 0)), -1);
+        const int second =
+            netOfPin.value(pinKey(component.id, componentPinNumber(component, *symbol, 1)), -1);
         if (first >= 0 && first == second) {
             problems.append(problem(ErcKind::ShortedComponent, index, component.at, component.id,
                                     component.designator));

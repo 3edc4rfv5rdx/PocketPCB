@@ -158,9 +158,11 @@ QList<SheetPin> sheetPins(const Sheet &sheet, const Library &library)
         const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
         if (symbol == nullptr)
             continue;
-        for (const Pin &pin : symbol->pins) {
+        for (int i = 0; i < symbol->pins.size(); ++i) {
+            const Pin &pin = symbol->pins.at(i);
             pins.append(SheetPin{component.id, componentPoint(component, pin.at),
-                                 componentPoint(component, pinBodyEnd(pin)), pin.number});
+                                 componentPoint(component, pinBodyEnd(pin)),
+                                 componentPinNumber(component, *symbol, i)});
         }
     }
     for (const PowerSymbol &power : sheet.powerSymbols) {

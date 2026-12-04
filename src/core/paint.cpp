@@ -838,7 +838,7 @@ void paintComponent(QPainter &painter, const Library &library, const Component &
     } else {
         painter.save();
         painter.setTransform(componentTransform(component), true);
-        paintSymbolBody(painter, *symbol, true, false);
+        paintSymbolBody(painter, componentSymbol(component, *symbol), true, false);
         if (power.powerMarks() && component.powerMw > 0)
             paintPowerMark(painter, *symbol, component.powerMw);
         painter.restore();

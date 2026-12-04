@@ -422,6 +422,10 @@
         <translation>ожидается не менее двух точек</translation>
     </message>
     <message>
+        <source>each pin index from 0 once is expected</source>
+        <translation>ожидается каждый номер вывода от 0 по одному разу</translation>
+    </message>
+    <message>
         <source>neighbouring points coincide</source>
         <translation>соседние точки совпадают</translation>
     </message>
@@ -1129,6 +1133,18 @@
     <message>
         <source>Swap gates</source>
         <translation>Переставить вентили</translation>
+    </message>
+    <message>
+        <source>Swap inputs</source>
+        <translation>Переставить входы</translation>
+    </message>
+    <message>
+        <source>Choose a gate whose inputs may swap</source>
+        <translation>Выберите вентиль с равноценными входами</translation>
+    </message>
+    <message>
+        <source>inputs swapped</source>
+        <translation>переставлено входов</translation>
     </message>
     <message>
         <source>Shorten connections</source>

@@ -13,5 +13,6 @@
   "refAt": [7.62, -7.62],
   "valueAt": [7.62, 7.62],
   "showPinNumbers": true,
-  "showPinNames": false
+  "showPinNames": false,
+  "swappablePins": [["12", "13"]]
 }
