@@ -25,8 +25,8 @@
     {"number": "1", "name": "IC", "at": [-7.62, 7.62], "side": "down", "length": 4.311},
     {"number": "6", "name": "IC", "at": [7.62, 7.62], "side": "down", "length": 4.311}
   ],
-  "refAt": [10.16, -8.89],
-  "valueAt": [10.16, 6.35],
+  "refAt": [10.16, -12.7],
+  "valueAt": [10.16, 10.16],
   "showPinNumbers": true,
   "showPinNames": false
 }

@@ -26,8 +26,8 @@
     {"number": "4", "name": "F", "at": [-2.54, 10.16], "side": "down", "length": 5.08},
     {"number": "5", "name": "F", "at": [2.54, 10.16], "side": "down", "length": 5.08}
   ],
-  "refAt": [8.89, -7.62],
-  "valueAt": [8.89, 7.62],
+  "refAt": [8.89, -10.16],
+  "valueAt": [8.89, 10.16],
   "showPinNumbers": true,
   "showPinNames": false
 }

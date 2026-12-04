@@ -21,8 +21,8 @@
     {"number": "C", "name": "C", "at": [2.54, -7.62], "side": "up", "length": 3.81},
     {"number": "E", "name": "E", "at": [2.54, 7.62], "side": "down", "length": 3.3}
   ],
-  "refAt": [10.16, -1.27],
-  "valueAt": [10.16, 1.27],
+  "refAt": [11.43, -2.54],
+  "valueAt": [11.43, 2.54],
   "showPinNumbers": false,
   "showPinNames": false
 }

@@ -14,8 +14,8 @@
     {"number": "B2", "name": "B2", "at": [2.54, -7.62], "side": "up", "length": 5.32},
     {"number": "B1", "name": "B1", "at": [2.54, 7.62], "side": "down", "length": 5.32}
   ],
-  "refAt": [10.16, -1.27],
-  "valueAt": [10.16, 1.27],
+  "refAt": [11.43, -2.54],
+  "valueAt": [11.43, 2.54],
   "showPinNumbers": false,
   "showPinNames": false
 }

@@ -10,8 +10,8 @@
     {"number": "1", "at": [-5.08, 0], "side": "left", "length": 2.54},
     {"number": "2", "at": [5.08, 0], "side": "right", "length": 2.54}
   ],
-  "refAt": [0, -1.905],
-  "valueAt": [0, 1.905],
+  "refAt": [0, -3.175],
+  "valueAt": [0, 3.175],
   "showPinNumbers": false,
   "showPinNames": false,
   "swappablePins": [["1", "2"]]

@@ -14,7 +14,7 @@
     {"number": "A", "name": "A", "at": [-5.08, 0], "side": "left", "length": 3.08},
     {"number": "K", "name": "K", "at": [5.08, 0], "side": "right", "length": 3.08}
   ],
-  "refAt": [-3.81, -5.08],
+  "refAt": [-3.81, -6.35],
   "valueAt": [0, 5.08],
   "showPinNumbers": false,
   "showPinNames": false

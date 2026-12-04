@@ -9,8 +9,8 @@
     {"number": "1", "at": [-7.62, 0], "side": "left", "length": 2.54},
     {"number": "2", "at": [7.62, 0], "side": "right", "length": 2.54}
   ],
-  "refAt": [0, -6.35],
-  "valueAt": [0, 6.35],
+  "refAt": [0, -7.62],
+  "valueAt": [0, 7.62],
   "showPinNumbers": false,
   "showPinNames": false
 }

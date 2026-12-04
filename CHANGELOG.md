@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Designators and values of 58 library symbols moved clear of their drawings for the 2.54 mm letters
 - F: A text on the sheet is typed in a box under it, from where it begins, Ctrl+Enter beginning a new line of it
 - F: The rated power of a resistor is written on a line of its own under the value, in W whatever the language
 - F: Designators, values, labels, bus and power net names on the sheet are 2.54 mm high, the smallest letters of GOST

@@ -11,7 +11,7 @@
     {"number": "2", "at": [7.62, 0], "side": "right"}
   ],
   "refAt": [0, -6.35],
-  "valueAt": [0, 2.54],
+  "valueAt": [0, 5.08],
   "showPinNumbers": false,
   "showPinNames": false,
   "swappablePins": [["1", "2"]]

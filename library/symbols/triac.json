@@ -14,7 +14,7 @@
     {"number": "G", "name": "G", "at": [7.62, 10.16], "side": "down", "length": 2.54}
   ],
   "refAt": [0, -6.35],
-  "valueAt": [-2.54, 6.35],
+  "valueAt": [-2.54, 10.16],
   "showPinNumbers": false,
   "showPinNames": false
 }

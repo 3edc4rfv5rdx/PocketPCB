@@ -16,7 +16,7 @@
     {"number": "COM", "name": "COM", "at": [2.54, 10.16], "side": "down", "length": 5.08}
   ],
   "refAt": [-20.32, -2.54],
-  "valueAt": [-20.32, 2.54],
+  "valueAt": [-20.32, 3.81],
   "showPinNumbers": false,
   "showPinNames": false
 }

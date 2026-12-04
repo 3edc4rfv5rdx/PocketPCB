@@ -17,7 +17,7 @@
     {"number": "8", "name": "NC", "at": [2.54, -12.7], "side": "up", "length": 5.08}
   ],
   "refAt": [7.62, -10.16],
-  "valueAt": [7.62, 10.16],
+  "valueAt": [7.62, 15.24],
   "showPinNumbers": true,
   "showPinNames": false
 }
