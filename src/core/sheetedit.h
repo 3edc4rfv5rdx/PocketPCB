@@ -163,7 +163,8 @@ Sheet movedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &d
 // 'center'. Turning four times gives the sheet back.
 Sheet rotatedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center);
 // The selected objects mirrored left to right about the vertical line
-// through 'center'. Mirroring twice gives the sheet back.
+// through 'center', but for texts, which stay as they are. Mirroring twice
+// gives the sheet back.
 Sheet mirroredObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center);
 // The sheet without the selected objects.
 Sheet withoutObjects(const Sheet &sheet, const QSet<ObjectId> &ids);

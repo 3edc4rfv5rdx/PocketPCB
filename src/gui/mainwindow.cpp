@@ -1143,7 +1143,9 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
             menu.addSeparator();
         }
         add("actionRotate");
-        add("actionMirror");
+        // Texts are not mirrored.
+        if (!m_sheetEditor->onlyTextsChosen())
+            add("actionMirror");
         add("actionDelete");
         // Locking what is chosen, or unlocking it when all of it is locked.
         if (m_sheetEditor->canLockChosen()) {

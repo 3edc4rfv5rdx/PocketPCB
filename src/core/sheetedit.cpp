@@ -629,16 +629,10 @@ Sheet mirroredObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point
     transform.graphic = [](Graphic &g) {
         if (g.kind == GraphicKind::Arc)
             g.startAngle = normalAngle(HALF_TURN_DEGREES - g.startAngle - g.spanAngle);
-        if (g.kind == GraphicKind::Text) {
-            if (g.align == TextAlign::Left)
-                g.align = TextAlign::Right;
-            else if (g.align == TextAlign::Right)
-                g.align = TextAlign::Left;
-        }
     };
-    // A text read upright either way: across stays across, along stays along.
-    transform.textRotation = [](int r) { return normalAngle(-r); };
-    return transformed(sheet, ids, transform);
+    transform.textRotation = [](int r) { return r; };
+    // A text is never mirrored, nor moved by a mirror: it stays as it is.
+    return transformed(sheet, ids - sheetTextsOf(sheet, ids), transform);
 }
 
 namespace {

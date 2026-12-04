@@ -1634,6 +1634,13 @@ QList<SheetGraphic> SheetEditor::chosenSheetTexts() const
     return texts;
 }
 
+bool SheetEditor::onlyTextsChosen() const
+{
+    const Sheet *sheet = currentSheet();
+    return sheet != nullptr && !m_selection.isEmpty()
+           && sheetTextsOf(*sheet, m_selection) == m_selection;
+}
+
 void SheetEditor::setTextHeight(Coord height)
 {
     m_nextTextHeight = height;

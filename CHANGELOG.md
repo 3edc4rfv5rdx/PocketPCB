@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Mirroring leaves texts on the sheet as they are, and the menu of texts has no Mirror
 - F: The box a text on the sheet is typed into has a bright frame and a block cursor
 - F: The net name of a power symbol is chosen alone and dragged, turned and mirrored with its symbol
 - F: Designators and values of 58 library symbols moved clear of their drawings for the 2.54 mm letters

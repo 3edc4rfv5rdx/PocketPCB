@@ -567,7 +567,8 @@ private slots:
         QCOMPARE(once.powerSymbols.at(0).rotation, 270);
         // The arc from 10 to 70 degrees becomes the one from 110 to 170.
         QCOMPARE(once.graphics.at(0).graphic.startAngle, 110);
-        QVERIFY(once.graphics.at(1).graphic.align == TextAlign::Right);
+        // A text stays as it is.
+        QVERIFY(once.graphics.at(1) == sheet.graphics.at(1));
 
         QVERIFY(mirroredObjects(once, allIds(), center) == sheet);
 
@@ -575,10 +576,9 @@ private slots:
         Sheet turned = rotatedObjects(sheet, {id(1)}, sheet.components.at(0).at);
         turned = mirroredObjects(turned, {id(1)}, turned.components.at(0).at);
         QCOMPARE(turned.components.at(0).rotation, 270);
-        // So does a text.
+        // A turned text is not.
         turned = rotatedObjects(sheet, {id(8)}, sheet.graphics.at(1).graphic.a);
-        turned = mirroredObjects(turned, {id(8)}, turned.graphics.at(1).graphic.a);
-        QCOMPARE(turned.graphics.at(1).rotation, 270);
+        QVERIFY(mirroredObjects(turned, {id(8)}, Point()) == turned);
     }
 
     void sheetTextsAreWrittenAndSized()

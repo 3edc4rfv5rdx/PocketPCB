@@ -311,6 +311,8 @@ public:
     void setLineWidth(Coord width);
     // The texts chosen on the sheet edited, in the order of the sheet.
     QList<SheetGraphic> chosenSheetTexts() const;
+    // Texts are chosen and nothing else: a mirror has nothing to do.
+    bool onlyTextsChosen() const;
     // The letter height the next text is put down with.
     Coord nextTextHeight() const { return m_nextTextHeight; }
     // The texts chosen get letter height 'height', as one step, and the
