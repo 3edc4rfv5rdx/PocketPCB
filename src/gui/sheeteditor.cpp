@@ -142,8 +142,10 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
         }
         m_newTextAt = m_canvas->snapped(at);
         m_textOwner = ObjectId();
-        m_textEdit.open(QString(), sheetGraphicRect(newSheetText(m_newTextAt, QStringLiteral("M"),
-                                                                 m_nextTextHeight)));
+        m_textEdit.open(QString(),
+                        sheetGraphicRect(newSheetText(m_newTextAt, QStringLiteral("M"),
+                                                      m_nextTextHeight)),
+                        InPlaceEdit::EDIT_LETTERS, InPlaceEdit::Place::Under, true);
         return;
     }
     if (m_placing && m_askLabelText) {
@@ -561,19 +563,24 @@ void SheetEditor::editText(const ObjectId &id)
             rect = labelTextRect(label);
         }
     }
-    // A text, over where it begins, the line across whichever way it reads.
+    // A text: the line under it, from where it begins, across whichever way
+    // it reads, so that it stays in sight however long it is.
+    InPlaceEdit::Place place = InPlaceEdit::Place::Over;
+    bool lines = false;
     for (const SheetGraphic &item : sheet->graphics) {
         if (item.id == id && item.graphic.kind == GraphicKind::Text) {
             SheetGraphic across = item;
             across.rotation = 0;
             text = item.graphic.text;
             rect = sheetGraphicRect(across);
+            place = InPlaceEdit::Place::Under;
+            lines = true;
         }
     }
     if (rect.isNull())
         return;
     m_textOwner = id;
-    m_textEdit.open(text, rect);
+    m_textEdit.open(text, rect, InPlaceEdit::EDIT_LETTERS, place, lines);
 }
 
 void SheetEditor::textEdited(const QString &value)

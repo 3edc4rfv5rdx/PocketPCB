@@ -536,6 +536,19 @@ private slots:
         const QList<SheetObjectShape> shapes =
             sheetObjectShapes(schematic.sheets[0], Library(), ComponentShown());
         QCOMPARE(shapes.first().rect, along);
+
+        // Turned over it reads as before; of two lines, the second goes
+        // down, or right when it reads upwards.
+        schematic.sheets[0].graphics[0].rotation = 180;
+        QCOMPARE(sheetGraphicRect(schematic.sheets[0].graphics[0]), across);
+        schematic.sheets[0].graphics[0].graphic.text = QStringLiteral("HHHH\nHHHH");
+        const QRectF twoAcross = sheetGraphicRect(schematic.sheets[0].graphics[0]);
+        QCOMPARE(twoAcross.top(), across.top());
+        QVERIFY(twoAcross.bottom() > across.bottom() + 1.5);
+        schematic.sheets[0].graphics[0].rotation = 90;
+        const QRectF twoAlong = sheetGraphicRect(schematic.sheets[0].graphics[0]);
+        QCOMPARE(twoAlong.left(), along.left());
+        QVERIFY(twoAlong.right() > along.right() + 1.5);
     }
 
     // Under MonochromeInk a wire and a bus are black; white text on the

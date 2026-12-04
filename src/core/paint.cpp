@@ -233,14 +233,15 @@ QRectF textBounds(const QPointF &at, const QString &text, double height, TextAli
 }
 
 // Lines of text parted by '\n', the first on 'at', each next one a line
-// pitch lower; and the rectangle that holds them all.
+// pitch lower; and the rectangle that holds them all. 'upright' turns each
+// line alone (see drawText()): for a text of one line.
 void drawTextLines(QPainter &painter, const QPointF &at, const QString &text, double height,
-                   TextAlign align, const QColor &color)
+                   TextAlign align, const QColor &color, bool upright = false)
 {
     const QStringList lines = text.split(QLatin1Char('\n'));
     for (int i = 0; i < lines.size(); ++i)
         drawText(painter, at + QPointF(0, i * TEXT_LINE_PITCH * height), lines.at(i), height,
-                 align, color);
+                 align, color, upright);
 }
 
 QRectF textLinesBounds(const QPointF &at, const QString &text, double height, TextAlign align)
@@ -335,7 +336,8 @@ void paintGraphic(QPainter &painter, const Graphic &graphic, const QColor &color
                         -graphic.spanAngle * QT_ANGLE_UNITS);
         break;
     case GraphicKind::Text:
-        drawText(painter, a, graphic.text, nmToMm(graphic.height), graphic.align, color, upright);
+        drawTextLines(painter, a, graphic.text, nmToMm(graphic.height), graphic.align, color,
+                      upright);
         break;
     case GraphicKind::Polygon: {
         QPolygonF polygon;
@@ -368,7 +370,7 @@ QRectF graphicBounds(const Graphic &graphic, double minWidth = 0)
         bounds = circleRect(a, nmToMm(graphic.radius));
         break;
     case GraphicKind::Text:
-        return textBounds(a, graphic.text, nmToMm(graphic.height), graphic.align);
+        return textLinesBounds(a, graphic.text, nmToMm(graphic.height), graphic.align);
     case GraphicKind::Polygon: {
         QPolygonF polygon;
         for (const Point &point : graphic.points)
@@ -398,7 +400,7 @@ void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor
     if (item.graphic.kind == GraphicKind::Text) {
         painter.save();
         painter.setTransform(sheetGraphicTransform(item), true);
-        paintGraphic(painter, sheetGraphicDrawn(item), color, true);
+        paintGraphic(painter, sheetGraphicDrawn(item), color);
         painter.restore();
         return;
     }
@@ -1385,7 +1387,9 @@ QTransform sheetGraphicTransform(const SheetGraphic &item)
     if (item.graphic.kind != GraphicKind::Text)
         return transform;
     transform.translate(nmToMm(item.graphic.a.x), nmToMm(item.graphic.a.y));
-    transform.rotate(item.rotation);
+    // Read left to right or bottom to top, its lines going down or right.
+    const bool along = item.rotation % int(HALF_TURN) != 0;
+    transform.rotate(along ? -QUARTER_TURN : 0);
     return transform;
 }
 
