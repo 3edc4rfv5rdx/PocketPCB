@@ -76,6 +76,7 @@
 #include <QLocale>
 #include <QMessageBox>
 #include <QProcess>
+#include <QProgressBar>
 #include <QProgressDialog>
 #include <QPainter>
 #include <QPixmap>
@@ -2756,21 +2757,43 @@ void MainWindow::routeBoard(bool chosen)
     QProgressDialog box(title, tr("Stop"), 0, 0, this);
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
-    // A bar beside the title that turns while the router works, also when
-    // the share done stands still, and the time it has taken; turned by
-    // time, not by every question.
+    // At the bottom left, level with Stop: a bar that turns while the router
+    // works, also when the share done stands still, and the time it has
+    // taken; turned by time, not by every question. The bar has a cell as
+    // wide as its widest picture, so that the time beside it stands still.
+    QLabel *spinner = new QLabel(&box);
+    QLabel *elapsed = new QLabel(&box);
+    spinner->setAlignment(Qt::AlignCenter);
+    elapsed->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     const int frames = int(qstrlen(SPINNER_FRAMES));
+    int spinnerWidth = 0;
+    for (int i = 0; i < frames; ++i) {
+        spinnerWidth = std::max(spinnerWidth, spinner->fontMetrics().horizontalAdvance(
+                                                  QLatin1Char(SPINNER_FRAMES[i])));
+    }
     int frame = 0;
     qint64 turnedAt = 0;
     const AutorouteResult result = autorouted(
         m_document->design(), nets,
-        [&box, &clock, &title, &frame, &turnedAt, frames](int done, int total) {
+        [&box, &clock, spinner, elapsed, spinnerWidth, &frame, &turnedAt,
+         frames](int done, int total) {
             if (clock.elapsed() - turnedAt >= SPINNER_STEP_MS) {
                 turnedAt = clock.elapsed();
                 frame = (frame + 1) % frames;
-                box.setLabelText(title + QStringLiteral("  ")
-                                 + QLatin1Char(SPINNER_FRAMES[frame]) + QStringLiteral("  ")
-                                 + durationText(turnedAt, false));
+                spinner->setText(QString(QLatin1Char(SPINNER_FRAMES[frame])));
+                elapsed->setText(durationText(turnedAt, false));
+                // The box lays out its own pieces: the labels follow them.
+                const QWidget *stop = box.findChild<QPushButton *>();
+                const QWidget *bar = box.findChild<QProgressBar *>();
+                if (stop != nullptr && bar != nullptr) {
+                    const int gap = spinnerWidth;
+                    spinner->setGeometry(bar->x(), stop->y(), spinnerWidth, stop->height());
+                    const int timeX = bar->x() + spinnerWidth + gap;
+                    elapsed->setGeometry(timeX, stop->y(), std::max(0, stop->x() - timeX),
+                                         stop->height());
+                    spinner->show();
+                    elapsed->show();
+                }
             }
             box.setMaximum(total);
             box.setValue(done);
