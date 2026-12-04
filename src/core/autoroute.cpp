@@ -1253,8 +1253,10 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
         if (!router->route(line) && !stop)
             failed.append(line);
     }
-    // The best board, should taking others up have left more at the end.
-    if (best && !result.stopped && int(failed.size()) > bestFailed) {
+    // The best board, should taking others up have left more at the end, or
+    // a stop more, some not tried yet: what is left unrouted now counts.
+    const int left = result.stopped ? int(waiting(none).size()) : int(failed.size());
+    if (best && left > bestFailed) {
         working.board = *best;
         router.emplace(working, links, keepGoing);
     }
