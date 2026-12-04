@@ -1279,7 +1279,8 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
             laid.insert(track.id);
     }
     // None laid, none spread: an empty set would spread every track there is.
-    result.board = laid.isEmpty() ? router->board()
+    // Stopped, the tracks are left as laid: stopping does not wait for it.
+    result.board = laid.isEmpty() || result.stopped ? router->board()
                                   : withTracksSpread(router->board(), design, router->step(), laid);
     // The links laid named, and those laid before links had names.
     result.board = withLinkDesignators(result.board, design.schematic);

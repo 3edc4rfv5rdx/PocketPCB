@@ -19,8 +19,8 @@ namespace ppcb {
 // pieces go level more cheaply, on the bottom upright; on a board with copper
 // on one side a wire link leaps what a track cannot pass or would go far
 // round. A step nearer to other copper than it need be costs more. The
-// tracks laid are then spread (withTracksSpread()); the tracks already there
-// are kept as they are.
+// tracks laid are then spread (withTracksSpread()), unless stopped; the
+// tracks already there are kept as they are.
 
 struct AutorouteResult
 {
