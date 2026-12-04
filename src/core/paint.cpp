@@ -27,6 +27,9 @@ const double PIN_TEXT_HEIGHT = 1.0;
 const double PIN_TEXT_GAP = 0.4;
 const double PIN_POINT_RADIUS = 0.3;
 const double PLACEHOLDER_TEXT_HEIGHT = 1.27;
+// The designators and values of parts on a sheet, the names of labels, buses
+// and power nets: the smallest letters of GOST 2.304 (2.5 mm), on the grid.
+const double SHEET_NAME_HEIGHT = 2.54;
 // A contact's label begins this far beyond the edge of its pad, in
 // millimetres; a pad nearer the middle of its row than the tolerance is
 // in a single row.
@@ -79,7 +82,7 @@ const double BUS_WIDTH = 1.0;
 const double JUNCTION_DIAMETER = 1.6;
 // Where buses meet: larger, as a bus is wider than a wire.
 const double BUS_JUNCTION_DIAMETER = 2.0;
-const double LABEL_TEXT_HEIGHT = 1.27;
+const double LABEL_TEXT_HEIGHT = SHEET_NAME_HEIGHT;
 const double LABEL_GAP = 0.4;
 // The hollow diamond on a label's point, which it is taken by: from its
 // centre to each corner, and the width of its line.
@@ -818,10 +821,10 @@ void paintComponent(QPainter &painter, const Library &library, const Component &
 
     drawText(painter, toMm(componentTextPoint(component, ComponentText::Designator)),
              componentTextShown(component, ComponentText::Designator, library, power),
-             PLACEHOLDER_TEXT_HEIGHT, TextAlign::Center, paintcolor::symbol());
+             SHEET_NAME_HEIGHT, TextAlign::Center, paintcolor::symbol());
     drawText(painter, toMm(componentTextPoint(component, ComponentText::Value)),
              componentTextShown(component, ComponentText::Value, library, power),
-             PLACEHOLDER_TEXT_HEIGHT, TextAlign::Center,
+             SHEET_NAME_HEIGHT, TextAlign::Center,
              component.value.isEmpty() ? paintcolor::placeholder() : paintcolor::symbol());
 }
 
@@ -1781,7 +1784,7 @@ QRectF componentTextRect(const Component &component, ComponentText text,
                          const Library &library, const ComponentShown &power)
 {
     return textBounds(toMm(componentTextPoint(component, text)),
-                      componentTextShown(component, text, library, power), PLACEHOLDER_TEXT_HEIGHT,
+                      componentTextShown(component, text, library, power), SHEET_NAME_HEIGHT,
                       TextAlign::Center);
 }
 

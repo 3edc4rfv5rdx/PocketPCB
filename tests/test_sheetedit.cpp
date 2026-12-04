@@ -445,7 +445,7 @@ private slots:
         // Below the wire is no text.
         QVERIFY(textAt(sheet, Library(), ComponentShown(), QPointF(21, 21)).owner.isNull());
 
-        const Point delta{0, -3 * MM};
+        const Point delta{0, -4 * MM};
         const Sheet moved = withTextMoved(sheet, hit, delta);
         QCOMPARE(moved.labels.at(0).at, label.at);
         QCOMPARE(moved.labels.at(0).textAt, delta);
@@ -459,7 +459,7 @@ private slots:
         // A quarter turn about its point takes the text round with it.
         const Sheet turned = rotatedObjects(moved, {id(1)}, label.at);
         QCOMPARE(turned.labels.at(0).at, label.at);
-        QCOMPARE(turned.labels.at(0).textAt, Point({3 * MM, 0}));
+        QCOMPARE(turned.labels.at(0).textAt, Point({4 * MM, 0}));
         QVERIFY(!hasText(sheet, TextHit{id(9), ComponentText::Designator}));
     }
 
