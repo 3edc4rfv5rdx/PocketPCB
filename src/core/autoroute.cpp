@@ -1033,7 +1033,10 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
                 gone.insert(link.id);
         }
     }
-    const Board after = withoutTracks(with, gone);
+    // What a run taken up leaves at a fork, tidied.
+    const Board taken = withoutTracks(with, gone);
+    const Board after =
+        withLooseEndsTrimmed(taken, working.library, autoroutedOf(taken, nets));
     if (!shortingTracks(after, working, way).isEmpty())
         return std::nullopt;
     for (const WireLink &link : wayLinks) {
@@ -1138,6 +1141,8 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
             gone.intersect(laid);
             Design trial = working;
             trial.board = withoutTracks(best, gone);
+            trial.board = withLooseEndsTrimmed(trial.board, working.library,
+                                               autoroutedOf(trial.board, nets));
             // The connections of its net that came back, laid with no link.
             const QList<RatsnestLine> before = ratsnest(best, working.library);
             bool laidAll = true;

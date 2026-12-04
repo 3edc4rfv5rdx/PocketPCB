@@ -463,6 +463,80 @@ QSet<ObjectId> runOf(const Board &board, const QList<PadPoint> &pads, const Obje
 
 } // namespace
 
+Board withLooseEndsTrimmed(const Board &board, const Library &library,
+                           const QSet<ObjectId> &ids)
+{
+    Board result = board;
+    const QList<PadPoint> pads = padPoints(board, library);
+    const QSet<ObjectId> off = offSideCopper(board);
+    const auto onPad = [&pads](BoardSide side, const Point &at) {
+        return std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
+            return pad.on(side) && joinsPad(pad, at);
+        });
+    };
+    // One thing gone or cut at a time, then looked at again: what hung on
+    // it may hang loose now.
+    for (bool more = true; more;) {
+        more = false;
+        // A via with copper on one side only, on no pad.
+        for (int v = 0; v < result.vias.size() && !more; ++v) {
+            const Via &via = result.vias.at(v);
+            if (!ids.contains(via.id) || off.contains(via.id) || onPad(BoardSide::Top, via.at)
+                || onPad(BoardSide::Bottom, via.at))
+                continue;
+            bool top = false;
+            bool bottom = false;
+            for (const Track &track : result.tracks) {
+                const QPointF at = toMm(via.at);
+                if (QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), at), at).length()
+                    <= nmToMm(via.size) / 2)
+                    (track.side == BoardSide::Top ? top : bottom) = true;
+            }
+            if (!top || !bottom) {
+                result.vias.removeAt(v);
+                more = true;
+            }
+        }
+        // A piece with an end on nothing: cut back to the last point where
+        // copper of its side joins it, or gone when there is none.
+        for (int t = 0; t < result.tracks.size() && !more; ++t) {
+            const Track track = result.tracks.at(t);
+            if (!ids.contains(track.id) || off.contains(track.id))
+                continue;
+            for (const bool fromEnd : {true, false}) {
+                const Point end = fromEnd ? track.from : track.to;
+                if (onPad(track.side, end) || endOnTrackCopper(result.vias, result.tracks, track, end))
+                    continue;
+                // The joins inside the piece: ends of tracks of its side, vias.
+                std::optional<Point> nearest;
+                const auto consider = [&](const Point &at) {
+                    if (!insidePiece(track, at))
+                        return;
+                    if (!nearest
+                        || QLineF(toMm(at), toMm(end)).length()
+                               < QLineF(toMm(*nearest), toMm(end)).length())
+                        nearest = at;
+                };
+                for (const Track &other : result.tracks) {
+                    if (other.id != track.id && other.side == track.side) {
+                        consider(other.from);
+                        consider(other.to);
+                    }
+                }
+                for (const Via &via : result.vias)
+                    consider(via.at);
+                if (nearest)
+                    (fromEnd ? result.tracks[t].from : result.tracks[t].to) = *nearest;
+                else
+                    result.tracks.removeAt(t);
+                more = true;
+                break;
+            }
+        }
+    }
+    return result;
+}
+
 QList<PadPoint> padPoints(const Board &board, const Library &library)
 {
     QList<PadPoint> points;

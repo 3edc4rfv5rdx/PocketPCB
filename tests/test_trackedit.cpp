@@ -638,6 +638,49 @@ private slots:
                  (QList<ObjectId>{corner, through}));
     }
 
+    // Loose ends cut back to a fork, or gone; a via with copper on one side
+    // goes, and then what hung on it.
+    void looseEndsAreTrimmed()
+    {
+        Board board = boardWithPart();
+        const auto track = [&board](BoardSide side, const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.side = side;
+            result.width = MM / 5;
+            result.from = from;
+            result.to = to;
+            board.tracks.append(result);
+            return result.id;
+        };
+        // Pad 1 to pad 2 down and across; a piece running on past the
+        // corner, beyond where the one from pad 2 joins its middle.
+        const ObjectId down = track(BoardSide::Top, mm(-5, 0), mm(-5, 6));
+        const ObjectId across = track(BoardSide::Top, mm(-5, 4), mm(5, 4));
+        const ObjectId up = track(BoardSide::Top, mm(5, 4), mm(5, 0));
+        // A via with a track on the bottom only, the track from pad 1.
+        const ObjectId toVia = track(BoardSide::Bottom, mm(-5, 0), mm(-12, 0));
+        Via via;
+        via.id = newObjectId();
+        via.at = mm(-12, 0);
+        via.size = MM;
+        board.vias.append(via);
+        // Not to be touched: a loose piece not among those given.
+        const ObjectId kept = track(BoardSide::Top, mm(20, 0), mm(25, 0));
+
+        const Board trimmed =
+            withLooseEndsTrimmed(board, library(), {down, across, up, toVia, via.id});
+        QVERIFY(trimmed.vias.isEmpty());
+        QList<ObjectId> left;
+        for (const Track &piece : trimmed.tracks)
+            left.append(piece.id);
+        QCOMPARE(left, (QList<ObjectId>{down, across, up, kept}));
+        // Cut back to where the piece across joins it.
+        QCOMPARE(trimmed.tracks.at(0).from, mm(-5, 0));
+        QCOMPARE(trimmed.tracks.at(0).to, mm(-5, 4));
+        QCOMPARE(trimmed.tracks.at(1).from, mm(-5, 4));
+    }
+
     void wireLinksAreFoundByTheirWire()
     {
         Board board;

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autorouter leaves no loose ends of tracks and no vias to nowhere where it took up a connection at a fork
 - F: The autoplacer follows the layout of the schematic, each part drawn to its place on the sheet
 - F: The autoplacer keeps room for tracks between the pads of parts and the edge of the board
 - E: The autoplacer puts its first part in the middle of the board, not in its top left corner

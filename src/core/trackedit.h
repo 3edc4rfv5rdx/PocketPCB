@@ -112,6 +112,14 @@ ObjectId linkWireAt(const Board &board, const QPointF &at, double reach);
 // pieces left so when those go, and one lying wholly on the copper of one
 // pad with nothing else on its ends.
 QSet<ObjectId> trackStubs(const Board &board, const Library &library);
+// 'board' with the loose ends of its copper 'ids' taken away, one at a
+// time while there are any: a via with copper on one side only and on no
+// pad goes; a piece of track with an end on no copper of its side (a pad, a
+// via, another track) is cut back to the last point inside it where such
+// copper joins it, a fork, or goes when there is none. What taking up the
+// run of a connection (trackRun()) leaves at a fork is tidied so.
+Board withLooseEndsTrimmed(const Board &board, const Library &library,
+                           const QSet<ObjectId> &ids);
 // Of the stubs (trackStubs()), those lying wholly on the copper of one pad
 // or within 'reach' millimetres of it.
 QSet<ObjectId> stubsOnPads(const Board &board, const Library &library, double reach);
