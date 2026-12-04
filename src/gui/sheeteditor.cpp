@@ -77,6 +77,7 @@ void SheetEditor::setSheet(int sheet)
     m_textEdit.close(true);
     m_sheet = sheet;
     m_placing = false;
+    m_placingText = false;
     m_wiring = false;
     m_wirePoints.clear();
     m_selection.clear();
@@ -130,6 +131,19 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
     clearHoveredNet();
     if (m_wiring) {
         wireClick(m_canvas->snapped(at));
+        return;
+    }
+    if (m_placingText) {
+        // A click with the line open takes what it holds; else a line for
+        // a new text opens where the click was.
+        if (m_textEdit.isOpen()) {
+            m_textEdit.close(true);
+            return;
+        }
+        m_newTextAt = m_canvas->snapped(at);
+        m_textOwner = ObjectId();
+        m_textEdit.open(QString(), sheetGraphicRect(newSheetText(m_newTextAt, QStringLiteral("M"),
+                                                                 m_nextTextHeight)));
         return;
     }
     if (m_placing && m_askLabelText) {
@@ -328,6 +342,9 @@ void SheetEditor::doubleClick(const QPointF &at, bool adding)
     // The first click ended a wire: the second must not begin another.
     if (m_wiring && m_wirePoints.isEmpty())
         return;
+    // The first click opened the line for a new text: it stays open.
+    if (m_placingText)
+        return;
     const bool placing = m_placing || m_wiring;
     press(at, adding);
     const Sheet *sheet = currentSheet();
@@ -357,6 +374,10 @@ void SheetEditor::doubleClick(const QPointF &at, bool adding)
             return;
         }
     }
+    if (!sheetTextsOf(*sheet, {hit}).isEmpty()) {
+        editText(hit);
+        return;
+    }
     for (const Component &component : sheet->components) {
         if (component.id == hit) {
             emit componentOpened(component.part, component.footprint);
@@ -380,7 +401,7 @@ void SheetEditor::doubleClick(const QPointF &at, bool adding)
 ObjectId SheetEditor::chooseForMenu(const QPointF &at)
 {
     const Sheet *sheet = currentSheet();
-    if (sheet == nullptr || m_placing || m_wiring)
+    if (sheet == nullptr || m_placing || m_wiring || m_placingText)
         return ObjectId();
     m_textEdit.close(true);
     const Library &library = m_document->design().library;
@@ -402,7 +423,7 @@ ObjectId SheetEditor::chooseForMenu(const QPointF &at)
         return text.owner;
     }
     if (findById(sheet->powerSymbols, hit) || findById(sheet->labels, hit)
-        || findById(sheet->buses, hit))
+        || findById(sheet->buses, hit) || !sheetTextsOf(*sheet, {hit}).isEmpty())
         return hit;
     for (const Component &component : sheet->components) {
         if (component.id == hit
@@ -482,6 +503,8 @@ QString SheetEditor::editInPlaceName(const ObjectId &id) const
     if (findById(sheet->powerSymbols, id) || findById(sheet->labels, id)
         || findById(sheet->buses, id))
         return actionName(Action::Rename);
+    if (!sheetTextsOf(*sheet, {id}).isEmpty())
+        return actionName(Action::EditText);
     return QString();
 }
 
@@ -537,6 +560,15 @@ void SheetEditor::editText(const ObjectId &id)
             rect = labelTextRect(label);
         }
     }
+    // A text, over where it begins, the line across whichever way it reads.
+    for (const SheetGraphic &item : sheet->graphics) {
+        if (item.id == id && item.graphic.kind == GraphicKind::Text) {
+            SheetGraphic across = item;
+            across.rotation = 0;
+            text = item.graphic.text;
+            rect = sheetGraphicRect(across);
+        }
+    }
     if (rect.isNull())
         return;
     m_textOwner = id;
@@ -551,6 +583,16 @@ void SheetEditor::textEdited(const QString &value)
     if (m_placing && m_askLabelText && !m_floating.labels.isEmpty()
         && m_floating.labels.first().id == m_textOwner) {
         placeLabel(value);
+        return;
+    }
+    // Only the line of a new text has no owner.
+    if (m_textOwner.isNull()) {
+        placeText(value);
+        return;
+    }
+    if (!sheetTextsOf(*sheet, {m_textOwner}).isEmpty()) {
+        apply(actionName(Action::EditText), withSheetText(*sheet, m_textOwner, value));
+        emit changed();
         return;
     }
     for (const PowerSymbol &power : sheet->powerSymbols) {
@@ -811,6 +853,13 @@ void SheetEditor::release(const QPointF &at, bool detached)
 
 void SheetEditor::cancel()
 {
+    if (m_placingText) {
+        // A text being typed is dropped with it.
+        m_textEdit.close(false);
+        m_placingText = false;
+        emit changed();
+        return;
+    }
     if (m_placing) {
         stopPlacing();
         return;
@@ -854,6 +903,10 @@ Point SheetEditor::selectionCenter(const Sheet &sheet) const
         for (const PowerSymbol &power : sheet.powerSymbols) {
             if (m_selection.contains(power.id))
                 return power.at;
+        }
+        for (const SheetGraphic &item : sheet.graphics) {
+            if (m_selection.contains(item.id) && item.graphic.kind == GraphicKind::Text)
+                return item.graphic.a;
         }
     }
     const QList<SheetObjectShape> found =
@@ -1104,6 +1157,36 @@ void SheetEditor::startPlacingNoConnect()
     m_onPartPin = m_placing;
 }
 
+void SheetEditor::startPlacingTexts()
+{
+    if (currentSheet() == nullptr)
+        return;
+    m_textEdit.close(true);
+    m_placing = false;
+    m_wiring = false;
+    m_wirePoints.clear();
+    m_dragging = false;
+    m_rubberBanding = false;
+    m_pressed = false;
+    m_placingText = true;
+    emit changed();
+}
+
+void SheetEditor::placeText(const QString &text)
+{
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty() || currentSheet() == nullptr)
+        return;
+    Design design = m_document->design();
+    Sheet &sheet = design.schematic.sheets[m_sheet];
+    const SheetGraphic item = newSheetText(m_newTextAt, trimmed, m_nextTextHeight);
+    sheet.graphics.append(item);
+    const QString name = actionName(Action::Text) + QStringLiteral(" (")
+                         + sheetName(sheet, m_sheet) + QLatin1Char(')');
+    m_document->change(name, design, m_sheet, {item.id});
+    emit changed();
+}
+
 void SheetEditor::placeLabel(const QString &text)
 {
     const QString trimmed = text.trimmed();
@@ -1179,6 +1262,7 @@ void SheetEditor::startFloating(const Sheet &piece, const Library &source, Actio
     if (currentSheet() == nullptr || objectIds(piece).isEmpty())
         return;
     m_placing = true;
+    m_placingText = false;
     m_askLabelText = false;
     m_onPartPin = false;
     m_wiring = false;
@@ -1199,6 +1283,8 @@ void SheetEditor::startFloating(const Sheet &piece, const Library &source, Actio
 
 SheetEditor::Tool SheetEditor::tool() const
 {
+    if (m_placingText)
+        return Tool::Text;
     if (m_wiring) {
         switch (m_lines) {
         case Lines::Wires:
@@ -1227,6 +1313,7 @@ void SheetEditor::chooseSelectTool()
 {
     m_textEdit.close(false);
     m_placing = false;
+    m_placingText = false;
     m_wiring = false;
     m_wirePoints.clear();
     emit changed();
@@ -1415,6 +1502,7 @@ void SheetEditor::beginLines(Lines lines)
         return;
     m_lines = lines;
     m_placing = false;
+    m_placingText = false;
     m_dragging = false;
     m_rubberBanding = false;
     m_pressed = false;
@@ -1523,6 +1611,27 @@ void SheetEditor::setLineWidth(Coord width)
     m_nextLineWidth = width;
     editChosenDrawings(Action::LineWidth,
                        [width](SheetGraphic &item) { item.graphic.width = width; });
+}
+
+QList<SheetGraphic> SheetEditor::chosenSheetTexts() const
+{
+    QList<SheetGraphic> texts;
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return texts;
+    for (const SheetGraphic &item : sheet->graphics) {
+        if (item.graphic.kind == GraphicKind::Text && m_selection.contains(item.id))
+            texts.append(item);
+    }
+    return texts;
+}
+
+void SheetEditor::setTextHeight(Coord height)
+{
+    m_nextTextHeight = height;
+    if (const Sheet *sheet = currentSheet())
+        apply(actionName(Action::TextHeight), withSheetTextsHeight(*sheet, m_selection, height));
+    emit changed();
 }
 
 void SheetEditor::editChosenDrawings(Action action,
@@ -1772,6 +1881,13 @@ QString SheetEditor::actionName(Action action)
         return tr("Change line style");
     case Action::LineWidth:
         return tr("Change line width");
+    case Action::Text:
+        return tr("Text");
+    // Also the board's, one string to translate.
+    case Action::EditText:
+        return tr("Edit text");
+    case Action::TextHeight:
+        return tr("Letter height");
     }
     return QString();
 }

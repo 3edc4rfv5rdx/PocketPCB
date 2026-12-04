@@ -118,6 +118,10 @@ struct SheetGraphic
     ObjectId id;
     Graphic graphic;
     LineStyle style = LineStyle::Solid;
+    // A text is turned about its anchor by 0, 90, 180 or 270 degrees
+    // clockwise, and drawn so that it reads left to right or bottom to top
+    // (as a label is). Other kinds keep 0. Not written when 0.
+    int rotation = 0;
 };
 
 enum class PaperSize { A4, A3 };

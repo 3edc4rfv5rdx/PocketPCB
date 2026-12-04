@@ -53,6 +53,8 @@ struct Transform
     std::function<int(int)> powerRotation;
     // To a graphic, after its points: its arc angles and text alignment.
     std::function<void(Graphic &)> graphic;
+    // To the rotation of a text drawn on the sheet.
+    std::function<int(int)> textRotation;
 };
 
 Sheet transformed(const Sheet &sheet, const QSet<ObjectId> &chosen, const Transform &transform)
@@ -108,6 +110,8 @@ Sheet transformed(const Sheet &sheet, const QSet<ObjectId> &chosen, const Transf
         for (Point &point : graphic.points)
             point = transform.point(point);
         transform.graphic(graphic);
+        if (graphic.kind == GraphicKind::Text)
+            item.rotation = transform.textRotation(item.rotation);
     }
     return result;
 }
@@ -330,6 +334,51 @@ Sheet withoutBusName(const Sheet &sheet, const TextHit &hit)
     return result;
 }
 
+SheetGraphic newSheetText(const Point &at, const QString &text, Coord height)
+{
+    SheetGraphic item;
+    item.id = newObjectId();
+    item.graphic.kind = GraphicKind::Text;
+    item.graphic.a = at;
+    item.graphic.text = text;
+    item.graphic.height = height;
+    item.graphic.align = TextAlign::Left;
+    return item;
+}
+
+QSet<ObjectId> sheetTextsOf(const Sheet &sheet, const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> texts;
+    for (const SheetGraphic &item : sheet.graphics) {
+        if (item.graphic.kind == GraphicKind::Text && ids.contains(item.id))
+            texts.insert(item.id);
+    }
+    return texts;
+}
+
+Sheet withSheetText(const Sheet &sheet, const ObjectId &id, const QString &text)
+{
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty())
+        return sheet;
+    Sheet result = sheet;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.id == id && item.graphic.kind == GraphicKind::Text)
+            item.graphic.text = trimmed;
+    }
+    return result;
+}
+
+Sheet withSheetTextsHeight(const Sheet &sheet, const QSet<ObjectId> &ids, Coord height)
+{
+    Sheet result = sheet;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.graphic.kind == GraphicKind::Text && ids.contains(item.id))
+            item.graphic.height = height;
+    }
+    return result;
+}
+
 Sheet withComponentValue(const Sheet &sheet, const QSet<ObjectId> &ids, const QString &value)
 {
     const QString trimmed = value.trimmed();
@@ -520,6 +569,7 @@ Sheet movedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &d
     transform.labelRotation = [](int rotation) { return rotation; };
     transform.powerRotation = [](int rotation) { return rotation; };
     transform.graphic = [](Graphic &) {};
+    transform.textRotation = [](int rotation) { return rotation; };
     return transformed(sheet, ids, transform);
 }
 
@@ -540,6 +590,7 @@ Sheet rotatedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point 
         if (g.kind == GraphicKind::Arc)
             g.startAngle = normalAngle(g.startAngle + QUARTER_TURN);
     };
+    transform.textRotation = [](int r) { return normalAngle(r + QUARTER_TURN); };
     return transformed(sheet, ids, transform);
 }
 
@@ -570,6 +621,8 @@ Sheet mirroredObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point
                 g.align = TextAlign::Left;
         }
     };
+    // A text read upright either way: across stays across, along stays along.
+    transform.textRotation = [](int r) { return normalAngle(-r); };
     return transformed(sheet, ids, transform);
 }
 

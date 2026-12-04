@@ -1318,6 +1318,10 @@
         <source>Draw line</source>
         <translation>Нарисовать линию</translation>
     </message>
+    <message>
+        <source>Place text</source>
+        <translation>Поставить надпись</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SheetEditor</name>
@@ -1460,6 +1464,18 @@
     <message>
         <source>Change line width</source>
         <translation>Изменить толщину линии</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Надпись</translation>
+    </message>
+    <message>
+        <source>Edit text</source>
+        <translation>Изменить текст</translation>
+    </message>
+    <message>
+        <source>Letter height</source>
+        <translation>Высота букв</translation>
     </message>
 </context>
 <context>
@@ -2291,10 +2307,6 @@
         <translation>Надпись здесь</translation>
     </message>
     <message>
-        <source>Edit text</source>
-        <translation>Изменить текст</translation>
-    </message>
-    <message>
         <source>Move texts</source>
         <translation>Перенести надписи</translation>
     </message>
@@ -2309,10 +2321,6 @@
     <message>
         <source>Delete texts</source>
         <translation>Удалить надписи</translation>
-    </message>
-    <message>
-        <source>Letter height</source>
-        <translation>Высота букв</translation>
     </message>
     <message>
         <source>Text layer</source>

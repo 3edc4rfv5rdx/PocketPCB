@@ -365,9 +365,17 @@ QPointF doubleLineOffset(const Graphic &line)
     return (normal.p2() - normal.p1()) * (DOUBLE_LINE_GAP / 2);
 }
 
-// A drawing of a sheet in its style (LineStyle).
+// A drawing of a sheet in its style (LineStyle); a text turned about its
+// anchor, read upright.
 void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor &color)
 {
+    if (item.graphic.kind == GraphicKind::Text) {
+        painter.save();
+        painter.setTransform(sheetGraphicTransform(item), true);
+        paintGraphic(painter, sheetGraphicDrawn(item), color, true);
+        painter.restore();
+        return;
+    }
     const double width = lineWidth(item.graphic, 0);
     switch (item.style) {
     case LineStyle::Solid:
@@ -402,6 +410,8 @@ void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor
 // The bounds of a drawing of a sheet, both lines of a double line in them.
 QRectF sheetGraphicBounds(const SheetGraphic &item)
 {
+    if (item.graphic.kind == GraphicKind::Text)
+        return sheetGraphicTransform(item).mapRect(graphicBounds(sheetGraphicDrawn(item)));
     const QRectF bounds = graphicBounds(item.graphic);
     if (item.style != LineStyle::Double || item.graphic.kind != GraphicKind::Line)
         return bounds;
@@ -1341,6 +1351,29 @@ Graphic boardGraphicDrawn(const BoardGraphic &item)
 QRectF boardGraphicRect(const BoardGraphic &item)
 {
     return boardGraphicTransform(item).mapRect(graphicBounds(boardGraphicDrawn(item)));
+}
+
+QTransform sheetGraphicTransform(const SheetGraphic &item)
+{
+    QTransform transform;
+    if (item.graphic.kind != GraphicKind::Text)
+        return transform;
+    transform.translate(nmToMm(item.graphic.a.x), nmToMm(item.graphic.a.y));
+    transform.rotate(item.rotation);
+    return transform;
+}
+
+Graphic sheetGraphicDrawn(const SheetGraphic &item)
+{
+    Graphic graphic = item.graphic;
+    if (graphic.kind == GraphicKind::Text)
+        graphic.a = Point();
+    return graphic;
+}
+
+QRectF sheetGraphicRect(const SheetGraphic &item)
+{
+    return sheetGraphicBounds(item);
 }
 
 QRectF placeholderRect(const Point &at, ComponentText text)

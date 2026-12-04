@@ -521,6 +521,9 @@ private slots:
         QCOMPARE(once.noConnects.at(0).at, Point({50 * MM, 90 * MM}));
         QCOMPARE(once.labels.at(0).rotation, 180);
         QCOMPARE(once.graphics.at(0).graphic.startAngle, 100);
+        // A text turns about where it is put, its anchor going round.
+        QCOMPARE(once.graphics.at(1).rotation, 90);
+        QCOMPARE(once.graphics.at(1).graphic.a, Point({30 * MM, 90 * MM}));
 
         Sheet turned = sheet;
         for (int i = 0; i < 4; ++i)
@@ -551,6 +554,32 @@ private slots:
         Sheet turned = rotatedObjects(sheet, {id(1)}, sheet.components.at(0).at);
         turned = mirroredObjects(turned, {id(1)}, turned.components.at(0).at);
         QCOMPARE(turned.components.at(0).rotation, 270);
+        // So does a text.
+        turned = rotatedObjects(sheet, {id(8)}, sheet.graphics.at(1).graphic.a);
+        turned = mirroredObjects(turned, {id(8)}, turned.graphics.at(1).graphic.a);
+        QCOMPARE(turned.graphics.at(1).rotation, 270);
+    }
+
+    void sheetTextsAreWrittenAndSized()
+    {
+        const Sheet sheet = fullSheet();
+        const SheetGraphic made = newSheetText(Point{5 * MM, 5 * MM}, QStringLiteral("A"), 2 * MM);
+        QVERIFY(!made.id.isNull());
+        QVERIFY(made.graphic.kind == GraphicKind::Text);
+        QVERIFY(made.graphic.align == TextAlign::Left);
+        QCOMPARE(made.graphic.height, Coord(2 * MM));
+        // Only the text among the drawings.
+        QCOMPARE(sheetTextsOf(sheet, {id(7), id(8), id(1)}), QSet<ObjectId>({id(8)}));
+
+        const Sheet written = withSheetText(sheet, id(8), QStringLiteral("  new note "));
+        QCOMPARE(written.graphics.at(1).graphic.text, QStringLiteral("new note"));
+        // Nothing left: the text stays; an arc is no text.
+        QVERIFY(withSheetText(sheet, id(8), QStringLiteral("  ")) == sheet);
+        QVERIFY(withSheetText(sheet, id(7), QStringLiteral("x")) == sheet);
+
+        const Sheet sized = withSheetTextsHeight(sheet, {id(7), id(8)}, 5 * MM);
+        QCOMPARE(sized.graphics.at(1).graphic.height, Coord(5 * MM));
+        QVERIFY(sized.graphics.at(0) == sheet.graphics.at(0));
     }
 
     void deletingTakesOnlyTheSelection()

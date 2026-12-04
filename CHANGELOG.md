@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Free text on the sheet: typed where it is clicked, edited, turned, dragged, its letter height from the arrow of the Txt button
 - N: Draw line on the sheet, solid, dashed, dash-dot or double, its style and width set from the arrow of its button
 - F: A wire pad on the sheet is a circle crossed at 45° on the pin's end, with no junction dot on it and no wire along its pin
 ## v0.21.502 (2026-12-03)

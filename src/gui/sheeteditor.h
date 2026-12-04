@@ -78,6 +78,9 @@ public:
         Line,
         LineStyle,
         LineWidth,
+        Text,
+        EditText,
+        TextHeight,
     };
     static QString actionName(Action action);
     // The name of a line style, as the menu of the line tool offers it.
@@ -170,11 +173,16 @@ public:
     // drops the line begun. They are drawn in nextLineStyle(), as thick as
     // nextLineWidth().
     void startDrawingLines();
+    // Putting texts down, until cancel(): a click opens a line there for
+    // the text, of nextTextHeight(); Enter or a click elsewhere puts it
+    // down as one step, its left end on the grid point clicked; Esc in the
+    // line drops it.
+    void startPlacingTexts();
     bool isWiring() const { return m_wiring; }
     // What the mouse does now, as the strip of tools shows it: choosing, or
-    // drawing wires or buses, or placing labels, power symbols or no-connect
-    // marks; Other for placing parts or what is pasted.
-    enum class Tool { Select, Wire, Bus, Line, Label, Power, NoConnect, Other };
+    // drawing wires, buses or lines, or placing labels, power symbols,
+    // no-connect marks or texts; Other for placing parts or what is pasted.
+    enum class Tool { Select, Wire, Bus, Line, Label, Power, NoConnect, Text, Other };
     Tool tool() const;
     // Back to choosing: what is placed or drawn, a wire begun or a text
     // being typed for a label put down, is dropped.
@@ -301,6 +309,13 @@ public:
     // step, and the next lines are drawn with it.
     void setLineStyle(LineStyle style);
     void setLineWidth(Coord width);
+    // The texts chosen on the sheet edited, in the order of the sheet.
+    QList<SheetGraphic> chosenSheetTexts() const;
+    // The letter height the next text is put down with.
+    Coord nextTextHeight() const { return m_nextTextHeight; }
+    // The texts chosen get letter height 'height', as one step, and the
+    // next texts are put down with it.
+    void setTextHeight(Coord height);
 
     void selectAll();
     void rotateSelection();
@@ -336,6 +351,9 @@ private:
     // Puts the label being placed down with 'text', as one step, and offers
     // the next one; nothing happens when 'text' is blank.
     void placeLabel(const QString &text);
+    // Puts a new text 'text' down where the line for it was opened, as one
+    // step; nothing happens when 'text' is blank.
+    void placeText(const QString &text);
     const Sheet *currentSheet() const;
     // True when a segment of a wire is chosen alone: no whole object is,
     // and the sheet has the segment.
@@ -359,8 +377,8 @@ private:
     // component's text alone: only then does it turn and mirror on the way.
     bool dragsWhole() const;
     // The grid point the selection on 'sheet' is turned and mirrored about:
-    // a single component's or power symbol's own point, else the middle of
-    // the selection.
+    // a single component's or power symbol's own point, a single text's
+    // anchor, else the middle of the selection.
     Point selectionCenter(const Sheet &sheet) const;
     // The selected objects of 'sheet', placed about the point they are
     // turned about, which comes to lie at the origin.
@@ -509,6 +527,12 @@ private:
     ObjectId m_textOwner;
     // Placing labels: a click asks for the text (see startPlacingLabel()).
     bool m_askLabelText = false;
+    // Putting texts down (see startPlacingTexts()): where the text whose
+    // line is open goes, and the letter height of the next one. A line
+    // opened with a null 'm_textOwner' is for a new text.
+    bool m_placingText = false;
+    Point m_newTextAt;
+    Coord m_nextTextHeight = DEFAULT_SHEET_TEXT_HEIGHT;
     // Placing no-connect marks: a click puts one down only on a free pin of
     // a part (see startPlacingNoConnect()).
     bool m_onPartPin = false;

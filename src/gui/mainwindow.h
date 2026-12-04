@@ -105,6 +105,11 @@ public:
     // next lines with none chosen. One chosen goes to the lines chosen, and
     // to the next ones; with no line chosen, lines are drawn next.
     void fillLineMenu(QMenu *menu);
+    // The menu of the Text button's arrow, filled as it opens: the letter
+    // heights, that of the texts chosen ticked, or of the next texts with
+    // none chosen. One chosen goes to the texts chosen, and to the next
+    // ones; with no text chosen, texts are put down next.
+    void fillTextMenu(QMenu *menu);
     // The diameters of the drill set of the project's rules, the one chosen
     // checked, and Other… for a diameter typed. Choosing one places holes of
     // it; with 'chosenHoles' it is given to the holes chosen instead.

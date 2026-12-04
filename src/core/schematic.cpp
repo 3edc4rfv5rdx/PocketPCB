@@ -290,6 +290,8 @@ QJsonObject sheetGraphicToJson(const SheetGraphic &item)
     object.insert(QLatin1String(KEY_ID), idToJson(item.id));
     if (item.graphic.kind != GraphicKind::Text)
         object.insert(QLatin1String(KEY_STYLE), lineStyleNames().at(int(item.style)));
+    if (item.rotation != 0)
+        object.insert(QLatin1String(KEY_ROTATION), item.rotation);
     return object;
 }
 
@@ -305,6 +307,9 @@ SheetGraphic sheetGraphicFromJson(const QJsonObject &object, const QString &wher
     else if (item.graphic.dashed)
         item.style = LineStyle::Dashed;
     item.graphic.dashed = false;
+    // Optional: not turned when absent; only a text is turned.
+    if (item.graphic.kind == GraphicKind::Text && object.contains(QLatin1String(KEY_ROTATION)))
+        item.rotation = context.reader.rightAngle(object, KEY_ROTATION, where);
     return item;
 }
 
@@ -401,7 +406,8 @@ bool operator==(const NoConnect &a, const NoConnect &b)
 
 bool operator==(const SheetGraphic &a, const SheetGraphic &b)
 {
-    return a.id == b.id && a.graphic == b.graphic && a.style == b.style;
+    return a.id == b.id && a.graphic == b.graphic && a.style == b.style
+           && a.rotation == b.rotation;
 }
 
 bool operator==(const Sheet &a, const Sheet &b)

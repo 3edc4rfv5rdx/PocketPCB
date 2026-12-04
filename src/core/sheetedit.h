@@ -83,6 +83,25 @@ bool isBusNameRemovable(const Sheet &sheet, const TextHit &hit);
 // 'sheet' without that place of the name; as it is when it may not go.
 Sheet withoutBusName(const Sheet &sheet, const TextHit &hit);
 
+// Free texts of the author's own on a sheet (SheetGraphic of
+// GraphicKind::Text); the other drawings are left alone by these.
+
+// The letter height of a text put on a sheet before another is chosen.
+constexpr Coord DEFAULT_SHEET_TEXT_HEIGHT = 3810000;
+// The letter heights the Text button's arrow offers: those of GOST 2.304
+// (2.5 to 14 mm) taken to the inch grid.
+constexpr Coord SHEET_TEXT_HEIGHTS[] = {2540000, 3810000, 5080000, 7620000, 10160000, 12700000};
+// A new text 'text' of letter height 'height', read from its left end,
+// which stands on 'at'.
+SheetGraphic newSheetText(const Point &at, const QString &text, Coord height);
+// The texts of 'sheet' among 'ids'.
+QSet<ObjectId> sheetTextsOf(const Sheet &sheet, const QSet<ObjectId> &ids);
+// The text 'id' saying 'text' without the spaces around it; 'sheet' as it
+// is when that leaves nothing.
+Sheet withSheetText(const Sheet &sheet, const ObjectId &id, const QString &text);
+// The texts 'ids' of letter height 'height'.
+Sheet withSheetTextsHeight(const Sheet &sheet, const QSet<ObjectId> &ids, Coord height);
+
 // Properties of components. Each returns 'sheet' with the components of
 // 'ids' changed; the other objects stay as they are.
 

@@ -62,6 +62,7 @@ enum class ToolIcon {
     DrawArc,
     DrawPolygon,
     DrawText,
+    SheetText,
     Measure,
     Pin,
     ReadyMade,

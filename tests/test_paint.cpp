@@ -511,6 +511,33 @@ private slots:
         QVERIFY(anyColor(dashDot, -8, -5, 8, -5, paintcolor::background()));
     }
 
+    // A text turned on a sheet stands upright, found where it is drawn.
+    void sheetTextIsTurnedAboutItsAnchor()
+    {
+        Schematic schematic = emptySchematic();
+        SheetGraphic text;
+        text.graphic.kind = GraphicKind::Text;
+        // Off the paper, clear of its frame.
+        text.graphic.a = Point{-6000000, -2000000};
+        text.graphic.text = QStringLiteral("HHHH");
+        text.graphic.height = 1270000;
+        text.graphic.align = TextAlign::Left;
+        schematic.sheets[0].graphics.append(text);
+        const QRectF across = sheetGraphicRect(text);
+        QVERIFY(across.width() > across.height());
+        QVERIFY(anyColor(render(schematic), -5, -2.3, -4, -1.7, paintcolor::sheetGraphic()));
+
+        schematic.sheets[0].graphics[0].rotation = 270;
+        const QRectF along = sheetGraphicRect(schematic.sheets[0].graphics[0]);
+        QVERIFY(along.height() > along.width());
+        // Up from its anchor.
+        QVERIFY(along.top() < -4.5);
+        QVERIFY(anyColor(render(schematic), -6.3, -4, -5.7, -3, paintcolor::sheetGraphic()));
+        const QList<SheetObjectShape> shapes =
+            sheetObjectShapes(schematic.sheets[0], Library(), ComponentShown());
+        QCOMPARE(shapes.first().rect, along);
+    }
+
     // Under MonochromeInk a wire and a bus are black; white text on the
     // plate of a loose label stays white.
     void monochromeInkDrawsBlack()

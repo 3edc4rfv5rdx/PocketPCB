@@ -164,7 +164,7 @@ QString BoardEditor::actionName(Action action)
     case Action::PlaceText:
         return tr("Text here");
     case Action::EditText:
-        return tr("Edit text");
+        return SheetEditor::actionName(SheetEditor::Action::EditText);
     case Action::MoveTexts:
         return tr("Move texts");
     case Action::RotateTexts:
@@ -174,7 +174,7 @@ QString BoardEditor::actionName(Action action)
     case Action::DeleteTexts:
         return tr("Delete texts");
     case Action::TextHeight:
-        return tr("Letter height");
+        return SheetEditor::actionName(SheetEditor::Action::TextHeight);
     case Action::TextSide:
         return tr("Text layer");
     // Named as on the sheet, one string to translate.

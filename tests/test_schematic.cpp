@@ -465,6 +465,28 @@ private slots:
         QVERIFY(!errorOfChange("graphics", "style", QStringLiteral("wavy")).isEmpty());
     }
 
+    void sheetTextRotation()
+    {
+        Schematic schematic = fullSchematic();
+        SheetGraphic text;
+        text.id = id(0x18);
+        text.graphic.kind = GraphicKind::Text;
+        text.graphic.a = Point{2540000, 2540000};
+        text.graphic.text = QStringLiteral("note");
+        text.graphic.height = 2540000;
+        text.rotation = 270;
+        schematic.sheets[0].graphics.append(text);
+        QString error;
+        const Schematic back = readBack(schematicToJson(schematic), error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(back.sheets.at(0).graphics.at(1).rotation, 270);
+        QVERIFY(back == schematic);
+        // A line is not turned, whatever its file says.
+        const Schematic line = readBack(withChange("graphics", "rotation", 90), error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(line.sheets.at(0).graphics.at(0).rotation, 0);
+    }
+
     void sheetErrors()
     {
         QJsonObject root = schematicToJson(fullSchematic());

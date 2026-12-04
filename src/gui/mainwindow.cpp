@@ -269,7 +269,8 @@ MainWindow::MainWindow(QWidget *parent)
                 m_boardEditor->cancel();
             else
                 showBoardMenu(globalPos);
-        } else if (m_sheetEditor->isPlacing() || m_sheetEditor->isWiring()) {
+        } else if (m_sheetEditor->isPlacing() || m_sheetEditor->isWiring()
+                   || m_sheetEditor->tool() == SheetEditor::Tool::Text) {
             m_sheetEditor->cancel();
         } else {
             showSheetMenu(globalPos);
@@ -631,6 +632,8 @@ void MainWindow::createMenus()
     // Lines that connect nothing: mechanical links, frames.
     addEditAction(tr("Draw line"), "actionDrawSheetLine", QKeySequence(),
                   &SheetEditor::startDrawingLines);
+    addEditAction(tr("Place text"), "actionPlaceSheetText", QKeySequence(),
+                  &SheetEditor::startPlacingTexts);
     QAction *cornerAction =
         addEditAction(tr("Turn the wire corner the other way"), "actionWireCorner",
                       QKeySequence(Qt::Key_Space), &SheetEditor::swapWireCorner);
@@ -1171,6 +1174,7 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
         add("actionWire");
         add("actionBus");
         add("actionDrawSheetLine");
+        add("actionPlaceSheetText");
         add("actionPlaceLabel");
         add("actionPlacePower");
         menu.addSeparator();
@@ -2238,7 +2242,9 @@ void MainWindow::createToolBar()
               {int(SheetEditor::Tool::Power), put("actionPlacePower", ToolIcon::Power)},
               {int(SheetEditor::Tool::NoConnect),
                put("actionPlaceNoConnect", ToolIcon::NoConnect)},
-              {int(SheetEditor::Tool::Line), put("actionDrawSheetLine", ToolIcon::DrawLine)}},
+              {int(SheetEditor::Tool::Line), put("actionDrawSheetLine", ToolIcon::DrawLine)},
+              {int(SheetEditor::Tool::Text),
+               put("actionPlaceSheetText", ToolIcon::SheetText)}},
              m_toolActions, m_sheetActions);
     // The outline of the board is drawn, cut and made a rectangle from one
     // button, and copper areas drawn the same way: it does what was chosen
@@ -2372,6 +2378,14 @@ void MainWindow::createToolBar()
     Q_ASSERT(lineButton != nullptr);
     lineButton->setMenu(lineMenu);
     lineButton->setPopupMode(QToolButton::MenuButtonPopup);
+    // The arrow of the Text button sets the letter height.
+    QMenu *textMenu = new QMenu(this);
+    connect(textMenu, &QMenu::aboutToShow, this, [this, textMenu] { fillTextMenu(textMenu); });
+    auto *textButton = qobject_cast<QToolButton *>(
+        bar->widgetForAction(m_toolActions.value(int(SheetEditor::Tool::Text))));
+    Q_ASSERT(textButton != nullptr);
+    textButton->setMenu(textMenu);
+    textButton->setPopupMode(QToolButton::MenuButtonPopup);
     // In the menu and the menu of the sheet only, with their pictures.
     // Turning and deleting serve the board as well.
     dress("actionRotate", ToolIcon::Rotate);
@@ -3403,6 +3417,41 @@ void MainWindow::fillLineMenu(QMenu *menu)
             m_sheetEditor->setLineWidth(each);
             drawAfter();
         });
+    }
+}
+
+void MainWindow::fillTextMenu(QMenu *menu)
+{
+    menu->clear();
+    // The group of the last time the menu opened.
+    qDeleteAll(menu->findChildren<QActionGroup *>(Qt::FindDirectChildrenOnly));
+    const QList<SheetGraphic> chosen = m_sheetEditor->chosenSheetTexts();
+    // The one all the texts chosen have, or the next one; none when they differ.
+    std::optional<Coord> height = m_sheetEditor->nextTextHeight();
+    if (!chosen.isEmpty()) {
+        const Coord first = chosen.first().graphic.height;
+        height = std::all_of(chosen.cbegin(), chosen.cend(),
+                             [first](const SheetGraphic &item) {
+                                 return item.graphic.height == first;
+                             })
+                     ? std::optional<Coord>(first)
+                     : std::nullopt;
+    }
+    QActionGroup *heights = new QActionGroup(menu);
+    for (const Coord each : SHEET_TEXT_HEIGHTS) {
+        QAction *action = menu->addAction(formatMmShortUnit(each));
+        action->setCheckable(true);
+        action->setChecked(height == each);
+        heights->addAction(action);
+        // With no text chosen, texts are put down next.
+        connect(action, &QAction::triggered, this,
+                [this, each, noneChosen = chosen.isEmpty()] {
+                    m_sheetEditor->setTextHeight(each);
+                    if (noneChosen && m_sheetEditor->tool() != SheetEditor::Tool::Text) {
+                        m_sheetEditor->startPlacingTexts();
+                        updateTools();
+                    }
+                });
     }
 }
 

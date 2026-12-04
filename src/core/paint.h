@@ -145,6 +145,12 @@ QTransform boardGraphicTransform(const BoardGraphic &item);
 Graphic boardGraphicDrawn(const BoardGraphic &item);
 // The rectangle 'item' covers on the board, in millimetres.
 QRectF boardGraphicRect(const BoardGraphic &item);
+// The same for a drawing of a sheet: a text is drawn about the origin,
+// turned by its rotation and moved to its anchor; other kinds stand where
+// they are. Its rectangle holds both lines of a double line.
+QTransform sheetGraphicTransform(const SheetGraphic &item);
+Graphic sheetGraphicDrawn(const SheetGraphic &item);
+QRectF sheetGraphicRect(const SheetGraphic &item);
 
 void paintSymbol(QPainter &painter, const Symbol &symbol);
 void paintFootprint(QPainter &painter, const Footprint &footprint);

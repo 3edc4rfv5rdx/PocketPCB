@@ -11,7 +11,8 @@ namespace ppcb {
 
 namespace {
 
-// The height of the letters of the Versions picture, in units of the square.
+// The height of the letters of the Versions and the Text pictures, in units
+// of the square.
 const int VERSIONS_TEXT_SIZE = 9;
 
 // The pictures are drawn on a square of TOOL_ICON_SIZE units, a unit a
@@ -347,16 +348,18 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
             painter.drawLine(QPointF(4, y), QPointF(20, y));
         painter.drawLine(QPointF(9, 9), QPointF(9, 20));
         break;
-    case ToolIcon::Versions: {
-        // "Ver" in bold letters in a frame, as a picture: the same in every
-        // language.
+    case ToolIcon::Versions:
+    case ToolIcon::SheetText: {
+        // "Ver" or "Txt" in bold letters in a frame, as a picture: the same
+        // in every language.
         painter.drawRect(QRectF(2, 4, 20, 16));
         QFont font = painter.font();
         font.setBold(true);
         font.setPixelSize(VERSIONS_TEXT_SIZE);
         painter.setFont(font);
         painter.drawText(QRectF(0, 0, TOOL_ICON_SIZE, TOOL_ICON_SIZE), Qt::AlignCenter,
-                         QStringLiteral("Ver"));
+                         icon == ToolIcon::Versions ? QStringLiteral("Ver")
+                                                    : QStringLiteral("Txt"));
         break;
     }
     case ToolIcon::FootprintEditor:
