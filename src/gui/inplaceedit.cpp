@@ -1,6 +1,7 @@
 #include "inplaceedit.h"
 
 #include "canvasview.h"
+#include "paint.h"
 
 #include <QApplication>
 #include <QKeyEvent>
@@ -10,6 +11,13 @@
 #include <QtMath>
 
 namespace ppcb {
+
+namespace {
+
+// The frame of the box a text of lines is typed into.
+const int BOX_FRAME_PIXELS = 2;
+
+} // namespace
 
 InPlaceEdit::InPlaceEdit(CanvasView *canvas, QObject *parent)
     : QObject(parent)
@@ -30,6 +38,11 @@ void InPlaceEdit::open(const QString &text, const QRectF &rect, int letters, Pla
         box->setLineWrapMode(QPlainTextEdit::NoWrap);
         box->setTabChangesFocus(true);
         box->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        // Plain to see over the drawing: a bright frame, a block cursor.
+        box->setStyleSheet(QStringLiteral("QPlainTextEdit { border: %1px solid %2; }")
+                               .arg(BOX_FRAME_PIXELS)
+                               .arg(paintcolor::selection().name()));
+        box->setCursorWidth(box->fontMetrics().averageCharWidth());
         box->selectAll();
         // It grows with its lines.
         connect(box, &QPlainTextEdit::textChanged, this, [this]() { place(); });

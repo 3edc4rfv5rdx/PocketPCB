@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The box a text on the sheet is typed into has a bright frame and a block cursor
 - F: The net name of a power symbol is chosen alone and dragged, turned and mirrored with its symbol
 - F: Designators and values of 58 library symbols moved clear of their drawings for the 2.54 mm letters
 - F: A text on the sheet is typed in a box under it, from where it begins, Ctrl+Enter beginning a new line of it
