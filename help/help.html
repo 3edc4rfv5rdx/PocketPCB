@@ -642,7 +642,9 @@ choice.</p>
     stay where they are, and need no lock. With parts chosen it places those too, wherever they lie,
     together with the parts beside the board.
     Locked parts never move.</li>
-  <li>It looks for short connections and few ratsnest lines crossing those of other nets or running over their pads
+  <li>It follows the schematic: the layout of the sheet is stretched over the board and each part drawn to its place
+    there, a chip to the middle of its gates, sheets side by side. Within that it looks for short connections and few
+    ratsnest lines crossing those of other nets or running over their pads
     (each would be a wire link or a via), and puts connectors and wire pads at the edge of the board; other parts keep
     their pads room for three tracks from the edge, and the first part goes to the middle. It makes six
     placings and routes each on trial, keeping the one with the fewest unrouted connections, then wire links and vias;

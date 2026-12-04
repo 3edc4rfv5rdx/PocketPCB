@@ -230,6 +230,31 @@ private slots:
         QVERIFY2(edge < 2.6, qPrintable(QString::number(edge)));
     }
 
+    // The board follows the sheet: what is left of another there is left
+    // of it here, and so up and down.
+    void followsTheSheet()
+    {
+        Design design = emptyBoard();
+        const ObjectId left = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                      mm(60.96, 5.08), QStringLiteral("A"), QStringLiteral("B"));
+        const ObjectId right = addPart(design, QStringLiteral("R2"), QStringLiteral("res"),
+                                       mm(60.96, 15.24), QStringLiteral("C"), QStringLiteral("D"));
+        const ObjectId low = addPart(design, QStringLiteral("R3"), QStringLiteral("res"),
+                                     mm(60.96, 25.4), QStringLiteral("E"), QStringLiteral("F"));
+        QList<Component> &components = design.schematic.sheets[0].components;
+        components[0].at = mm(0, 0);
+        components[1].at = mm(100, 0);
+        components[2].at = mm(50, 80);
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 3);
+        const auto middle = [&](const ObjectId &id) {
+            return placementBodyRect(placementOf(result.board, id), design.library).center();
+        };
+        QVERIFY(middle(left).x() < middle(right).x());
+        QVERIFY(middle(left).y() < middle(low).y());
+        QVERIFY(middle(right).y() < middle(low).y());
+    }
+
     // What has no room is packed beside the board again.
     void leftWithoutRoom()
     {

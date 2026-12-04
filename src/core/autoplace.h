@@ -8,13 +8,18 @@
 
 namespace ppcb {
 
-// Placing the parts of the board by the program. The parts to place
-// (partsToPlace()) are taken off the board and put back one by one, the
-// one with most connections to what stands there first, each where its
-// connections come out shortest; then they are shifted, turned and swapped
-// while that makes the board better (simulated annealing). Better is: a
-// shorter ratsnest, fewer of its lines crossing lines of other nets or
-// running into their pads (each a wire link or a via later), and
+// Placing the parts of the board by the program. The layout of the
+// schematic is stretched over the board: each part is drawn to where it
+// stands on the sheet (the middle of its units; sheets side by side). The
+// parts to place (partsToPlace()) are taken off the board and put back one
+// by one, the one with most connections to what stands there first, each
+// where its connections come out shortest and nearest its place from the
+// sheet; then they are shifted, turned and swapped while that makes the
+// board better (simulated annealing, started cool so that it shapes the
+// layout rather than shuffling it). Better is: a part near its place from
+// the sheet, a shorter ratsnest, fewer of its lines crossing lines of
+// other nets or running into their pads (each a wire link or a via later),
+// pads of parts room for tracks from the edge, and
 // connectors and wire pads near the edge of the board. That is done
 // several times, from different random starts, and each placing is routed
 // on trial (autorouted()): the one left with the fewest unrouted

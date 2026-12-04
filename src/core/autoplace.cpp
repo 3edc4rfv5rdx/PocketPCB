@@ -43,6 +43,18 @@ const double ESCAPE_COST = 4.0;
 // it, so little that it only chooses between places alike: the first part,
 // tied to nothing yet, goes to the middle, not to a corner.
 const double MIDDLE_COST = 0.001;
+// What each millimetre a part stands from its place taken from the sheet
+// (schematicSpots()) costs: the board keeps the layout of the schematic,
+// bent where shorter connections ask it.
+const double SCHEMATIC_PULL = 0.5;
+// The share of the board kept free round the places taken from the sheet,
+// on each side, so that the parts at the rim still find room.
+const double SPOT_INSET = 0.1;
+// The gap between sheets laid side by side, in millimetres of the sheet.
+const double SHEET_GAP_MM = 20.0;
+// The annealing starts this much cooler than a move changes, so that it
+// shapes the layout taken from the sheet rather than shuffling it.
+const double START_SHARE = 0.3;
 // The placings made, each annealed from its own random start, and how
 // far into the whole one of them and the trial routing of it go.
 const int CANDIDATES = 6;
@@ -216,6 +228,37 @@ bool placesPart(const Placement &placement, const Library &library, const QPolyg
            || !rectInside(polygon, sides, placementBodyRect(placement, library));
 }
 
+// Where the parts stand on the schematic, by designator: the middle of the
+// units of each, in millimetres, the sheets laid side by side from left to
+// right in their order.
+QHash<QString, QPointF> schematicSpots(const Schematic &schematic)
+{
+    QHash<QString, QPointF> spots;
+    QHash<QString, int> counts;
+    double offset = 0;
+    for (const Sheet &sheet : schematic.sheets) {
+        if (sheet.components.isEmpty())
+            continue;
+        // The span of its parts' points, left and right.
+        double left = std::numeric_limits<double>::max();
+        double right = std::numeric_limits<double>::lowest();
+        for (const Component &component : sheet.components) {
+            left = std::min(left, toMm(component.at).x());
+            right = std::max(right, toMm(component.at).x());
+        }
+        // Each sheet starts where the one before it ends.
+        const QPointF shift(offset - left, 0);
+        for (const Component &component : sheet.components) {
+            spots[component.designator] += toMm(component.at) + shift;
+            ++counts[component.designator];
+        }
+        offset += right - left + SHEET_GAP_MM;
+    }
+    for (auto it = spots.begin(); it != spots.end(); ++it)
+        it.value() /= counts.value(it.key());
+    return spots;
+}
+
 // Where a part stands: the grid point its pad 1 lands on and its turn,
 // in quarters clockwise.
 struct PartPlace
@@ -241,6 +284,10 @@ struct Item
     // The net of each pad, -1 for none, and the nets it has, each once.
     std::vector<int> padNets;
     std::vector<int> nets;
+    // Where its middle is drawn to, on the board in millimetres: its place
+    // on the schematic (schematicSpots()); none for a part not drawn there.
+    bool hasTarget = false;
+    QPointF target;
 };
 
 // A part moved to 'place', or put on the board there.
@@ -377,6 +424,43 @@ public:
                     item.nets.push_back(net);
             }
             m_items.push_back(item);
+        }
+        // The places on the sheet, all of them, those that stay too,
+        // stretched over the board less a rim.
+        const QHash<QString, QPointF> spots = schematicSpots(design.schematic);
+        // Their span; QRectF::united() would drop points, rectangles of no size.
+        double left = std::numeric_limits<double>::max();
+        double top = left;
+        double right = std::numeric_limits<double>::lowest();
+        double bottom = right;
+        for (const Placement &placement : board.placements) {
+            const auto found = spots.constFind(placement.designator);
+            if (found == spots.constEnd())
+                continue;
+            left = std::min(left, found.value().x());
+            right = std::max(right, found.value().x());
+            top = std::min(top, found.value().y());
+            bottom = std::max(bottom, found.value().y());
+        }
+        const QRectF spread(QPointF(left, top), QPointF(right, bottom));
+        const QRectF inner = m_bounds.adjusted(
+            m_bounds.width() * SPOT_INSET, m_bounds.height() * SPOT_INSET,
+            -m_bounds.width() * SPOT_INSET, -m_bounds.height() * SPOT_INSET);
+        // One coordinate of a spot on the board: the middle when the
+        // spread has no size that way.
+        const auto stretch = [](double v, double from, double size, double to, double toSize) {
+            return size > 0 ? to + (v - from) / size * toSize : to + toSize / 2;
+        };
+        for (Item &item : m_items) {
+            const auto found = spots.constFind(board.placements.at(item.index).designator);
+            if (found == spots.constEnd())
+                continue;
+            item.hasTarget = true;
+            item.target = QPointF(
+                stretch(found.value().x(), spread.left(), spread.width(), inner.left(),
+                        inner.width()),
+                stretch(found.value().y(), spread.top(), spread.height(), inner.top(),
+                        inner.height()));
         }
         m_netItems.assign(m_fixedPads.size(), {});
         for (int i = 0; i < int(m_items.size()); ++i) {
@@ -596,9 +680,21 @@ private:
         return length;
     }
 
-    // What 'item' at 'place' costs by itself: a connector away from the
-    // edge, the pads of any other part too near it (ESCAPE_TRACKS).
+    // What 'item' at 'place' costs by itself: away from its place on the
+    // sheet, a connector away from the edge, the pads of any other part too
+    // near it (ESCAPE_TRACKS).
     double ownCost(int item, const PartPlace &place) const
+    {
+        const double pull =
+            m_items[item].hasTarget
+                ? SCHEMATIC_PULL * QLineF(covers(item, place).center(), m_items[item].target).length()
+                : 0;
+        return pull + edgeCost(item, place);
+    }
+
+    // What 'item' at 'place' costs by the edge: a connector away from it,
+    // the pads of any other part too near it.
+    double edgeCost(int item, const PartPlace &place) const
     {
         if (!m_items[item].connector) {
             double cost = 0;
@@ -840,7 +936,7 @@ private:
             sum += std::abs(change(moves, nets, edges));
             ++sampled;
         }
-        const double start = sampled > 0 && sum > 0 ? sum / sampled : 1.0;
+        const double start = START_SHARE * (sampled > 0 && sum > 0 ? sum / sampled : 1.0);
 
         double cost = 0;
         double best = 0;
