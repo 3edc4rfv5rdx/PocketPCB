@@ -75,9 +75,6 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads)
         return i;
     };
     const auto join = [&parent, &find](int a, int b) { parent[find(a)] = find(b); };
-    const auto near = [](const Point &a, const Point &b, Coord reach) {
-        return QLineF(toMm(a), toMm(b)).length() <= nmToMm(reach);
-    };
     const auto onPad = [](const NetPad &pad, const Point &at) {
         return onPadSquare(pad.at, pad.sizeX, pad.sizeY, at);
     };
@@ -98,17 +95,23 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads)
                 if ((track.side == BoardSide::Top ? pad.top : pad.bottom) && onPad(pad, end))
                     join(padCount + t, p);
             }
-            for (int v = 0; v < board.vias.size(); ++v) {
-                if (!off.contains(board.vias.at(v).id)
-                    && near(end, board.vias.at(v).at, board.vias.at(v).size / 2))
-                    join(padCount + t, padCount + trackCount + v);
-            }
             for (int o = 0; o < trackCount; ++o) {
                 const Track &other = board.tracks.at(o);
                 if (o != t && other.side == track.side && !off.contains(other.id)
                     && toTrack(other, end) <= nmToMm(other.width) / 2)
                     join(padCount + t, padCount + o);
             }
+        }
+    }
+    // A via joins the tracks that pass through it, ending in it or not.
+    for (int t = 0; t < trackCount; ++t) {
+        const Track &track = board.tracks.at(t);
+        if (off.contains(track.id))
+            continue;
+        for (int v = 0; v < board.vias.size(); ++v) {
+            const Via &via = board.vias.at(v);
+            if (!off.contains(via.id) && toTrack(track, via.at) <= nmToMm(via.size) / 2)
+                join(padCount + t, padCount + trackCount + v);
         }
     }
     // A wire link joins the pads at its ends.

@@ -121,6 +121,9 @@ private slots:
         via.drill = MM / 2;
         board.vias = {via};
         QVERIFY(ratsnest(board, library()).isEmpty());
+        // The via joins a track that runs on through it too.
+        board.tracks[1].from = mm(8, 5);
+        QVERIFY(ratsnest(board, library()).isEmpty());
         // A track on the bottom ending on a pad on the top only joins nothing.
         Library oneSided = library();
         Footprint &footprint = oneSided.footprints[QStringLiteral("fp")];
