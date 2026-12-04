@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A bar turns beside the title of the routing box while the router works, with the time taken so far
 - F: The routing time is shown in hours, minutes and seconds
 - E: The test of swapping the inputs of a gate compiles
 - N: The inputs of a gate swap their pin numbers by hand or in Shorten connections, the wires staying

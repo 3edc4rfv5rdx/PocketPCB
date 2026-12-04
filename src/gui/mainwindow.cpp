@@ -112,6 +112,10 @@ const Coord DEFAULT_BOARD_WIDTH = 100 * NM_PER_MM;
 const Coord DEFAULT_BOARD_HEIGHT = 80 * NM_PER_MM;
 // How long the autorouter runs before its progress box shows, milliseconds.
 const int ROUTE_BOX_DELAY_MS = 500;
+// The turning bar in the autorouter's progress box: its pictures, and how
+// often it turns at most, in milliseconds, whatever the router asks.
+const char SPINNER_FRAMES[] = "-\\|/";
+const int SPINNER_STEP_MS = 200;
 const int MS_PER_SECOND = 1000;
 const int SECONDS_PER_MINUTE = 60;
 const int MINUTES_PER_HOUR = 60;
@@ -2752,8 +2756,22 @@ void MainWindow::routeBoard(bool chosen)
     QProgressDialog box(title, tr("Stop"), 0, 0, this);
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
-    const AutorouteResult result =
-        autorouted(m_document->design(), nets, [&box](int done, int total) {
+    // A bar beside the title that turns while the router works, also when
+    // the share done stands still, and the time it has taken; turned by
+    // time, not by every question.
+    const int frames = int(qstrlen(SPINNER_FRAMES));
+    int frame = 0;
+    qint64 turnedAt = 0;
+    const AutorouteResult result = autorouted(
+        m_document->design(), nets,
+        [&box, &clock, &title, &frame, &turnedAt, frames](int done, int total) {
+            if (clock.elapsed() - turnedAt >= SPINNER_STEP_MS) {
+                turnedAt = clock.elapsed();
+                frame = (frame + 1) % frames;
+                box.setLabelText(title + QStringLiteral("  ")
+                                 + QLatin1Char(SPINNER_FRAMES[frame]) + QStringLiteral("  ")
+                                 + durationText(turnedAt, false));
+            }
             box.setMaximum(total);
             box.setValue(done);
             QCoreApplication::processEvents();
