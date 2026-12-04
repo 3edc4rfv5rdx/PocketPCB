@@ -109,6 +109,7 @@ Project fullProject()
 
     project.schematicGridStep = 1270000;
     project.boardGridStep = 635000;
+    project.routePreferBottom = true;
     return project;
 }
 
@@ -267,6 +268,7 @@ private slots:
 
         CHANGED(other.schematicGridStep += 1);
         CHANGED(other.boardGridStep += 1);
+        CHANGED(other.routePreferBottom = false);
 #undef CHANGED
     }
 

@@ -169,6 +169,10 @@ struct Project
 
     Coord schematicGridStep = DEFAULT_GRID_STEP;
     Coord boardGridStep = DEFAULT_BOARD_GRID_STEP;
+    // The autorouter keeps to the bottom of a board of two sides, going to
+    // the top only where a way round on the bottom is much longer. Not
+    // written when off.
+    bool routePreferBottom = false;
 };
 
 // The revision after 'revision', trimmed: its last number one more, keeping

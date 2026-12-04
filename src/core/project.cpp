@@ -34,6 +34,7 @@ const char KEY_NETS[] = "nets";
 const char KEY_NETS_BY_PINS[] = "netsByPins";
 const char KEY_RULES[] = "rules";
 const char KEY_GRID[] = "grid";
+const char KEY_ROUTE_PREFER_BOTTOM[] = "routePreferBottom";
 
 const char KEY_TITLE[] = "title";
 const char KEY_AUTHOR[] = "author";
@@ -565,7 +566,8 @@ bool operator==(const Project &a, const Project &b)
            && a.netClasses == b.netClasses && a.defaultClass == b.defaultClass
            && a.powerClass == b.powerClass && a.classOfNet == b.classOfNet
            && a.netsByPins == b.netsByPins && a.rules == b.rules
-           && a.schematicGridStep == b.schematicGridStep && a.boardGridStep == b.boardGridStep;
+           && a.schematicGridStep == b.schematicGridStep && a.boardGridStep == b.boardGridStep
+           && a.routePreferBottom == b.routePreferBottom;
 }
 
 bool operator==(const Design &a, const Design &b)
@@ -597,6 +599,8 @@ QJsonObject projectToJson(const Project &project)
     root.insert(QLatin1String(KEY_NETS_BY_PINS), listToJson(project.netsByPins, netByPinsToJson));
     root.insert(QLatin1String(KEY_RULES), rulesToJson(project.rules));
     root.insert(QLatin1String(KEY_GRID), grid);
+    if (project.routePreferBottom)
+        root.insert(QLatin1String(KEY_ROUTE_PREFER_BOTTOM), true);
     return root;
 }
 
@@ -630,6 +634,9 @@ Project projectFromJson(const QJsonObject &root, JsonReader &reader)
         project.schematicGridStep = reader.positiveMm(grid, KEY_SCHEMATIC, gridWhere);
         project.boardGridStep = reader.positiveMm(grid, KEY_BOARD, gridWhere);
     }
+    // Optional: off when absent.
+    if (root.contains(QLatin1String(KEY_ROUTE_PREFER_BOTTOM)))
+        project.routePreferBottom = reader.boolean(root, KEY_ROUTE_PREFER_BOTTOM, QString());
     return project;
 }
 

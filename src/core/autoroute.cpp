@@ -28,6 +28,9 @@ const int DIAGONAL_COST = 14;
 const int BEND45_COST = 2;
 const int BEND90_COST = 6;
 const int ACROSS_GRAIN_COST = 4;
+// What a step on the top costs besides, when the bottom is preferred
+// (Project::routePreferBottom): a step there costs three on the bottom.
+const int PREFER_BOTTOM_TOP_COST = 2 * STRAIGHT_COST;
 const int VIA_COST = 60 * STRAIGHT_COST;
 // A wire link, on a board with copper on one side: looked for only when a
 // track finds no way, or goes round further than a link costs (detoured()),
@@ -549,7 +552,11 @@ bool Router::route(const RatsnestLine &line)
     rules.diagonalCost = DIAGONAL_COST;
     rules.bend45Cost = BEND45_COST;
     rules.bend90Cost = BEND90_COST;
-    rules.stepCost = [&open, &grid, net](const GridNode &a, const GridNode &b) {
+    // The bottom preferred: the top dear, the bottom any way along.
+    const bool preferBottom = m_design.project.routePreferBottom && grid.layers() == 2;
+    const int bottom = layerOf(BoardSide::Bottom);
+    rules.stepCost = [&open, &grid, net, preferBottom, bottom](const GridNode &a,
+                                                              const GridNode &b) {
         if (!open(b))
             return -1;
         const int crowded = grid.crowded(b, net) ? CROWDED_COST : 0;
@@ -558,6 +565,8 @@ bool Router::route(const RatsnestLine &line)
             && (!open(GridNode{b.column, a.row, a.layer})
                 || !open(GridNode{a.column, b.row, a.layer})))
             return -1;
+        if (preferBottom)
+            return b.layer == bottom ? crowded : crowded + PREFER_BOTTOM_TOP_COST;
         if (grid.layers() == 2
             && ((b.layer == 0 && a.column == b.column) || (b.layer == 1 && a.row == b.row)))
             return crowded + ACROSS_GRAIN_COST;

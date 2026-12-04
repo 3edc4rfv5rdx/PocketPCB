@@ -769,6 +769,21 @@ void MainWindow::createMenus()
     QAction *routeChosen = editMenu->addAction(tr("Route chosen"));
     routeChosen->setObjectName(QStringLiteral("actionRouteChosen"));
     connect(routeChosen, &QAction::triggered, this, [this] { routeBoard(true); });
+    // Kept to the bottom, as the project has it: one step of Undo when
+    // changed, and following the design when it changes.
+    QAction *preferBottom = editMenu->addAction(tr("Prefer bottom"));
+    preferBottom->setObjectName(QStringLiteral("actionRoutePreferBottom"));
+    preferBottom->setCheckable(true);
+    connect(preferBottom, &QAction::triggered, this, [this, preferBottom](bool on) {
+        Design design = m_document->design();
+        design.project.routePreferBottom = on;
+        m_document->change(preferBottom->text(), design);
+    });
+    const auto showPreferBottom = [this, preferBottom] {
+        preferBottom->setChecked(m_document->design().project.routePreferBottom);
+    };
+    connect(m_document, &Document::designChanged, preferBottom, showPreferBottom);
+    connect(m_document, &Document::designReset, preferBottom, showPreferBottom);
 
     QMenu *viewMenu = m_mainMenu->addMenu(tr("&View"));
 
@@ -2391,13 +2406,15 @@ void MainWindow::createToolBar()
     QMenu *routeMenu = new QMenu(this);
     routeMenu->addActions({findChild<QAction *>(QStringLiteral("actionRouteAll")),
                            findChild<QAction *>(QStringLiteral("actionRouteChosen")),
+                           findChild<QAction *>(QStringLiteral("actionRoutePreferBottom")),
                            findChild<QAction *>(QStringLiteral("actionRouteReport"))});
     auto *routeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoroute));
     Q_ASSERT(routeButton != nullptr);
     routeButton->setMenu(routeMenu);
     routeButton->setPopupMode(QToolButton::MenuButtonPopup);
     for (const char *name :
-         {"actionAutoroute", "actionRouteAll", "actionRouteChosen", "actionRouteReport"})
+         {"actionAutoroute", "actionRouteAll", "actionRouteChosen", "actionRoutePreferBottom",
+          "actionRouteReport"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     // The board in three dimensions, after the routing: a button saying so.
     QAction *board3dTool = put("actionBoard3d", ToolIcon::Board3d);

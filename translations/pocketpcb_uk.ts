@@ -1267,6 +1267,10 @@
         <translation>Розвести вибране</translation>
     </message>
     <message>
+        <source>Prefer bottom</source>
+        <translation>Віддавати перевагу низу</translation>
+    </message>
+    <message>
         <source>Choose parts or tracks to route</source>
         <translation>Виберіть деталі або доріжки для розведення</translation>
     </message>
