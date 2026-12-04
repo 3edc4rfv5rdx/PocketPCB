@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autoplacer puts its first part in the middle of the board, not in its top left corner
 - F: The routing box keeps turning and counting time while the tracks laid are spread, and Stop stops that too
 - N: Prefer bottom, kept in the project, makes the autorouter keep to the bottom of a board of two sides
 - E: The autorouter takes a connection it laid that stays unrouted as failed, instead of laying it again without end

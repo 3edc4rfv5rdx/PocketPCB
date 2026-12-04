@@ -643,7 +643,8 @@ choice.</p>
     together with the parts beside the board.
     Locked parts never move.</li>
   <li>It looks for short connections and few ratsnest lines crossing those of other nets or running over their pads
-    (each would be a wire link or a via), and puts connectors and wire pads at the edge of the board. It makes six
+    (each would be a wire link or a via), and puts connectors and wire pads at the edge of the board; the first part goes
+    to the middle. It makes six
     placings and routes each on trial, keeping the one with the fewest unrouted connections, then wire links and vias;
     the trial tracks are not kept. A trial that takes too long counts as the worst; when the first one does, the
     board is too big for trials and the first placing is kept. A run takes up to a minute or so.</li>

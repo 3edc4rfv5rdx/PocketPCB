@@ -33,6 +33,10 @@ namespace {
 const double CROSSING_COST = 20.0;
 const double PAD_COST = 20.0;
 const double EDGE_COST = 2.0;
+// What each millimetre from the middle of the board costs a part put on
+// it, so little that it only chooses between places alike: the first part,
+// tied to nothing yet, goes to the middle, not to a corner.
+const double MIDDLE_COST = 0.001;
 // The placings made, each annealed from its own random start, and how
 // far into the whole one of them and the trial routing of it go.
 const int CANDIDATES = 6;
@@ -727,7 +731,12 @@ private:
                     const std::vector<Move> moves{Move{item, PartPlace{point, q}}};
                     if (!fits(moves))
                         continue;
-                    const double cost = change(moves, nets, edges);
+                    const double cost =
+                        change(moves, nets, edges)
+                        + MIDDLE_COST
+                              * QLineF(covers(item, moves.front().place).center(),
+                                       m_bounds.center())
+                                    .length();
                     if (cost < best) {
                         best = cost;
                         chosen = moves;
