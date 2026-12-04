@@ -8,7 +8,8 @@
 
 namespace ppcb {
 
-// Placing the parts of the board by the program. The layout of the
+// Placing the parts of the board by the program. When the project places
+// by the schematic (Project::placeBySchematic), the layout of the
 // schematic is stretched over the board: each part is drawn to where it
 // stands on the sheet (the middle of its units; sheets side by side). The
 // parts to place (partsToPlace()) are taken off the board and put back one

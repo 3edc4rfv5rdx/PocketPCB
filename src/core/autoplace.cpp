@@ -52,8 +52,9 @@ const double SCHEMATIC_PULL = 0.5;
 const double SPOT_INSET = 0.1;
 // The gap between sheets laid side by side, in millimetres of the sheet.
 const double SHEET_GAP_MM = 20.0;
-// The annealing starts this much cooler than a move changes, so that it
-// shapes the layout taken from the sheet rather than shuffling it.
+// The annealing starts this much cooler than a move changes when the
+// project places by the sheet, so that it shapes the layout taken from
+// there rather than shuffling it.
 const double START_SHARE = 0.3;
 // The placings made, each annealed from its own random start, and how
 // far into the whole one of them and the trial routing of it go.
@@ -426,8 +427,11 @@ public:
             m_items.push_back(item);
         }
         // The places on the sheet, all of them, those that stay too,
-        // stretched over the board less a rim.
-        const QHash<QString, QPointF> spots = schematicSpots(design.schematic);
+        // stretched over the board less a rim; none when the project does
+        // not place by the sheet.
+        const QHash<QString, QPointF> spots = design.project.placeBySchematic
+                                                  ? schematicSpots(design.schematic)
+                                                  : QHash<QString, QPointF>();
         // Their span; QRectF::united() would drop points, rectangles of no size.
         double left = std::numeric_limits<double>::max();
         double top = left;
@@ -936,7 +940,8 @@ private:
             sum += std::abs(change(moves, nets, edges));
             ++sampled;
         }
-        const double start = START_SHARE * (sampled > 0 && sum > 0 ? sum / sampled : 1.0);
+        const double share = m_design.project.placeBySchematic ? START_SHARE : 1.0;
+        const double start = share * (sampled > 0 && sum > 0 ? sum / sampled : 1.0);
 
         double cost = 0;
         double best = 0;

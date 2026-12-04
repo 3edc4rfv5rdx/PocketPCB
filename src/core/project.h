@@ -173,6 +173,9 @@ struct Project
     // the top only where a way round on the bottom is much longer. Not
     // written when off.
     bool routePreferBottom = false;
+    // The autoplacer follows the layout of the schematic (autoplaced()).
+    // Not written when on.
+    bool placeBySchematic = true;
 };
 
 // The revision after 'revision', trimmed: its last number one more, keeping

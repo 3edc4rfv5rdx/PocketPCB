@@ -467,6 +467,24 @@ void MainWindow::showEvent(QShowEvent *event)
     });
 }
 
+void MainWindow::addProjectSwitch(QMenu *menu, const QString &text, const char *name,
+                                  bool Project::*field)
+{
+    QAction *action = menu->addAction(text);
+    action->setObjectName(QLatin1String(name));
+    action->setCheckable(true);
+    connect(action, &QAction::triggered, this, [this, action, field](bool on) {
+        Design design = m_document->design();
+        design.project.*field = on;
+        m_document->change(action->text(), design);
+    });
+    const auto show = [this, action, field] {
+        action->setChecked(m_document->design().project.*field);
+    };
+    connect(m_document, &Document::designChanged, action, show);
+    connect(m_document, &Document::designReset, action, show);
+}
+
 void MainWindow::createMenus()
 {
     m_mainMenu = new QMenu(this);
@@ -769,21 +787,11 @@ void MainWindow::createMenus()
     QAction *routeChosen = editMenu->addAction(tr("Route chosen"));
     routeChosen->setObjectName(QStringLiteral("actionRouteChosen"));
     connect(routeChosen, &QAction::triggered, this, [this] { routeBoard(true); });
-    // Kept to the bottom, as the project has it: one step of Undo when
-    // changed, and following the design when it changes.
-    QAction *preferBottom = editMenu->addAction(tr("Prefer bottom"));
-    preferBottom->setObjectName(QStringLiteral("actionRoutePreferBottom"));
-    preferBottom->setCheckable(true);
-    connect(preferBottom, &QAction::triggered, this, [this, preferBottom](bool on) {
-        Design design = m_document->design();
-        design.project.routePreferBottom = on;
-        m_document->change(preferBottom->text(), design);
-    });
-    const auto showPreferBottom = [this, preferBottom] {
-        preferBottom->setChecked(m_document->design().project.routePreferBottom);
-    };
-    connect(m_document, &Document::designChanged, preferBottom, showPreferBottom);
-    connect(m_document, &Document::designReset, preferBottom, showPreferBottom);
+    // Kept to the bottom, placed by the sheet, as the project has it.
+    addProjectSwitch(editMenu, tr("Prefer bottom"), "actionRoutePreferBottom",
+                     &Project::routePreferBottom);
+    addProjectSwitch(editMenu, tr("Place by schematic"), "actionPlaceBySchematic",
+                     &Project::placeBySchematic);
 
     QMenu *viewMenu = m_mainMenu->addMenu(tr("&View"));
 
@@ -2390,12 +2398,14 @@ void MainWindow::createToolBar()
     QAction *autoplace = put("actionAutoplace", ToolIcon::Autoplace);
     QMenu *placeMenu = new QMenu(this);
     placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionShorten")));
+    placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionPlaceBySchematic")));
     auto *placeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoplace));
     Q_ASSERT(placeButton != nullptr);
     placeButton->setMenu(placeMenu);
     placeButton->setPopupMode(QToolButton::MenuButtonPopup);
     m_boardActions.append(autoplace);
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionShorten")));
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionPlaceBySchematic")));
     // The autorouter: the button lays every net, its arrow chooses which.
     QAction *autoroute =
         new QAction(BoardEditor::actionName(BoardEditor::Action::Autoroute), this);

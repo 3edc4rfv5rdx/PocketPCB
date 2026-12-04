@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Place by schematic under the Autoplace arrow, kept in the project, turns following the schematic on and off
 - E: The autorouter leaves no loose ends of tracks and no vias to nowhere where it took up a connection at a fork
 - F: The autoplacer follows the layout of the schematic, each part drawn to its place on the sheet
 - F: The autoplacer keeps room for tracks between the pads of parts and the edge of the board

@@ -1271,6 +1271,10 @@
         <translation>Предпочитать низ</translation>
     </message>
     <message>
+        <source>Place by schematic</source>
+        <translation>Расставлять по схеме</translation>
+    </message>
+    <message>
         <source>Choose parts or tracks to route</source>
         <translation>Выберите детали или дорожки для разводки</translation>
     </message>

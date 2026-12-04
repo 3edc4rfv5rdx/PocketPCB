@@ -1271,6 +1271,10 @@
         <translation>Віддавати перевагу низу</translation>
     </message>
     <message>
+        <source>Place by schematic</source>
+        <translation>Розставляти за схемою</translation>
+    </message>
+    <message>
         <source>Choose parts or tracks to route</source>
         <translation>Виберіть деталі або доріжки для розведення</translation>
     </message>

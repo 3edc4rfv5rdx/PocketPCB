@@ -5,6 +5,7 @@
 #include "board.h"
 #include "library.h"
 #include "librarypanel.h"
+#include "project.h"
 #include "projectview.h"
 #include "units.h"
 
@@ -214,6 +215,11 @@ private:
     // The library editor window shown, made first when it is closed.
     LibraryEditor *showLibraryEditor();
     void createMenus();
+    // A checkable item of 'menu' for the switch 'field' of the project:
+    // turning it is one step of Undo, and it follows the design when that
+    // changes.
+    void addProjectSwitch(QMenu *menu, const QString &text, const char *name,
+                          bool Project::*field);
     // The strip of tools over the canvas (see updateTools()): the menu, save,
     // undo and redo, the scale, the modes of the sheet in the middle and the
     // switches of the panels on the right. F10 opens the menu.
