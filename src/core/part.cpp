@@ -139,15 +139,30 @@ QList<int> standardPowersMw()
     return {50, 125, 250, 500, 1000, 2000, 5000, 10000, 20000, 25000, 50000, 100000};
 }
 
+namespace {
+
+// A rated power in watts, written in 'locale', without a unit.
+QString powerNumber(int powerMw, QLocale locale)
+{
+    const int milliwattsPerWatt = 1000;
+    locale.setNumberOptions(QLocale::OmitGroupSeparator);
+    return locale.toString(double(powerMw) / milliwattsPerWatt, 'g', 6);
+}
+
+} // namespace
+
 QString formatPower(int powerMw)
 {
     if (powerMw <= 0)
         return QString();
-    const int milliwattsPerWatt = 1000;
-    QLocale locale;
-    locale.setNumberOptions(QLocale::OmitGroupSeparator);
-    const QString watts = locale.toString(double(powerMw) / milliwattsPerWatt, 'g', 6);
-    return QCoreApplication::translate("ppcb::Format", "%1 W").arg(watts);
+    return QCoreApplication::translate("ppcb::Format", "%1 W").arg(powerNumber(powerMw, QLocale()));
+}
+
+QString formatSheetPower(int powerMw)
+{
+    if (powerMw <= 0)
+        return QString();
+    return powerNumber(powerMw, QLocale::c()) + QStringLiteral(" W");
 }
 
 QString romanNumeral(int number)

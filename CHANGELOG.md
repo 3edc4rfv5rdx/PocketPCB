@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The rated power of a resistor is written on a line of its own under the value, in W whatever the language
 - F: Designators, values, labels, bus and power net names on the sheet are 2.54 mm high, the smallest letters of GOST
 - N: Free text on the sheet: typed where it is clicked, edited, turned, dragged, its letter height from the arrow of the Txt button
 - N: Draw line on the sheet, solid, dashed, dash-dot or double, its style and width set from the arrow of its button

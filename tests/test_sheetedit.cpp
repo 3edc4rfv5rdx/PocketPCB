@@ -866,8 +866,8 @@ private slots:
         QVERIFY(withPowerSymbolsUpdated(design, source, {}) == design);
     }
 
-    // Outside GOST a power not the common one follows the value as text,
-    // and the value's rectangle grows with it.
+    // Outside GOST a power not the common one goes under the value as a
+    // line of text, and the value's rectangle grows down with it.
     void powerFollowsTheValueOutsideGost()
     {
         const Library library = resistorLibrary();
@@ -881,13 +881,16 @@ private slots:
             return componentTextShown(component, ComponentText::Value, library, power);
         };
         QCOMPARE(shown(marks), QStringLiteral("10k"));
-        QCOMPARE(shown(text), QStringLiteral("10k ") + formatPower(500));
+        QCOMPARE(shown(text), QStringLiteral("10k\n0.5 W"));
         QCOMPARE(shown(common), QStringLiteral("10k"));
-        QVERIFY(componentTextRect(component, ComponentText::Value, library, text).width()
-                > componentTextRect(component, ComponentText::Value, library, marks).width());
+        const QRectF twoLines = componentTextRect(component, ComponentText::Value, library, text);
+        const QRectF oneLine = componentTextRect(component, ComponentText::Value, library, marks);
+        QCOMPARE(twoLines.top(), oneLine.top());
+        QVERIFY(twoLines.bottom() > oneLine.bottom() + 2);
+        QCOMPARE(componentTextFirstLineRect(component, ComponentText::Value, library, text), oneLine);
         component.value.clear();
-        QVERIFY(shown(text).endsWith(QLatin1Char(' ') + formatPower(500)));
-        QVERIFY(shown(text).size() > formatPower(500).size() + 1);
+        QVERIFY(shown(text).endsWith(QLatin1Char('\n') + formatSheetPower(500)));
+        QVERIFY(shown(text).size() > formatSheetPower(500).size() + 1);
 
         Project project;
         Schematic schematic;

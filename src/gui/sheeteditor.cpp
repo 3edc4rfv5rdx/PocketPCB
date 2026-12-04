@@ -520,7 +520,8 @@ void SheetEditor::editText(const ObjectId &id)
     for (const Component &component : sheet->components) {
         if (component.id == id) {
             text = component.value;
-            rect = componentTextRect(component, ComponentText::Value, library, shownComponents());
+            rect = componentTextFirstLineRect(component, ComponentText::Value, library,
+                                              shownComponents());
         }
     }
     for (const PowerSymbol &power : sheet->powerSymbols) {

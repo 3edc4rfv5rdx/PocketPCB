@@ -263,8 +263,9 @@ QRectF placeholderRect(const Point &at, ComponentText text);
 // several after it (unitSuffix()), or the value; a grey "VALUE"
 // mark stands where the value is empty, to show where it goes and to be
 // taken there, unless the component's part in 'library' needs no value.
-// The rated power follows the value, or the mark, when 'power' shows it as
-// text and it is not the common one.
+// The rated power goes on a line of its own under the value, or the mark
+// ('\n' between them), when 'power' shows it as text and it is not the
+// common one.
 QString componentTextShown(const Component &component, ComponentText text,
                            const Library &library, const ComponentShown &power);
 // Where the text stands on the sheet: the component's point and the text's offset.
@@ -272,6 +273,9 @@ Point componentTextPoint(const Component &component, ComponentText text);
 // A rectangle surely holding the text as it is drawn, in millimetres.
 QRectF componentTextRect(const Component &component, ComponentText text,
                          const Library &library, const ComponentShown &power);
+// The same for its first line alone: where the value is typed in place.
+QRectF componentTextFirstLineRect(const Component &component, ComponentText text,
+                                  const Library &library, const ComponentShown &power);
 
 // Where the name of a bus stands the 'index'th time it is shown: its first
 // point and that place's offset; its first point when there is no such place.

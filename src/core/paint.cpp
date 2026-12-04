@@ -30,6 +30,8 @@ const double PLACEHOLDER_TEXT_HEIGHT = 1.27;
 // The designators and values of parts on a sheet, the names of labels, buses
 // and power nets: the smallest letters of GOST 2.304 (2.5 mm), on the grid.
 const double SHEET_NAME_HEIGHT = 2.54;
+// From one line of a text to the next, in letter heights.
+const double TEXT_LINE_PITCH = 1.6;
 // A contact's label begins this far beyond the edge of its pad, in
 // millimetres; a pad nearer the middle of its row than the tolerance is
 // in a single row.
@@ -228,6 +230,27 @@ QRectF textBounds(const QPointF &at, const QString &text, double height, TextAli
     const double margin = height * STROKE_WIDTH_SHARE;
     return QRectF(left - margin, at.y() - height / 2 - margin, width + 2 * margin,
                   height * (1 + DESCENT_SHARE) + 2 * margin);
+}
+
+// Lines of text parted by '\n', the first on 'at', each next one a line
+// pitch lower; and the rectangle that holds them all.
+void drawTextLines(QPainter &painter, const QPointF &at, const QString &text, double height,
+                   TextAlign align, const QColor &color)
+{
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (int i = 0; i < lines.size(); ++i)
+        drawText(painter, at + QPointF(0, i * TEXT_LINE_PITCH * height), lines.at(i), height,
+                 align, color);
+}
+
+QRectF textLinesBounds(const QPointF &at, const QString &text, double height, TextAlign align)
+{
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    QRectF bounds = textBounds(at, lines.first(), height, align);
+    for (int i = 1; i < lines.size(); ++i)
+        bounds = bounds.united(textBounds(at + QPointF(0, i * TEXT_LINE_PITCH * height),
+                                          lines.at(i), height, align));
+    return bounds;
 }
 
 // Dashes of the same length whatever the line width. Their ends are cut
@@ -822,10 +845,10 @@ void paintComponent(QPainter &painter, const Library &library, const Component &
     drawText(painter, toMm(componentTextPoint(component, ComponentText::Designator)),
              componentTextShown(component, ComponentText::Designator, library, power),
              SHEET_NAME_HEIGHT, TextAlign::Center, paintcolor::symbol());
-    drawText(painter, toMm(componentTextPoint(component, ComponentText::Value)),
-             componentTextShown(component, ComponentText::Value, library, power),
-             SHEET_NAME_HEIGHT, TextAlign::Center,
-             component.value.isEmpty() ? paintcolor::placeholder() : paintcolor::symbol());
+    drawTextLines(painter, toMm(componentTextPoint(component, ComponentText::Value)),
+                  componentTextShown(component, ComponentText::Value, library, power),
+                  SHEET_NAME_HEIGHT, TextAlign::Center,
+                  component.value.isEmpty() ? paintcolor::placeholder() : paintcolor::symbol());
 }
 
 // Where a label's text stands, not turned: just above its point.
@@ -1768,8 +1791,8 @@ QString componentTextShown(const Component &component, ComponentText text,
             shown = QLatin1String(VALUE_PLACEHOLDER);
     }
     if (!power.powerMarks() && component.powerMw > 0 && component.powerMw != power.commonMw) {
-        const QString watts = formatPower(component.powerMw);
-        shown = shown.isEmpty() ? watts : shown + QLatin1Char(' ') + watts;
+        const QString watts = formatSheetPower(component.powerMw);
+        shown = shown.isEmpty() ? watts : shown + QLatin1Char('\n') + watts;
     }
     return shown;
 }
@@ -1783,8 +1806,17 @@ Point componentTextPoint(const Component &component, ComponentText text)
 QRectF componentTextRect(const Component &component, ComponentText text,
                          const Library &library, const ComponentShown &power)
 {
+    return textLinesBounds(toMm(componentTextPoint(component, text)),
+                           componentTextShown(component, text, library, power), SHEET_NAME_HEIGHT,
+                           TextAlign::Center);
+}
+
+QRectF componentTextFirstLineRect(const Component &component, ComponentText text,
+                                  const Library &library, const ComponentShown &power)
+{
+    const QString shown = componentTextShown(component, text, library, power);
     return textBounds(toMm(componentTextPoint(component, text)),
-                      componentTextShown(component, text, library, power), SHEET_NAME_HEIGHT,
+                      shown.section(QLatin1Char('\n'), 0, 0), SHEET_NAME_HEIGHT,
                       TextAlign::Center);
 }
 

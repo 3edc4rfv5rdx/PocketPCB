@@ -61,6 +61,8 @@ struct Part
 QList<int> standardPowersMw();
 // A rated power in watts, in the current locale: "0.125 W"; empty for 0.
 QString formatPower(int powerMw);
+// The same as a drawing says it, whatever the language: "0.25 W".
+QString formatSheetPower(int powerMw);
 // The language of the strings in the code ("en"): the one a part's name
 // must be given in, the others being optional.
 extern const char CODE_LANGUAGE[];
