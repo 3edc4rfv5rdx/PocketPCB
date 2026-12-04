@@ -73,6 +73,7 @@ Schematic fullSchematic()
     power.at = Point{0, 5 * PIN_GRID};
     power.name = QStringLiteral("+5V");
     power.rotation = 180;
+    power.nameOffset = Point{PIN_GRID, 0};
     power.symbol = QStringLiteral("power-bar");
     first.powerSymbols.append(power);
 
@@ -218,6 +219,7 @@ private slots:
         CHANGED(other.sheets[0].powerSymbols[0].name = QStringLiteral("GND"));
         CHANGED(other.sheets[0].powerSymbols[0].locked = true);
         CHANGED(other.sheets[0].powerSymbols[0].rotation = 0);
+        CHANGED(other.sheets[0].powerSymbols[0].nameOffset.y += 1);
         CHANGED(other.sheets[0].powerSymbols[0].symbol = QStringLiteral("ground"));
 
         CHANGED(other.sheets[0].noConnects[0].id = id(1));

@@ -191,6 +191,27 @@ private slots:
         // Turned over, the drawing goes up instead.
         sheet.powerSymbols[0].rotation = 180;
         QVERIFY(sheetObjectShapes(sheet, library, ComponentShown()).first().rect.top() < 15.5);
+        sheet.powerSymbols[0].rotation = 0;
+
+        // Its name is taken alone and moved; a hidden one is not taken.
+        const TextHit name = textAt(sheet, library, ComponentShown(), QPointF(20, 25));
+        QCOMPARE(name.owner, id(1));
+        QVERIFY(hasText(sheet, name));
+        QCOMPARE(textPoint(sheet, name), power.at);
+        QCOMPARE(textOwnerPoint(sheet, name), power.at);
+        const Point delta{5 * MM, 0};
+        const Sheet moved = withTextMoved(sheet, name, delta);
+        QCOMPARE(moved.powerSymbols.at(0).nameOffset, delta);
+        QCOMPARE(moved.powerSymbols.at(0).at, power.at);
+        QVERIFY(textRect(moved, library, ComponentShown(), name).center().x() > 24);
+        QVERIFY(textAt(moved, library, ComponentShown(), QPointF(25, 25)).owner == id(1));
+        QVERIFY(textAt(sheet, Library(), ComponentShown(), QPointF(20, 25)).owner.isNull());
+        Sheet hiddenName = sheet;
+        hiddenName.powerSymbols[0].name = QStringLiteral("GND");
+        QVERIFY(textAt(hiddenName, library, ComponentShown(), QPointF(20, 25)).owner.isNull());
+        // Turned with its symbol: what was right of it goes below.
+        const Sheet turned = rotatedObjects(moved, {id(1)}, power.at);
+        QCOMPARE(turned.powerSymbols.at(0).nameOffset, Point({0, 5 * MM}));
 
         // Placed, its symbol is copied into the project, which keeps its own.
         Library project;

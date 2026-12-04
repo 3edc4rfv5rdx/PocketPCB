@@ -45,6 +45,7 @@ const char KEY_SCOPE[] = "scope";
 const char KEY_NET_CLASS[] = "netClass";
 const char KEY_NAME[] = "name";
 const char KEY_NAME_AT[] = "nameAt";
+const char KEY_NAME_OFFSET[] = "nameOffset";
 const char KEY_NAMES_AT[] = "namesAt";
 const char KEY_SYMBOL[] = "symbol";
 const char KEY_STYLE[] = "style";
@@ -247,6 +248,8 @@ QJsonObject powerSymbolToJson(const PowerSymbol &power)
     object.insert(QLatin1String(KEY_AT), pointToJson(power.at));
     object.insert(QLatin1String(KEY_NAME), power.name);
     object.insert(QLatin1String(KEY_ROTATION), power.rotation);
+    if (power.nameOffset != Point())
+        object.insert(QLatin1String(KEY_NAME_OFFSET), pointToJson(power.nameOffset));
     object.insert(QLatin1String(KEY_SYMBOL), power.symbol);
     object.insert(QLatin1String(KEY_LOCKED), power.locked);
     return object;
@@ -261,6 +264,9 @@ PowerSymbol powerSymbolFromJson(const QJsonObject &object, const QString &where,
     power.at = reader.point(object, KEY_AT, where);
     power.name = reader.nonEmptyString(object, KEY_NAME, where);
     power.rotation = reader.rightAngle(object, KEY_ROTATION, where);
+    // Optional: where the symbol puts it when absent.
+    if (object.contains(QLatin1String(KEY_NAME_OFFSET)))
+        power.nameOffset = reader.point(object, KEY_NAME_OFFSET, where);
     power.symbol = reader.nonEmptyString(object, KEY_SYMBOL, where);
     if (object.contains(QLatin1String(KEY_LOCKED)))
         power.locked = reader.boolean(object, KEY_LOCKED, where);
@@ -396,7 +402,7 @@ bool operator==(const Label &a, const Label &b)
 bool operator==(const PowerSymbol &a, const PowerSymbol &b)
 {
     return a.id == b.id && a.at == b.at && a.name == b.name && a.rotation == b.rotation
-           && a.symbol == b.symbol && a.locked == b.locked;
+           && a.nameOffset == b.nameOffset && a.symbol == b.symbol && a.locked == b.locked;
 }
 
 bool operator==(const NoConnect &a, const NoConnect &b)

@@ -294,6 +294,9 @@ QRectF labelTextRect(const Label &label);
 // millimetres, where it is drawn or would be if its symbol did not hide it;
 // a square around its point when 'library' lacks the symbol.
 QRectF powerNameRect(const PowerSymbol &power, const Library &library);
+// The same where the name is drawn; empty where it is not: its symbol
+// hides it, or 'library' lacks the symbol.
+QRectF shownPowerNameRect(const PowerSymbol &power, const Library &library);
 
 // The colour 'layer' is drawn in on the board.
 QColor boardLayerColor(BoardLayer layer);

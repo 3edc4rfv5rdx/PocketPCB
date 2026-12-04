@@ -91,6 +91,10 @@ struct PowerSymbol
     // The net name.
     QString name;
     int rotation = 0;
+    // How far the net name is moved from where its symbol puts it (its
+    // 'valueAt', turned with it); turned and mirrored with the symbol. Not
+    // written when not moved.
+    Point nameOffset;
     // Library name of the symbol it is drawn with.
     QString symbol;
     // It may not be moved, turned or mirrored until this is taken off.

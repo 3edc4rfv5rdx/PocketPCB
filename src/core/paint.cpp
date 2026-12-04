@@ -923,10 +923,10 @@ QString powerNameShown(const PowerSymbol &power, const Symbol &symbol)
 }
 
 // Where the net name stands on the sheet: the symbol's 'valueAt', turned
-// with it; the text itself stays level.
+// with it, moved by its offset; the text itself stays level.
 QPointF powerNameAt(const PowerSymbol &power, const Symbol &symbol)
 {
-    return powerTransform(power).map(toMm(symbol.valueAt));
+    return powerTransform(power).map(toMm(symbol.valueAt)) + toMm(power.nameOffset);
 }
 
 // The drawing of its symbol, turned, and the net name; a red square where
@@ -1749,6 +1749,14 @@ QRectF powerNameRect(const PowerSymbol &power, const Library &library)
         return missingRect(toMm(power.at), MISSING_SYMBOL_SIZE);
     return textBounds(powerNameAt(power, *symbol), power.name, LABEL_TEXT_HEIGHT,
                       TextAlign::Center);
+}
+
+QRectF shownPowerNameRect(const PowerSymbol &power, const Library &library)
+{
+    const Symbol *symbol = library.findSymbol(power.symbol);
+    if (symbol == nullptr || powerNameShown(power, *symbol).isEmpty())
+        return QRectF();
+    return powerNameRect(power, library);
 }
 
 QString revisionWord()

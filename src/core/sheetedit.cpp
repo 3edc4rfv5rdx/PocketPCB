@@ -95,6 +95,7 @@ Sheet transformed(const Sheet &sheet, const QSet<ObjectId> &chosen, const Transf
         if (ids.contains(power.id)) {
             power.at = transform.point(power.at);
             power.rotation = transform.powerRotation(power.rotation);
+            power.nameOffset = transform.offset(power.nameOffset);
         }
     }
     for (NoConnect &mark : result.noConnects) {
@@ -209,6 +210,10 @@ TextHit textAt(const Sheet &sheet, const Library &library, const ComponentShown 
         if (labelTextRect(*it).contains(point))
             return TextHit{it->id, ComponentText::Designator};
     }
+    for (auto it = sheet.powerSymbols.crbegin(); it != sheet.powerSymbols.crend(); ++it) {
+        if (shownPowerNameRect(*it, library).contains(point))
+            return TextHit{it->id, ComponentText::Designator};
+    }
     for (auto it = sheet.buses.crbegin(); it != sheet.buses.crend(); ++it) {
         for (int i = int(it->namesAt.size()) - 1; i >= 0; --i) {
             if (busNameRect(*it, i).contains(point))
@@ -250,7 +255,8 @@ bool hasText(const Sheet &sheet, const TextHit &hit)
     if (const Bus *bus = ownerOf(sheet.buses, hit.owner))
         return hit.index >= 0 && hit.index < bus->namesAt.size();
     return ownerOf(sheet.components, hit.owner) != nullptr
-           || ownerOf(sheet.labels, hit.owner) != nullptr;
+           || ownerOf(sheet.labels, hit.owner) != nullptr
+           || ownerOf(sheet.powerSymbols, hit.owner) != nullptr;
 }
 
 Point textPoint(const Sheet &sheet, const TextHit &hit)
@@ -261,6 +267,9 @@ Point textPoint(const Sheet &sheet, const TextHit &hit)
         return labelTextPoint(*label);
     if (const Bus *bus = ownerOf(sheet.buses, hit.owner))
         return busNamePoint(*bus, hit.index);
+    // Its own point moved by the offset: a drag moves it by whole grid steps.
+    if (const PowerSymbol *power = ownerOf(sheet.powerSymbols, hit.owner))
+        return power->at + power->nameOffset;
     return Point();
 }
 
@@ -272,6 +281,8 @@ Point textOwnerPoint(const Sheet &sheet, const TextHit &hit)
         return label->at;
     if (const Bus *bus = ownerOf(sheet.buses, hit.owner))
         return bus->points.value(0);
+    if (const PowerSymbol *power = ownerOf(sheet.powerSymbols, hit.owner))
+        return power->at;
     return Point();
 }
 
@@ -284,6 +295,8 @@ QRectF textRect(const Sheet &sheet, const Library &library, const ComponentShown
         return labelTextRect(*label);
     if (const Bus *bus = ownerOf(sheet.buses, hit.owner))
         return busNameRect(*bus, hit.index);
+    if (const PowerSymbol *power = ownerOf(sheet.powerSymbols, hit.owner))
+        return shownPowerNameRect(*power, library);
     return QRectF();
 }
 
@@ -301,6 +314,8 @@ Sheet withTextMoved(const Sheet &sheet, const TextHit &hit, const Point &delta)
         if (hit.index >= 0 && hit.index < bus->namesAt.size())
             bus->namesAt[hit.index] = bus->namesAt.at(hit.index) + delta;
     }
+    if (PowerSymbol *power = ownerOf(result.powerSymbols, hit.owner))
+        power->nameOffset = power->nameOffset + delta;
     return result;
 }
 
