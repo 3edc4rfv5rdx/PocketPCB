@@ -33,6 +33,12 @@ namespace {
 const double CROSSING_COST = 20.0;
 const double PAD_COST = 20.0;
 const double EDGE_COST = 2.0;
+// The tracks a pad of a part not a connector wants room for between it and
+// the edge of the board, past the edge clearance, and what each millimetre
+// short of that costs: a part with its pads along the edge leaves their
+// tracks no way out.
+const int ESCAPE_TRACKS = 3;
+const double ESCAPE_COST = 4.0;
 // What each millimetre from the middle of the board costs a part put on
 // it, so little that it only chooses between places alike: the first part,
 // tied to nothing yet, goes to the middle, not to a corner.
@@ -268,6 +274,8 @@ public:
         m_margin = nmToMm(rules.edgeClearance);
         m_clearance = nmToMm(rules.clearance);
         m_trackReach = m_clearance + nmToMm(rules.defaultTrackWidth) / 2;
+        m_escapeRoom =
+            m_margin + ESCAPE_TRACKS * nmToMm(rules.defaultTrackWidth + rules.clearance);
         const auto padReach = [this](const Pad &pad) {
             return nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2 + m_trackReach;
         };
@@ -589,11 +597,21 @@ private:
     }
 
     // What 'item' at 'place' costs by itself: a connector away from the
-    // edge.
+    // edge, the pads of any other part too near it (ESCAPE_TRACKS).
     double ownCost(int item, const PartPlace &place) const
     {
-        if (!m_items[item].connector)
-            return 0;
+        if (!m_items[item].connector) {
+            double cost = 0;
+            const QPointF origin = toMm(place.grid);
+            for (const QPointF &pad : m_items[item].pads[place.quarter]) {
+                const QPointF at = origin + pad;
+                double edge = std::numeric_limits<double>::max();
+                for (const QLineF &side : m_sides)
+                    edge = std::min(edge, pointLineDistance(at, side));
+                cost += ESCAPE_COST * std::max(0.0, m_escapeRoom - edge);
+            }
+            return cost;
+        }
         const QRectF rect = covers(item, place);
         double edge = std::numeric_limits<double>::max();
         for (const QLineF &side : m_sides)
@@ -870,6 +888,8 @@ private:
     double m_margin = 0;
     double m_clearance = 0;
     double m_trackReach = 0;
+    // How far a pad of a part not a connector wants to be from the edge.
+    double m_escapeRoom = 0;
     std::vector<FixedPad> m_obstaclePads;
     // What stays: the room it takes, and its tracks and links.
     std::vector<QRectF> m_rects;
