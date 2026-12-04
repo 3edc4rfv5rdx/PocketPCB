@@ -1231,6 +1231,10 @@
         <translation>Сховати перемички</translation>
     </message>
     <message>
+        <source>Hide pad labels</source>
+        <translation>Сховати написи площадок</translation>
+    </message>
+    <message>
         <source>Hide tracks</source>
         <translation>Сховати доріжки</translation>
     </message>

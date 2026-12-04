@@ -1231,6 +1231,10 @@
         <translation>Спрятать перемычки</translation>
     </message>
     <message>
+        <source>Hide pad labels</source>
+        <translation>Спрятать надписи площадок</translation>
+    </message>
+    <message>
         <source>Hide tracks</source>
         <translation>Спрятать дорожки</translation>
     </message>

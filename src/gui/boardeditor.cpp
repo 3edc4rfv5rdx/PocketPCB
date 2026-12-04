@@ -1297,6 +1297,16 @@ void BoardEditor::setLinkWiresShown(bool shown)
     emit changed();
 }
 
+void BoardEditor::setPadLabelsShown(bool shown)
+{
+    m_padLabelsShown = shown;
+    const Placement *owner = findById(m_document->design().board.placements, m_chosenText.owner);
+    if (!shown && owner != nullptr && m_chosenText.text == ComponentText::Value
+        && !owner->showValue && !owner->padLabel.isEmpty())
+        m_chosenText = PlacementText();
+    emit changed();
+}
+
 PlacementText BoardEditor::textUnder(const QPointF &at) const
 {
     // The texts of parts hide with the silkscreen, the designators of wire
@@ -1306,6 +1316,13 @@ PlacementText BoardEditor::textUnder(const QPointF &at) const
         board.placements.clear();
     if (!m_tracksShown || !m_linkWiresShown)
         board.links.clear();
+    // The labels of wire pads on the screen only hide on their own.
+    if (!m_padLabelsShown) {
+        for (Placement &placement : board.placements) {
+            if (!placement.showValue)
+                placement.padLabel.clear();
+        }
+    }
     return placementTextAt(board, at);
 }
 

@@ -912,6 +912,13 @@ void MainWindow::createMenus()
     hideLinks->setCheckable(true);
     connect(hideLinks, &QAction::toggled, this,
             [this](bool hidden) { m_boardEditor->setLinkWiresShown(!hidden); });
+    // The labels of wire pads and contacts that are on the screen only
+    // hidden; those on the silkscreen stay.
+    QAction *hidePadLabels = viewMenu->addAction(tr("Hide pad labels"));
+    hidePadLabels->setObjectName(QStringLiteral("actionHidePadLabels"));
+    hidePadLabels->setCheckable(true);
+    connect(hidePadLabels, &QAction::toggled, this,
+            [this](bool hidden) { m_boardEditor->setPadLabelsShown(!hidden); });
     // What is still to be joined, bold and with its ends marked.
     QAction *unrouted = viewMenu->addAction(tr("Bold unrouted"));
     unrouted->setObjectName(QStringLiteral("actionShowUnrouted"));
@@ -1240,6 +1247,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         add("actionSilkscreen");
         add("actionHideTracks");
         add("actionHideLinks");
+        add("actionHidePadLabels");
         add("actionShowUnrouted");
         add("actionRatsnestArcs");
         menu.addSeparator();
@@ -2372,7 +2380,8 @@ void MainWindow::createToolBar()
     m_boardActions.append(board3dTool);
     // What is shown of the board, in View and the menu of the empty board.
     for (const char *name :
-         {"actionSilkscreen", "actionHideTracks", "actionHideLinks", "actionShowUnrouted"})
+         {"actionSilkscreen", "actionHideTracks", "actionHideLinks", "actionHidePadLabels",
+          "actionShowUnrouted"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     auto *holeButton = qobject_cast<QToolButton *>(bar->widgetForAction(placeHole));
     Q_ASSERT(holeButton != nullptr);

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: View > Hide pad labels hides the labels of wire pads and contacts that are on the screen only
 - F: The turning bar and the time of the routing box stand at its bottom left, level with Stop, the time not shifting as the bar turns
 - F: A bar turns beside the title of the routing box while the router works, with the time taken so far
 - F: The routing time is shown in hours, minutes and seconds

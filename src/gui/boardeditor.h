@@ -201,6 +201,11 @@ public:
     // silkscreen is or not; hidden, their designators are not chosen.
     bool linkWiresShown() const { return m_linkWiresShown; }
     void setLinkWiresShown(bool shown);
+    // The labels of wire pads and connector contacts that are on the screen
+    // only (paintPadLabelsOffSilkscreen()) shown; hidden, they are not
+    // chosen. Those on the silkscreen stay.
+    bool padLabelsShown() const { return m_padLabelsShown; }
+    void setPadLabelsShown(bool shown);
     // Space: the piece at 45 degrees goes first or last.
     void swapTrackCorner();
     // Drawing the outline or a cut-out, placing holes, laying tracks or
@@ -712,6 +717,7 @@ private:
     bool m_silkscreenShown = true;
     bool m_tracksShown = true;
     bool m_linkWiresShown = true;
+    bool m_padLabelsShown = true;
 
     // Laying tracks: the last point laid (none before the first click),
     // the net, the width and the side of the track, its corner, and where

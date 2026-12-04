@@ -236,8 +236,10 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
     const QList<ZoneFill> *fills = board == design.board ? &m_document->zoneFills() : nullptr;
     paintBoard(painter, shown, design.library, m_boardLayers, true, bright,
                editor == nullptr || editor->linkWiresShown(), fills);
-    // Where the wires of wire pads go, also while not on the silkscreen.
-    paintPadLabelsOffSilkscreen(painter, shown, design.library, m_boardLayers);
+    // Where the wires of wire pads go, also while not on the silkscreen,
+    // unless hidden.
+    if (editor == nullptr || editor->padLabelsShown())
+        paintPadLabelsOffSilkscreen(painter, shown, design.library, m_boardLayers);
     // The pads still to be joined, as the board stands now; the nets of the
     // parts chosen, and the net the mouse stays on, are lit: their pads,
     // vias, tracks and lines.
