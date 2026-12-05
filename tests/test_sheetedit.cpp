@@ -944,9 +944,9 @@ private slots:
         Component component = fullSheet().components.first();
         component.value = QStringLiteral("10k");
         component.powerMw = 500;
-        const ComponentShown marks{DesignatorStyle::Gost, 125};
-        const ComponentShown text{DesignatorStyle::International, 125};
-        const ComponentShown common{DesignatorStyle::International, 500};
+        const ComponentShown marks{DesignatorStyle::Gost, 125, {}};
+        const ComponentShown text{DesignatorStyle::International, 125, {}};
+        const ComponentShown common{DesignatorStyle::International, 500, {}};
         const auto shown = [&](const ComponentShown &power) {
             return componentTextShown(component, ComponentText::Value, library, power);
         };

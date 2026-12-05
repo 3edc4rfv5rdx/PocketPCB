@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: A test sets the hidden values of ComponentShown, no build warnings
 - N: Mirror vertically (Shift+M) flips what is chosen on the schematic top to bottom in one step
 - N: Dual potentiometer and two-pole toggle switch in the library, each one part of two units
 - F: Drawn lines start as thick as wires, a line dragged takes the lines joined to it along, Shift and a click chooses them all
