@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A wire pad is labelled with the off-board pin it stands on, or the name of its net, not every pin on the net
 - F: The BOM writes designators numbered in a row as J1...J49
 - F: The value of a part of several units is written on its first unit alone
 - N: A piece of a schematic is copied through the system clipboard and pasted in another running PocketPCB with its parts

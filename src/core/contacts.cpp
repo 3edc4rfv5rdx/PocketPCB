@@ -161,22 +161,68 @@ const Part *partOf(const Placement &placement, const Design &design)
     return nullptr;
 }
 
-} // namespace
+// The pins of off-board components that pins of components on the board
+// stand on in 'schematic': by the board component's id, then its pin's
+// number.
+using PinsTouching = QHash<ObjectId, QMap<QString, QList<NetPin>>>;
 
-QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
-                     const Schematic &schematic)
+PinsTouching offBoardPinsTouching(const Schematic &schematic, const Library &library)
 {
-    const QSet<ObjectId> offBoard = offBoardComponents(schematic);
+    PinsTouching result;
+    for (const Sheet &sheet : schematic.sheets) {
+        QHash<ObjectId, const Component *> components;
+        for (const Component &component : sheet.components)
+            components.insert(component.id, &component);
+        // The off-board pins by their points.
+        QHash<QPair<Coord, Coord>, QList<NetPin>> far;
+        const QList<SheetPin> pins = sheetPins(sheet, library);
+        for (const SheetPin &pin : pins) {
+            const Component *owner = components.value(pin.owner);
+            if (owner != nullptr && owner->offBoard)
+                far[{pin.at.x, pin.at.y}].append(NetPin{owner->id, owner->designator, pin.number});
+        }
+        if (far.isEmpty())
+            continue;
+        for (const SheetPin &pin : pins) {
+            const Component *owner = components.value(pin.owner);
+            const auto touching = far.constFind({pin.at.x, pin.at.y});
+            if (owner != nullptr && !owner->offBoard && touching != far.cend())
+                result[owner->id][pin.number].append(*touching);
+        }
+    }
+    return result;
+}
+
+// wirePadLabel() with what it needs of the schematic made once.
+QString wirePadLabelOf(const Placement &placement, const QList<Net> &nets,
+                       const QSet<ObjectId> &offBoard, const PinsTouching &touching)
+{
+    const QMap<QString, QList<NetPin>> own = touching.value(placement.component);
     QStringList parts;
-    // padNets is kept in the order of the pad numbers.
-    for (const QString &netName : placement.padNets) {
-        const Net *net = netNamed(nets, netName);
-        const QString far = net != nullptr ? offBoardPinsText(*net, offBoard) : QString();
-        const QString text = far.isEmpty() ? netName : far;
+    // padNets is kept in the order of the pad numbers, which are the
+    // numbers of the pins.
+    for (auto it = placement.padNets.cbegin(); it != placement.padNets.cend(); ++it) {
+        QString text = pinsText(own.value(it.key()));
+        if (text.isEmpty()) {
+            // Standing apart: the name a net was given says it shortest.
+            const Net *net = netNamed(nets, it.value());
+            const QString far = net != nullptr && !net->named ? offBoardPinsText(*net, offBoard)
+                                                              : QString();
+            text = far.isEmpty() ? it.value() : far;
+        }
         if (!text.isEmpty() && !parts.contains(text))
             parts.append(text);
     }
     return parts.join(QStringLiteral(", "));
+}
+
+} // namespace
+
+QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
+                     const Schematic &schematic, const Library &library)
+{
+    return wirePadLabelOf(placement, nets, offBoardComponents(schematic),
+                          offBoardPinsTouching(schematic, library));
 }
 
 QString contactLabel(const QString &netName, const QList<Net> &nets, const Schematic &schematic)
@@ -209,10 +255,15 @@ Board withPadLabels(const Design &design)
     const bool any = labelled.contains(true) || contacts.contains(true);
     const QList<Net> all = any ? nets(design.schematic, design.library, design.project)
                                : QList<Net>();
+    const bool anyPad = labelled.contains(true);
+    const QSet<ObjectId> offBoard =
+        anyPad ? offBoardComponents(design.schematic) : QSet<ObjectId>();
+    const PinsTouching touching =
+        anyPad ? offBoardPinsTouching(design.schematic, design.library) : PinsTouching();
     for (int i = 0; i < board.placements.size(); ++i) {
         Placement &placement = board.placements[i];
         placement.padLabel =
-            labelled.at(i) ? wirePadLabel(placement, all, design.schematic) : QString();
+            labelled.at(i) ? wirePadLabelOf(placement, all, offBoard, touching) : QString();
         placement.contactLabels.clear();
         if (!contacts.at(i))
             continue;

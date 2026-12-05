@@ -243,11 +243,32 @@ private slots:
         pad.component = padComponent.id;
         pad.footprint = QLatin1String(WIRE_PAD_PART);
         pad.padNets.insert(QStringLiteral("1"), jackNet);
-        QCOMPARE(wirePadLabel(pad, all, amp.design.schematic), QStringLiteral("XS1.1"));
+        QCOMPARE(wirePadLabel(pad, all, amp.design.schematic, amp.design.library),
+                 QStringLiteral("XS1.1"));
         // A net with no off-board pin is told by its name.
         Placement other = pad;
         other.padNets.insert(QStringLiteral("1"), QStringLiteral("GND"));
-        QCOMPARE(wirePadLabel(other, all, amp.design.schematic), QStringLiteral("GND"));
+        QCOMPARE(wirePadLabel(other, all, amp.design.schematic, amp.design.library),
+                 QStringLiteral("GND"));
+        // Standing apart on a net given a name: the name.
+        QList<Net> named = all;
+        for (Net &net : named) {
+            if (net.name == jackNet)
+                net.named = true;
+        }
+        QCOMPARE(wirePadLabel(pad, named, amp.design.schematic, amp.design.library), jackNet);
+        // A wire pad whose pin stands on an off-board pin is labelled with
+        // that pin alone, whatever else its net holds.
+        Component onToggle = padComponent;
+        onToggle.id = newObjectId();
+        onToggle.designator = QStringLiteral("X10");
+        onToggle.at = mm(15, 0) + Point{PIN_GRID, 0};
+        Design touched = amp.design;
+        touched.schematic.sheets[0].components.append(onToggle);
+        Placement onTogglePad = pad;
+        onTogglePad.component = onToggle.id;
+        QCOMPARE(wirePadLabel(onTogglePad, all, touched.schematic, touched.library),
+                 QStringLiteral("SA1.2"));
         Placement resistor = pad;
         resistor.id = newObjectId();
         resistor.footprint = QStringLiteral("small");
