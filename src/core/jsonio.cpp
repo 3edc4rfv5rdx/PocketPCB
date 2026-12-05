@@ -20,6 +20,7 @@ const char FILE_TYPE_FOOTPRINT[] = "pocketpcb-footprint";
 const char FILE_TYPE_PART[] = "pocketpcb-part";
 const char FILE_TYPE_VIEW[] = "pocketpcb-view";
 const char FILE_TYPE_VERSION[] = "pocketpcb-version";
+const char FILE_TYPE_SHEET_PIECE[] = "pocketpcb-sheet-piece";
 
 namespace {
 

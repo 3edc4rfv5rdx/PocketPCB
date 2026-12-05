@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A piece of a schematic is copied through the system clipboard and pasted in another running PocketPCB with its parts
 - F: The autorouter spreads its tracks about three times faster, the board it lays the same
 ## v0.22.526 (2026-12-04)
 - N: Place by schematic under the Autoplace arrow, kept in the project, turns following the schematic on and off

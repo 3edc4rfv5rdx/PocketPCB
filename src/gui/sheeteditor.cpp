@@ -9,16 +9,15 @@
 #include "wiring.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCursor>
 #include <QLineF>
+#include <QMimeData>
 #include <QToolTip>
 
 #include <algorithm>
 
 namespace ppcb {
-
-Sheet SheetEditor::s_clipboard;
-Library SheetEditor::s_clipboardLibrary;
 
 namespace {
 
@@ -1215,8 +1214,10 @@ void SheetEditor::copySelection()
     const Sheet *sheet = currentSheet();
     if (sheet == nullptr || m_placing || (m_selection.isEmpty() && !hasSegment()))
         return;
-    s_clipboard = selectionPiece(*sheet);
-    s_clipboardLibrary = m_document->design().library;
+    auto *data = new QMimeData;
+    data->setData(QLatin1String(SHEET_PIECE_MIME_TYPE),
+                  sheetPieceToData(selectionPiece(*sheet), m_document->design().library));
+    QGuiApplication::clipboard()->setMimeData(data);
 }
 
 void SheetEditor::cutSelection()
@@ -1235,9 +1236,16 @@ void SheetEditor::cutSelection()
 
 void SheetEditor::paste()
 {
-    if (m_placing || objectIds(s_clipboard).isEmpty())
+    if (m_placing)
         return;
-    startFloating(withNewIds(s_clipboard), s_clipboardLibrary, Action::Paste, false);
+    const QMimeData *data = QGuiApplication::clipboard()->mimeData();
+    Sheet piece;
+    Library library;
+    if (data == nullptr
+        || !sheetPieceFromData(data->data(QLatin1String(SHEET_PIECE_MIME_TYPE)), piece, library)
+        || objectIds(piece).isEmpty())
+        return;
+    startFloating(withNewIds(piece), library, Action::Paste, false);
 }
 
 void SheetEditor::duplicateSelection()

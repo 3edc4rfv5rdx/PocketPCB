@@ -1,9 +1,11 @@
 #include "sheetedit.h"
 
 #include "bom.h"
+#include "jsonio.h"
 #include "trackedit.h"
 #include "wiring.h"
 
+#include <QJsonDocument>
 #include <QLineF>
 
 #include <algorithm>
@@ -13,7 +15,14 @@
 
 namespace ppcb {
 
+const char SHEET_PIECE_MIME_TYPE[] = "application/x-pocketpcb-sheet-piece";
+
 namespace {
+
+// The keys of the library a piece carries on the clipboard.
+const char KEY_PIECE_SYMBOLS[] = "symbols";
+const char KEY_PIECE_FOOTPRINTS[] = "footprints";
+const char KEY_PIECE_PARTS[] = "parts";
 
 // What a bus is named with a number after it (see nextBusName()).
 const char BUS_NAME_PREFIX[] = "BUS";
@@ -1276,6 +1285,63 @@ Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece)
     result.noConnects.append(piece.noConnects);
     result.graphics.append(piece.graphics);
     return result;
+}
+
+QByteArray sheetPieceToData(const Sheet &piece, const Library &library)
+{
+    Library used;
+    for (const Component &component : piece.components)
+        used = withPartFrom(used, library, component.part);
+    for (const PowerSymbol &power : piece.powerSymbols)
+        used = withSymbolFrom(used, library, power.symbol);
+    // The sheet's id means nothing in a piece, but it is read as one of
+    // the ids, all different.
+    Sheet written = piece;
+    const QSet<ObjectId> ids = objectIds(piece);
+    do
+        written.id = newObjectId();
+    while (ids.contains(written.id));
+    Schematic schematic;
+    schematic.sheets.append(written);
+    QJsonObject root = schematicToJson(schematic);
+    const auto table = [&root](const char *key, const auto &items, auto toJson) {
+        QJsonObject object;
+        for (auto it = items.cbegin(); it != items.cend(); ++it)
+            object.insert(it.key(), toJson(it.value()));
+        root.insert(QLatin1String(key), object);
+    };
+    table(KEY_PIECE_SYMBOLS, used.symbols, symbolToJson);
+    table(KEY_PIECE_FOOTPRINTS, used.footprints, footprintToJson);
+    table(KEY_PIECE_PARTS, used.parts, partToJson);
+    writeHeader(root, FILE_TYPE_SHEET_PIECE);
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+bool sheetPieceFromData(const QByteArray &data, Sheet &piece, Library &library)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(data);
+    if (!document.isObject())
+        return false;
+    const QJsonObject root = document.object();
+    JsonReader reader;
+    reader.header(root, FILE_TYPE_SHEET_PIECE);
+    const Schematic schematic = schematicFromJson(root, reader);
+    Library read;
+    const auto table = [&reader, &root](const char *key, auto &items, auto fromJson) {
+        const QMap<QString, QJsonObject> objects = reader.objectMap(root, key, QString());
+        const QString where = JsonReader::pathOf(QString(), key);
+        for (auto it = objects.cbegin(); it != objects.cend(); ++it)
+            items.insert(it.key(),
+                         fromJson(it.value(), JsonReader::pathOf(where, it.key()), reader));
+    };
+    table(KEY_PIECE_SYMBOLS, read.symbols, symbolFromJson);
+    table(KEY_PIECE_FOOTPRINTS, read.footprints, footprintFromJson);
+    table(KEY_PIECE_PARTS, read.parts, partFromJson);
+    if (!reader.ok() || schematic.sheets.size() != 1)
+        return false;
+    piece = schematic.sheets.first();
+    library = read;
+    return true;
 }
 
 namespace {

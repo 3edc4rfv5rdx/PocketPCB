@@ -145,8 +145,9 @@ public:
     // Where the cursor is, on the grid: what is placed follows it.
     void hover(const Point &at);
 
-    // The selection goes to the editor's clipboard, with the parts of its
-    // components; it stays there across sheets and projects.
+    // The selection, about the origin, goes to the system clipboard with
+    // what of the project library it is drawn with (sheetPieceToData()), so
+    // that it is pasted in another window or another running program.
     void copySelection();
     // Copies the selection, then deletes it as one step.
     void cutSelection();
@@ -554,12 +555,6 @@ private:
     // -1; the timer lights it.
     int m_pendingNet = -1;
     QTimer m_hoverTimer;
-
-    // The clipboard: objects about the origin, and the library their parts are in.
-    // Shared by the editors of all the windows, so that what is copied in
-    // a copy of a version is pasted into the project.
-    static Sheet s_clipboard;
-    static Library s_clipboardLibrary;
 };
 
 } // namespace ppcb

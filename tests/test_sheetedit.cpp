@@ -664,6 +664,39 @@ private slots:
         QVERIFY(withoutObjects(added, ids) == sheet);
     }
 
+    // A piece goes through the clipboard data whole, with only the library
+    // items it uses; what is not a piece is refused, nothing changed.
+    void piecesGoThroughClipboardData()
+    {
+        Library library = resistorLibrary();
+        // A part is read back only with its prefixes.
+        library.parts[QStringLiteral("resistor")].prefix = QStringLiteral("R");
+        library.parts[QStringLiteral("resistor")].prefixGost = QStringLiteral("R");
+        library.symbols.insert(QStringLiteral("unused"), library.symbols.first());
+        Part unused;
+        unused.symbol = QStringLiteral("unused");
+        library.parts.insert(QStringLiteral("unused"), unused);
+        library.symbols.insert(QStringLiteral("power"), library.symbols.first());
+        Sheet sheet = fullSheet();
+        sheet.powerSymbols.first().symbol = QStringLiteral("power");
+        const Sheet piece = objectsOf(sheet, allIds());
+
+        Sheet read;
+        Library readLibrary;
+        QVERIFY(sheetPieceFromData(sheetPieceToData(piece, library), read, readLibrary));
+        QVERIFY(!objectIds(piece).contains(read.id));
+        read.id = piece.id;
+        QVERIFY(read == piece);
+        QVERIFY(readLibrary
+                == withSymbolFrom(withPartFrom(Library(), library, QStringLiteral("resistor")),
+                                  library, QStringLiteral("power")));
+
+        Sheet untouched = read;
+        QVERIFY(!sheetPieceFromData(QByteArray("plain text"), read, readLibrary));
+        QVERIFY(!sheetPieceFromData(QByteArray(), read, readLibrary));
+        QVERIFY(read == untouched);
+    }
+
     void pastedComponentsAreNumberedOn()
     {
         Library library = resistorLibrary();

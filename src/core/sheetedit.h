@@ -2,6 +2,7 @@
 
 #include "paint.h"
 
+#include <QByteArray>
 #include <QHash>
 #include <QSet>
 
@@ -201,6 +202,16 @@ QSet<ObjectId> objectIds(const Sheet &sheet);
 Sheet withNewIds(const Sheet &piece);
 // 'sheet' with the objects of 'piece' added after its own.
 Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece);
+
+// The type of the clipboard data that holds a piece, so that it goes from
+// one running program to another.
+extern const char SHEET_PIECE_MIME_TYPE[];
+// 'piece' as clipboard data, with what of 'library' its components and
+// power symbols are drawn with (withPartFrom(), withSymbolFrom()).
+QByteArray sheetPieceToData(const Sheet &piece, const Library &library);
+// The piece and the library 'data' holds; false, both left as they are,
+// when it holds no piece that can be read.
+bool sheetPieceFromData(const QByteArray &data, Sheet &piece, Library &library);
 // 'piece' with its components numbered on after those of 'schematic' and
 // after each other, by the prefix their part has in 'library', skipping
 // the designators in 'alsoTaken' (those of the board's wire links); units

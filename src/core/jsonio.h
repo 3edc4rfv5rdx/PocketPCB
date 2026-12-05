@@ -26,6 +26,8 @@ extern const char FILE_TYPE_FOOTPRINT[];
 extern const char FILE_TYPE_PART[];
 extern const char FILE_TYPE_VIEW[];
 extern const char FILE_TYPE_VERSION[];
+// A piece of a sheet on the clipboard (sheetPieceToData()).
+extern const char FILE_TYPE_SHEET_PIECE[];
 
 // "<place>: <message>", or the message alone when there is no place.
 QString withPlace(const QString &place, const QString &message);
