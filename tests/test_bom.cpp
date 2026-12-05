@@ -1,4 +1,5 @@
 #include "bom.h"
+#include "contacts.h"
 
 #include <QtTest>
 
@@ -96,6 +97,31 @@ private slots:
         QCOMPARE(rows.size(), 1);
         QCOMPARE(rows.at(0).designators, QStringList({QStringLiteral("U1"), QStringLiteral("U2")}));
         QCOMPARE(rows.at(0).ids, QSet<ObjectId>({ObjectId{1}, ObjectId{2}, ObjectId{3}}));
+    }
+
+    // A wire pad is a pad on the board, nothing to buy: it has no row. A
+    // part that stands on wire pads for its own wires, being no connector,
+    // has one.
+    void wirePadsAreLeftOut()
+    {
+        Library library;
+        Part pad;
+        pad.connector = true;
+        library.parts.insert(QLatin1String(WIRE_PAD_PART), pad);
+        library.parts.insert(QStringLiteral("pot"), Part());
+        Component wirePad = component(1, QStringLiteral("J1"), QString(), 0,
+                                      QLatin1String(WIRE_PAD_PART));
+        wirePad.footprint = QLatin1String(WIRE_PAD_PART);
+        Component pot = component(2, QStringLiteral("R1"), QStringLiteral("10k"), 0,
+                                  QStringLiteral("pot"));
+        pot.footprint = QLatin1String(WIRE_PAD_PART);
+        Schematic schematic;
+        Sheet sheet;
+        sheet.components = {wirePad, pot};
+        schematic.sheets = {sheet};
+        const QList<BomRow> rows = bomRows(schematic, library);
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.at(0).designators, QStringList({QStringLiteral("R1")}));
     }
 
     // The rows of a group stay together, the groups in the order of their

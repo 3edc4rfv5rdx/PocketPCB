@@ -11,8 +11,9 @@
 
 namespace ppcb {
 
-// The bill of materials: the components of the schematic, those of one part
-// with the same value, footprint, rated power and comment in one row. The
+// The bill of materials: the components of the schematic but the wire pads
+// (isWirePadComponent(), a pad, nothing to buy), those of one part with the
+// same value, footprint, rated power and comment in one row. The
 // parts not on the board are there too, and the mating parts of connectors.
 struct BomRow
 {

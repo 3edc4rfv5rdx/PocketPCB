@@ -37,6 +37,8 @@ PlacedContacts withContactsPlaced(const Design &design, const Library &source,
 // no connector, a potentiometer on the panel, has the pads for its own
 // wires and is none.
 bool isWirePad(const Placement &placement, const Design &design);
+// The same for a component of the schematic.
+bool isWirePadComponent(const Component &component, const Library &library);
 // Where the wire of the wire pad 'placement' goes, by the nets of its
 // pads in their order: the off-board pin its pin stands on in the
 // schematic ("SA1.2"); for a pin standing on none, the name its net was

@@ -1,5 +1,7 @@
 #include "bom.h"
 
+#include "contacts.h"
+
 #include <QMap>
 
 #include <algorithm>
@@ -144,6 +146,8 @@ QList<BomRow> bomRows(const Schematic &schematic, const Library &library)
     QList<BomKey> keys;
     for (const Sheet &sheet : schematic.sheets) {
         for (const Component &component : sheet.components) {
+            if (isWirePadComponent(component, library))
+                continue;
             const BomKey key{component.part, component.value, component.footprint,
                              component.powerMw, component.comment};
             int index = int(keys.indexOf(key));

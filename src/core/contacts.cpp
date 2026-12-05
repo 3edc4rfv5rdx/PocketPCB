@@ -35,13 +35,12 @@ bool isWirePadOf(const QString &footprint, const QString &partName, const Librar
            && footprint.startsWith(QLatin1String(WIRE_PAD_PART));
 }
 
-// A wire pad on the schematic.
+} // namespace
+
 bool isWirePadComponent(const Component &component, const Library &library)
 {
     return isWirePadOf(component.footprint, component.part, library);
 }
-
-} // namespace
 
 PlacedContacts withContactsPlaced(const Design &design, const Library &source,
                                   const QSet<ObjectId> &only)
