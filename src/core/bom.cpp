@@ -51,6 +51,11 @@ const int COLUMN_GAP = 2;
 const QChar HEADING_RULE = QLatin1Char('-');
 // What a group heading starts with in plain text.
 const char GROUP_MARK[] = "=== ";
+// Between the first and the last designator of a run, and between runs.
+const char RANGE_MARK[] = "...";
+const char LIST_SEPARATOR[] = ", ";
+// The fewest designators in a row written as a range.
+const int RANGE_MIN = 3;
 
 } // namespace
 
@@ -63,6 +68,34 @@ bool designatorLess(const QString &a, const QString &b)
     if (numberA != numberB)
         return numberA < numberB;
     return a < b;
+}
+
+QString designatorRanges(const QStringList &designators)
+{
+    QStringList parts;
+    int start = 0;
+    while (start < designators.size()) {
+        // The run: designators of one prefix, each numbered one more.
+        const auto [prefix, number] = designatorParts(designators.at(start));
+        int end = start + 1;
+        if (number >= 0) {
+            while (end < designators.size()) {
+                const auto [nextPrefix, nextNumber] = designatorParts(designators.at(end));
+                if (nextPrefix != prefix || nextNumber != number + (end - start))
+                    break;
+                ++end;
+            }
+        }
+        if (end - start >= RANGE_MIN) {
+            parts.append(designators.at(start) + QLatin1String(RANGE_MARK)
+                         + designators.at(end - 1));
+        } else {
+            end = start + 1;
+            parts.append(designators.at(start));
+        }
+        start = end;
+    }
+    return parts.join(QLatin1String(LIST_SEPARATOR));
 }
 
 namespace {

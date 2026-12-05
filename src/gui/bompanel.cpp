@@ -132,7 +132,7 @@ void BomPanel::refresh()
             m_table->setSpan(line, 0, 1, ColumnCount);
         } else {
             const BomRow &row = m_rows.at(r);
-            fields = {row.designators.join(QStringLiteral(", ")),
+            fields = {designatorRanges(row.designators),
                       row.link     ? linkValue(row)
                       : row.mating ? matingValue(row)
                                    : row.value,
@@ -218,7 +218,7 @@ void BomPanel::cellEdited(QTableWidgetItem *item)
     const SheetEditor::Action action =
         item->column() == Value ? SheetEditor::Action::Value : SheetEditor::Action::Comment;
     const QString name = SheetEditor::actionName(action) + QLatin1Char(' ')
-                         + row.designators.join(QStringLiteral(", "));
+                         + designatorRanges(row.designators);
     // No page: undoing it leaves this tab shown.
     m_document->change(name, design, -1, row.ids);
     // Nothing changed: the table shows the row again as it is.

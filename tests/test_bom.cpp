@@ -34,6 +34,22 @@ private slots:
         QVERIFY(designatorLess(QStringLiteral("C9"), QStringLiteral("R1")));
     }
 
+    // Three or more numbered one after another are a range; two, a gap,
+    // another prefix or a letter after the number break it.
+    void designatorsInARowAreARange()
+    {
+        const auto ranges = [](const char *list) {
+            return designatorRanges(QString::fromLatin1(list).split(QLatin1Char(' ')));
+        };
+        QCOMPARE(ranges("J1 J2 J3 J4"), QStringLiteral("J1...J4"));
+        QCOMPARE(ranges("R1 R2"), QStringLiteral("R1, R2"));
+        QCOMPARE(ranges("R1 R2 R3 R5 R7 R8 R9"), QStringLiteral("R1...R3, R5, R7...R9"));
+        QCOMPARE(ranges("C9 R10 R11"), QStringLiteral("C9, R10, R11"));
+        QCOMPARE(ranges("VD3 VD3a VD4 VD5"), QStringLiteral("VD3, VD3a, VD4, VD5"));
+        QCOMPARE(ranges("X1"), QStringLiteral("X1"));
+        QCOMPARE(designatorRanges(QStringList()), QString());
+    }
+
     // Parts alike on every sheet make one row; another value or power
     // makes another; rows go by their first designators.
     void alikePartsMakeOneRow()

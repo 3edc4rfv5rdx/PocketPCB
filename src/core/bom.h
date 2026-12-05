@@ -66,6 +66,11 @@ int commonPowerMw(const Schematic &schematic);
 // number after them, so that R2 comes before R10.
 bool designatorLess(const QString &a, const QString &b);
 
+// 'designators', in the order designatorLess() gives, as a row of the bill
+// of materials writes them: three or more of one prefix numbered one after
+// another as "J1...J49", the rest one by one, ", " between.
+QString designatorRanges(const QStringList &designators);
+
 // A table, its first row the heading; a later row of one field, when the
 // heading has more, is the heading of a group.
 // As comma separated values: a field
