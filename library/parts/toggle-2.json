@@ -1,0 +1,14 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "toggle-2-a",
+  "units": ["toggle-2-b"],
+  "footprints": [],
+  "prefix": "SW",
+  "prefixGost": "SA",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "switches",
+  "name": {"en": "Toggle switch, two poles", "uk": "Тумблер двополюсний", "ru": "Тумблер двухполюсный"}
+}

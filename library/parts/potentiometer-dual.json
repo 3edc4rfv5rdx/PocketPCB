@@ -1,0 +1,14 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "potentiometer-dual-a",
+  "units": ["potentiometer-dual-b"],
+  "footprints": ["wire-pads-6"],
+  "prefix": "RV",
+  "prefixGost": "R",
+  "value": "",
+  "connector": false,
+  "powerMw": 125,
+  "group": "resistors",
+  "name": {"en": "Dual potentiometer", "uk": "Здвоєний потенціометр", "ru": "Сдвоенный потенциометр"}
+}

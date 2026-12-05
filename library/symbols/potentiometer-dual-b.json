@@ -1,0 +1,17 @@
+{
+  "type": "pocketpcb-symbol",
+  "format": 1,
+  "graphics": [
+    {"kind": "rect", "from": [-5, -2], "to": [5, 2]},
+    {"kind": "polygon", "points": [[0, -2], [-0.5, -3.5], [0.5, -3.5]], "filled": true}
+  ],
+  "pins": [
+    {"number": "4", "at": [-7.62, 0], "side": "left", "length": 2.62},
+    {"number": "5", "at": [0, -5.08], "side": "up", "length": 3.08},
+    {"number": "6", "at": [7.62, 0], "side": "right", "length": 2.62}
+  ],
+  "refAt": [6.35, -3.81],
+  "valueAt": [0, 3.81],
+  "showPinNumbers": false,
+  "showPinNames": false
+}

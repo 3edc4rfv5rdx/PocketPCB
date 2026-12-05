@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Dual potentiometer and two-pole toggle switch in the library, each one part of two units
 - F: Drawn lines start as thick as wires, a line dragged takes the lines joined to it along, Shift and a click chooses them all
 - F: A line of the ERC or DRC panel cut short to fit shows whole in a tip when the mouse rests on it
 - N: Footprint ku202 for a stud thyristor KU202, the anode on an M6 bolt, listed on the thyristor
