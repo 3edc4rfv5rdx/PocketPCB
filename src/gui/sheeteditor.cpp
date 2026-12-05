@@ -192,10 +192,14 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
         hit = name.owner;
     m_dragAnchor = dragAnchor(*currentSheet(), hit, at);
     // Shift on a wire: every wire joined to it, added with Ctrl; on a bus,
-    // the bus with its branches and the bus it branches off.
+    // the bus with its branches and the bus it branches off; on a drawn
+    // line, the lines of its style joined to it. A drag moves them.
     QSet<ObjectId> wires;
-    if (net)
+    if (net) {
         wires = isBus(hit) ? joinedBuses(*currentSheet(), hit) : joinedWires(*currentSheet(), hit);
+        if (wires.isEmpty())
+            wires = joinedLines(*currentSheet(), hit);
+    }
     if (!wires.isEmpty()) {
         if (adding)
             m_selection.unite(wires);
@@ -965,10 +969,11 @@ void SheetEditor::updateDrag()
         return;
     }
     const Sheet moved = movedObjects(m_dragBase, m_selection, m_dragDelta);
-    m_preview = m_dragDetached ? moved
-                               : withWiresFollowing(m_dragStart, moved,
-                                                    movableIds(m_dragStart, m_selection),
-                                                    m_document->design().library, m_wireRouting);
+    const QSet<ObjectId> movable = movableIds(m_dragStart, m_selection);
+    m_preview = m_dragDetached
+                    ? moved
+                    : withWiresFollowing(m_dragStart, withLinesFollowing(m_dragStart, moved, movable),
+                                         movable, m_document->design().library, m_wireRouting);
 }
 
 void SheetEditor::rotateSelection()

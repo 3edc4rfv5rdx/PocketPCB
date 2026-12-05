@@ -384,6 +384,67 @@ QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire)
     return found;
 }
 
+QSet<ObjectId> joinedLines(const Sheet &sheet, const ObjectId &line)
+{
+    const auto isLine = [](const SheetGraphic &item) {
+        return item.graphic.kind == GraphicKind::Line;
+    };
+    const SheetGraphic *first = findById(sheet.graphics, line);
+    if (first == nullptr || !isLine(*first))
+        return {};
+    QSet<ObjectId> found{first->id};
+    QList<const SheetGraphic *> waiting{first};
+    while (!waiting.isEmpty()) {
+        const SheetGraphic *current = waiting.takeLast();
+        const QList<Point> ends{current->graphic.a, current->graphic.b};
+        for (const SheetGraphic &other : sheet.graphics) {
+            if (found.contains(other.id) || !isLine(other) || other.style != first->style)
+                continue;
+            if (wiresJoined(ends, {other.graphic.a, other.graphic.b})) {
+                found.insert(other.id);
+                waiting.append(&other);
+            }
+        }
+    }
+    return found;
+}
+
+Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved)
+{
+    const auto isLine = [](const SheetGraphic &item) {
+        return item.graphic.kind == GraphicKind::Line;
+    };
+    // The moved lines as they were, and how far each went.
+    QList<QPair<const SheetGraphic *, Point>> shifted;
+    for (const SheetGraphic &line : before.graphics) {
+        if (!moved.contains(line.id) || !isLine(line))
+            continue;
+        if (const SheetGraphic *now = findById(after.graphics, line.id))
+            shifted.append({&line, now->graphic.a - line.graphic.a});
+    }
+    if (shifted.isEmpty())
+        return after;
+    // How far an end of the line 'line' goes: as the first moved line it lay on.
+    const auto shiftOf = [&shifted](const SheetGraphic &line, const Point &end) {
+        for (const auto &[on, delta] : shifted) {
+            if (on->style == line.style && isOnSegment(on->graphic.a, on->graphic.b, end))
+                return delta;
+        }
+        return Point();
+    };
+    Sheet result = after;
+    for (SheetGraphic &line : result.graphics) {
+        if (moved.contains(line.id) || !isLine(line))
+            continue;
+        const SheetGraphic *was = findById(before.graphics, line.id);
+        if (was == nullptr)
+            continue;
+        line.graphic.a = was->graphic.a + shiftOf(*was, was->graphic.a);
+        line.graphic.b = was->graphic.b + shiftOf(*was, was->graphic.b);
+    }
+    return result;
+}
+
 Sheet withWiresMerged(const Sheet &sheet)
 {
     Sheet result = sheet;

@@ -95,6 +95,15 @@ bool isConnectionPoint(const Sheet &sheet, const Library &library, const Point &
 // another, the wire itself among them: where an end of one lies on another.
 // Empty when the sheet has no such wire.
 QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire);
+// The same for the drawn line 'line' of 'sheet' (SheetGraphic, a Line):
+// the lines of its style joined to it. Empty when the sheet has no such
+// line.
+QSet<ObjectId> joinedLines(const Sheet &sheet, const ObjectId &line);
+// 'after', 'before' with the objects 'moved' moved, with the drawn lines
+// not among them following as wires do: an end of one that lay on a moved
+// line of its style goes as far as that line went, so that the lines stay
+// joined.
+Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved);
 
 // 'sheet' with every two wires that end where the other begins made one,
 // where just their two ends meet: no other wire on the point and no bus,

@@ -32,7 +32,8 @@ class CanvasView;
 // wire chooses the segment under it: a drag moves it, or one end of the
 // wire when taken near it, unless that end is on a pin; Delete removes it. A double click chooses the
 // whole wire, a line between forks and buses (withWiresMerged()),
-// Shift and a click every wire joined to it. A component's
+// Shift and a click every wire joined to it, on a drawn line every line of
+// its style joined to it, a drag moving them. A component's
 // designator or value is chosen alone by a click and dragged alone, its
 // component staying; a double click on the value edits it in place.
 // Positions come in scene millimetres.
@@ -219,7 +220,8 @@ public:
 
     // The left mouse button. 'adding' is Ctrl held: the selection grows or
     // shrinks instead of being replaced. 'net' is Shift held: a wire taken
-    // chooses every wire joined to it. 'detached' is Shift held while
+    // chooses every wire joined to it, a drawn line every line of its style
+    // joined to it. 'detached' is Shift held while
     // dragging: what is dragged leaves the wires on it where they are.
     void press(const QPointF &at, bool adding, bool net = false);
     void move(const QPointF &at, bool detached);
@@ -522,7 +524,7 @@ private:
     // the start of the line begun, if any.
     Lines m_lines = Lines::Wires;
     LineStyle m_nextLineStyle = LineStyle::Solid;
-    Coord m_nextLineWidth = DEFAULT_LINE_WIDTH;
+    Coord m_nextLineWidth = SHEET_WIRE_WIDTH;
 
     // The text being edited in place: the line, and the component, power
     // symbol or label it belongs to.

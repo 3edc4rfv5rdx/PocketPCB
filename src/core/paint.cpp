@@ -21,7 +21,7 @@ namespace {
 // Sizes of what the program adds to a drawing, in millimetres.
 // Symbols and wires are drawn at least this thick on the screen and on paper,
 // whatever the width their files give.
-const double SYMBOL_LINE_WIDTH = 0.5;
+const double SYMBOL_LINE_WIDTH = double(SHEET_WIRE_WIDTH) / NM_PER_MM;
 const double PIN_LINE_WIDTH = SYMBOL_LINE_WIDTH;
 const double PIN_TEXT_HEIGHT = 1.0;
 const double PIN_TEXT_GAP = 0.4;

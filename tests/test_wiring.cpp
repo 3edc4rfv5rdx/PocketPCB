@@ -1,3 +1,4 @@
+#include "graphicedit.h"
 #include "sheetedit.h"
 #include "wiring.h"
 
@@ -145,6 +146,66 @@ private slots:
         piece = wirePieceAt(sheet, library, long_.id, 1, QPointF(-5, -40));
         QCOMPARE(piece.index, 1);
         QCOMPARE(linePoints(piece.sheet, long_.id), long_.points);
+    }
+
+    // Shift chooses the drawn lines joined end to end or onto each other,
+    // of the style of the one taken; nothing for what is no line.
+    void joinedLinesAreOfOneStyle()
+    {
+        const auto line = [](quint64 id, Point a, Point b, LineStyle style) {
+            SheetGraphic item;
+            item.id = ObjectId{id};
+            item.graphic = lineBetween(a, b);
+            item.style = style;
+            return item;
+        };
+        const Coord mm = NM_PER_MM;
+        Sheet sheet;
+        sheet.graphics = {line(1, {0, 0}, {10 * mm, 0}, LineStyle::DashDot),
+                          line(2, {10 * mm, 0}, {10 * mm, 10 * mm}, LineStyle::DashDot),
+                          // Onto the middle of the first.
+                          line(3, {5 * mm, 0}, {5 * mm, -5 * mm}, LineStyle::DashDot),
+                          // Joined, but solid.
+                          line(4, {0, 0}, {0, 10 * mm}, LineStyle::Solid),
+                          // Of the style, apart.
+                          line(5, {20 * mm, 0}, {30 * mm, 0}, LineStyle::DashDot)};
+        QCOMPARE(joinedLines(sheet, ObjectId{2}),
+                 QSet<ObjectId>({ObjectId{1}, ObjectId{2}, ObjectId{3}}));
+        QCOMPARE(joinedLines(sheet, ObjectId{4}), QSet<ObjectId>({ObjectId{4}}));
+        QVERIFY(joinedLines(sheet, ObjectId{99}).isEmpty());
+        SheetGraphic text;
+        text.id = ObjectId{6};
+        text.graphic.kind = GraphicKind::Text;
+        sheet.graphics.append(text);
+        QVERIFY(joinedLines(sheet, ObjectId{6}).isEmpty());
+    }
+
+    // A drawn line dragged takes the ends of the lines of its style on it
+    // along; the far ends, and lines of another style, stay.
+    void linesFollowALineMoved()
+    {
+        const Coord mm = NM_PER_MM;
+        const auto line = [](quint64 id, Point a, Point b, LineStyle style) {
+            SheetGraphic item;
+            item.id = ObjectId{id};
+            item.graphic = lineBetween(a, b);
+            item.style = style;
+            return item;
+        };
+        Sheet before;
+        before.graphics = {line(1, {0, 0}, {10 * mm, 0}, LineStyle::Dashed),
+                           line(2, {10 * mm, 0}, {10 * mm, 10 * mm}, LineStyle::Dashed),
+                           line(3, {5 * mm, 0}, {5 * mm, 5 * mm}, LineStyle::Dashed),
+                           line(4, {0, 0}, {0, 10 * mm}, LineStyle::Solid)};
+        const Point delta{0, -2 * mm};
+        const Sheet moved = movedObjects(before, {ObjectId{1}}, delta);
+        const Sheet followed = withLinesFollowing(before, moved, {ObjectId{1}});
+        QCOMPARE(followed.graphics.at(0).graphic.a, (Point{0, -2 * mm}));
+        QCOMPARE(followed.graphics.at(1).graphic.a, (Point{10 * mm, -2 * mm}));
+        QCOMPARE(followed.graphics.at(1).graphic.b, (Point{10 * mm, 10 * mm}));
+        QCOMPARE(followed.graphics.at(2).graphic.a, (Point{5 * mm, -2 * mm}));
+        QCOMPARE(followed.graphics.at(3).graphic.a, Point());
+        QVERIFY(withLinesFollowing(before, before, {}) == before);
     }
 
     void pinsAreWhereTheComponentPutsThem()
