@@ -1,0 +1,14 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "rotary-4x5-a",
+  "units": ["rotary-4x5-b", "rotary-4x5-c", "rotary-4x5-d"],
+  "footprints": [],
+  "prefix": "SW",
+  "prefixGost": "SA",
+  "value": "",
+  "connector": false,
+  "noValue": true,
+  "group": "switches",
+  "name": {"en": "Rotary switch, 4 decks, 5 positions", "uk": "Галетний перемикач, 4 секції, 5 положень", "ru": "Галетный переключатель, 4 секции, 5 положений"}
+}

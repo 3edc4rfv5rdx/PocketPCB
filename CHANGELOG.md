@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Rotary switch of 4 decks and 5 positions in the library, one part of four units
 - F: Wire pads are left out of the BOM, nothing to buy
 - F: A wire pad is labelled with the off-board pin it stands on, or the name of its net, not every pin on the net
 - F: The BOM writes designators numbered in a row as J1...J49
