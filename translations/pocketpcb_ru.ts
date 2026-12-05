@@ -1370,6 +1370,10 @@
         <translation>Отразить</translation>
     </message>
     <message>
+        <source>Mirror vertically</source>
+        <translation>Отразить по вертикали</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>

@@ -167,6 +167,9 @@ Sheet rotatedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point 
 // through 'center', but for texts, which stay as they are. Mirroring twice
 // gives the sheet back.
 Sheet mirroredObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center);
+// The same top to bottom about the level line through 'center': mirrored
+// and turned half round. Flipping twice gives the sheet back.
+Sheet flippedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center);
 // The sheet without the selected objects.
 Sheet withoutObjects(const Sheet &sheet, const QSet<ObjectId> &ids);
 // The no-connect marks on the pins of the components 'ids' of 'sheet' that

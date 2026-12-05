@@ -999,21 +999,32 @@ void SheetEditor::rotateSelection()
 
 void SheetEditor::mirrorSelection()
 {
+    transformSelection(Action::Mirror, mirroredObjects);
+}
+
+void SheetEditor::flipSelection()
+{
+    transformSelection(Action::Flip, flippedObjects);
+}
+
+void SheetEditor::transformSelection(
+    Action action, Sheet (*transform)(const Sheet &, const QSet<ObjectId> &, const Point &))
+{
     if (m_placing) {
-        m_floating = mirroredObjects(m_floating, objectIds(m_floating), Point());
+        m_floating = transform(m_floating, objectIds(m_floating), Point());
         updateFloating();
         return;
     }
     if (m_dragging) {
         if (dragsWhole())
-            transformDragged(mirroredObjects);
+            transformDragged(transform);
         return;
     }
     const Sheet *sheet = currentSheet();
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
-    apply(actionName(Action::Mirror),
-          withWiresFollowing(*sheet, mirroredObjects(*sheet, m_selection, selectionCenter(*sheet)),
+    apply(actionName(action),
+          withWiresFollowing(*sheet, transform(*sheet, m_selection, selectionCenter(*sheet)),
                              movableIds(*sheet, m_selection), m_document->design().library,
                              m_wireRouting));
 }
@@ -1857,6 +1868,8 @@ QString SheetEditor::actionName(Action action)
         return tr("Rotate");
     case Action::Mirror:
         return tr("Mirror");
+    case Action::Flip:
+        return tr("Mirror vertically");
     case Action::Delete:
         return tr("Delete");
     case Action::Place:

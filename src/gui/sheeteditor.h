@@ -53,6 +53,7 @@ public:
         Move,
         Rotate,
         Mirror,
+        Flip,
         Delete,
         Place,
         Copy,
@@ -325,6 +326,8 @@ public:
     void selectAll();
     void rotateSelection();
     void mirrorSelection();
+    // Mirrors top to bottom (flippedObjects()).
+    void flipSelection();
     void deleteSelection();
 
 signals:
@@ -395,6 +398,10 @@ private:
     // Turns or mirrors what is dragged, on the way, without a step of its own:
     // the drop makes one step of it all.
     void transformDragged(Sheet (*transform)(const Sheet &, const QSet<ObjectId> &, const Point &));
+    // 'transform' done to what is placed, dragged or chosen, as a step
+    // named 'action' for the selection, the wires on it following.
+    void transformSelection(Action action,
+                            Sheet (*transform)(const Sheet &, const QSet<ObjectId> &, const Point &));
     // Builds the preview of the drag: the base moved, with the wires on it
     // following unless torn off.
     void updateDrag();

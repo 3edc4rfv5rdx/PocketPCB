@@ -618,6 +618,14 @@ Sheet rotatedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point 
     return transformed(sheet, ids, transform);
 }
 
+Sheet flippedObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center)
+{
+    // Texts stay as they are, as in mirroredObjects().
+    const QSet<ObjectId> drawn = ids - sheetTextsOf(sheet, ids);
+    const Sheet mirrored = mirroredObjects(sheet, drawn, center);
+    return rotatedObjects(rotatedObjects(mirrored, drawn, center), drawn, center);
+}
+
 Sheet mirroredObjects(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &center)
 {
     const auto flipOffset = [](const Point &p) { return Point{-p.x, p.y}; };

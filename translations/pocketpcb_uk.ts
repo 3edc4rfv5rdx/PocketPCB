@@ -1370,6 +1370,10 @@
         <translation>Віддзеркалити</translation>
     </message>
     <message>
+        <source>Mirror vertically</source>
+        <translation>Віддзеркалити по вертикалі</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>Видалити</translation>
     </message>

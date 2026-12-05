@@ -581,6 +581,22 @@ private slots:
         QVERIFY(mirroredObjects(turned, {id(8)}, Point()) == turned);
     }
 
+    // Mirrored top to bottom: points go across the level line, a component
+    // ends up mirrored and turned half round, texts stay; twice gives the
+    // sheet back.
+    void flippingMirrorsTopToBottom()
+    {
+        const Sheet sheet = fullSheet();
+        const Point center{0, 60 * MM};
+        const Sheet once = flippedObjects(sheet, allIds(), center);
+        QCOMPARE(once.components.at(0).at, Point({50 * MM, 70 * MM}));
+        QVERIFY(once.components.at(0).mirrored);
+        QCOMPARE(once.components.at(0).rotation, 180);
+        QCOMPARE(once.wires.at(0).points.at(0), Point({10 * MM, 110 * MM}));
+        QVERIFY(once.graphics.at(1) == sheet.graphics.at(1));
+        QVERIFY(flippedObjects(once, allIds(), center) == sheet);
+    }
+
     void sheetTextsAreWrittenAndSized()
     {
         const Sheet sheet = fullSheet();

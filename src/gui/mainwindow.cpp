@@ -688,6 +688,8 @@ void MainWindow::createMenus()
     });
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Mirror), "actionMirror",
                   QKeySequence(Qt::Key_M), &SheetEditor::mirrorSelection);
+    addEditAction(SheetEditor::actionName(SheetEditor::Action::Flip), "actionFlipVertically",
+                  QKeySequence(Qt::SHIFT | Qt::Key_M), &SheetEditor::flipSelection);
     // The board's parts chosen go to its other side; only on the board.
     QAction *flipAction =
         editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::FlipParts));
@@ -1200,8 +1202,10 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
         }
         add("actionRotate");
         // Texts are not mirrored.
-        if (!m_sheetEditor->onlyTextsChosen())
+        if (!m_sheetEditor->onlyTextsChosen()) {
             add("actionMirror");
+            add("actionFlipVertically");
+        }
         add("actionDelete");
         // Locking what is chosen, or unlocking it when all of it is locked.
         if (m_sheetEditor->canLockChosen()) {
@@ -2477,6 +2481,7 @@ void MainWindow::createToolBar()
     // Turning and deleting serve the board as well.
     dress("actionRotate", ToolIcon::Rotate);
     m_sheetActions.append(dress("actionMirror", ToolIcon::Mirror));
+    m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionFlipVertically")));
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapGates")));
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapInputs")));
     dress("actionDelete", ToolIcon::Delete);
