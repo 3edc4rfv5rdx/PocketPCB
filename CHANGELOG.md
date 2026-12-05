@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.23.540 (2026-12-05)
 - I: A test sets the hidden values of ComponentShown, no build warnings
 - N: Mirror vertically (Shift+M) flips what is chosen on the schematic top to bottom in one step
 - N: Dual potentiometer and two-pole toggle switch in the library, each one part of two units
