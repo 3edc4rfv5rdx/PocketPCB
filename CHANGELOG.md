@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Footprint ku202 for a stud thyristor KU202, the anode on an M6 bolt, listed on the thyristor
 - N: The arrow of the Pad button offers pads up to 6.5 mm and Other… for any diameter and hole
 - N: Rotary switch of 4 decks and 5 positions in the library, one part of four units
 - F: Wire pads are left out of the BOM, nothing to buy
