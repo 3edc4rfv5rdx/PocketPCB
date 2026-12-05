@@ -953,10 +953,10 @@ private slots:
         sheet.components[2].powerMw = 250;
         schematic.sheets = {sheet};
         project.designatorStyle = DesignatorStyle::Gost;
-        QVERIFY(componentShown(project, schematic).powerMarks());
+        QVERIFY(componentShown(project, schematic, Library()).powerMarks());
         project.designatorStyle = DesignatorStyle::International;
-        QVERIFY(!componentShown(project, schematic).powerMarks());
-        QCOMPARE(componentShown(project, schematic).commonMw, 500);
+        QVERIFY(!componentShown(project, schematic, Library()).powerMarks());
+        QCOMPARE(componentShown(project, schematic, Library()).commonMw, 500);
     }
 
     // The prefix changes and the number stays; a designator the change
@@ -1014,6 +1014,40 @@ private slots:
                  QStringList({QStringLiteral("R1"), QStringLiteral("RV3"), QStringLiteral("D3a"),
                               QStringLiteral("Power"), QStringLiteral("RV2"), QStringLiteral("R1"),
                               QStringLiteral("D9"), QStringLiteral("D10")}));
+    }
+
+    // The value of a part of several is drawn on its leader alone; a part of
+    // one unit shows its own.
+    void valueIsShownOnTheLeaderOnly()
+    {
+        Library library = resistorLibrary();
+        Part quad = library.parts.value(QStringLiteral("resistor"));
+        quad.units = {QStringLiteral("resistor"), QStringLiteral("resistor")};
+        library.parts.insert(QStringLiteral("quad"), quad);
+        Component first = fullSheet().components.first();
+        first.part = QStringLiteral("quad");
+        first.designator = QStringLiteral("DD1");
+        first.value = QStringLiteral("K155LA3");
+        first.unit = 1;
+        Component second = first;
+        second.id = id(20);
+        second.unit = 0;
+        Component single = fullSheet().components.first();
+        single.id = id(21);
+        single.value = QStringLiteral("10k");
+        Schematic schematic;
+        schematic.sheets.append(Sheet());
+        schematic.sheets.first().components = {first, second, single};
+
+        const ComponentShown shown = componentShown(Project(), schematic, library);
+        QCOMPARE(shown.valueHidden, QSet<ObjectId>({first.id}));
+        QVERIFY(componentTextShown(first, ComponentText::Value, library, shown).isEmpty());
+        QCOMPARE(componentTextShown(first, ComponentText::Designator, library, shown),
+                 QStringLiteral("DD1B"));
+        QCOMPARE(componentTextShown(second, ComponentText::Value, library, shown),
+                 QStringLiteral("K155LA3"));
+        QCOMPARE(componentTextShown(single, ComponentText::Value, library, shown),
+                 QStringLiteral("10k"));
     }
 
     // The units of a part of several keep one designator when the style

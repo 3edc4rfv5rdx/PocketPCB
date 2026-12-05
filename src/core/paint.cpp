@@ -1796,6 +1796,8 @@ QString componentTextShown(const Component &component, ComponentText text,
             return component.designator;
         return component.designator + unitSuffix(component.unit, power.style);
     }
+    if (power.valueHidden.contains(component.id))
+        return QString();
     QString shown = component.value;
     if (shown.isEmpty()) {
         const Part *part = library.findPart(component.part);

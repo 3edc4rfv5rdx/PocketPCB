@@ -205,6 +205,10 @@ struct ComponentShown
     DesignatorStyle style = DesignatorStyle::Gost;
     // The power left without text (commonPowerMw()), in milliwatts.
     int commonMw = 0;
+    // The units of parts of several that are not the leaders of their
+    // groups (unitLeaders()): they repeat the leader's value, so it is not
+    // drawn on them.
+    QSet<ObjectId> valueHidden;
 
     bool powerMarks() const { return style == DesignatorStyle::Gost; }
 };
@@ -260,7 +264,8 @@ enum class ComponentText { Designator, Value };
 // library stands at 'at', in millimetres.
 QRectF placeholderRect(const Point &at, ComponentText text);
 // What is drawn for the text: the designator, with the unit of a part of
-// several after it (unitSuffix()), or the value; a grey "VALUE"
+// several after it (unitSuffix()), or the value, nothing for a unit in
+// 'power.valueHidden'; a grey "VALUE"
 // mark stands where the value is empty, to show where it goes and to be
 // taken there, unless the component's part in 'library' needs no value.
 // The rated power goes on a line of its own under the value, or the mark

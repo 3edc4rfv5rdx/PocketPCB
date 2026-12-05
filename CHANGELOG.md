@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The value of a part of several units is written on its first unit alone
 - N: A piece of a schematic is copied through the system clipboard and pasted in another running PocketPCB with its parts
 - F: The autorouter spreads its tracks about three times faster, the board it lays the same
 ## v0.22.526 (2026-12-04)

@@ -120,7 +120,7 @@ QList<SheetObjectShape> SheetEditor::shapes() const
 ComponentShown SheetEditor::shownComponents() const
 {
     const Design &design = m_document->design();
-    return componentShown(design.project, design.schematic);
+    return componentShown(design.project, design.schematic, design.library);
 }
 
 void SheetEditor::press(const QPointF &at, bool adding, bool net)

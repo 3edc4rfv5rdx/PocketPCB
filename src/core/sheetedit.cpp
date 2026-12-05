@@ -765,11 +765,17 @@ QSet<ObjectId> withUnitSiblings(const Schematic &schematic, const Library &libra
     return result;
 }
 
-ComponentShown componentShown(const Project &project, const Schematic &schematic)
+ComponentShown componentShown(const Project &project, const Schematic &schematic,
+                              const Library &library)
 {
     ComponentShown shown;
     shown.style = project.designatorStyle;
     shown.commonMw = commonPowerMw(schematic);
+    const QHash<ObjectId, ObjectId> leaders = unitLeaders(schematic, library);
+    for (auto it = leaders.cbegin(); it != leaders.cend(); ++it) {
+        if (it.key() != it.value())
+            shown.valueHidden.insert(it.key());
+    }
     return shown;
 }
 

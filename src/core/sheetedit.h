@@ -257,8 +257,10 @@ QSet<ObjectId> withUnitSiblings(const Schematic &schematic, const Library &libra
 // Placing parts.
 
 // How the components of 'schematic' are shown in the designator style of
-// 'project' (ComponentShown).
-ComponentShown componentShown(const Project &project, const Schematic &schematic);
+// 'project', the value of a part of several on its leader alone
+// (ComponentShown).
+ComponentShown componentShown(const Project &project, const Schematic &schematic,
+                              const Library &library);
 // The designator prefix of 'part' in 'style': R, VD, DD...
 QString designatorPrefix(const Part &part, DesignatorStyle style);
 // 'schematic' with its designators switched from style 'from' to 'to': one
