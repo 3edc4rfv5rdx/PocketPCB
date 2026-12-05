@@ -26,6 +26,7 @@ add_library(pocketpcb_gui STATIC
     librarypanel.h librarypanel.cpp
     libraryviewitem.h libraryviewitem.cpp
     lockflash.h lockflash.cpp
+    longtexttips.h longtexttips.cpp
     mainwindow.h mainwindow.cpp
     measurement.h measurement.cpp
     netspanel.h netspanel.cpp

@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "format.h"
+#include "longtexttips.h"
 #include "paint.h"
 #include "rulescheck.h"
 #include "sheeteditor.h"
@@ -33,6 +34,8 @@ ErcPanel::ErcPanel(Document *document, SheetEditor *editor, QWidget *parent)
     checkButton->setObjectName(QStringLiteral("ercCheckButton"));
     m_tree = new QTreeWidget(this);
     m_tree->setObjectName(QStringLiteral("ercTree"));
+    // A problem cut short to fit is told whole in a tip.
+    m_tree->setItemDelegate(new LongTextTipDelegate(m_tree));
     m_tree->setColumnCount(1);
     m_tree->header()->hide();
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);

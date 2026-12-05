@@ -2,6 +2,7 @@
 
 #include "boardeditor.h"
 #include "format.h"
+#include "longtexttips.h"
 #include "paint.h"
 #include "rulescheck.h"
 
@@ -31,6 +32,8 @@ DrcPanel::DrcPanel(Document *document, BoardEditor *editor, QWidget *parent)
     checkButton->setObjectName(QStringLiteral("drcCheckButton"));
     m_tree = new QTreeWidget(this);
     m_tree->setObjectName(QStringLiteral("drcTree"));
+    // A problem cut short to fit is told whole in a tip.
+    m_tree->setItemDelegate(new LongTextTipDelegate(m_tree));
     m_tree->setColumnCount(1);
     m_tree->header()->hide();
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
