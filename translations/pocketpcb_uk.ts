@@ -2825,6 +2825,14 @@
         <translation>Ряд площадок</translation>
     </message>
     <message>
+        <source>Other</source>
+        <translation>Інші</translation>
+    </message>
+    <message>
+        <source>Diameter</source>
+        <translation>Діаметр</translation>
+    </message>
+    <message>
         <source>Place pad</source>
         <translation>Поставити площадку</translation>
     </message>

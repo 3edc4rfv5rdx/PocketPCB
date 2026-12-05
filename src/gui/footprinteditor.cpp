@@ -40,10 +40,17 @@ const QList<QPair<Coord, Coord>> &padChoices()
 {
     static const QList<QPair<Coord, Coord>> choices = {
         {1600000, 800000}, {1800000, 1000000}, {2000000, 1200000},
-        {2500000, 1500000}, {3000000, 1800000},
+        {2500000, 1500000}, {3000000, 1800000}, {4000000, 2200000},
+        {5000000, 3000000}, {6500000, 4200000},
     };
     return choices;
 }
+// What the size and the hole of a pad asked for may be, in millimetres;
+// the hole stays this much under the size.
+const double PAD_SIZE_MIN_MM = 0.2;
+const double PAD_SIZE_MAX_MM = 50;
+const double PAD_SIZE_STEP_MM = 0.1;
+const double PAD_RING_MIN_MM = 0.1;
 // The most pads a row may have.
 const int MAX_ROW_PADS = 200;
 // The rings round the body and round pads too near, in screen pixels.
@@ -127,6 +134,9 @@ void FootprintEditor::addPlacingTools(QToolBar *bar)
             setMode(Mode::Place);
         });
     }
+    padMenu->addSeparator();
+    QAction *other = padMenu->addAction(tr("Other") + QStringLiteral("…"));
+    connect(other, &QAction::triggered, this, [this] { askPadSize(); });
     addMenuButton(bar, pad, padMenu, "padButton");
     QAction *row = addTool(bar, tr("Row of pads"), "actionPadRow", QKeySequence(),
                            ToolIcon::PadRow, [this] { askRow(); });
@@ -360,6 +370,43 @@ void FootprintEditor::paintFloating(QPainter &painter, const QList<Graphic> &gra
             pasted.append(graphicMoved(graphic, m_cursor));
         paintFootprintGraphics(painter, pasted);
     }
+}
+
+void FootprintEditor::askPadSize()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(PadPanel::padTitle());
+    QFormLayout *form = new QFormLayout;
+    const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
+    QDoubleSpinBox *size = mmSizeBox(m_nextPad.sizeX, PAD_SIZE_MIN_MM, PAD_SIZE_MAX_MM,
+                                     PAD_SIZE_STEP_MM, &dialog);
+    form->addRow(tr("Diameter") + unit, size);
+    QDoubleSpinBox *hole = mmSizeBox(m_nextPad.hole, PAD_SIZE_STEP_MM,
+                                     PAD_SIZE_MAX_MM - PAD_RING_MIN_MM, PAD_SIZE_STEP_MM, &dialog);
+    form->addRow(PadPanel::holeTitle() + unit, hole);
+    // The hole stays inside the copper.
+    const auto keepHole = [size, hole] { hole->setMaximum(size->value() - PAD_RING_MIN_MM); };
+    connect(size, &QDoubleSpinBox::valueChanged, &dialog, keepHole);
+    keepHole();
+    QDialogButtonBox *buttons =
+        new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    layout->addLayout(form);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) {
+        updateModeButtons();
+        return;
+    }
+    Pad next = m_nextPad;
+    next.shape = PadShape::Circle;
+    next.sizeX = mmSizeOf(size);
+    next.sizeY = next.sizeX;
+    next.hole = mmSizeOf(hole);
+    next.layers = PadLayers::Both;
+    setNextPad(next);
+    setMode(Mode::Place);
 }
 
 void FootprintEditor::askRow()

@@ -55,6 +55,9 @@ public:
     QList<Pad> floatingPads() const;
     // Asks for a row of pads and starts placing it.
     void askRow();
+    // Asks for the size and the hole of a round pad, through both sides,
+    // and starts placing it.
+    void askPadSize();
 
 protected:
     void addPlacingTools(QToolBar *bar) override;
@@ -125,6 +128,8 @@ public:
 
     // The panel's title.
     static QString padTitle();
+    // The name of the field of the hole.
+    static QString holeTitle();
 
     // Shows the chosen pads again. A field being typed in is left alone
     // while the same pads stay chosen, unless 'force'.

@@ -125,7 +125,7 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     form->addRow(tr("Shape") + QLatin1Char(':'), m_shape);
     form->addRow(tr("Width") + unit, m_width);
     form->addRow(tr("Height") + unit, m_height);
-    form->addRow(tr("Hole") + unit, m_hole);
+    form->addRow(holeTitle() + unit, m_hole);
     form->addRow(tr("Copper") + QLatin1Char(':'), m_layers);
     form->addRow(QStringLiteral("X") + unit, m_x);
     form->addRow(QStringLiteral("Y") + unit, m_y);
@@ -145,6 +145,11 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
 QString PadPanel::padTitle()
 {
     return tr("Pad");
+}
+
+QString PadPanel::holeTitle()
+{
+    return tr("Hole");
 }
 
 bool PadPanel::eventFilter(QObject *watched, QEvent *event)
