@@ -444,6 +444,16 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.drawPolyline(polygon({{8, 9}, {8, 12}, {12, 14}, {16, 12}, {16, 9}}));
         painter.drawLine(QPointF(12, 11), QPointF(12, 14));
         break;
+    case ToolIcon::Help: {
+        // A question mark in a circle.
+        painter.drawEllipse(QPointF(12, 12), 9.5, 9.5);
+        QPainterPath hook(QPointF(9, 9));
+        hook.arcTo(QRectF(9, 6, 6, 6), 180, -270);
+        hook.lineTo(QPointF(12, 14.5));
+        painter.drawPath(hook);
+        dot(painter, {12, 17.5}, color);
+        break;
+    }
     }
 }
 

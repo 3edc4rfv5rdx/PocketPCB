@@ -34,6 +34,7 @@ add_library(pocketpcb_core STATIC
     point.h
     project.h project.cpp
     ratsnest.h ratsnest.cpp
+    reference.h reference.cpp
     projectview.h projectview.cpp
     projectversions.h projectversions.cpp
     library.h library.cpp

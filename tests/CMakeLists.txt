@@ -13,6 +13,7 @@ function(ppcb_add_gui_test name)
 endfunction()
 
 ppcb_add_test(test_units)
+ppcb_add_test(test_reference)
 ppcb_add_test(test_grid)
 ppcb_add_test(test_jsonio)
 ppcb_add_test(test_symbol)

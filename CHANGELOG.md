@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Help > Reference: a resistor's value, colour bands and SMD codes, and a capacitor's code and value, each worked out from the other; a Help button with an arrow on the strip
 - N: The routing result counts the narrow places, and View > Show narrow places rings them on the board
 - N: The autorouter narrows a track for a short piece to a narrower width of the rules where its class's width does not pass
 - E: The autorouter keeps room round copper for the track of each net class, not for the widest, so thin tracks pass where wide ones do not

@@ -2440,6 +2440,85 @@
     </message>
 </context>
 <context>
+    <name>ppcb::ReferenceDialog</name>
+    <message>
+        <source>Reference</source>
+        <translation>Довідник</translation>
+    </message>
+    <message>
+        <source>Resistor</source>
+        <translation>Резистор</translation>
+    </message>
+    <message>
+        <source>Capacitor</source>
+        <translation>Конденсатор</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Номінал</translation>
+    </message>
+    <message>
+        <source>Bands</source>
+        <translation>Смуг</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Код</translation>
+    </message>
+    <message>
+        <source>No bands of this count for this value</source>
+        <translation>Цей номінал не записати такою кількістю смуг</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Чорний</translation>
+    </message>
+    <message>
+        <source>Brown</source>
+        <translation>Коричневий</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Червоний</translation>
+    </message>
+    <message>
+        <source>Orange</source>
+        <translation>Помаранчевий</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Жовтий</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Зелений</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Синій</translation>
+    </message>
+    <message>
+        <source>Violet</source>
+        <translation>Фіолетовий</translation>
+    </message>
+    <message>
+        <source>Grey</source>
+        <translation>Сірий</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Білий</translation>
+    </message>
+    <message>
+        <source>Gold</source>
+        <translation>Золотий</translation>
+    </message>
+    <message>
+        <source>Silver</source>
+        <translation>Срібний</translation>
+    </message>
+</context>
+<context>
     <name>ppcb::RectangleBoardDialog</name>
     <message>
         <source>Width</source>

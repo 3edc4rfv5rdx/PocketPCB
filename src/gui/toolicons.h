@@ -67,6 +67,7 @@ enum class ToolIcon {
     Pin,
     ReadyMade,
     Board3d,
+    Help,
 };
 
 // 'icon' drawn in lines of 'color' on a square of TOOL_ICON_SIZE pixels,

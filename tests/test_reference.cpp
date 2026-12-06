@@ -1,0 +1,86 @@
+#include "reference.h"
+
+#include <QtTest>
+
+using namespace ppcb;
+
+class TestReference : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void bandsBothWays()
+    {
+        // 4.7k: yellow, violet, red.
+        QCOMPARE(resistorBands(4700, 2), std::optional<QList<int>>(QList<int>{4, 7, 2}));
+        QCOMPARE(resistorBands(4700, 3), std::optional<QList<int>>(QList<int>{4, 7, 0, 1}));
+        QCOMPARE(resistorBands(0.47, 2),
+                 std::optional<QList<int>>(QList<int>{4, 7, BAND_SILVER}));
+        QVERIFY(!resistorBands(4750, 2));
+        QCOMPARE(bandsValue({4, 7}, 2), 4700.0);
+        QCOMPARE(bandsValue({1, 0}, BAND_GOLD), 1.0);
+    }
+
+    void smdCodes()
+    {
+        QCOMPARE(smdCode(4700, 3), QStringLiteral("472"));
+        QCOMPARE(smdCode(4700, 4), QStringLiteral("4701"));
+        QCOMPARE(smdCode(4.7, 3), QStringLiteral("4R7"));
+        QCOMPARE(smdCode(0.47, 3), QStringLiteral("R47"));
+        QCOMPARE(smdCode(10, 3), QStringLiteral("100"));
+        QCOMPARE(smdCode(0, 3), QStringLiteral("000"));
+        QVERIFY(smdCode(4750, 3).isEmpty());
+        QCOMPARE(smdValue(QStringLiteral("472")), std::optional<double>(4700));
+        QCOMPARE(smdValue(QStringLiteral("4r7")), std::optional<double>(4.7));
+        QCOMPARE(smdValue(QStringLiteral("R47")), std::optional<double>(0.47));
+        QVERIFY(!smdValue(QStringLiteral("47")));
+        QVERIFY(!smdValue(QStringLiteral("4x7")));
+    }
+
+    void eia96Codes()
+    {
+        QCOMPARE(eia96Code(10000), QStringLiteral("01C"));
+        QCOMPARE(eia96Code(4750), QStringLiteral("66B"));
+        QVERIFY(eia96Code(4700).isEmpty());
+        QCOMPARE(eia96Value(QStringLiteral("01C")), std::optional<double>(10000));
+        QCOMPARE(eia96Value(QStringLiteral("66h")), std::optional<double>(4750));
+        QVERIFY(!eia96Value(QStringLiteral("97A")));
+    }
+
+    void capacitorCodes()
+    {
+        QCOMPARE(capacitorCode(100e-9), QStringLiteral("104"));
+        QCOMPARE(capacitorCode(4.7e-12), QStringLiteral("4R7"));
+        QCOMPARE(capacitorCode(47e-12), QStringLiteral("470"));
+        const std::optional<CapacitorMarking> marking = capacitorValue(QStringLiteral("104K"));
+        QVERIFY(marking);
+        QVERIFY(qFuzzyCompare(marking->farads, 100e-9));
+        QCOMPARE(marking->tolerance, QStringLiteral("±10%"));
+        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("479"))->farads, 4.7e-12));
+        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("47"))->farads, 47e-12));
+        QVERIFY(!capacitorValue(QStringLiteral("10x")));
+    }
+
+    void valuesWritten()
+    {
+        QCOMPARE(parseValue(QStringLiteral("4.7k")), std::optional<double>(4700));
+        QCOMPARE(parseValue(QStringLiteral("4k7")), std::optional<double>(4700));
+        QCOMPARE(parseValue(QStringLiteral("4.7 kΩ")), std::optional<double>(4700));
+        QCOMPARE(parseValue(QStringLiteral("R47")), std::optional<double>(0.47));
+        QCOMPARE(parseValue(QStringLiteral("470R")), std::optional<double>(470));
+        QCOMPARE(parseValue(QStringLiteral("1M")), std::optional<double>(1e6));
+        QVERIFY(qFuzzyCompare(*parseValue(QStringLiteral("100nF")), 100e-9));
+        QVERIFY(qFuzzyCompare(*parseValue(QStringLiteral("2.2µ")), 2.2e-6));
+        QVERIFY(!parseValue(QStringLiteral("4.7k7")));
+        QVERIFY(!parseValue(QStringLiteral("abc")));
+        QCOMPARE(formatValue(4700, QStringLiteral("Ω")), QStringLiteral("4.7 kΩ"));
+        QCOMPARE(formatValue(100e-9, QStringLiteral("F")), QStringLiteral("100 nF"));
+        QCOMPARE(formatValue(470, QStringLiteral("Ω")), QStringLiteral("470 Ω"));
+        QCOMPARE(formatCapacitance(100e-9), QStringLiteral("0.1 µF"));
+        QCOMPARE(formatCapacitance(4700e-12), QStringLiteral("4700 pF"));
+        QCOMPARE(formatCapacitance(4.7e-12), QStringLiteral("4.7 pF"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestReference)
+#include "test_reference.moc"

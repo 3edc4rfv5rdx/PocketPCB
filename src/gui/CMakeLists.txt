@@ -34,6 +34,7 @@ add_library(pocketpcb_gui STATIC
     projectpropertiesdialog.h projectpropertiesdialog.cpp
     propertiespanel.h propertiespanel.cpp
     rectangleboarddialog.h rectangleboarddialog.cpp
+    referencedialog.h referencedialog.cpp
     sheeteditor.h sheeteditor.cpp
     sheettabs.h sheettabs.cpp
     swatches.h swatches.cpp

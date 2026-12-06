@@ -26,6 +26,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.
 - Updates itself from the newest GitHub release (AppImage).
+- Reference of part markings: resistor colour bands and SMD codes, capacitor codes.
 
 The full specification is in [`tz.md`](tz.md) (English) and [`tz.ru.md`](tz.ru.md) (Russian original).
 

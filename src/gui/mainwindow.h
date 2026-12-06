@@ -45,6 +45,7 @@ class NetsPanel;
 class PropertiesPanel;
 class SheetEditor;
 class SheetTabs;
+class ReferenceDialog;
 class Updater;
 class LibraryViewItem;
 class FootprintEditor;
@@ -281,6 +282,9 @@ private:
     void showAbout();
     // Opens help.html (AppSettings::helpFile()) in the browser.
     void showUserGuide();
+    // Help > Reference: the window of part markings, made once and shown
+    // again.
+    void showReference();
     static QString aboutTitle();
     void createStatusBar();
     // Adds a checkable, mutually exclusive item to a menu.
@@ -421,6 +425,7 @@ private:
     CanvasView *m_canvas = nullptr;
     SheetTabs *m_sheetTabs = nullptr;
     Updater *m_updater = nullptr;
+    ReferenceDialog *m_reference = nullptr;
     // In the place of the canvas while it is shown.
     Board3dView *m_board3d = nullptr;
     bool m_board3dShown = false;

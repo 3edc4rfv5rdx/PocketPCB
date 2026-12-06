@@ -31,6 +31,7 @@
 #include "propertiespanel.h"
 #include "ratsnest.h"
 #include "rectangleboarddialog.h"
+#include "referencedialog.h"
 #include "sheeteditor.h"
 #include "sheettabs.h"
 #include "swatches.h"
@@ -1068,10 +1069,15 @@ void MainWindow::createMenus()
     connect(updatesAction, &QAction::toggled, this, &AppSettings::setCheckUpdates);
 
     QMenu *helpMenu = m_mainMenu->addMenu(tr("&Help"));
+    helpMenu->setObjectName(QStringLiteral("menuHelp"));
     QAction *guideAction = helpMenu->addAction(tr("User guide"));
     guideAction->setObjectName(QStringLiteral("actionUserGuide"));
     guideAction->setShortcut(QKeySequence::HelpContents);
     connect(guideAction, &QAction::triggered, this, &MainWindow::showUserGuide);
+    QAction *referenceAction =
+        helpMenu->addAction(ReferenceDialog::title() + QStringLiteral("…"));
+    referenceAction->setObjectName(QStringLiteral("actionReference"));
+    connect(referenceAction, &QAction::triggered, this, &MainWindow::showReference);
     QAction *checkAction = helpMenu->addAction(Updater::checkNowTitle() + QStringLiteral("…"));
     checkAction->setObjectName(QStringLiteral("actionCheckUpdates"));
     connect(checkAction, &QAction::triggered, m_updater, &Updater::checkNow);
@@ -2288,6 +2294,13 @@ void MainWindow::createToolBar()
         bar->addAction(tool);
     }
     dress("actionPrintBoard", ToolIcon::Print);
+    // The user guide, and the rest of Help under the arrow.
+    QToolButton *helpButton = new QToolButton(bar);
+    helpButton->setObjectName(QStringLiteral("helpButton"));
+    helpButton->setDefaultAction(dress("actionUserGuide", ToolIcon::Help));
+    helpButton->setMenu(findChild<QMenu *>(QStringLiteral("menuHelp")));
+    helpButton->setPopupMode(QToolButton::MenuButtonPopup);
+    bar->addWidget(helpButton);
     // A gap that does not grow.
     const auto gap = [bar] {
         QWidget *spacer = new QWidget(bar);
@@ -3140,6 +3153,15 @@ void MainWindow::showUserGuide()
     if (!QFileInfo(path).isFile() || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
         alert(Alert::error(tr("Cannot open the user guide") + QLatin1Char(' ')
                            + QDir::toNativeSeparators(path)));
+}
+
+void MainWindow::showReference()
+{
+    if (m_reference == nullptr)
+        m_reference = new ReferenceDialog(this);
+    m_reference->show();
+    m_reference->raise();
+    m_reference->activateWindow();
 }
 
 void MainWindow::showAbout()
