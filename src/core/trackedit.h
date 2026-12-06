@@ -221,7 +221,7 @@ QStringList linkDesignators(const Board &board);
 // one of linkPrefix(), free of the components of 'schematic' and of the
 // other links, in the order the links are on the board.
 Board withLinkDesignators(const Board &board, const Schematic &schematic);
-// The tracks 'ids' 'width' wide.
+// The tracks 'ids' 'width' wide, no longer necked (Track::necked).
 Board withTracksWidth(const Board &board, const QSet<ObjectId> &ids, Coord width);
 // The tracks 'ids' moved to 'side'.
 Board withTracksSide(const Board &board, const QSet<ObjectId> &ids, BoardSide side);

@@ -330,7 +330,8 @@ private:
             if (track.width < narrowest) {
                 required = narrowest;
                 problem = add(DrcKind::MinimumWidth, m_rules.minimumWidthLevel, at);
-            } else if (netClass != nullptr && track.width < netClass->trackWidth) {
+            } else if (netClass != nullptr && track.width < netClass->trackWidth
+                       && !track.necked) {
                 required = netClass->trackWidth;
                 problem = add(DrcKind::ClassWidth, m_rules.classWidthLevel, at);
             }

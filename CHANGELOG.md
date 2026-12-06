@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: The autorouter narrows a track for a short piece to a narrower width of the rules where its class's width does not pass
 - E: The autorouter keeps room round copper for the track of each net class, not for the widest, so thin tracks pass where wide ones do not
 - F: ERC lets wires of several off-board pins branch and meet at one wire pad
 - F: Shorten connections and Autoplace end with a box of what they did, the connections length before and after

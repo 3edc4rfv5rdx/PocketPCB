@@ -62,6 +62,7 @@ const char KEY_LOCKED[] = "locked";
 const char KEY_SHOW_LABEL[] = "showLabel";
 const char KEY_CONTACT_LABELS[] = "contactLabelsOnSilkscreen";
 const char KEY_AUTOROUTED[] = "auto";
+const char KEY_NECKED[] = "necked";
 const char KEY_REF_LINE[] = "refLine";
 const char KEY_VALUE_LINE[] = "valueLine";
 const char KEY_NETS[] = "nets";
@@ -244,6 +245,8 @@ QJsonObject trackToJson(const Track &track)
     object.insert(QLatin1String(KEY_TO), pointToJson(track.to));
     if (track.autorouted)
         object.insert(QLatin1String(KEY_AUTOROUTED), true);
+    if (track.necked)
+        object.insert(QLatin1String(KEY_NECKED), true);
     return object;
 }
 
@@ -260,6 +263,8 @@ Track trackFromJson(const QJsonObject &object, const QString &where, ReadContext
     // Optional: laid by hand when it is not there.
     if (object.contains(QLatin1String(KEY_AUTOROUTED)))
         track.autorouted = reader.boolean(object, KEY_AUTOROUTED, where);
+    if (object.contains(QLatin1String(KEY_NECKED)))
+        track.necked = reader.boolean(object, KEY_NECKED, where);
     if (reader.ok() && track.from == track.to)
         reader.fail(JsonReader::pathOf(where, KEY_TO), JsonReader::tr("the ends of a track coincide"));
     return track;
@@ -488,7 +493,8 @@ bool operator==(const Placement &a, const Placement &b)
 bool operator==(const Track &a, const Track &b)
 {
     return a.id == b.id && a.side == b.side && a.net == b.net && a.width == b.width
-           && a.from == b.from && a.to == b.to && a.autorouted == b.autorouted;
+           && a.from == b.from && a.to == b.to && a.autorouted == b.autorouted
+           && a.necked == b.necked;
 }
 
 bool operator==(const WireLink &a, const WireLink &b)

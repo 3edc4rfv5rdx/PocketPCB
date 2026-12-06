@@ -72,6 +72,11 @@ bool detoured(const QList<GridNode> &path)
 // the middle of the room they run in, as the author moves them by hand.
 const double SOFT_ROOM_MM = 1.0;
 const int CROWDED_COST = 6;
+// A track narrowed where it does not pass (neckWidths()): what each change
+// of width costs, and what each step of it adds for each width narrower it
+// is, so that it narrows only for a short piece, sooner than going round.
+const int NECK_CHANGE_COST = 5 * STRAIGHT_COST;
+const int NECK_STEP_COST = STRAIGHT_COST;
 // The coarsest grid tracks are laid on, in nanometres: 0.635 mm.
 const Coord ROUTE_STEP_MAX = 635000;
 // The room around what is on a board without an outline.
@@ -221,6 +226,24 @@ private:
     std::vector<int> m_near;
 };
 
+// The narrower widths a track of 'netClass' (null for none), 'width' wide,
+// may take for a short piece where it does not pass, from the nearest: the
+// widths of the rules narrower than it; none for the power class when the
+// default class is another.
+QList<Coord> neckWidths(const Project &project, const NetClass *netClass, Coord width)
+{
+    if (netClass != nullptr && netClass->name == project.powerClass
+        && project.powerClass != project.defaultClass)
+        return {};
+    QList<Coord> widths;
+    for (const Coord narrower : project.rules.trackWidths) {
+        if (narrower < width)
+            widths.append(narrower);
+    }
+    std::sort(widths.begin(), widths.end(), std::greater<Coord>());
+    return widths;
+}
+
 QString lineKey(const RatsnestLine &line)
 {
     return QStringLiteral("%1 %2 %3 %4 %5")
@@ -245,9 +268,11 @@ public:
     {
         const Rules &rules = design.project.rules;
         QList<Coord> widths{rules.defaultTrackWidth};
+        widths.append(neckWidths(design.project, nullptr, rules.defaultTrackWidth));
         Coord clearance = rules.clearance;
         for (const NetClass &netClass : design.project.netClasses) {
             widths.append(netClass.trackWidth);
+            widths.append(neckWidths(design.project, &netClass, netClass.trackWidth));
             clearance = std::max(clearance, netClass.clearance);
         }
         // A level of the grid for each width a track is laid in, from the
@@ -503,11 +528,16 @@ bool Router::route(const RatsnestLine &line)
     // A line to an area has no group at its end: its piece is the goal.
     const int toGroup = to >= 0 ? groups.at(to) : -1;
     const int net = netIndex(line.net);
-    // The tracks of the class of the net, and the level of the grid for them.
+    // The tracks of the class of the net and the narrower ones they may
+    // take (neckWidths()), and the levels of the grid for them.
     const NetClass *netClass = trackClass(m_design, line.net);
     const Rules &boardRules = m_design.project.rules;
-    const Coord width = netClass != nullptr ? netClass->trackWidth : boardRules.defaultTrackWidth;
-    const int level = levelOf(width);
+    QList<Coord> widths{netClass != nullptr ? netClass->trackWidth
+                                            : boardRules.defaultTrackWidth};
+    widths.append(neckWidths(m_design.project, netClass, widths.first()));
+    QList<int> levels;
+    for (const Coord width : std::as_const(widths))
+        levels.append(levelOf(width));
 
     // The copper of the two groups the line joins: the way may start from
     // and end on any of it, the pads, the vias and the tracks laid, whatever
@@ -570,7 +600,7 @@ bool Router::route(const RatsnestLine &line)
         for (int row = low.row; layer >= 0 && row <= high.row; ++row) {
             for (int column = low.column; column <= high.column; ++column) {
                 const GridNode node{column, row, layer};
-                if (!inside(node) || !m_grid->usable(node, net, level)
+                if (!inside(node) || !m_grid->usable(node, net, levels.first())
                     || own.contains(m_grid->key(node)))
                     continue;
                 bool edge = false;
@@ -588,54 +618,82 @@ bool Router::route(const RatsnestLine &line)
     if (area && goals.isEmpty())
         return false;
 
+    // The search goes on a layer for each side and width: the layer of a
+    // node of the search is its side, and how many widths narrower than the
+    // class's it is laid, 'thinner', times the sides.
     const RouteGrid &grid = *m_grid;
-    const auto open = [&grid, &own, net, level](const GridNode &node) {
-        return own.contains(grid.key(node)) || grid.usable(node, net, level);
+    const int sides = grid.layers();
+    const auto onGrid = [sides](const GridNode &node) {
+        return GridNode{node.column, node.row, node.layer % sides};
     };
+    const auto thinner = [sides](const GridNode &node) { return node.layer / sides; };
+    const auto open = [&grid, &own, &levels, net, onGrid, thinner](const GridNode &node) {
+        return own.contains(grid.key(onGrid(node)))
+               || grid.usable(onGrid(node), net, levels.at(thinner(node)));
+    };
+    // The way may start and end at any width.
+    const auto everyWidth = [&widths, sides](const QList<GridNode> &nodes) {
+        QList<GridNode> result;
+        for (int k = 0; k < widths.size(); ++k) {
+            for (const GridNode &node : nodes)
+                result.append(GridNode{node.column, node.row, node.layer + k * sides});
+        }
+        return result;
+    };
+    starts = everyWidth(starts);
+    goals = everyWidth(goals);
     GridRouteRules rules;
     rules.keepGoing = m_keepGoing;
     rules.columns = grid.columns();
     rules.rows = grid.rows();
-    rules.layers = grid.layers();
+    rules.layers = sides * int(widths.size());
     rules.diagonal = true;
     rules.straightCost = STRAIGHT_COST;
     rules.diagonalCost = DIAGONAL_COST;
     rules.bend45Cost = BEND45_COST;
     rules.bend90Cost = BEND90_COST;
     // The bottom preferred: the top dear, the bottom any way along.
-    const bool preferBottom = m_design.project.routePreferBottom && grid.layers() == 2;
+    const bool preferBottom = m_design.project.routePreferBottom && sides == 2;
     const int bottom = layerOf(BoardSide::Bottom);
-    rules.stepCost = [&open, &grid, net, level, preferBottom, bottom](const GridNode &a,
-                                                                     const GridNode &b) {
+    rules.stepCost = [&open, &grid, &levels, net, preferBottom, bottom, sides, onGrid,
+                      thinner](const GridNode &a, const GridNode &b) {
         if (!open(b))
             return -1;
-        const int crowded = grid.crowded(b, net, level) ? CROWDED_COST : 0;
+        const bool near = grid.crowded(onGrid(b), net, levels.at(thinner(b)));
+        const int crowded = (near ? CROWDED_COST : 0) + thinner(b) * NECK_STEP_COST;
         // A slanted step only across a cell clear on all its corners.
         if (a.column != b.column && a.row != b.row
             && (!open(GridNode{b.column, a.row, a.layer})
                 || !open(GridNode{a.column, b.row, a.layer})))
             return -1;
+        const int side = onGrid(b).layer;
         if (preferBottom)
-            return b.layer == bottom ? crowded : crowded + PREFER_BOTTOM_TOP_COST;
-        if (grid.layers() == 2
-            && ((b.layer == 0 && a.column == b.column) || (b.layer == 1 && a.row == b.row)))
+            return side == bottom ? crowded : crowded + PREFER_BOTTOM_TOP_COST;
+        if (sides == 2
+            && ((side == 0 && a.column == b.column) || (side == 1 && a.row == b.row)))
             return crowded + ACROSS_GRAIN_COST;
         return crowded;
     };
-    if (grid.layers() == 2) {
-        // A via needs the node and those round it clear on both sides.
-        rules.layerCost = [&grid, net, level](const GridNode &at, int) {
-            for (int row = at.row - 1; row <= at.row + 1; ++row) {
-                for (int column = at.column - 1; column <= at.column + 1; ++column) {
-                    for (int layer = 0; layer < grid.layers(); ++layer) {
-                        if (!grid.usable(GridNode{column, row, layer}, net, level))
-                            return -1;
-                    }
+    rules.layerCost = [&open, &grid, &levels, net, sides, onGrid, thinner](const GridNode &at,
+                                                                          int layer) {
+        const GridNode to{at.column, at.row, layer};
+        // Another width on the same side, where the track of it passes.
+        if (onGrid(to).layer == onGrid(at).layer)
+            return open(to) ? NECK_CHANGE_COST : -1;
+        // A via, between tracks of the class's width, needs the node and those
+        // round it clear on both sides.
+        if (thinner(at) != 0 || thinner(to) != 0)
+            return -1;
+        for (int row = at.row - 1; row <= at.row + 1; ++row) {
+            for (int column = at.column - 1; column <= at.column + 1; ++column) {
+                for (int side = 0; side < sides; ++side) {
+                    if (!grid.usable(GridNode{column, row, side}, net, levels.first()))
+                        return -1;
                 }
             }
-            return VIA_COST;
-        };
-    }
+        }
+        return VIA_COST;
+    };
     // On a board of one side a way may leap what is in it by a wire link,
     // level or upright, between two pads with room round them, outside the
     // parts. Its wire lies on the side of the parts, clear of every pad and
@@ -740,9 +798,11 @@ bool Router::route(const RatsnestLine &line)
             return std::any_of(bodies.cbegin(), bodies.cend(),
                                [&wire](const QRectF &body) { return body.intersects(wire); });
         };
-        rules.jumps = [this, &grid, &padFits, &linkClear, underPart](const GridNode &at) {
+        // A link leaps from and lands at the class's width.
+        rules.jumps = [this, &grid, &padFits, &linkClear, underPart,
+                       thinner](const GridNode &at) {
             QList<GridJump> jumps;
-            if (!padFits(at))
+            if (thinner(at) != 0 || !padFits(at))
                 return jumps;
             const Point from = grid.point(at);
             for (Coord length = WIRE_LINK_SHORTEST; length <= WIRE_LINK_LONGEST;
@@ -786,10 +846,11 @@ bool Router::route(const RatsnestLine &line)
             }
         }
         const auto rigid = rules.jumps;
-        rules.jumps = [this, &grid, &padFits, &endClear, &landings, rigid](const GridNode &at) {
+        rules.jumps = [this, &grid, &padFits, &endClear, &landings, rigid,
+                       thinner](const GridNode &at) {
             QList<GridJump> jumps = rigid(at);
             const QPointF from = toMm(grid.point(at));
-            if (!padFits(at) || !endClear(from))
+            if (thinner(at) != 0 || !padFits(at) || !endClear(from))
                 return jumps;
             for (const GridNode &to : landings) {
                 const double length = QLineF(from, toMm(grid.point(to))).length();
@@ -815,15 +876,17 @@ bool Router::route(const RatsnestLine &line)
     }
 
     // The way as tracks and vias of the class of the net, from the middle of
-    // the pad to the middle of the pad.
-    const auto layTrack = [&](const Point &a, const Point &b, int layer) {
+    // the pad to the middle of the pad; a track of the node 'at' as wide as
+    // the search laid it there.
+    const auto layTrack = [&](const Point &a, const Point &b, const GridNode &at) {
         if (a == b)
             return;
         Track track;
         track.id = newObjectId();
-        track.side = sideOf(layer);
+        track.side = sideOf(onGrid(at).layer);
         track.net = line.net;
-        track.width = width;
+        track.width = widths.at(thinner(at));
+        track.necked = thinner(at) != 0;
         track.from = a;
         track.to = b;
         track.autorouted = true;
@@ -831,8 +894,8 @@ bool Router::route(const RatsnestLine &line)
         markTrack(track);
     };
     const QList<GridNode> corners = gridCorners(path);
-    layTrack(own.value(grid.key(corners.first())), grid.point(corners.first()),
-             corners.first().layer);
+    layTrack(own.value(grid.key(onGrid(corners.first()))), grid.point(corners.first()),
+             corners.first());
     for (int i = 1; i < corners.size(); ++i) {
         const GridNode &a = corners.at(i - 1);
         const GridNode &b = corners.at(i);
@@ -853,9 +916,12 @@ bool Router::route(const RatsnestLine &line)
             continue;
         }
         if (a.layer == b.layer) {
-            layTrack(grid.point(a), grid.point(b), b.layer);
+            layTrack(grid.point(a), grid.point(b), b);
             continue;
         }
+        // Another width on the same side: nothing to lay between.
+        if (onGrid(a).layer == onGrid(b).layer)
+            continue;
         Via via;
         via.id = newObjectId();
         via.at = grid.point(b);
@@ -866,8 +932,8 @@ bool Router::route(const RatsnestLine &line)
         m_board.vias.append(via);
         markVia(via);
     }
-    layTrack(grid.point(corners.last()), own.value(grid.key(corners.last())),
-             corners.last().layer);
+    layTrack(grid.point(corners.last()), own.value(grid.key(onGrid(corners.last()))),
+             corners.last());
     m_laid.insert(lineKey(line));
     return true;
 }

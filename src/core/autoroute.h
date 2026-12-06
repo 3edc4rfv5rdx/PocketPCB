@@ -18,7 +18,9 @@ namespace ppcb {
 // nets, from holes and from the edge of the board. On the top straight
 // pieces go level more cheaply, on the bottom upright; on a board with copper
 // on one side a wire link leaps what a track cannot pass or would go far
-// round. A step nearer to other copper than it need be costs more. The
+// round. Where a track of its class's width does not pass, one not of the
+// power class is narrowed for a short piece to a narrower width of the rules
+// (Track::necked). A step nearer to other copper than it need be costs more. The
 // tracks laid are then spread (withTracksSpread()), unless stopped; the
 // tracks already there are kept as they are.
 

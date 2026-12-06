@@ -1318,8 +1318,10 @@ Board withTracksWidth(const Board &board, const QSet<ObjectId> &ids, Coord width
 {
     Board result = board;
     for (Track &track : result.tracks) {
-        if (ids.contains(track.id))
+        if (ids.contains(track.id)) {
             track.width = width;
+            track.necked = false;
+        }
     }
     return result;
 }

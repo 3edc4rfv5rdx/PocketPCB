@@ -21,7 +21,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Canvas: zoom to a frame with Ctrl and the right button; full screen (F11).
 - Update board from schematic (F8).
 - Autoplacer: moves the parts beside the board, or those chosen, onto it.
-- Autorouter, also for one-sided boards with wire links.
+- Autorouter, also for one-sided boards with wire links; narrows a track where it does not pass.
 - 3D view of the board, turned freely with the mouse, either side.
 - Printing: schematic to printer or PDF, board 1:1 for toner transfer.
 - Gerber and Excellon export with a zip for the factory.

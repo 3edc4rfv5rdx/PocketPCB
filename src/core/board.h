@@ -132,6 +132,11 @@ struct Track
     // Laid by the autorouter and not touched by hand since: the autorouter
     // may take it up again. Not written when false.
     bool autorouted = false;
+    // Laid by the autorouter narrower than its net class, to pass where a
+    // track of the class's width does not: the rules check does not ask the
+    // class's width of it. Lost when its width is changed. Not written when
+    // false.
+    bool necked = false;
 };
 
 // A via: a round pad with a hole, on both copper layers.
