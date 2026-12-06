@@ -436,6 +436,38 @@ private slots:
         QCOMPARE(describe(check(schematic)), QStringList());
     }
 
+    // Wires of several off-board pins may branch and meet at one
+    // connector, as long as no pin on the board is on them first.
+    void offBoardPinsShareAConnector()
+    {
+        Sheet sheet;
+        Component header = part(QStringLiteral("X1"), mm(0, 10));
+        header.part = QStringLiteral("connector");
+        Component first = part(QStringLiteral("BA1"), mm(20, 20));
+        first.offBoard = true;
+        Component second = part(QStringLiteral("BA2"), mm(20, 30));
+        second.offBoard = true;
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)), header, first, second};
+        // R1.2 to X1.2; off the board X1.2 to BA2.1, with a branch to BA1.1.
+        sheet.wires = {wire({mm(5, 0), mm(5, 10)}),
+                       wire({mm(5, 10), mm(10, 10), mm(10, 30), mm(15, 30)}),
+                       wire({mm(10, 20), mm(15, 20)})};
+        sheet.noConnects = {noConnect(mm(-5, 0)), noConnect(mm(-5, 10)), noConnect(mm(25, 20)),
+                            noConnect(mm(25, 30))};
+        Schematic schematic;
+        schematic.sheets = {sheet};
+        QCOMPARE(describe(check(schematic)), QStringList());
+
+        // A pin on the board on that wiring makes it the board's net.
+        sheet.components.append(part(QStringLiteral("R3"), mm(15, 40)));
+        sheet.wires.append(wire({mm(10, 30), mm(10, 40)}));
+        sheet.noConnects.append(noConnect(mm(20, 40)));
+        schematic.sheets = {sheet};
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("OffBoardPinWithoutConnector BA1.1"),
+                              QStringLiteral("OffBoardPinWithoutConnector BA2.1")}));
+    }
+
     void noConnectMarksBelongOnFreePins()
     {
         Schematic schematic;

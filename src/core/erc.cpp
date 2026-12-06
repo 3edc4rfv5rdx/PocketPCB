@@ -379,12 +379,14 @@ void checkLoops(const Sheet &sheet, int index, QList<ErcProblem> &problems)
     }
 }
 
-// Pins of off-board components on the nets of 'reaching' whose wire
-// leads to no pin of a connector on the board on a way of its own: along
-// the wires from the pin, past corners and other off-board pins, to such
-// a pin before the wire branches or meets a pin of another component on
-// the board. A wire joining the board's net first is not the pin's own,
-// and a label or a power symbol joins a net, not a wire to a contact.
+// Pins of off-board components on the nets of 'reaching' with no way of
+// their own to a pin of a connector on the board: the wires setting out
+// from the pin one way, past corners, branches and other off-board pins,
+// up to the connectors' pins, must reach one and no pin of another
+// component on the board. Wires of several off-board pins may so meet at
+// one connector; a wire meeting a pin on the board first is the board's
+// net, not the pin's own, and a label or a power symbol joins a net, not a
+// wire to a contact.
 void checkOffBoardPins(const Sheet &sheet, int index, const Library &library,
                        const QHash<QString, int> &netOfPin, const QSet<int> &reaching,
                        QList<ErcProblem> &problems)
@@ -461,24 +463,45 @@ void checkOffBoardPins(const Sheet &sheet, int index, const Library &library,
             }
         }
     }
-    const auto served = [&](int start) {
-        if (connectorAt.at(start))
-            return true;
+    // The wiring off the board from 'start' that sets out to 'first',
+    // past branches and off-board pins up to the connectors' pins, reaches
+    // one and no pin on the board.
+    const auto wayServes = [&](int start, int first) {
         QSet<int> seen{start};
-        QList<int> next{start};
+        QList<int> next;
+        bool connector = false;
+        const auto visit = [&](int node) {
+            seen.insert(node);
+            // The wiring off the board ends at a connector's pin.
+            if (connectorAt.at(node)) {
+                connector = true;
+                return true;
+            }
+            // The board's net met with no connector between.
+            if (boardPinAt.at(node))
+                return false;
+            next.append(node);
+            return true;
+        };
+        if (!visit(first))
+            return false;
         while (!next.isEmpty()) {
             const int node = next.takeLast();
             for (const int other : adjacent.at(node)) {
-                if (seen.contains(other))
-                    continue;
-                seen.insert(other);
-                if (connectorAt.at(other))
-                    return true;
-                // The board's net, or a branch towards it.
-                if (boardPinAt.at(other) || adjacent.at(other).size() > 2)
-                    continue;
-                next.append(other);
+                if (!seen.contains(other) && !visit(other))
+                    return false;
             }
+        }
+        return connector;
+    };
+    // A pin with a way of its own to a connector, whatever its other wires
+    // join.
+    const auto served = [&](int start) {
+        if (connectorAt.at(start))
+            return true;
+        for (const int first : adjacent.at(start)) {
+            if (wayServes(start, first))
+                return true;
         }
         return false;
     };

@@ -383,7 +383,7 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
 <ul>
   <li>The <b>ERC</b> panel checks the schematic after every change while it is open and a sheet is shown
     (a project just opened waits for a change or <b>Check</b>): empty values, missing or repeated designators, free
-    pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, wires lying on wires or along a pin or closing a loop, a two-pin
+    pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count; wires of several off-board pins may join and share one pad, if no part on the board is on them first), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, wires lying on wires or along a pin or closing a loop, a two-pin
     part shorted, a net with two names and so on. A line too long for the panel shows whole when the mouse rests
     on it.</li>
   <li>Errors (a free pin, a short, a missing or repeated designator, a net with two names) are red, warnings (an empty value,
