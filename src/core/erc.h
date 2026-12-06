@@ -32,7 +32,7 @@ enum class ErcKind {
     // marked at the group's leader (unitLeaders()), about the unit ("DA1.3").
     // Its unused inputs still want tying.
     MissingUnit,
-    // The same for the last unit, its power pins by the rule of the library.
+    // The same for a unit of the supply pins (Symbol::supplyUnit).
     MissingPowerUnit,
     // A pin of a component joined to no other pin, with no name on its net
     // and no no-connect mark.

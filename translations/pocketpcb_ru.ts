@@ -390,6 +390,10 @@
         <translation>ожидаются два или больше номеров выводов символа, ни один не в двух группах</translation>
     </message>
     <message>
+        <source>a power symbol is not a unit of a part</source>
+        <translation>символ питания не бывает блоком детали</translation>
+    </message>
+    <message>
         <source>a copper area is on one side</source>
         <translation>полигон лежит на одной стороне</translation>
     </message>
@@ -3342,6 +3346,14 @@
     <message>
         <source>Show pin names</source>
         <translation>Показывать имена выводов</translation>
+    </message>
+    <message>
+        <source>Power unit of a part</source>
+        <translation>Блок питания детали</translation>
+    </message>
+    <message>
+        <source>The unit with only the supply pins; ERC warns when it is not placed</source>
+        <translation>Блок только с выводами питания; ERC предупредит, если он не размещён</translation>
     </message>
     <message>
         <source>A power symbol joins every one of the same net; empty for a part</source>

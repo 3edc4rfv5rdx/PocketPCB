@@ -46,6 +46,10 @@ struct Symbol
     // the two ends of a resistor, the inputs of a gate. Each group has two
     // or more pins of the symbol, none in two groups.
     QList<QStringList> swappablePins;
+    // The unit of a part that holds only its supply pins (VCC and GND of a
+    // chip of several gates): ERC calls it the power unit when no component
+    // is it. Never on a power symbol.
+    bool supplyUnit = false;
 
     // A power symbol (GND, +5V) when not empty: the net name it is placed
     // with. It has one pin, at its origin, and no part: it is placed by

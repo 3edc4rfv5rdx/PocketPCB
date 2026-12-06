@@ -221,6 +221,7 @@ private slots:
         other = symbol; other.showPinNumbers = true;      QVERIFY(other != symbol);
         other = symbol; other.showPinNames = false;       QVERIFY(other != symbol);
         other = symbol; other.swappablePins.clear();      QVERIFY(other != symbol);
+        other = symbol; other.supplyUnit = true;          QVERIFY(other != symbol);
     }
 
     // A power symbol: one pin at the origin, its net name and its panel name.
@@ -271,6 +272,26 @@ private slots:
         JsonReader bad;
         symbolFromJson(empty, QStringLiteral("symbol"), bad);
         QVERIFY2(bad.error().startsWith(QStringLiteral("symbol.power: ")), qPrintable(bad.error()));
+        // A power symbol is no unit of a part.
+        QJsonObject supply = parse(groundJson);
+        supply.insert(QStringLiteral("supplyUnit"), true);
+        JsonReader badSupply;
+        symbolFromJson(supply, QStringLiteral("symbol"), badSupply);
+        QVERIFY2(badSupply.error().startsWith(QStringLiteral("symbol.supplyUnit: ")),
+                 qPrintable(badSupply.error()));
+    }
+
+    // A supply unit is written and read back; a plain symbol writes no key.
+    void supplyUnitRoundTrips()
+    {
+        QVERIFY(!symbolToJson(fullSymbol()).contains(QStringLiteral("supplyUnit")));
+        Symbol supply = fullSymbol();
+        supply.supplyUnit = true;
+        JsonReader reader;
+        const QByteArray text = QJsonDocument(symbolToJson(supply)).toJson();
+        const Symbol back = symbolFromJson(parse(text), QString(), reader);
+        QVERIFY2(reader.ok(), qPrintable(reader.error()));
+        QVERIFY(back == supply);
     }
 
     void emptySymbolIsAllowed()

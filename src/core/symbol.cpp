@@ -17,6 +17,7 @@ const char KEY_POWER[] = "power";
 const char KEY_HIDE_POWER_NAME[] = "hidePowerName";
 const char KEY_SYMBOL_NAME[] = "name";
 const char KEY_SWAPPABLE_PINS[] = "swappablePins";
+const char KEY_SUPPLY_UNIT[] = "supplyUnit";
 
 const char KEY_NUMBER[] = "number";
 const char KEY_NAME[] = "name";
@@ -77,7 +78,7 @@ bool operator==(const Symbol &a, const Symbol &b)
            && a.valueAt == b.valueAt && a.showPinNumbers == b.showPinNumbers
            && a.showPinNames == b.showPinNames && a.power == b.power
            && a.hidePowerName == b.hidePowerName && a.name == b.name
-           && a.swappablePins == b.swappablePins;
+           && a.swappablePins == b.swappablePins && a.supplyUnit == b.supplyUnit;
 }
 
 QJsonObject symbolToJson(const Symbol &symbol)
@@ -102,6 +103,8 @@ QJsonObject symbolToJson(const Symbol &symbol)
             groups.append(QJsonArray::fromStringList(group));
         object.insert(QLatin1String(KEY_SWAPPABLE_PINS), groups);
     }
+    if (symbol.supplyUnit)
+        object.insert(QLatin1String(KEY_SUPPLY_UNIT), true);
     // Only power symbols have these.
     if (symbol.isPower()) {
         object.insert(QLatin1String(KEY_POWER), symbol.power);
@@ -169,6 +172,9 @@ Symbol symbolFromJson(const QJsonObject &object, const QString &where, JsonReade
             symbol.swappablePins.append(group);
         }
     }
+    // Optional: not a supply unit when absent.
+    if (object.contains(QLatin1String(KEY_SUPPLY_UNIT)))
+        symbol.supplyUnit = reader.boolean(object, KEY_SUPPLY_UNIT, where);
     // Optional: a symbol of a part when absent.
     if (object.contains(QLatin1String(KEY_POWER))) {
         symbol.power = reader.nonEmptyString(object, KEY_POWER, where);
@@ -179,6 +185,10 @@ Symbol symbolFromJson(const QJsonObject &object, const QString &where, JsonReade
         if (reader.ok() && (symbol.pins.size() != 1 || symbol.pins.first().at != Point())) {
             reader.fail(JsonReader::pathOf(where, KEY_PINS),
                         JsonReader::tr("a power symbol has one pin, at its origin"));
+        }
+        if (reader.ok() && symbol.supplyUnit) {
+            reader.fail(JsonReader::pathOf(where, KEY_SUPPLY_UNIT),
+                        JsonReader::tr("a power symbol is not a unit of a part"));
         }
     }
     return symbol;

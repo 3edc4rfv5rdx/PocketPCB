@@ -177,6 +177,7 @@ private:
     SymbolEditor *m_editor;
     QCheckBox *m_numbers = nullptr;
     QCheckBox *m_names = nullptr;
+    QCheckBox *m_supplyUnit = nullptr;
     QLineEdit *m_power = nullptr;
     QCheckBox *m_hidePower = nullptr;
     // The power symbol's name in the library panel, by language.

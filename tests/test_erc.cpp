@@ -38,6 +38,13 @@ Library twoPinLibrary()
     Part dual = part;
     dual.units = {QStringLiteral("two")};
     library.parts.insert(QStringLiteral("dual"), dual);
+    // Its second unit holds the supply pins.
+    Symbol supply = symbol;
+    supply.supplyUnit = true;
+    library.symbols.insert(QStringLiteral("supply"), supply);
+    Part powered = part;
+    powered.units = {QStringLiteral("supply")};
+    library.parts.insert(QStringLiteral("powered"), powered);
     Part connector = plain;
     connector.connector = true;
     library.parts.insert(QStringLiteral("connector"), connector);
@@ -218,12 +225,14 @@ private slots:
         for (const QString &line : describe(check(schematic, gost)))
             missing = missing || line == QStringLiteral("MissingUnit U2.1");
         QVERIFY(missing);
-        // The last unit is the power one.
+        // A last unit drawn as the others is not a power unit.
         schematic.sheets[0].components[2].unit = 0;
-        bool power = false;
-        for (const QString &line : describe(check(schematic)))
-            power = power || line == QStringLiteral("MissingPowerUnit U2B");
-        QVERIFY(power);
+        QVERIFY(describe(check(schematic)).contains(QStringLiteral("MissingUnit U2B")));
+        // A unit of a supply symbol is.
+        schematic.sheets[0].components[2].part = QStringLiteral("powered");
+        const QStringList powered = describe(check(schematic));
+        QVERIFY(powered.contains(QStringLiteral("MissingPowerUnit U2B")));
+        QVERIFY(!powered.contains(QStringLiteral("MissingUnit U2B")));
     }
 
     void pinsJoinedToNothingAndPiecesOfWire()

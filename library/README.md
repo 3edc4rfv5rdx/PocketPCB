@@ -54,6 +54,8 @@ middle; Y grows downwards.
 - `refAt`, `valueAt`: where the designator and the value are first put.
 - `showPinNumbers`, `showPinNames`: both on when absent; off for parts like a
   resistor, where they say nothing.
+- `"supplyUnit": true` marks a unit of only the supply pins (`power-ttl-14`): ERC
+  names it the power unit when it is not placed. Off when absent.
 - A power symbol has one pin at the origin and `"power": "GND"`, the net name it
   places; `"hidePowerName": true` leaves the name off the sheet, and `"name"` gives
   it a name in the panel as for a part.

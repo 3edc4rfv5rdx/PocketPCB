@@ -178,6 +178,9 @@ SymbolPanel::SymbolPanel(SymbolEditor *editor, QWidget *parent)
     m_numbers->setObjectName(QStringLiteral("symbolPinNumbers"));
     m_names = new QCheckBox(tr("Show pin names"), this);
     m_names->setObjectName(QStringLiteral("symbolPinNames"));
+    m_supplyUnit = new QCheckBox(tr("Power unit of a part"), this);
+    m_supplyUnit->setObjectName(QStringLiteral("symbolSupplyUnit"));
+    m_supplyUnit->setToolTip(tr("The unit with only the supply pins; ERC warns when it is not placed"));
     m_power = panelLineEdit(this, "symbolPower");
     m_power->setToolTip(tr("A power symbol joins every one of the same net; empty for a part"));
     m_hidePower = new QCheckBox(tr("Hide the net name"), this);
@@ -189,6 +192,7 @@ SymbolPanel::SymbolPanel(SymbolEditor *editor, QWidget *parent)
     QFormLayout *form = new QFormLayout;
     form->addRow(QString(), m_numbers);
     form->addRow(QString(), m_names);
+    form->addRow(QString(), m_supplyUnit);
     form->addRow(tr("Power net") + QLatin1Char(':'), m_power);
     form->addRow(QString(), m_hidePower);
     form->addRow(NameField::title() + QLatin1Char(':'), m_powerName);
@@ -206,6 +210,11 @@ SymbolPanel::SymbolPanel(SymbolEditor *editor, QWidget *parent)
         changed.showPinNames = on;
         commit(changed);
     });
+    connect(m_supplyUnit, &QCheckBox::clicked, this, [this](bool on) {
+        Symbol changed = m_editor->symbol();
+        changed.supplyUnit = on;
+        commit(changed);
+    });
     connect(m_power, &QLineEdit::editingFinished, this, [this] {
         Symbol changed = m_editor->symbol();
         changed.power = m_power->text().trimmed();
@@ -213,6 +222,8 @@ SymbolPanel::SymbolPanel(SymbolEditor *editor, QWidget *parent)
         if (!changed.isPower()) {
             changed.hidePowerName = false;
             changed.name.clear();
+        } else {
+            changed.supplyUnit = false;
         }
         commit(changed);
     });
@@ -248,6 +259,8 @@ void SymbolPanel::refresh(bool force)
     const Symbol &symbol = m_editor->symbol();
     m_numbers->setChecked(symbol.showPinNumbers);
     m_names->setChecked(symbol.showPinNames);
+    m_supplyUnit->setEnabled(!symbol.isPower());
+    m_supplyUnit->setChecked(symbol.supplyUnit);
     if (!isTyping(m_power, force))
         m_power->setText(symbol.power);
     m_hidePower->setEnabled(symbol.isPower());

@@ -11,5 +11,6 @@
   "refAt": [5.08, -7.62],
   "valueAt": [5.08, 12.7],
   "showPinNumbers": true,
-  "showPinNames": true
+  "showPinNames": true,
+  "supplyUnit": true
 }

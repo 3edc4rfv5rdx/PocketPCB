@@ -114,8 +114,10 @@ void checkUnits(const Schematic &schematic, const Library &library, DesignatorSt
             const Part *part = library.findPart(component.part);
             for (int unit = 0; unit < part->unitCount(); ++unit) {
                 if (!unitsOf.value(component.id).contains(unit)) {
-                    const ErcKind kind = unit + 1 == part->unitCount() ? ErcKind::MissingPowerUnit
-                                                                       : ErcKind::MissingUnit;
+                    const Symbol *symbol = library.findSymbolOfPart(component.part, unit);
+                    const ErcKind kind = symbol != nullptr && symbol->supplyUnit
+                                             ? ErcKind::MissingPowerUnit
+                                             : ErcKind::MissingUnit;
                     problems.append(problem(kind, s, component.at, component.id,
                                             component.designator + unitSuffix(unit, style)));
                 }
