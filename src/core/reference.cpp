@@ -56,9 +56,9 @@ std::optional<Significant> significant(double value, int digits)
     return Significant{mantissa, power};
 }
 
-// 'value' in 'digits' digits with R for the point (4R7, R47, 47R5): empty
-// when it does not fit.
-QString pointCode(double value, int digits)
+// 'value' in 'digits' digits with 'point' for the point (4R7, R47, 47R5):
+// empty when it does not fit.
+QString pointCode(double value, int digits, QChar point = QLatin1Char('R'))
 {
     if (!(value > 0) || !std::isfinite(value))
         return {};
@@ -72,14 +72,14 @@ QString pointCode(double value, int digits)
     QString text = QString::number(all).rightJustified(digits, QLatin1Char('0'));
     if (text.size() != digits)
         return {};
-    text.insert(whole, QLatin1Char('R'));
+    text.insert(whole, point);
     return text;
 }
 
-// The value of a code with R for the point: none for one without it.
-std::optional<double> pointValue(const QString &code)
+// The value of a code with 'point' for the point: none for one without it.
+std::optional<double> pointValue(const QString &code, QChar point = QLatin1Char('R'))
 {
-    static const QRegularExpression pattern(QStringLiteral("^(\\d*)R(\\d*)$"));
+    const QRegularExpression pattern(QStringLiteral("^(\\d*)%1(\\d*)$").arg(point));
     const QRegularExpressionMatch match = pattern.match(code);
     if (!match.hasMatch() || (match.capturedLength(1) == 0 && match.capturedLength(2) == 0))
         return std::nullopt;
@@ -87,6 +87,29 @@ std::optional<double> pointValue(const QString &code)
         .arg(match.capturedLength(1) > 0 ? match.captured(1) : QStringLiteral("0"),
              match.capturedLength(2) > 0 ? match.captured(2) : QStringLiteral("0"))
         .toDouble();
+}
+
+// The tolerance the letter at the end of the code 'text' gives (J ±5%),
+// taken off it; empty without one.
+QString takeTolerance(QString &text)
+{
+    static const QList<std::pair<QChar, QString>> tolerances = {
+        {QLatin1Char('B'), QStringLiteral("±0.1 pF")},
+        {QLatin1Char('C'), QStringLiteral("±0.25 pF")},
+        {QLatin1Char('D'), QStringLiteral("±0.5 pF")},
+        {QLatin1Char('F'), QStringLiteral("±1%")},
+        {QLatin1Char('G'), QStringLiteral("±2%")},
+        {QLatin1Char('J'), QStringLiteral("±5%")},
+        {QLatin1Char('K'), QStringLiteral("±10%")},
+        {QLatin1Char('M'), QStringLiteral("±20%")},
+        {QLatin1Char('Z'), QStringLiteral("+80/−20%")}};
+    for (const auto &[letter, tolerance] : tolerances) {
+        if (text.size() > 1 && text.endsWith(letter)) {
+            text.chop(1);
+            return tolerance;
+        }
+    }
+    return {};
 }
 
 } // namespace
@@ -203,28 +226,11 @@ QString capacitorCode(double farads)
     return pointCode(picofarads, 2);
 }
 
-std::optional<CapacitorMarking> capacitorValue(const QString &code)
+std::optional<Marking> capacitorValue(const QString &code)
 {
     QString text = code.trimmed().toUpper();
-    // The tolerance letters and what each gives.
-    static const QList<std::pair<QChar, QString>> tolerances = {
-        {QLatin1Char('B'), QStringLiteral("±0.1 pF")},
-        {QLatin1Char('C'), QStringLiteral("±0.25 pF")},
-        {QLatin1Char('D'), QStringLiteral("±0.5 pF")},
-        {QLatin1Char('F'), QStringLiteral("±1%")},
-        {QLatin1Char('G'), QStringLiteral("±2%")},
-        {QLatin1Char('J'), QStringLiteral("±5%")},
-        {QLatin1Char('K'), QStringLiteral("±10%")},
-        {QLatin1Char('M'), QStringLiteral("±20%")},
-        {QLatin1Char('Z'), QStringLiteral("+80/−20%")}};
-    CapacitorMarking marking;
-    for (const auto &[letter, tolerance] : tolerances) {
-        if (text.size() > 1 && text.endsWith(letter)) {
-            marking.tolerance = tolerance;
-            text.chop(1);
-            break;
-        }
-    }
+    Marking marking;
+    marking.tolerance = takeTolerance(text);
     double picofarads = 0;
     static const QRegularExpression digits(QStringLiteral("^\\d{1,3}$"));
     if (const std::optional<double> value = pointValue(text)) {
@@ -239,7 +245,37 @@ std::optional<CapacitorMarking> capacitorValue(const QString &code)
         const int shift = power == 8 ? -2 : (power == 9 ? -1 : power);
         picofarads = text.left(2).toDouble() * powerOfTen(shift);
     }
-    marking.farads = picofarads * 1e-12;
+    marking.value = picofarads * 1e-12;
+    return marking;
+}
+
+QString inductorCode(double henries)
+{
+    const double microhenries = henries * 1e6;
+    const std::optional<Significant> value = significant(microhenries, 2);
+    if (value && value->power >= 0 && value->power <= 9)
+        return QString::number(value->digits) + QString::number(value->power);
+    const QString code = pointCode(microhenries, 2);
+    return code.isEmpty() ? pointCode(henries * 1e9, 2, QLatin1Char('N')) : code;
+}
+
+std::optional<Marking> inductorValue(const QString &code)
+{
+    QString text = code.trimmed().toUpper();
+    Marking marking;
+    marking.tolerance = takeTolerance(text);
+    static const QRegularExpression digits(QStringLiteral("^\\d{1,3}$"));
+    if (const std::optional<double> nanohenries = pointValue(text, QLatin1Char('N'))) {
+        marking.value = *nanohenries * 1e-9;
+    } else if (const std::optional<double> microhenries = pointValue(text)) {
+        marking.value = *microhenries * 1e-6;
+    } else if (!digits.match(text).hasMatch()) {
+        return std::nullopt;
+    } else if (text.size() < 3) {
+        marking.value = text.toDouble() * 1e-6;
+    } else {
+        marking.value = text.left(2).toDouble() * powerOfTen(text.right(1).toInt()) * 1e-6;
+    }
     return marking;
 }
 
@@ -248,7 +284,8 @@ std::optional<double> parseValue(const QString &text)
     QString value = text.trimmed();
     value.remove(QLatin1Char(' '));
     // The unit, when written.
-    for (const QString &unit : {QStringLiteral("Ω"), QStringLiteral("ohm"), QStringLiteral("F")}) {
+    for (const QString &unit : {QStringLiteral("Ω"), QStringLiteral("ohm"), QStringLiteral("F"),
+                                QStringLiteral("H")}) {
         if (value.size() > unit.size() && value.endsWith(unit, Qt::CaseInsensitive)) {
             value.chop(unit.size());
             break;
@@ -296,13 +333,16 @@ QString formatValue(double value, const QString &unit)
            + unit;
 }
 
-QString formatCapacitance(double farads)
+QString formatMicrofarads(double farads)
 {
-    constexpr double MOST_PICOFARADS = 10000;
-    const double picofarads = farads * 1e12;
-    if (std::abs(picofarads) < MOST_PICOFARADS)
-        return QString::number(picofarads, 'g', 6) + QStringLiteral(" pF");
-    return QString::number(farads * 1e6, 'g', 6) + QStringLiteral(" µF");
+    // To a hundredth of a picofarad, the zeros after the last digit left out.
+    constexpr int DECIMALS = 8;
+    QString text = QString::number(farads * 1e6, 'f', DECIMALS);
+    while (text.endsWith(QLatin1Char('0')))
+        text.chop(1);
+    if (text.endsWith(QLatin1Char('.')))
+        text.chop(1);
+    return text + QStringLiteral(" µF");
 }
 
 } // namespace ppcb

@@ -52,13 +52,29 @@ private slots:
         QCOMPARE(capacitorCode(100e-9), QStringLiteral("104"));
         QCOMPARE(capacitorCode(4.7e-12), QStringLiteral("4R7"));
         QCOMPARE(capacitorCode(47e-12), QStringLiteral("470"));
-        const std::optional<CapacitorMarking> marking = capacitorValue(QStringLiteral("104K"));
+        const std::optional<Marking> marking = capacitorValue(QStringLiteral("104K"));
         QVERIFY(marking);
-        QVERIFY(qFuzzyCompare(marking->farads, 100e-9));
+        QVERIFY(qFuzzyCompare(marking->value, 100e-9));
         QCOMPARE(marking->tolerance, QStringLiteral("±10%"));
-        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("479"))->farads, 4.7e-12));
-        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("47"))->farads, 47e-12));
+        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("479"))->value, 4.7e-12));
+        QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("47"))->value, 47e-12));
         QVERIFY(!capacitorValue(QStringLiteral("10x")));
+    }
+
+    void inductorCodes()
+    {
+        QCOMPARE(inductorCode(100e-6), QStringLiteral("101"));
+        QCOMPARE(inductorCode(4.7e-6), QStringLiteral("4R7"));
+        QCOMPARE(inductorCode(0.47e-6), QStringLiteral("R47"));
+        QCOMPARE(inductorCode(4.7e-9), QStringLiteral("4N7"));
+        const std::optional<Marking> marking = inductorValue(QStringLiteral("101K"));
+        QVERIFY(marking);
+        QVERIFY(qFuzzyCompare(marking->value, 100e-6));
+        QCOMPARE(marking->tolerance, QStringLiteral("±10%"));
+        QVERIFY(qFuzzyCompare(inductorValue(QStringLiteral("4n7"))->value, 4.7e-9));
+        QVERIFY(qFuzzyCompare(inductorValue(QStringLiteral("4R7"))->value, 4.7e-6));
+        QVERIFY(qFuzzyCompare(*parseValue(QStringLiteral("10uH")), 10e-6));
+        QVERIFY(!inductorValue(QStringLiteral("1x1")));
     }
 
     void valuesWritten()
@@ -76,9 +92,10 @@ private slots:
         QCOMPARE(formatValue(4700, QStringLiteral("Ω")), QStringLiteral("4.7 kΩ"));
         QCOMPARE(formatValue(100e-9, QStringLiteral("F")), QStringLiteral("100 nF"));
         QCOMPARE(formatValue(470, QStringLiteral("Ω")), QStringLiteral("470 Ω"));
-        QCOMPARE(formatCapacitance(100e-9), QStringLiteral("0.1 µF"));
-        QCOMPARE(formatCapacitance(4700e-12), QStringLiteral("4700 pF"));
-        QCOMPARE(formatCapacitance(4.7e-12), QStringLiteral("4.7 pF"));
+        QCOMPARE(formatMicrofarads(100e-9), QStringLiteral("0.1 µF"));
+        QCOMPARE(formatMicrofarads(4700e-12), QStringLiteral("0.0047 µF"));
+        QCOMPARE(formatMicrofarads(4.7e-12), QStringLiteral("0.0000047 µF"));
+        QCOMPARE(formatMicrofarads(470e-6), QStringLiteral("470 µF"));
     }
 };
 

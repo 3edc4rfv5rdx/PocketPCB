@@ -2450,6 +2450,14 @@
         <translation>Резистор</translation>
     </message>
     <message>
+        <source>Inductor</source>
+        <translation>Котушка індуктивності</translation>
+    </message>
+    <message>
+        <source>SMD inductor</source>
+        <translation>SMD-котушка</translation>
+    </message>
+    <message>
         <source>Capacitor</source>
         <translation>Конденсатор</translation>
     </message>

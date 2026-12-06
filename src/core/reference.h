@@ -59,23 +59,31 @@ std::optional<double> eia96Value(const QString &code);
 // picofarads, two significant and the power of ten, or R for the point
 // below 10 pF (4R7). Empty when it does not fit.
 QString capacitorCode(double farads);
-// What a capacitor code stands for: its farads and the tolerance its
-// letter gives (J ±5%), empty without one.
-struct CapacitorMarking
+// What a code of a capacitor or an inductor stands for: its farads or
+// henries, and the tolerance its letter gives (J ±5%), empty without one.
+struct Marking
 {
-    double farads = 0;
+    double value = 0;
     QString tolerance;
 };
-std::optional<CapacitorMarking> capacitorValue(const QString &code);
+std::optional<Marking> capacitorValue(const QString &code);
 
-// A value as written on a schematic, in ohms or farads: 4.7k, 4k7, 470R,
-// R47, 100n, 0.1u, 2.2µF, with or without its unit. None for one that is not.
+// The code an SMD inductor of 'henries' is marked with: three digits of
+// microhenries, two significant and the power of ten, or R for the point
+// below 10 µH (4R7, R47), or N for it in nanohenries (4N7). Empty when it
+// does not fit.
+QString inductorCode(double henries);
+std::optional<Marking> inductorValue(const QString &code);
+
+// A value as written on a schematic, in ohms, farads or henries: 4.7k, 4k7,
+// 470R, R47, 100n, 0.1u, 2.2µF, 10uH, with or without its unit. None for one
+// that is not.
 std::optional<double> parseValue(const QString &text);
 // 'value' with the prefix that leaves it from 1 to 999 and the unit 'unit':
 // 4.7 kΩ, 100 nF.
 QString formatValue(double value, const QString &unit);
-// 'farads' as capacitors are written without nanofarads: in picofarads
-// below 10000 pF, else in microfarads (4700 pF, 0.1 µF).
-QString formatCapacitance(double farads);
+// 'farads' in microfarads, in plain digits however small: 0.1 µF,
+// 0.0000047 µF.
+QString formatMicrofarads(double farads);
 
 } // namespace ppcb

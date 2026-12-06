@@ -1,9 +1,10 @@
 #pragma once
 
+#include "reference.h"
+
 #include <QDialog>
 #include <QList>
 
-class QComboBox;
 class QLabel;
 class QLineEdit;
 class QRadioButton;
@@ -14,7 +15,8 @@ class BandsPicture;
 
 // The reference of part markings, a window beside the main one: a resistor's
 // value, its colour bands and its SMD codes, each worked out from whichever
-// is edited, and a capacitor's code and value the same way.
+// is edited, the bands read as an inductor's too, and a capacitor's and an
+// SMD inductor's code and value the same way.
 class ReferenceDialog : public QDialog
 {
     Q_OBJECT
@@ -30,33 +32,50 @@ private:
     // of it for None.
     enum class Source { None, Value, Bands, Smd, Eia96 };
 
-    void showResistor(double ohms, Source source);
+    // The bands of 'value', in ohms or in microhenries (inductorBands()),
+    // and what else stands for it.
+    void showBands(double value, Source source);
+    // The bands read as an inductor's: their value in microhenries.
+    bool inductorBands() const;
+    // The value field's text of 'value' as the bands are read, and back.
+    QString valueText(double value) const;
+    std::optional<double> valueOf(const QString &text) const;
     // The digit bands in use: 2 or 3.
     int digitBands() const;
-    void bandsEdited();
-    void bandsCountChanged();
+    // The band 'band' (the last the tolerance one) clicked to 'colour'.
+    void bandChosen(int band, int colour);
     void capacitorCodeEdited();
     void capacitorValueEdited();
+    void inductorCodeEdited();
+    void inductorValueEdited();
     // 'edit' marked as holding what cannot be read, or not.
     static void markUnreadable(QLineEdit *edit, bool unreadable);
 
+    // The name of the box of the bands: what they are read as.
+    QLabel *m_bandsTitle = nullptr;
     QLineEdit *m_value = nullptr;
     QRadioButton *m_fourBands = nullptr;
     QRadioButton *m_fiveBands = nullptr;
+    QRadioButton *m_ohmBands = nullptr;
+    QRadioButton *m_henryBands = nullptr;
     BandsPicture *m_picture = nullptr;
-    QList<QComboBox *> m_digits;
-    QComboBox *m_multiplier = nullptr;
-    QComboBox *m_tolerance = nullptr;
     QLabel *m_noBands = nullptr;
     QLineEdit *m_smd = nullptr;
     QLineEdit *m_eia96 = nullptr;
     QLineEdit *m_capacitorCode = nullptr;
     QLineEdit *m_capacitorValue = nullptr;
+    // The value in microfarads too.
+    QLabel *m_capacitorMicrofarads = nullptr;
     QLabel *m_capacitorTolerance = nullptr;
-    // The value of the resistor shown, in ohms.
-    double m_ohms = 0;
-    // Set while fields are filled in, so that filling them is no edit.
-    bool m_filling = false;
+    QLineEdit *m_inductorCode = nullptr;
+    QLineEdit *m_inductorValue = nullptr;
+    QLabel *m_inductorTolerance = nullptr;
+    // The value the bands shown stand for, in ohms or in microhenries
+    // (inductorBands()), its digit bands and multiplier band (-1 each when it
+    // has none of this count), and the colour of the tolerance band.
+    double m_bandsValue = 0;
+    QList<int> m_bands;
+    int m_tolerance = BAND_GOLD;
 };
 
 } // namespace ppcb

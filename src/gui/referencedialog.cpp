@@ -3,19 +3,20 @@
 #include "paint.h"
 #include "reference.h"
 
-#include <QComboBox>
+#include <QFont>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QPainter>
-#include <QPixmap>
 #include <QRadioButton>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <functional>
 
 namespace ppcb {
 
@@ -24,18 +25,10 @@ namespace {
 // The resistor shown at first, in ohms, and the capacitor's code.
 constexpr double FIRST_OHMS = 4700;
 const char FIRST_CAPACITOR_CODE[] = "104";
-// The side of the colour swatch of a band in its list, in pixels.
-constexpr int SWATCH_SIZE = 12;
-
-QIcon swatch(int colour)
-{
-    QPixmap pixmap(SWATCH_SIZE, SWATCH_SIZE);
-    pixmap.fill(bandColour(colour));
-    QPainter painter(&pixmap);
-    painter.setPen(Qt::darkGray);
-    painter.drawRect(0, 0, SWATCH_SIZE - 1, SWATCH_SIZE - 1);
-    return QIcon(pixmap);
-}
+const char FIRST_INDUCTOR_CODE[] = "101";
+// A cell of the column of colours a band is chosen from, in pixels.
+constexpr int CELL_WIDTH = 56;
+constexpr int CELL_HEIGHT = 20;
 
 // What the multiplier band 'colour' multiplies by: ×0.01, ×100, ×1k.
 QString multiplierText(int colour)
@@ -47,23 +40,91 @@ QString multiplierText(int colour)
     return QStringLiteral("×") + text;
 }
 
-// The band 'colour' chosen in 'box', whose items carry their colours.
-void chooseColour(QComboBox *box, int colour)
+// What the tolerance band 'colour' gives: ±5%.
+QString toleranceText(int colour)
 {
-    const int index = box->findData(colour);
-    if (index >= 0)
-        box->setCurrentIndex(index);
+    for (const ToleranceBand &band : toleranceBands()) {
+        if (band.colour == colour)
+            return QStringLiteral("±") + QString::number(band.percent) + QLatin1Char('%');
+    }
+    return {};
 }
+
+// Black or white, whichever reads on 'back'.
+QColor textOn(const QColor &back)
+{
+    return back.lightness() > 140 ? Qt::black : Qt::white;
+}
+
+// A column of colours, each with what it means on the band, under a band
+// clicked: a click on one chooses it, a click elsewhere closes it.
+class ColourColumn : public QWidget
+{
+public:
+    struct Cell
+    {
+        int colour = 0;
+        QString text;
+    };
+
+    ColourColumn(const QList<Cell> &cells, const std::function<void(int)> &chosen)
+        : QWidget(nullptr, Qt::Popup)
+        , m_cells(cells)
+        , m_chosen(chosen)
+    {
+        setAttribute(Qt::WA_DeleteOnClose);
+        setFixedSize(CELL_WIDTH, CELL_HEIGHT * int(cells.size()));
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        for (int i = 0; i < m_cells.size(); ++i) {
+            const QRect cell(0, i * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT);
+            const QColor back = bandColour(m_cells.at(i).colour);
+            painter.fillRect(cell, back);
+            painter.setPen(Qt::darkGray);
+            painter.drawRect(cell.adjusted(0, 0, -1, -1));
+            painter.setPen(textOn(back));
+            painter.drawText(cell, Qt::AlignCenter, m_cells.at(i).text);
+        }
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        const int i = int(event->position().y()) / CELL_HEIGHT;
+        if (rect().contains(event->position().toPoint()) && i >= 0 && i < m_cells.size())
+            m_chosen(m_cells.at(i).colour);
+        close();
+    }
+
+private:
+    QList<Cell> m_cells;
+    std::function<void(int)> m_chosen;
+};
 
 } // namespace
 
 // The resistor drawn with its bands: the digit bands and the multiplier
 // together, the tolerance band apart at the right; grey when there are no
-// bands for the value.
+// bands for the value. A click on a band opens the colours it may take.
 class BandsPicture : public QWidget
 {
 public:
-    explicit BandsPicture(QWidget *parent) : QWidget(parent) { setMinimumSize(240, 48); }
+    // 'chosen' is told the band (the last the tolerance one) and its colour.
+    BandsPicture(const QStringList &names, const std::function<void(int, int)> &chosen,
+                 QWidget *parent)
+        : QWidget(parent)
+        , m_names(names)
+        , m_chosen(chosen)
+    {
+        setMinimumSize(150, 36);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setMouseTracking(true);
+    }
+
+    QSize sizeHint() const override { return QSize(240, 48); }
 
     void setBands(const QList<int> &bands, int tolerance)
     {
@@ -81,38 +142,136 @@ protected:
         // The leads, and the body over them.
         painter.setPen(QPen(Qt::gray, 3));
         painter.drawLine(QPointF(0, middle), QPointF(width(), middle));
-        const QRectF body(width() * 0.15, middle - height() * 0.35, width() * 0.7, height() * 0.7);
+        const QRectF body = bodyRect();
         painter.setPen(QPen(Qt::darkGray, 1));
         painter.setBrush(QColor(225, 200, 150));
         painter.drawRoundedRect(body, body.height() / 3, body.height() / 3);
-        // The bands: the first ones a band apart, the tolerance one further.
-        const double band = body.width() / 12;
-        const auto draw = [&](double x, int colour) {
+        const QList<QRectF> rects = bandRects();
+        for (int i = 0; i < rects.size(); ++i) {
+            const int colour = colourOf(i);
             painter.setBrush(colour < 0 ? QColor(Qt::lightGray) : bandColour(colour));
-            painter.drawRect(QRectF(x, body.top(), band, body.height()));
-        };
-        double x = body.left() + band * 1.5;
-        for (const int colour : std::as_const(m_bands)) {
-            draw(x, colour);
-            x += band * 1.6;
+            painter.drawRect(rects.at(i));
         }
-        draw(body.right() - band * 2, m_tolerance);
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        const int band = bandAt(event->position());
+        setCursor(band >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        const int colour = band >= 0 ? colourOf(band) : -1;
+        if (colour >= 0)
+            QToolTip::showText(event->globalPosition().toPoint(),
+                               m_names.at(colour) + QLatin1Char(' ') + meaning(band, colour),
+                               this);
+        else
+            QToolTip::hideText();
+    }
+
+    // On the release, so that the release of the same click does not close
+    // the column it opens.
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        const int band = bandAt(event->position());
+        if (band < 0)
+            return;
+        // The colours the band may take.
+        QList<ColourColumn::Cell> cells;
+        if (band == tolerance()) {
+            for (const ToleranceBand &tolerance : toleranceBands())
+                cells.append({tolerance.colour, meaning(band, tolerance.colour)});
+        } else {
+            const int last = band == multiplier() ? BAND_COLOURS - 1 : 9;
+            for (int colour = 0; colour <= last; ++colour)
+                cells.append({colour, meaning(band, colour)});
+        }
+        ColourColumn *column =
+            new ColourColumn(cells, [this, band](int colour) { m_chosen(band, colour); });
+        const QRectF at = bandRects().at(band);
+        column->move(
+            mapToGlobal(QPoint(int(at.center().x()) - CELL_WIDTH / 2, int(at.bottom()))));
+        column->show();
     }
 
 private:
+    int multiplier() const { return int(m_bands.size()) - 1; }
+    int tolerance() const { return int(m_bands.size()); }
+    int colourOf(int band) const { return band == tolerance() ? m_tolerance : m_bands.at(band); }
+
+    // What 'colour' stands for on 'band': a digit, a multiplier, a tolerance.
+    QString meaning(int band, int colour) const
+    {
+        if (band == tolerance())
+            return toleranceText(colour);
+        if (band == multiplier())
+            return multiplierText(colour);
+        return QString::number(colour);
+    }
+
+    QRectF bodyRect() const
+    {
+        const double middle = height() / 2.0;
+        return QRectF(width() * 0.15, middle - height() * 0.35, width() * 0.7, height() * 0.7);
+    }
+
+    // The bands, the first ones a band apart, the tolerance one further.
+    QList<QRectF> bandRects() const
+    {
+        const QRectF body = bodyRect();
+        const double band = body.width() / 12;
+        QList<QRectF> rects;
+        double x = body.left() + band * 1.5;
+        for (int i = 0; i < m_bands.size(); ++i) {
+            rects.append(QRectF(x, body.top(), band, body.height()));
+            x += band * 1.6;
+        }
+        rects.append(QRectF(body.right() - band * 2, body.top(), band, body.height()));
+        return rects;
+    }
+
+    int bandAt(const QPointF &point) const
+    {
+        const QList<QRectF> rects = bandRects();
+        for (int i = 0; i < rects.size(); ++i) {
+            // A little wider than drawn, so that a narrow band is easy to hit.
+            const double reach = rects.at(i).width() * 0.3;
+            if (rects.at(i).adjusted(-reach, 0, reach, 0).contains(point))
+                return i;
+        }
+        return -1;
+    }
+
+    QStringList m_names;
+    std::function<void(int, int)> m_chosen;
     QList<int> m_bands;
-    int m_tolerance = -1;
+    int m_tolerance = BAND_GOLD;
 };
 
 ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
 {
     setWindowTitle(title());
-    const QString colourNames[BAND_COLOURS] = {
-        tr("Black"), tr("Brown"), tr("Red"),    tr("Orange"), tr("Yellow"), tr("Green"),
-        tr("Blue"),  tr("Violet"), tr("Grey"), tr("White"),  tr("Gold"),   tr("Silver")};
+    const QStringList colourNames = {tr("Black"), tr("Brown"),  tr("Red"),  tr("Orange"),
+                                     tr("Yellow"), tr("Green"), tr("Blue"), tr("Violet"),
+                                     tr("Grey"),  tr("White"),  tr("Gold"), tr("Silver")};
 
     // The resistor: its value, its bands and its SMD codes.
-    QGroupBox *resistor = new QGroupBox(tr("Resistor"), this);
+    // Each box named in bold on a line over it. The bands of a resistor, or
+    // of an inductor in microhenries, are chosen at the start of that line.
+    QWidget *units = new QWidget(this);
+    QHBoxLayout *unitsRow = new QHBoxLayout(units);
+    unitsRow->setContentsMargins(0, 0, 0, 0);
+    m_ohmBands = new QRadioButton(QStringLiteral("Ω"), units);
+    m_henryBands = new QRadioButton(QStringLiteral("µH"), units);
+    m_ohmBands->setChecked(true);
+    unitsRow->addWidget(m_ohmBands);
+    unitsRow->addWidget(m_henryBands);
+    m_bandsTitle = new QLabel(tr("Resistor"), units);
+    QFont bold = m_bandsTitle->font();
+    bold.setBold(true);
+    m_bandsTitle->setFont(bold);
+    unitsRow->addSpacing(unitsRow->spacing() * 2);
+    unitsRow->addWidget(m_bandsTitle);
+    unitsRow->addStretch();
+    QGroupBox *resistor = new QGroupBox(this);
     QGridLayout *resistorGrid = new QGridLayout(resistor);
     m_value = new QLineEdit(resistor);
     resistorGrid->addWidget(new QLabel(tr("Value"), resistor), 0, 0);
@@ -126,104 +285,113 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     count->addWidget(m_fiveBands);
     count->addStretch();
     resistorGrid->addLayout(count, 0, 2, 1, 2);
-    m_picture = new BandsPicture(resistor);
+    m_picture = new BandsPicture(
+        colourNames, [this](int band, int colour) { bandChosen(band, colour); }, resistor);
     resistorGrid->addWidget(m_picture, 1, 0, 1, 4);
-    QHBoxLayout *bands = new QHBoxLayout;
-    for (int i = 0; i < 3; ++i) {
-        QComboBox *digit = new QComboBox(resistor);
-        for (int colour = 0; colour <= 9; ++colour)
-            digit->addItem(swatch(colour),
-                           QStringLiteral("%1 %2").arg(colour).arg(colourNames[colour]), colour);
-        m_digits.append(digit);
-        bands->addWidget(digit);
-    }
-    m_multiplier = new QComboBox(resistor);
-    for (int colour = 0; colour < BAND_COLOURS; ++colour)
-        m_multiplier->addItem(swatch(colour),
-                              colourNames[colour] + QLatin1Char(' ') + multiplierText(colour),
-                              colour);
-    bands->addWidget(m_multiplier);
-    m_tolerance = new QComboBox(resistor);
-    for (const ToleranceBand &tolerance : toleranceBands())
-        m_tolerance->addItem(swatch(tolerance.colour),
-                             colourNames[tolerance.colour] + QStringLiteral(" ±")
-                                 + QString::number(tolerance.percent) + QLatin1Char('%'),
-                             tolerance.colour);
-    chooseColour(m_tolerance, BAND_GOLD);
-    bands->addWidget(m_tolerance);
-    resistorGrid->addLayout(bands, 2, 0, 1, 4);
     m_noBands = new QLabel(tr("No bands of this count for this value"), resistor);
-    // Shown and hidden, it and the third digit band keep their room, so that
-    // nothing moves.
-    const auto keepRoom = [](QWidget *widget) {
-        QSizePolicy policy = widget->sizePolicy();
-        policy.setRetainSizeWhenHidden(true);
-        widget->setSizePolicy(policy);
-    };
-    keepRoom(m_noBands);
-    keepRoom(m_digits.last());
+    m_noBands->setWordWrap(true);
     QPalette warning = m_noBands->palette();
     warning.setColor(QPalette::WindowText, paintcolor::error());
     m_noBands->setPalette(warning);
-    resistorGrid->addWidget(m_noBands, 3, 0, 1, 4);
+    // Shown and hidden, it keeps its room, so that nothing moves.
+    QSizePolicy keepRoom = m_noBands->sizePolicy();
+    keepRoom.setRetainSizeWhenHidden(true);
+    m_noBands->setSizePolicy(keepRoom);
+    resistorGrid->addWidget(m_noBands, 2, 0, 1, 4);
     m_smd = new QLineEdit(resistor);
     m_eia96 = new QLineEdit(resistor);
-    resistorGrid->addWidget(new QLabel(QStringLiteral("SMD"), resistor), 4, 0);
-    resistorGrid->addWidget(m_smd, 4, 1);
-    resistorGrid->addWidget(new QLabel(QStringLiteral("EIA-96"), resistor), 4, 2);
-    resistorGrid->addWidget(m_eia96, 4, 3);
+    resistorGrid->addWidget(new QLabel(QStringLiteral("SMD"), resistor), 3, 0);
+    resistorGrid->addWidget(m_smd, 3, 1);
+    resistorGrid->addWidget(new QLabel(QStringLiteral("EIA-96"), resistor), 3, 2);
+    resistorGrid->addWidget(m_eia96, 3, 3);
 
     // The capacitor: its code and its value.
-    QGroupBox *capacitor = new QGroupBox(tr("Capacitor"), this);
+    QGroupBox *capacitor = new QGroupBox(this);
+    QLabel *capacitorTitle = new QLabel(tr("Capacitor"), this);
+    capacitorTitle->setFont(bold);
     QHBoxLayout *capacitorRow = new QHBoxLayout(capacitor);
     m_capacitorCode = new QLineEdit(capacitor);
     m_capacitorValue = new QLineEdit(capacitor);
+    m_capacitorMicrofarads = new QLabel(capacitor);
     m_capacitorTolerance = new QLabel(capacitor);
     capacitorRow->addWidget(new QLabel(tr("Code"), capacitor));
     capacitorRow->addWidget(m_capacitorCode);
     capacitorRow->addWidget(new QLabel(QStringLiteral("="), capacitor));
     capacitorRow->addWidget(m_capacitorValue);
+    capacitorRow->addWidget(m_capacitorMicrofarads);
     capacitorRow->addWidget(m_capacitorTolerance);
 
+    // The SMD inductor: its code and its value.
+    QGroupBox *inductor = new QGroupBox(this);
+    QLabel *inductorTitle = new QLabel(tr("SMD inductor"), this);
+    inductorTitle->setFont(bold);
+    QHBoxLayout *inductorRow = new QHBoxLayout(inductor);
+    m_inductorCode = new QLineEdit(inductor);
+    m_inductorValue = new QLineEdit(inductor);
+    m_inductorTolerance = new QLabel(inductor);
+    inductorRow->addWidget(new QLabel(tr("Code"), inductor));
+    inductorRow->addWidget(m_inductorCode);
+    inductorRow->addWidget(new QLabel(QStringLiteral("="), inductor));
+    inductorRow->addWidget(m_inductorValue);
+    inductorRow->addWidget(m_inductorTolerance);
+
+    // The fields as narrow as their codes need, so that the window may be
+    // made small.
+    for (QLineEdit *edit :
+         {m_value, m_smd, m_eia96, m_capacitorCode, m_capacitorValue, m_inductorCode,
+          m_inductorValue})
+        edit->setMinimumWidth(edit->fontMetrics().horizontalAdvance(QStringLiteral("0000000")));
+    for (QLineEdit *edit : {m_smd, m_eia96, m_capacitorCode, m_inductorCode})
+        edit->setMaximumWidth(edit->fontMetrics().horizontalAdvance(QStringLiteral("00000000000")));
+
     QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->addWidget(units);
     layout->addWidget(resistor);
+    layout->addWidget(capacitorTitle);
     layout->addWidget(capacitor);
+    layout->addWidget(inductorTitle);
+    layout->addWidget(inductor);
+    layout->addStretch();
 
     connect(m_value, &QLineEdit::textEdited, this, [this](const QString &text) {
-        const std::optional<double> ohms = parseValue(text);
-        markUnreadable(m_value, !ohms);
-        if (ohms)
-            showResistor(*ohms, Source::Value);
+        const std::optional<double> value = valueOf(text);
+        markUnreadable(m_value, !value);
+        if (value)
+            showBands(*value, Source::Value);
     });
     connect(m_smd, &QLineEdit::textEdited, this, [this](const QString &text) {
         const std::optional<double> ohms = smdValue(text);
         markUnreadable(m_smd, !ohms);
         if (ohms)
-            showResistor(*ohms, Source::Smd);
+            showBands(*ohms, Source::Smd);
     });
     connect(m_eia96, &QLineEdit::textEdited, this, [this](const QString &text) {
         const std::optional<double> ohms = eia96Value(text);
         markUnreadable(m_eia96, !ohms);
         if (ohms)
-            showResistor(*ohms, Source::Eia96);
+            showBands(*ohms, Source::Eia96);
     });
-    for (QComboBox *box : std::as_const(m_digits))
-        connect(box, &QComboBox::currentIndexChanged, this, &ReferenceDialog::bandsEdited);
-    connect(m_multiplier, &QComboBox::currentIndexChanged, this, &ReferenceDialog::bandsEdited);
-    // The tolerance changes the picture only.
-    connect(m_tolerance, &QComboBox::currentIndexChanged, this, [this] {
-        if (!m_filling)
-            showResistor(m_ohms, Source::None);
+    connect(m_fiveBands, &QRadioButton::toggled, this,
+            [this] { showBands(m_bandsValue, Source::None); });
+    // The same bands read in the other unit.
+    connect(m_henryBands, &QRadioButton::toggled, this, [this](bool henries) {
+        m_bandsTitle->setText(henries ? tr("Inductor") : tr("Resistor"));
+        m_smd->setEnabled(!henries);
+        m_eia96->setEnabled(!henries);
+        showBands(m_bandsValue, Source::None);
     });
-    connect(m_fiveBands, &QRadioButton::toggled, this, &ReferenceDialog::bandsCountChanged);
     connect(m_capacitorCode, &QLineEdit::textEdited, this, &ReferenceDialog::capacitorCodeEdited);
     connect(m_capacitorValue, &QLineEdit::textEdited, this,
             &ReferenceDialog::capacitorValueEdited);
+    connect(m_inductorCode, &QLineEdit::textEdited, this, &ReferenceDialog::inductorCodeEdited);
+    connect(m_inductorValue, &QLineEdit::textEdited, this, &ReferenceDialog::inductorValueEdited);
 
-    m_digits.last()->setVisible(false);
-    showResistor(FIRST_OHMS, Source::None);
+    showBands(FIRST_OHMS, Source::None);
     m_capacitorCode->setText(QLatin1String(FIRST_CAPACITOR_CODE));
     capacitorCodeEdited();
+    m_inductorCode->setText(QLatin1String(FIRST_INDUCTOR_CODE));
+    inductorCodeEdited();
+    resize(minimumSizeHint());
 }
 
 QString ReferenceDialog::title()
@@ -236,62 +404,77 @@ int ReferenceDialog::digitBands() const
     return m_fiveBands->isChecked() ? 3 : 2;
 }
 
-void ReferenceDialog::showResistor(double ohms, Source source)
+bool ReferenceDialog::inductorBands() const
 {
-    m_ohms = ohms;
-    m_filling = true;
+    return m_henryBands->isChecked();
+}
+
+QString ReferenceDialog::valueText(double value) const
+{
+    return inductorBands() ? formatValue(value * 1e-6, QStringLiteral("H"))
+                           : formatValue(value, QStringLiteral("Ω"));
+}
+
+std::optional<double> ReferenceDialog::valueOf(const QString &text) const
+{
+    const std::optional<double> value = parseValue(text);
+    if (value && inductorBands())
+        return *value * 1e6;
+    return value;
+}
+
+void ReferenceDialog::showBands(double value, Source source)
+{
+    m_bandsValue = value;
     if (source != Source::Value) {
-        m_value->setText(formatValue(ohms, QStringLiteral("Ω")));
+        m_value->setText(valueText(value));
         markUnreadable(m_value, false);
     }
-    const std::optional<QList<int>> bands = resistorBands(ohms, digitBands());
-    if (bands) {
-        for (int i = 0; i < digitBands(); ++i)
-            chooseColour(m_digits.at(i), bands->at(i));
-        chooseColour(m_multiplier, bands->last());
-    }
+    const std::optional<QList<int>> bands = resistorBands(value, digitBands());
+    m_bands = bands ? *bands : QList<int>(digitBands() + 1, -1);
     m_noBands->setVisible(!bands);
-    m_picture->setBands(bands ? *bands : QList<int>(digitBands() + 1, -1),
-                        m_tolerance->currentData().toInt());
+    m_picture->setBands(m_bands, m_tolerance);
+    // The SMD codes are a resistor's only.
     if (source != Source::Smd) {
         // Three characters where they are enough, else four.
-        QString code = smdCode(ohms, 3);
-        if (code.isEmpty())
-            code = smdCode(ohms, 4);
+        QString code = inductorBands() ? QString() : smdCode(value, 3);
+        if (code.isEmpty() && !inductorBands())
+            code = smdCode(value, 4);
         m_smd->setText(code);
         markUnreadable(m_smd, false);
     }
     if (source != Source::Eia96) {
-        m_eia96->setText(eia96Code(ohms));
+        m_eia96->setText(inductorBands() ? QString() : eia96Code(value));
         markUnreadable(m_eia96, false);
     }
-    m_filling = false;
 }
 
-void ReferenceDialog::bandsEdited()
+void ReferenceDialog::bandChosen(int band, int colour)
 {
-    if (m_filling)
+    // The tolerance band changes the picture only.
+    if (band == m_bands.size()) {
+        m_tolerance = colour;
+        m_picture->setBands(m_bands, m_tolerance);
         return;
-    QList<int> digits;
-    for (int i = 0; i < digitBands(); ++i)
-        digits.append(m_digits.at(i)->currentData().toInt());
-    showResistor(bandsValue(digits, m_multiplier->currentData().toInt()), Source::Bands);
-}
-
-void ReferenceDialog::bandsCountChanged()
-{
-    m_digits.last()->setVisible(digitBands() == 3);
-    showResistor(m_ohms, Source::None);
+    }
+    // Bands not there for the value shown are black.
+    QList<int> bands = m_bands;
+    for (int &shown : bands)
+        shown = std::max(shown, 0);
+    bands[band] = colour;
+    const int multiplier = bands.takeLast();
+    showBands(bandsValue(bands, multiplier), Source::Bands);
 }
 
 void ReferenceDialog::capacitorCodeEdited()
 {
-    const std::optional<CapacitorMarking> marking = capacitorValue(m_capacitorCode->text());
+    const std::optional<Marking> marking = capacitorValue(m_capacitorCode->text());
     markUnreadable(m_capacitorCode, !marking);
     if (!marking)
         return;
-    m_capacitorValue->setText(formatCapacitance(marking->farads));
+    m_capacitorValue->setText(formatValue(marking->value, QStringLiteral("F")));
     markUnreadable(m_capacitorValue, false);
+    m_capacitorMicrofarads->setText(QStringLiteral("= ") + formatMicrofarads(marking->value));
     m_capacitorTolerance->setText(marking->tolerance);
 }
 
@@ -304,7 +487,31 @@ void ReferenceDialog::capacitorValueEdited()
         return;
     m_capacitorCode->setText(code);
     markUnreadable(m_capacitorCode, false);
+    m_capacitorMicrofarads->setText(QStringLiteral("= ") + formatMicrofarads(*farads));
     m_capacitorTolerance->clear();
+}
+
+void ReferenceDialog::inductorCodeEdited()
+{
+    const std::optional<Marking> marking = inductorValue(m_inductorCode->text());
+    markUnreadable(m_inductorCode, !marking);
+    if (!marking)
+        return;
+    m_inductorValue->setText(formatValue(marking->value, QStringLiteral("H")));
+    markUnreadable(m_inductorValue, false);
+    m_inductorTolerance->setText(marking->tolerance);
+}
+
+void ReferenceDialog::inductorValueEdited()
+{
+    const std::optional<double> henries = parseValue(m_inductorValue->text());
+    const QString code = henries ? inductorCode(*henries) : QString();
+    markUnreadable(m_inductorValue, code.isEmpty());
+    if (code.isEmpty())
+        return;
+    m_inductorCode->setText(code);
+    markUnreadable(m_inductorCode, false);
+    m_inductorTolerance->clear();
 }
 
 void ReferenceDialog::markUnreadable(QLineEdit *edit, bool unreadable)
