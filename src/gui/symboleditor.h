@@ -119,7 +119,8 @@ private:
 };
 
 // The properties of the pins chosen in a symbol editor: number, name, the
-// side the wire comes from, length and place. With several chosen, a field
+// side the wire comes from, length and place, and whether they change
+// places with each other (Symbol::swappablePins). With several chosen, a field
 // shows what they all have, or stays empty saying they differ, and what is
 // set there goes to them all as one step; the number is set one pin at a
 // time. With none chosen, the fields are those of the pin placed next.
@@ -153,6 +154,11 @@ private:
     QLineEdit *m_length = nullptr;
     QLineEdit *m_x = nullptr;
     QLineEdit *m_y = nullptr;
+    // Checked when the pins chosen are all in one group of
+    // Symbol::swappablePins, partly when only some are in groups.
+    QCheckBox *m_swap = nullptr;
+    // The other pins of the group of the one pin chosen.
+    QLabel *m_swapsWith = nullptr;
 };
 
 // The symbol as a whole, under the other panel: whether it shows the

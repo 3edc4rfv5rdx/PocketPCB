@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Interchangeable in the pin panel of the symbol editor makes the chosen pins a group that may change places
 - E: ERC calls a missing unit the power unit only when its symbol is marked Power unit of a part, not any last unit
 ## v0.23.540 (2026-12-05)
 - I: A test sets the hidden values of ComponentShown, no build warnings

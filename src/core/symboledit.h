@@ -47,8 +47,15 @@ Symbol withPinsMoved(const Symbol &symbol, const QSet<int> &pins, const Point &d
 Symbol withPinsRotated(const Symbol &symbol, const QSet<int> &pins, const Point &center);
 Symbol withoutPins(const Symbol &symbol, const QSet<int> &pins);
 // With 'changed' put in the places of the pins 'pins', one for each in the
-// order of their indices.
+// order of their indices. A pin given another number keeps its group of
+// Symbol::swappablePins; withoutPins() drops the pins taken from theirs.
 Symbol withPinsReplaced(const Symbol &symbol, const QList<int> &pins, const QList<Pin> &changed);
+// With the pins 'pins' (indexes) taken out of their groups of
+// Symbol::swappablePins and, when 'swap' and there are two or more, made a
+// group of their own. A group left with one pin is dropped.
+Symbol withSwapGroup(const Symbol &symbol, const QSet<int> &pins, bool swap);
+// The group of Symbol::swappablePins the pin 'number' is in; empty for none.
+QStringList swapGroupOf(const Symbol &symbol, const QString &number);
 // 'symbol' with 'piece' put into it, moved by 'at', which must be on
 // PIN_GRID: its drawings and pins added after those there, a pin whose
 // number is taken given the next free one. An empty symbol takes the

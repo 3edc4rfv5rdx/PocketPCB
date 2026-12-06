@@ -29,6 +29,13 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     m_length = panelLineEdit(this, "pinLength");
     m_x = panelLineEdit(this, "pinX");
     m_y = panelLineEdit(this, "pinY");
+    m_swap = new QCheckBox(tr("Interchangeable"), this);
+    m_swap->setObjectName(QStringLiteral("pinSwap"));
+    // Shows the pins partly in groups; a click goes on from there.
+    m_swap->setTristate(true);
+    m_swap->setToolTip(tr("The pins chosen do the same and may change places, as the inputs of a gate"));
+    m_swapsWith = new QLabel(this);
+    m_swapsWith->setObjectName(QStringLiteral("pinSwapsWith"));
 
     QFormLayout *form = new QFormLayout;
     const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
@@ -38,6 +45,8 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     form->addRow(tr("Length") + unit, m_length);
     form->addRow(QStringLiteral("X") + unit, m_x);
     form->addRow(QStringLiteral("Y") + unit, m_y);
+    form->addRow(QString(), m_swap);
+    form->addRow(QString(), m_swapsWith);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(m_heading);
     layout->addLayout(form);
@@ -66,6 +75,17 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     });
     for (QLineEdit *edit : {m_length, m_x, m_y})
         connect(edit, &QLineEdit::editingFinished, this, [this, edit] { commitMm(edit); });
+    connect(m_swap, &QCheckBox::clicked, this, [this] {
+        if (m_shown.isEmpty())
+            return;
+        // A click leaves it unchecked only from checked: from partly it
+        // makes the pins one group.
+        const bool swap = m_swap->checkState() != Qt::Unchecked;
+        const Symbol result = withSwapGroup(m_editor->symbol(), m_shown, swap);
+        if (result != m_editor->symbol())
+            m_editor->change(SymbolEditor::pinPropertiesStep(), result, m_editor->chosen());
+        refresh(true);
+    });
     refresh(true);
 }
 
@@ -116,6 +136,31 @@ void PinPanel::refresh(bool force)
         if (none && !isTyping(edit, force))
             edit->clear();
     }
+
+    // The groups the chosen pins are in: one alone checks the box.
+    const Symbol &symbol = m_editor->symbol();
+    QSet<QString> groups;
+    int grouped = 0;
+    for (const Pin &pin : pins) {
+        const QStringList group = none ? QStringList() : swapGroupOf(symbol, pin.number);
+        if (!group.isEmpty()) {
+            ++grouped;
+            groups.insert(group.join(QLatin1Char('\n')));
+        }
+    }
+    m_swap->setEnabled(pins.size() >= 2 || grouped > 0);
+    if (grouped == pins.size() && groups.size() == 1)
+        m_swap->setCheckState(Qt::Checked);
+    else
+        m_swap->setCheckState(grouped > 0 ? Qt::PartiallyChecked : Qt::Unchecked);
+    QStringList others;
+    if (pins.size() == 1 && grouped == 1) {
+        others = swapGroupOf(symbol, pins.first().number);
+        others.removeAll(pins.first().number);
+    }
+    m_swapsWith->setVisible(!others.isEmpty());
+    m_swapsWith->setText(tr("Changes places with") + QStringLiteral(": ")
+                         + others.join(QStringLiteral(", ")));
 }
 
 template <typename Apply>

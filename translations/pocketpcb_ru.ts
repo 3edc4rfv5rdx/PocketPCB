@@ -3332,6 +3332,18 @@
         <source>Pins chosen</source>
         <translation>Выбрано выводов</translation>
     </message>
+    <message>
+        <source>Interchangeable</source>
+        <translation>Взаимозаменяемые</translation>
+    </message>
+    <message>
+        <source>The pins chosen do the same and may change places, as the inputs of a gate</source>
+        <translation>Выбранные выводы делают одно и то же и могут меняться местами, как входы вентиля</translation>
+    </message>
+    <message>
+        <source>Changes places with</source>
+        <translation>Меняется местами с</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SymbolPanel</name>

@@ -5,6 +5,7 @@
 #include "paint.h"
 #include "trackedit.h"
 
+#include <QHash>
 #include <QLineF>
 
 #include <algorithm>
@@ -12,6 +13,30 @@
 namespace ppcb {
 
 namespace {
+
+// The groups of 'symbol' (Symbol::swappablePins) kept to its pins: a
+// number no pin has, or one met again, is dropped, and so is a group left
+// with fewer than two.
+void keepSwapGroups(Symbol &symbol)
+{
+    QSet<QString> numbers;
+    for (const Pin &pin : symbol.pins)
+        numbers.insert(pin.number);
+    QSet<QString> taken;
+    QList<QStringList> kept;
+    for (const QStringList &group : symbol.swappablePins) {
+        QStringList left;
+        for (const QString &number : group) {
+            if (numbers.contains(number) && !taken.contains(number)) {
+                taken.insert(number);
+                left.append(number);
+            }
+        }
+        if (left.size() >= 2)
+            kept.append(left);
+    }
+    symbol.swappablePins = kept;
+}
 
 // The line of 'pin' in millimetres, from its point to the body.
 QRectF pinRect(const Pin &pin)
@@ -164,18 +189,56 @@ Symbol withoutPins(const Symbol &symbol, const QSet<int> &pins)
         if (!pins.contains(i))
             result.pins.append(symbol.pins.at(i));
     }
+    keepSwapGroups(result);
     return result;
 }
 
 Symbol withPinsReplaced(const Symbol &symbol, const QList<int> &pins, const QList<Pin> &changed)
 {
     Symbol result = symbol;
+    // A pin given another number keeps its place in its group.
+    QHash<QString, QString> renamed;
     for (int k = 0; k < pins.size() && k < changed.size(); ++k) {
         const int i = pins.at(k);
-        if (i >= 0 && i < result.pins.size())
+        if (i >= 0 && i < result.pins.size()) {
+            if (result.pins.at(i).number != changed.at(k).number)
+                renamed.insert(result.pins.at(i).number, changed.at(k).number);
             result.pins[i] = changed.at(k);
+        }
     }
+    for (QStringList &group : result.swappablePins) {
+        for (QString &number : group)
+            number = renamed.value(number, number);
+    }
+    keepSwapGroups(result);
     return result;
+}
+
+Symbol withSwapGroup(const Symbol &symbol, const QSet<int> &pins, bool swap)
+{
+    QStringList numbers;
+    for (int i = 0; i < symbol.pins.size(); ++i) {
+        if (pins.contains(i))
+            numbers.append(symbol.pins.at(i).number);
+    }
+    Symbol result = symbol;
+    for (QStringList &group : result.swappablePins) {
+        for (const QString &number : numbers)
+            group.removeAll(number);
+    }
+    if (swap && numbers.size() >= 2)
+        result.swappablePins.append(numbers);
+    keepSwapGroups(result);
+    return result;
+}
+
+QStringList swapGroupOf(const Symbol &symbol, const QString &number)
+{
+    for (const QStringList &group : symbol.swappablePins) {
+        if (group.contains(number))
+            return group;
+    }
+    return {};
 }
 
 Symbol withPiece(const Symbol &symbol, const Symbol &piece, const Point &at)

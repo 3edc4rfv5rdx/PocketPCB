@@ -28,6 +28,42 @@ class TestSymbolEdit : public QObject
     Q_OBJECT
 
 private slots:
+    // Pins made a group, taken out of it, renumbered and deleted: the
+    // groups always name pins there are, two or more each.
+    void swapGroupsFollowThePins()
+    {
+        Symbol symbol;
+        for (int i = 1; i <= 4; ++i)
+            symbol.pins.append(pin(QString::number(i), grid(0, i), PinSide::Left));
+        Symbol grouped = withSwapGroup(symbol, {0, 1, 2}, true);
+        QCOMPARE(grouped.swappablePins, QList<QStringList>({QStringList({"1", "2", "3"})}));
+        QCOMPARE(swapGroupOf(grouped, QStringLiteral("2")), QStringList({"1", "2", "3"}));
+        QVERIFY(swapGroupOf(grouped, QStringLiteral("4")).isEmpty());
+        // Two of them made a group of their own leave one behind: dropped.
+        Symbol regrouped = withSwapGroup(grouped, {1, 2}, true);
+        QCOMPARE(regrouped.swappablePins, QList<QStringList>({QStringList({"2", "3"})}));
+        // Taken out, the group of one left is dropped.
+        QVERIFY(withSwapGroup(regrouped, {1}, false).swappablePins.isEmpty());
+        // One pin is no group.
+        QVERIFY(withSwapGroup(symbol, {3}, true).swappablePins.isEmpty());
+        // A pin renumbered keeps its place.
+        Pin renamed = grouped.pins.at(1);
+        renamed.number = QStringLiteral("A");
+        QCOMPARE(withPinsReplaced(grouped, {1}, {renamed}).swappablePins,
+                 QList<QStringList>({QStringList({"1", "A", "3"})}));
+        // Two pins trading numbers stay in the group.
+        Pin first = grouped.pins.at(0);
+        Pin fourth = grouped.pins.at(3);
+        first.number = QStringLiteral("4");
+        fourth.number = QStringLiteral("1");
+        QCOMPARE(withPinsReplaced(grouped, {0, 3}, {first, fourth}).swappablePins,
+                 QList<QStringList>({QStringList({"4", "2", "3"})}));
+        // A pin deleted leaves its group; one left alone drops it.
+        QCOMPARE(withoutPins(grouped, {0}).swappablePins,
+                 QList<QStringList>({QStringList({"2", "3"})}));
+        QVERIFY(withoutPins(grouped, {0, 1}).swappablePins.isEmpty());
+    }
+
     void theNextNumberFillsAGap()
     {
         Symbol symbol;
