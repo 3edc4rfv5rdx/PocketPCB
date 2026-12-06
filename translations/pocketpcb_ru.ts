@@ -1167,6 +1167,34 @@
         <translation>развёрнуто деталей</translation>
     </message>
     <message>
+        <source>Inputs swapped</source>
+        <translation>Переставлено входов</translation>
+    </message>
+    <message>
+        <source>Parts turned over</source>
+        <translation>Развёрнуто деталей</translation>
+    </message>
+    <message>
+        <source>Connections were</source>
+        <translation>Длина связей была</translation>
+    </message>
+    <message>
+        <source>Connections are</source>
+        <translation>Длина связей стала</translation>
+    </message>
+    <message>
+        <source>Shortening stopped</source>
+        <translation>Сокращение остановлено</translation>
+    </message>
+    <message>
+        <source>Nothing to shorten</source>
+        <translation>Сокращать нечего</translation>
+    </message>
+    <message>
+        <source>No room</source>
+        <translation>Не хватило места</translation>
+    </message>
+    <message>
         <source>Choose two gates to swap</source>
         <translation>Выберите два вентиля для перестановки</translation>
     </message>

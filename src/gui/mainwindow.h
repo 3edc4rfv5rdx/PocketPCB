@@ -30,6 +30,7 @@ class QMenu;
 namespace ppcb {
 
 class Board3dView;
+struct Shortened;
 class BoardEditor;
 class BomPanel;
 class DrcPanel;
@@ -247,12 +248,16 @@ private:
     void swapChosenInputs();
     // The connections of the board shortened (connectionsShortened()) as
     // one step, while the board is in line with the schematic; what was
-    // done in the status bar.
+    // done in the status bar and in a box.
     void shortenConnections();
-    // The same, with a progress box; what was done, for the status bar, or
-    // nothing when the board is not in line.
-    std::optional<QString> shortenedConnections();
+    // The same, with a progress box; what was done, or nothing when the
+    // board is not in line.
+    std::optional<Shortened> shortenedConnections();
     static QString shortenTitle();
+    // What shortening did, in a line for the status bar.
+    static QString shortenedText(const Shortened &done);
+    // The same as rows of a report table (reportRow()).
+    static QString shortenedRows(const Shortened &done);
     // A time taken, 'ms' milliseconds, as [hh:[mm:]]ss: "12.3", "5:07",
     // "1:05:07"; without 'tenths' "12" under a minute too.
     static QString durationText(qint64 ms, bool tenths = true);

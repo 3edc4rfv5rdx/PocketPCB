@@ -170,6 +170,35 @@ QPixmap paperSwatch(const QColor &color)
     return pixmap;
 }
 
+// A row of a report box: a name and its value, white on 'color' when it is
+// set. The colours as attributes: the rich text of a label does not take
+// them from a cell's style.
+QString reportRow(const QString &name, const QString &value, const QColor &color = QColor())
+{
+    const auto inked = [&color](const QString &text) {
+        return color.isValid() ? QStringLiteral("<font color=\"%1\">%2</font>")
+                                     .arg(QColor(Qt::white).name(), text)
+                               : text;
+    };
+    const QString ground =
+        color.isValid() ? QStringLiteral(" bgcolor=\"%1\"").arg(color.name()) : QString();
+    return QStringLiteral("<tr><td%3>%1</td><td align=\"right\"%3>&nbsp;%2</td></tr>")
+        .arg(inked(name.toHtmlEscaped() + QLatin1Char(':')), inked(value), ground);
+}
+
+// The rows of a report box (reportRow()) as its table.
+QString reportTable(const QString &rows)
+{
+    return QStringLiteral("<table cellspacing=\"0\" cellpadding=\"2\">") + rows
+           + QStringLiteral("</table>");
+}
+
+// A line of a report box above its table, ended with a full stop.
+QString reportLine(const QString &text)
+{
+    return QStringLiteral("<p>%1.</p>").arg(text.toHtmlEscaped());
+}
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -2739,7 +2768,27 @@ QString MainWindow::shortenTitle()
     return tr("Shorten connections");
 }
 
-std::optional<QString> MainWindow::shortenedConnections()
+QString MainWindow::shortenedText(const Shortened &done)
+{
+    return tr("Gates swapped") + QStringLiteral(": %1, ").arg(done.swaps) + tr("inputs swapped")
+           + QStringLiteral(": %1, ").arg(done.inputs) + tr("parts turned over")
+           + QStringLiteral(": %1").arg(done.turns);
+}
+
+QString MainWindow::shortenedRows(const Shortened &done)
+{
+    const auto length = [](double mm) {
+        return QString::number(qRound(mm)) + QLatin1Char(' ') + mmUnit();
+    };
+    const auto count = [](int n) { return QString::number(n); };
+    return reportRow(tr("Gates swapped"), count(done.swaps))
+           + reportRow(tr("Inputs swapped"), count(done.inputs))
+           + reportRow(tr("Parts turned over"), count(done.turns))
+           + reportRow(tr("Connections were"), length(done.lengthBefore))
+           + reportRow(tr("Connections are"), length(done.lengthAfter));
+}
+
+std::optional<Shortened> MainWindow::shortenedConnections()
 {
     const Design &design = m_document->design();
     if (!boardInLine(design))
@@ -2747,29 +2796,32 @@ std::optional<QString> MainWindow::shortenedConnections()
     QProgressDialog box(shortenTitle(), tr("Stop"), 0, 0, this);
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
-    // What is done so far, in the box and in the status bar after.
-    const auto done = [](const Shortened &so) {
-        return tr("Gates swapped") + QStringLiteral(": %1, ").arg(so.swaps) + tr("inputs swapped")
-               + QStringLiteral(": %1, ").arg(so.inputs) + tr("parts turned over")
-               + QStringLiteral(": %1").arg(so.turns);
-    };
-    const Shortened shortened =
-        connectionsShortened(design, [&box, &done](const Shortened &so) {
-            box.setLabelText(done(so));
-            QCoreApplication::processEvents();
-            return !box.wasCanceled();
-        });
+    const Shortened shortened = connectionsShortened(design, [&box](const Shortened &so) {
+        box.setLabelText(shortenedText(so));
+        QCoreApplication::processEvents();
+        return !box.wasCanceled();
+    });
     box.reset();
     m_document->change(shortenTitle(), shortened.design);
-    return done(shortened);
+    return shortened;
 }
 
 void MainWindow::shortenConnections()
 {
     if (!m_boardEditor->isActive())
         return;
-    const std::optional<QString> done = shortenedConnections();
-    showStatus(done ? *done : tr("Update the board from the schematic first"));
+    const std::optional<Shortened> done = shortenedConnections();
+    if (!done) {
+        showStatus(tr("Update the board from the schematic first"));
+        return;
+    }
+    showStatus(shortenedText(*done));
+    QString report;
+    if (done->stopped)
+        report += reportLine(tr("Shortening stopped"));
+    else if (done->swaps + done->inputs + done->turns == 0)
+        report += reportLine(tr("Nothing to shorten"));
+    QMessageBox::information(this, shortenTitle(), report + reportTable(shortenedRows(*done)));
 }
 
 void MainWindow::placeParts()
@@ -2802,13 +2854,21 @@ void MainWindow::placeParts()
     QString text = tr("Placed") + QStringLiteral(": %1").arg(result.placed);
     if (result.left > 0)
         text += QStringLiteral(", ") + tr("no room") + QStringLiteral(": %1").arg(result.left);
+    // What was done, in a box too; the parts left with no room white on red.
+    QString report;
+    QString rows = reportRow(tr("Placed"), QString::number(result.placed))
+                   + reportRow(tr("No room"), QString::number(result.left),
+                               result.left > 0 ? paintcolor::error() : QColor());
     if (result.stopped) {
         text = tr("Placing stopped") + QStringLiteral(". ") + text;
-    } else if (const std::optional<QString> done = shortenedConnections()) {
+        report += reportLine(tr("Placing stopped"));
+    } else if (const std::optional<Shortened> done = shortenedConnections()) {
         // Then the connections shortened, as a step of its own.
-        text += QStringLiteral(". ") + *done;
+        text += QStringLiteral(". ") + shortenedText(*done);
+        rows += shortenedRows(*done);
     }
     showStatus(text);
+    QMessageBox::information(this, title, report + reportTable(rows));
 }
 
 void MainWindow::routeBoard(bool chosen)
@@ -2878,34 +2938,18 @@ void MainWindow::routeBoard(bool chosen)
     showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
     // What was done, in a box; the row of connections left unrouted white
     // on red, of wire links laid white on blue.
-    // The colours as attributes: the rich text of a label does not take
-    // them from a cell's style.
-    const auto row = [](const QString &name, const QString &value,
-                        const QColor &color = QColor()) {
-        const auto inked = [&color](const QString &text) {
-            return color.isValid() ? QStringLiteral("<font color=\"%1\">%2</font>")
-                                         .arg(QColor(Qt::white).name(), text)
-                                   : text;
-        };
-        const QString ground = color.isValid()
-                                   ? QStringLiteral(" bgcolor=\"%1\"").arg(color.name())
-                                   : QString();
-        return QStringLiteral("<tr><td%3>%1</td><td align=\"right\"%3>&nbsp;%2</td></tr>")
-            .arg(inked(name.toHtmlEscaped() + QLatin1Char(':')), inked(value), ground);
-    };
     QString report;
     if (result.stopped)
-        report += QStringLiteral("<p>%1.</p>").arg(tr("Routing stopped").toHtmlEscaped());
-    report += QStringLiteral("<table cellspacing=\"0\" cellpadding=\"2\">")
-              + row(tr("Connections"), QString::number(result.total))
-              + row(tr("Routed"), QString::number(result.routed))
-              + row(tr("Unrouted"), QString::number(result.unrouted),
+        report += reportLine(tr("Routing stopped"));
+    report += reportTable(
+        reportRow(tr("Connections"), QString::number(result.total))
+        + reportRow(tr("Routed"), QString::number(result.routed))
+        + reportRow(tr("Unrouted"), QString::number(result.unrouted),
                     result.unrouted > 0 ? paintcolor::error() : QColor())
-              + row(BoardEditor::viasCountName(), QString::number(result.vias))
-              + row(tr("Wire links"), QString::number(result.links),
+        + reportRow(BoardEditor::viasCountName(), QString::number(result.vias))
+        + reportRow(tr("Wire links"), QString::number(result.links),
                     result.links > 0 ? paintcolor::noteCount() : QColor())
-              + row(tr("Time"), durationText(clock.elapsed()))
-              + QStringLiteral("</table>");
+        + reportRow(tr("Time"), durationText(clock.elapsed())));
     m_lastRouteReport = report;
     updateTools();
     showRouteReport();

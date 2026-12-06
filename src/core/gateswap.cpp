@@ -286,6 +286,12 @@ Shortened connectionsShortened(const Design &design,
     Design &current = shortened.design;
     current = design;
     double length = ratsnestLength(current.board, current.library);
+    shortened.lengthBefore = length;
+    shortened.lengthAfter = length;
+    const auto stop = [&] {
+        shortened.stopped = keepGoing && !keepGoing(shortened);
+        return shortened.stopped;
+    };
     for (;;) {
         // The gates that may move: on the board, of parts of several, with
         // no track on their pads.
@@ -303,7 +309,7 @@ Shortened connectionsShortened(const Design &design,
         int Shortened::*bestKind = nullptr;
         double bestLength = length - LEAST_GAIN_MM;
         for (const ObjectId &id : turnable(current)) {
-            if (keepGoing && !keepGoing(shortened))
+            if (stop())
                 return shortened;
             Design trial = current;
             for (Placement &placement : trial.board.placements) {
@@ -330,7 +336,7 @@ Shortened connectionsShortened(const Design &design,
             for (const QList<int> &group : swappableInputs(current, id)) {
                 for (int i = 0; i < group.size(); ++i) {
                     for (int j = i + 1; j < group.size(); ++j) {
-                        if (keepGoing && !keepGoing(shortened))
+                        if (stop())
                             return shortened;
                         const Design trial =
                             withInputsSwapped(current, id, group.at(i), group.at(j), true);
@@ -346,7 +352,7 @@ Shortened connectionsShortened(const Design &design,
         }
         for (int i = 0; i < gates.size(); ++i) {
             for (int j = i + 1; j < gates.size(); ++j) {
-                if (keepGoing && !keepGoing(shortened))
+                if (stop())
                     return shortened;
                 if (gateSwapProblem(current, gates.at(i), gates.at(j)) != GateSwapProblem::None)
                     continue;
@@ -363,6 +369,7 @@ Shortened connectionsShortened(const Design &design,
             return shortened;
         current = *best;
         length = bestLength;
+        shortened.lengthAfter = length;
         ++(shortened.*bestKind);
     }
 }

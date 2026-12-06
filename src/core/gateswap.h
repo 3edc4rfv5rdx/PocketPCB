@@ -73,6 +73,11 @@ struct Shortened
     int swaps = 0;
     int turns = 0;
     int inputs = 0;
+    // How long the ratsnest is, in millimetres, before and after.
+    double lengthBefore = 0;
+    double lengthAfter = 0;
+    // 'keepGoing' stopped it.
+    bool stopped = false;
 };
 
 // 'design', its board in line with the schematic (boardInLine()), with its
