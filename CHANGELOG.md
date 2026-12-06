@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The Russian and Ukrainian user guides are brought up to date, and every guide shows its version
 - N: Reference reads the colour bands as an inductor's in µH too (its box then named so), and has the codes of SMD inductors
 - F: Reference: a band is chosen by clicking it on the resistor, from a column of colours, and the window can be made smaller
 - F: Reference shows a capacitor's value in µF too, beside its value as before
