@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -87,24 +88,32 @@ Coord floorTo(Coord value, Coord step)
     return (value % step != 0 && value < 0 ? whole - 1 : whole) * step;
 }
 
-// The nodes the tracks may go through, on every layer, and what lies there.
+// The nodes the tracks may go through, on every layer, and what lies there
+// for a track of each width the board's tracks are laid in: a level of the
+// grid for each half width in 'halfWidths', in millimetres, so that a thin
+// track passes where a wide one does not.
 class RouteGrid
 {
 public:
-    RouteGrid(const Point &origin, Coord step, int columns, int rows, int layers)
+    RouteGrid(const Point &origin, Coord step, int columns, int rows, int layers,
+              const QList<double> &halfWidths)
         : m_origin(origin)
         , m_step(step)
         , m_columns(columns)
         , m_rows(rows)
         , m_layers(layers)
-        , m_occupants(std::size_t(columns) * rows * layers, FREE)
-        , m_near(std::size_t(columns) * rows * layers, FREE)
+        , m_halfWidths(halfWidths)
+        , m_occupants(std::size_t(columns) * rows * layers * halfWidths.size(), FREE)
+        , m_near(std::size_t(columns) * rows * layers * halfWidths.size(), FREE)
     {
     }
 
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }
     int layers() const { return m_layers; }
+    int levels() const { return int(m_halfWidths.size()); }
+    // The half width of the tracks of 'level', in millimetres.
+    double halfWidth(int level) const { return m_halfWidths.at(level); }
 
     bool contains(const GridNode &node) const
     {
@@ -128,29 +137,31 @@ public:
         return GridNode{along(m_origin.x, at.x), along(m_origin.y, at.y), layer};
     }
 
-    // A track of the net 'net' (or BLOCKED) may go through 'node'.
-    bool usable(const GridNode &node, int net) const
+    // A track of the net 'net' (or BLOCKED), of the width of 'level', may go
+    // through 'node'.
+    bool usable(const GridNode &node, int net, int level) const
     {
         if (!contains(node))
             return false;
-        const int occupant = m_occupants[std::size_t(key(node))];
+        const int occupant = m_occupants[index(node, level)];
         return occupant == FREE || occupant == net;
     }
 
-    // A track of the net 'net' through 'node' comes nearer to copper of
-    // another net than it need, though it may.
-    bool crowded(const GridNode &node, int net) const
+    // A track of the net 'net', of the width of 'level', through 'node'
+    // comes nearer to copper of another net than it need, though it may.
+    bool crowded(const GridNode &node, int net, int level) const
     {
-        const int near = m_near[std::size_t(key(node))];
+        const int near = m_near[index(node, level)];
         return near != FREE && near != net;
     }
 
     // The room of copper of 'net' (or of what no net may touch, BLOCKED) on
-    // 'layer': the nodes nearer than 'reach' millimetres to the line 'a'-'b',
-    // and those nearer than 'reach' and SOFT_ROOM_MM, which are crowded.
+    // 'layer', for a track of each level: the nodes nearer than 'reach'
+    // millimetres and the track's half width to the line 'a'-'b', and those
+    // nearer than that and SOFT_ROOM_MM, which are crowded.
     void mark(int layer, const QPointF &a, const QPointF &b, double reach, int net)
     {
-        const double soft = reach + SOFT_ROOM_MM;
+        const double soft = reach + m_halfWidths.last() + SOFT_ROOM_MM;
         const double step = nmToMm(m_step);
         const QPointF origin = toMm(m_origin);
         // The nodes of the rectangle round the line, on the grid.
@@ -168,32 +179,43 @@ public:
             for (int column = columnFrom; column <= columnTo; ++column) {
                 const QPointF at = origin + QPointF(column * step, row * step);
                 const double apart = QLineF(nearestOnPiece(a, b, at), at).length();
-                const std::size_t index = std::size_t(key(GridNode{column, row, layer}));
                 const auto take = [net](int &occupant) {
                     occupant =
                         net == BLOCKED || (occupant != FREE && occupant != net) ? BLOCKED : net;
                 };
-                if (apart < soft)
-                    take(m_near[index]);
-                if (apart < reach)
-                    take(m_occupants[index]);
+                for (int level = 0; level < levels(); ++level) {
+                    const double room = reach + m_halfWidths.at(level);
+                    const std::size_t at = index(GridNode{column, row, layer}, level);
+                    if (apart < room + SOFT_ROOM_MM)
+                        take(m_near[at]);
+                    if (apart < room)
+                        take(m_occupants[at]);
+                }
             }
         }
     }
-    // Nothing may go through 'node'.
-    void block(const GridNode &node) { m_occupants[std::size_t(key(node))] = BLOCKED; }
-    void markAll(const GridNode &node)
+    // No track of 'level' may go through 'node'.
+    void block(const GridNode &node, int level) { m_occupants[index(node, level)] = BLOCKED; }
+    // The same on every layer.
+    void markAll(const GridNode &node, int level)
     {
         for (int layer = 0; layer < m_layers; ++layer)
-            m_occupants[std::size_t(key(GridNode{node.column, node.row, layer}))] = BLOCKED;
+            block(GridNode{node.column, node.row, layer}, level);
     }
 
 private:
+    std::size_t index(const GridNode &node, int level) const
+    {
+        return std::size_t(key(node)) * m_halfWidths.size() + std::size_t(level);
+    }
+
     Point m_origin;
     Coord m_step;
     int m_columns;
     int m_rows;
     int m_layers;
+    // Of the tracks of each level, from the thinnest.
+    QList<double> m_halfWidths;
     std::vector<int> m_occupants;
     // The same for the soft room round copper.
     std::vector<int> m_near;
@@ -222,16 +244,19 @@ public:
         , m_keepGoing(keepGoing)
     {
         const Rules &rules = design.project.rules;
-        Coord width = rules.defaultTrackWidth;
+        QList<Coord> widths{rules.defaultTrackWidth};
         Coord clearance = rules.clearance;
         for (const NetClass &netClass : design.project.netClasses) {
-            width = std::max(width, netClass.trackWidth);
+            widths.append(netClass.trackWidth);
             clearance = std::max(clearance, netClass.clearance);
         }
-        // Room for the widest track of all, kept from everything.
-        m_room = nmToMm(width) / 2 + nmToMm(clearance);
-        m_keepOutRoom = nmToMm(width) / 2;
-        m_edgeRoom = nmToMm(width) / 2 + nmToMm(rules.edgeClearance);
+        // A level of the grid for each width a track is laid in, from the
+        // thinnest; the widest clearance kept from everything.
+        std::sort(widths.begin(), widths.end());
+        widths.erase(std::unique(widths.begin(), widths.end()), widths.end());
+        m_widths = widths;
+        m_room = nmToMm(clearance);
+        m_edgeRoom = nmToMm(rules.edgeClearance);
         m_outline = outlinePath(m_board.outline);
         m_fills = zoneFills(design);
         buildGrid();
@@ -249,6 +274,14 @@ public:
     bool onBoard(const Point &at) const
     {
         return m_board.outline.isEmpty() || m_outline.contains(toMm(at));
+    }
+
+    // The level of the grid for tracks 'width' wide: the widest for a width
+    // there is no level for.
+    int levelOf(Coord width) const
+    {
+        const int level = int(m_widths.indexOf(width));
+        return level >= 0 ? level : int(m_widths.size()) - 1;
     }
 
     // Lays a track for 'line'; false when none is found, and when it was
@@ -331,10 +364,12 @@ private:
     Coord m_step = 1;
     bool m_links = true;
     std::function<bool()> m_keepGoing;
+    // The widths of the levels of the grid (RouteGrid), from the thinnest.
+    QList<Coord> m_widths;
+    // The clearance kept from copper and holes beyond a track's half width,
+    // and from the edge of the board, in millimetres.
     double m_room = 0;
     double m_edgeRoom = 0;
-    // How far the middle of the widest track keeps out of a keep-out area.
-    double m_keepOutRoom = 0;
     QPainterPath m_outline;
     QList<ZoneFill> m_fills;
     BoardSide m_singleSide = BoardSide::Top;
@@ -362,21 +397,27 @@ void Router::buildGrid()
     const int rows = int((mmToNm(bounds.bottom()) - origin.y) / step) + 2;
     const int layers = m_board.copper == CopperSides::Both ? 2 : 1;
     m_singleSide = m_board.copper == CopperSides::Bottom ? BoardSide::Bottom : BoardSide::Top;
-    m_grid.emplace(origin, step, columns, rows, layers);
+    QList<double> halfWidths;
+    for (const Coord width : std::as_const(m_widths))
+        halfWidths.append(nmToMm(width) / 2);
+    m_grid.emplace(origin, step, columns, rows, layers, halfWidths);
 
-    // Off the board, or too near its edge.
+    // Off the board, or too near its edge for a track of a level.
     if (!m_board.outline.isEmpty()) {
         const QPolygonF edge = m_outline.toFillPolygon();
         for (int row = 0; row < rows; ++row) {
             for (int column = 0; column < columns; ++column) {
                 const GridNode node{column, row, 0};
                 const QPointF at = toMm(m_grid->point(node));
-                bool clear = m_outline.contains(at);
-                for (int i = 0; clear && i + 1 < edge.size(); ++i)
-                    clear = QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), at), at).length()
-                            >= m_edgeRoom;
-                if (!clear)
-                    m_grid->markAll(node);
+                double apart = m_outline.contains(at) ? std::numeric_limits<double>::max() : -1;
+                for (int i = 0; apart >= 0 && i + 1 < edge.size(); ++i)
+                    apart = std::min(
+                        apart,
+                        QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), at), at).length());
+                for (int level = 0; level < m_grid->levels(); ++level) {
+                    if (apart < m_grid->halfWidth(level) + m_edgeRoom)
+                        m_grid->markAll(node, level);
+                }
             }
         }
     }
@@ -401,14 +442,14 @@ void Router::buildGrid()
         markTrack(track);
     for (const Via &via : m_board.vias)
         markVia(via);
-    // The keep-out areas, on their sides, and as near them as a track's
-    // half width; a via needs both sides clear (layerCost).
+    // The keep-out areas, on their sides, and as near them as the half width
+    // of a track of a level; a via needs both sides clear (layerCost).
+    const double widest = m_grid->halfWidth(m_grid->levels() - 1);
     for (const Zone &zone : m_board.zones) {
         if (!zone.keepOut)
             continue;
         const QPolygonF area = toPolygon(zone.points);
-        const QRectF around = area.boundingRect().adjusted(-m_keepOutRoom, -m_keepOutRoom,
-                                                           m_keepOutRoom, m_keepOutRoom);
+        const QRectF around = area.boundingRect().adjusted(-widest, -widest, widest, widest);
         const GridNode low = m_grid->nearest(Point{mmToNm(around.left()), mmToNm(around.top())}, 0);
         const GridNode high =
             m_grid->nearest(Point{mmToNm(around.right()), mmToNm(around.bottom())}, 0);
@@ -416,18 +457,22 @@ void Router::buildGrid()
             for (int column = std::max(low.column, 0); column <= std::min(high.column, columns - 1);
                  ++column) {
                 const QPointF at = toMm(m_grid->point(GridNode{column, row, 0}));
-                bool inside = area.containsPoint(at, Qt::OddEvenFill);
-                for (int i = 0; !inside && i < area.size(); ++i) {
+                double apart = area.containsPoint(at, Qt::OddEvenFill)
+                                   ? -1
+                                   : std::numeric_limits<double>::max();
+                for (int i = 0; apart >= 0 && i < area.size(); ++i) {
                     const QPointF &a = area.at(i);
                     const QPointF &b = area.at((i + 1) % area.size());
-                    inside = QLineF(nearestOnPiece(a, b, at), at).length() < m_keepOutRoom;
+                    apart = std::min(apart, QLineF(nearestOnPiece(a, b, at), at).length());
                 }
-                if (!inside)
-                    continue;
-                for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
-                    const int layer = layerOf(side);
-                    if (layer >= 0 && copperOn(zone.sides, side))
-                        m_grid->block(GridNode{column, row, layer});
+                for (int level = 0; level < m_grid->levels(); ++level) {
+                    if (apart >= m_grid->halfWidth(level))
+                        continue;
+                    for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+                        const int layer = layerOf(side);
+                        if (layer >= 0 && copperOn(zone.sides, side))
+                            m_grid->block(GridNode{column, row, layer}, level);
+                    }
                 }
             }
         }
@@ -458,6 +503,11 @@ bool Router::route(const RatsnestLine &line)
     // A line to an area has no group at its end: its piece is the goal.
     const int toGroup = to >= 0 ? groups.at(to) : -1;
     const int net = netIndex(line.net);
+    // The tracks of the class of the net, and the level of the grid for them.
+    const NetClass *netClass = trackClass(m_design, line.net);
+    const Rules &boardRules = m_design.project.rules;
+    const Coord width = netClass != nullptr ? netClass->trackWidth : boardRules.defaultTrackWidth;
+    const int level = levelOf(width);
 
     // The copper of the two groups the line joins: the way may start from
     // and end on any of it, the pads, the vias and the tracks laid, whatever
@@ -520,7 +570,7 @@ bool Router::route(const RatsnestLine &line)
         for (int row = low.row; layer >= 0 && row <= high.row; ++row) {
             for (int column = low.column; column <= high.column; ++column) {
                 const GridNode node{column, row, layer};
-                if (!inside(node) || !m_grid->usable(node, net)
+                if (!inside(node) || !m_grid->usable(node, net, level)
                     || own.contains(m_grid->key(node)))
                     continue;
                 bool edge = false;
@@ -539,8 +589,8 @@ bool Router::route(const RatsnestLine &line)
         return false;
 
     const RouteGrid &grid = *m_grid;
-    const auto open = [&grid, &own, net](const GridNode &node) {
-        return own.contains(grid.key(node)) || grid.usable(node, net);
+    const auto open = [&grid, &own, net, level](const GridNode &node) {
+        return own.contains(grid.key(node)) || grid.usable(node, net, level);
     };
     GridRouteRules rules;
     rules.keepGoing = m_keepGoing;
@@ -555,11 +605,11 @@ bool Router::route(const RatsnestLine &line)
     // The bottom preferred: the top dear, the bottom any way along.
     const bool preferBottom = m_design.project.routePreferBottom && grid.layers() == 2;
     const int bottom = layerOf(BoardSide::Bottom);
-    rules.stepCost = [&open, &grid, net, preferBottom, bottom](const GridNode &a,
-                                                              const GridNode &b) {
+    rules.stepCost = [&open, &grid, net, level, preferBottom, bottom](const GridNode &a,
+                                                                     const GridNode &b) {
         if (!open(b))
             return -1;
-        const int crowded = grid.crowded(b, net) ? CROWDED_COST : 0;
+        const int crowded = grid.crowded(b, net, level) ? CROWDED_COST : 0;
         // A slanted step only across a cell clear on all its corners.
         if (a.column != b.column && a.row != b.row
             && (!open(GridNode{b.column, a.row, a.layer})
@@ -574,11 +624,11 @@ bool Router::route(const RatsnestLine &line)
     };
     if (grid.layers() == 2) {
         // A via needs the node and those round it clear on both sides.
-        rules.layerCost = [&grid, net](const GridNode &at, int) {
+        rules.layerCost = [&grid, net, level](const GridNode &at, int) {
             for (int row = at.row - 1; row <= at.row + 1; ++row) {
                 for (int column = at.column - 1; column <= at.column + 1; ++column) {
                     for (int layer = 0; layer < grid.layers(); ++layer) {
-                        if (!grid.usable(GridNode{column, row, layer}, net))
+                        if (!grid.usable(GridNode{column, row, layer}, net, level))
                             return -1;
                     }
                 }
@@ -766,9 +816,6 @@ bool Router::route(const RatsnestLine &line)
 
     // The way as tracks and vias of the class of the net, from the middle of
     // the pad to the middle of the pad.
-    const NetClass *netClass = trackClass(m_design, line.net);
-    const Rules &boardRules = m_design.project.rules;
-    const Coord width = netClass != nullptr ? netClass->trackWidth : boardRules.defaultTrackWidth;
     const auto layTrack = [&](const Point &a, const Point &b, int layer) {
         if (a == b)
             return;
