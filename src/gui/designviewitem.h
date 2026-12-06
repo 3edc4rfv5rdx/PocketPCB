@@ -52,6 +52,9 @@ public:
     // Whether every line of the ratsnest is drawn bold, with a dot at each
     // end, so that what is still to be joined stands out.
     void setRatsnestBright(bool bright);
+    // Whether the tracks the autorouter narrowed (Track::necked) are ringed,
+    // so that the narrow places of the board are seen.
+    void setNarrowPlacesShown(bool shown);
     // Whether the lines of the ratsnest are gentle arcs, all bent the same
     // way, so that lines from one pad part.
     void setRatsnestArcs(bool arcs);
@@ -93,6 +96,7 @@ private:
     BoardEditor *m_boardEditor = nullptr;
     BoardLayerSet m_boardLayers = BoardLayerSet::all();
     bool m_ratsnestBright = false;
+    bool m_narrowPlacesShown = false;
     bool m_ratsnestArcs = false;
     bool m_drawingCoordinatesShown = true;
     QRectF m_area;

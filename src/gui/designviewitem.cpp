@@ -13,6 +13,8 @@
 #include <QPainter>
 #include <QPainterPath>
 
+#include <cmath>
+
 namespace ppcb {
 
 namespace {
@@ -53,6 +55,10 @@ const double LIT_LINE_PIXELS = 3.0;
 // How far a line of the ratsnest drawn as an arc is bent, as a part of its
 // length: the control point of the curve, which bends it half as far.
 const double RATSNEST_BEND = 1.0 / 3;
+// The circle round a narrow place shown (setNarrowPlacesShown()): its line,
+// and how far beyond the place it goes, in pixels.
+const double NARROW_RING_LINE_PIXELS = 2.0;
+const double NARROW_RING_ROOM_PIXELS = 6.0;
 // The dots at the ends of the ratsnest drawn bright, in screen pixels.
 const double RATSNEST_END_PIXELS = 4.0;
 // The arms of the origin mark on the board, in pixels.
@@ -180,6 +186,14 @@ void DesignViewItem::setRatsnestBright(bool bright)
     update();
 }
 
+void DesignViewItem::setNarrowPlacesShown(bool shown)
+{
+    if (shown == m_narrowPlacesShown)
+        return;
+    m_narrowPlacesShown = shown;
+    update();
+}
+
 void DesignViewItem::setBoardLayers(const BoardLayerSet &layers)
 {
     if (layers == m_boardLayers)
@@ -270,6 +284,17 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.drawLine(toMm(track.from), toMm(track.to));
     }
     painter.setBrush(Qt::NoBrush);
+    // A circle round each narrow place, its line and its room round the
+    // place as wide on the screen at any zoom.
+    if (m_narrowPlacesShown) {
+        const double pixel = 1.0 / painter.worldTransform().m11();
+        painter.setPen(QPen(paintcolor::narrowPlace(), NARROW_RING_LINE_PIXELS * pixel));
+        for (const QRectF &place : narrowPlaces(shown.tracks)) {
+            const double radius = std::hypot(place.width(), place.height()) / 2
+                                  + NARROW_RING_ROOM_PIXELS * pixel;
+            painter.drawEllipse(place.center(), radius, radius);
+        }
+    }
     const double litWidth = LIT_LINE_PIXELS / painter.worldTransform().m11();
     const double endRadius = RATSNEST_END_PIXELS / painter.worldTransform().m11();
     // And the unrouted connections of the copper chosen whole.

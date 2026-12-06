@@ -34,6 +34,9 @@ struct AutorouteResult
     int unrouted = 0;
     int vias = 0;
     int links = 0;
+    // The places a track was narrowed (Track::necked): each run of narrowed
+    // tracks joined end to end is one.
+    int narrowPlaces = 0;
     // Stopped by 'progress' before all were tried.
     bool stopped = false;
 };

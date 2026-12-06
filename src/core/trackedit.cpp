@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -1312,6 +1313,45 @@ Board withLinkDesignators(const Board &board, const Schematic &schematic)
         taken.append(link.designator);
     }
     return result;
+}
+
+QList<QRectF> narrowPlaces(const QList<Track> &tracks)
+{
+    QList<Track> narrow;
+    for (const Track &track : tracks) {
+        if (track.necked)
+            narrow.append(track);
+    }
+    // Each track a run of its own at first, joined with those it meets.
+    QList<int> root(narrow.size());
+    std::iota(root.begin(), root.end(), 0);
+    const auto rootOf = [&root](int i) {
+        while (root.at(i) != i)
+            i = root.at(i);
+        return i;
+    };
+    for (int i = 0; i < narrow.size(); ++i) {
+        for (int j = i + 1; j < narrow.size(); ++j) {
+            const Track &a = narrow.at(i);
+            const Track &b = narrow.at(j);
+            const bool meet = a.side == b.side
+                              && (a.from == b.from || a.from == b.to || a.to == b.from
+                                  || a.to == b.to);
+            if (meet && rootOf(i) != rootOf(j))
+                root[rootOf(i)] = rootOf(j);
+        }
+    }
+    QHash<int, QRectF> runs;
+    for (int i = 0; i < narrow.size(); ++i) {
+        const Track &track = narrow.at(i);
+        const double half = nmToMm(track.width) / 2;
+        const QRectF copper = QRectF(toMm(track.from), toMm(track.to))
+                                  .normalized()
+                                  .adjusted(-half, -half, half, half);
+        QRectF &run = runs[rootOf(i)];
+        run = run.isNull() ? copper : run.united(copper);
+    }
+    return runs.values();
 }
 
 Board withTracksWidth(const Board &board, const QSet<ObjectId> &ids, Coord width)

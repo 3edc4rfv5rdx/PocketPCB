@@ -94,6 +94,9 @@ inline QColor missing() { return QColor(220, 0, 0); }
 // the rules checks, the status bar, a count of connections left unrouted.
 inline QColor error() { return QColor(220, 0, 0); }
 inline QColor warning() { return QColor(255, 140, 0); }
+// The circle round a narrowed track (Track::necked) when shown: a deeper
+// green than the ratsnest.
+inline QColor narrowPlace() { return QColor(0, 190, 0); }
 // A count to look at, as of wire links laid.
 inline QColor noteCount() { return QColor(0, 80, 210); }
 // The selection and the rectangle drawn to choose with.

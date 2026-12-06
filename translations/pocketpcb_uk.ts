@@ -1279,6 +1279,10 @@
         <translation>Сховати доріжки</translation>
     </message>
     <message>
+        <source>Show narrow places</source>
+        <translation>Показати вузькі місця</translation>
+    </message>
+    <message>
         <source>Bold unrouted</source>
         <translation>Нерозведені жирно</translation>
     </message>
@@ -1353,6 +1357,10 @@
     <message>
         <source>Time</source>
         <translation>Час</translation>
+    </message>
+    <message>
+        <source>Narrow places</source>
+        <translation>Вузькі місця</translation>
     </message>
     <message>
         <source>Unrouted</source>

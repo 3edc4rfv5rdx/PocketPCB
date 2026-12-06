@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QPointF>
 #include <QPolygonF>
+#include <QRectF>
 #include <QSet>
 
 #include <functional>
@@ -221,6 +222,10 @@ QStringList linkDesignators(const Board &board);
 // one of linkPrefix(), free of the components of 'schematic' and of the
 // other links, in the order the links are on the board.
 Board withLinkDesignators(const Board &board, const Schematic &schematic);
+// The places a track was narrowed (Track::necked) among 'tracks': each run
+// of narrowed tracks joined end to end on one side, as the rectangle round
+// its copper, in millimetres.
+QList<QRectF> narrowPlaces(const QList<Track> &tracks);
 // The tracks 'ids' 'width' wide, no longer necked (Track::necked).
 Board withTracksWidth(const Board &board, const QSet<ObjectId> &ids, Coord width);
 // The tracks 'ids' moved to 'side'.

@@ -973,6 +973,12 @@ void MainWindow::createMenus()
     hidePadLabels->setCheckable(true);
     connect(hidePadLabels, &QAction::toggled, this,
             [this](bool hidden) { m_boardEditor->setPadLabelsShown(!hidden); });
+    // The tracks the autorouter narrowed, ringed.
+    QAction *narrowPlaces = viewMenu->addAction(tr("Show narrow places"));
+    narrowPlaces->setObjectName(QStringLiteral("actionShowNarrowPlaces"));
+    narrowPlaces->setCheckable(true);
+    connect(narrowPlaces, &QAction::toggled, this,
+            [this](bool shown) { m_designItem->setNarrowPlacesShown(shown); });
     // What is still to be joined, bold and with its ends marked.
     QAction *unrouted = viewMenu->addAction(tr("Bold unrouted"));
     unrouted->setObjectName(QStringLiteral("actionShowUnrouted"));
@@ -2473,7 +2479,7 @@ void MainWindow::createToolBar()
     // What is shown of the board, in View and the menu of the empty board.
     for (const char *name :
          {"actionSilkscreen", "actionHideTracks", "actionHideLinks", "actionHidePadLabels",
-          "actionShowUnrouted"})
+          "actionShowNarrowPlaces", "actionShowUnrouted"})
         m_boardActions.append(findChild<QAction *>(QLatin1String(name)));
     auto *holeButton = qobject_cast<QToolButton *>(bar->widgetForAction(placeHole));
     Q_ASSERT(holeButton != nullptr);
@@ -2949,6 +2955,8 @@ void MainWindow::routeBoard(bool chosen)
         + reportRow(BoardEditor::viasCountName(), QString::number(result.vias))
         + reportRow(tr("Wire links"), QString::number(result.links),
                     result.links > 0 ? paintcolor::noteCount() : QColor())
+        + reportRow(tr("Narrow places"), QString::number(result.narrowPlaces),
+                    result.narrowPlaces > 0 ? paintcolor::noteCount() : QColor())
         + reportRow(tr("Time"), durationText(clock.elapsed())));
     m_lastRouteReport = report;
     updateTools();

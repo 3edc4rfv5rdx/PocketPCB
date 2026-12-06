@@ -1433,6 +1433,12 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     result.routed = std::max(0, total - result.unrouted);
     result.vias = int(result.board.vias.size() - design.board.vias.size());
     result.links = int(result.board.links.size() - design.board.links.size());
+    QList<Track> laidNow;
+    for (const Track &track : result.board.tracks) {
+        if (findById(design.board.tracks, track.id) == nullptr)
+            laidNow.append(track);
+    }
+    result.narrowPlaces = int(narrowPlaces(laidNow).size());
     return result;
 }
 
