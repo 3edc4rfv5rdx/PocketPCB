@@ -2147,6 +2147,13 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
         paintLinkWires(painter, board);
 
     if (shown.contains(BoardLayer::Outline)) {
+        // The slots cross-hatched, holes through the board.
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QBrush(paintcolor::boardOutline(), Qt::DiagCrossPattern));
+        for (const Zone &zone : board.zones) {
+            if (zone.kind == ZoneKind::Slot)
+                painter.drawPolygon(toPolygon(zone.points));
+        }
         painter.setPen(linePen(paintcolor::boardOutline(), OUTLINE_WIDTH));
         painter.setBrush(Qt::NoBrush);
         paintBoardEdge(painter, board);

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Slots show cross-hatched in the outline's colour
 - N: Copper areas, keep-out areas and slots can be locked, as the outline is
 - N: Draw slot: a hole milled through the board, part of its edge for DRC, fills, routing, placing, Gerber, print and 3D
 ## v0.24.556 (2026-12-06)
