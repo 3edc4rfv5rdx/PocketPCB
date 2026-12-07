@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The Russian and Ukrainian user guides describe slots, locked areas and the cut-out drawn by points
 - F: A cut-out is drawn corner by corner, of any shape, instead of dragged as a rectangle
 - F: Slots show cross-hatched in the outline's colour
 - N: Copper areas, keep-out areas and slots can be locked, as the outline is
