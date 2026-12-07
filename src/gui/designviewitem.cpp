@@ -541,6 +541,10 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
                 painter.drawEllipse(toMm(hole.at), radius, radius);
             }
         }
+        for (const Zone &zone : board.zones) {
+            if (flash.ids().contains(zone.id))
+                painter.drawPolygon(toPolygon(zone.points));
+        }
         if (flash.outline()) {
             painter.setBrush(Qt::NoBrush);
             painter.drawPath(outlinePath(board.outline));

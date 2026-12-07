@@ -262,6 +262,9 @@ struct Zone
     Coord clearance = 0;
     // Corners of the outline, at least three; the last is joined to the first.
     QList<Point> points;
+    // It may not be moved, reshaped or deleted until this is taken off. Not
+    // written when false.
+    bool locked = false;
 };
 
 // The board of a project.

@@ -127,6 +127,7 @@ Board fullBoard()
     slot.id = id(0x63);
     slot.kind = ZoneKind::Slot;
     slot.sides = CopperSides::Both;
+    slot.locked = true;
     slot.points = {Point{20 * MM, 2 * MM}, Point{30 * MM, 2 * MM}, Point{30 * MM, 3 * MM},
                    Point{20 * MM, 3 * MM}};
     board.zones.append(slot);
@@ -314,6 +315,7 @@ private slots:
         CHANGED(other.zones[0].net.clear());
         CHANGED(other.zones[0].clearance += 1);
         CHANGED(other.zones[0].points[1].x += 1);
+        CHANGED(other.zones[0].locked = true);
         CHANGED(other.zones.clear());
 #undef CHANGED
     }

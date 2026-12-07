@@ -1555,6 +1555,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
             fillSidesMenu(layer, m_boardEditor->chosenZonesSides(), keepOut,
                           [this](CopperSides sides) { m_boardEditor->setChosenZonesSides(sides); });
         }
+        addLock();
         menu.addSeparator();
         add("actionDelete");
         menu.addSeparator();

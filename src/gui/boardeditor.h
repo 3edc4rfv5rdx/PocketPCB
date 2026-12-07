@@ -88,6 +88,8 @@ public:
         CopperRing,
         LockHoles,
         UnlockHoles,
+        LockZones,
+        UnlockZones,
         PadSides,
         PadNet,
         LayTrack,
@@ -322,11 +324,12 @@ public:
     // whose they are: for the text chosen alone, and for both shown texts of
     // every placement chosen, as the board stands while dragged.
     QList<QLineF> textGuides() const;
-    // Something is chosen that may be locked: the outline, placements or
-    // holes.
+    // Something is chosen that may be locked: the outline, placements,
+    // holes or areas.
     bool hasChosen() const
     {
-        return outlineChosen() || !chosenPlacements().isEmpty() || !chosenHoles().isEmpty();
+        return outlineChosen() || !chosenPlacements().isEmpty() || !chosenHoles().isEmpty()
+               || !chosenZones().isEmpty();
     }
     // The outline, every placement and every hole.
     void chooseAll();
@@ -542,6 +545,8 @@ private:
     // Says in the status bar that the holes chosen are locked, when holes
     // are chosen and all of them are; true then.
     bool refuseHolesLocked();
+    // The same for the areas chosen, when every one of them is locked.
+    bool refuseZonesLocked();
     // Says in the status bar that the rings of the holes 'ids' on
     // 'changed' come onto or too near copper of another net, more than they
     // do on the board now (as the rules check finds); true then.

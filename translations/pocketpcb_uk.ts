@@ -2299,6 +2299,18 @@
         <translation>Отвір заблоковано</translation>
     </message>
     <message>
+        <source>Lock areas</source>
+        <translation>Заблокувати полігони</translation>
+    </message>
+    <message>
+        <source>Unlock areas</source>
+        <translation>Розблокувати полігони</translation>
+    </message>
+    <message>
+        <source>The area is locked</source>
+        <translation>Полігон заблоковано</translation>
+    </message>
+    <message>
         <source>A plated hole needs a copper ring</source>
         <translation>Металізованому отвору потрібен мідний поясок</translation>
     </message>

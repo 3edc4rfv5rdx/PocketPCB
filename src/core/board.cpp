@@ -448,6 +448,8 @@ QJsonObject zoneToJson(const Zone &zone)
         object.insert(QLatin1String(KEY_CLEARANCE), mmToJson(zone.clearance));
     }
     object.insert(QLatin1String(KEY_POINTS), points);
+    if (zone.locked)
+        object.insert(QLatin1String(KEY_LOCKED), true);
     return object;
 }
 
@@ -483,6 +485,8 @@ Zone zoneFromJson(const QJsonObject &object, const QString &where, ReadContext &
         reader.fail(JsonReader::pathOf(where, KEY_POINTS),
                     JsonReader::tr("at least three points are expected"));
     }
+    if (object.contains(QLatin1String(KEY_LOCKED)))
+        zone.locked = reader.boolean(object, KEY_LOCKED, where);
     return zone;
 }
 
@@ -587,7 +591,7 @@ bool operator==(const BoardGraphic &a, const BoardGraphic &b)
 bool operator==(const Zone &a, const Zone &b)
 {
     return a.id == b.id && a.kind == b.kind && a.sides == b.sides && a.net == b.net
-           && a.clearance == b.clearance && a.points == b.points;
+           && a.clearance == b.clearance && a.points == b.points && a.locked == b.locked;
 }
 
 bool operator==(const Board &a, const Board &b)

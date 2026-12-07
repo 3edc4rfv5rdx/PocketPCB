@@ -211,6 +211,7 @@ ObjectId zoneAt(const Board &board, const QPointF &at, CopperSides sides);
 QSet<ObjectId> zonesOf(const Board &board, const QSet<ObjectId> &ids);
 // The copper areas lying wholly inside 'rect' (millimetres).
 QSet<ObjectId> zonesInside(const Board &board, const QRectF &rect);
+// A locked area (Zone::locked) is not moved, reshaped or taken off by these.
 // The copper areas 'ids' moved by 'delta'.
 Board withZonesMoved(const Board &board, const QSet<ObjectId> &ids, const Point &delta);
 // The copper area 'id' with its corners at 'corners' (their radii left out).
@@ -222,6 +223,10 @@ Board withZonesNet(const Board &board, const QSet<ObjectId> &ids, const QString 
 Board withZonesSides(const Board &board, const QSet<ObjectId> &ids, CopperSides sides);
 // The board without the copper areas 'ids'.
 Board withoutZones(const Board &board, const QSet<ObjectId> &ids);
+// The areas 'ids' locked or unlocked.
+Board withZonesLocked(const Board &board, const QSet<ObjectId> &ids, bool locked);
+// True when there is an area among 'ids' and every one of them is locked.
+bool areZonesLocked(const Board &board, const QSet<ObjectId> &ids);
 
 // Copying: a piece of the board holds the holes and the texts of the
 // board's own copied, which is all of it that is copied (the placements

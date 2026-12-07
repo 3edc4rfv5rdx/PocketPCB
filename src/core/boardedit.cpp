@@ -747,7 +747,7 @@ Board withZonesMoved(const Board &board, const QSet<ObjectId> &ids, const Point 
 {
     Board result = board;
     for (Zone &zone : result.zones) {
-        if (!ids.contains(zone.id))
+        if (!ids.contains(zone.id) || zone.locked)
             continue;
         for (Point &point : zone.points)
             point = point + delta;
@@ -760,7 +760,7 @@ Board withZoneCorners(const Board &board, const ObjectId &id,
 {
     Board result = board;
     for (Zone &zone : result.zones) {
-        if (zone.id == id)
+        if (zone.id == id && !zone.locked)
             zone.points = outlinePoints(corners);
     }
     return result;
@@ -791,8 +791,24 @@ Board withZonesSides(const Board &board, const QSet<ObjectId> &ids, CopperSides 
 Board withoutZones(const Board &board, const QSet<ObjectId> &ids)
 {
     Board result = board;
-    result.zones.removeIf([&ids](const Zone &zone) { return ids.contains(zone.id); });
+    result.zones.removeIf(
+        [&ids](const Zone &zone) { return ids.contains(zone.id) && !zone.locked; });
     return result;
+}
+
+Board withZonesLocked(const Board &board, const QSet<ObjectId> &ids, bool locked)
+{
+    Board result = board;
+    for (Zone &zone : result.zones) {
+        if (ids.contains(zone.id))
+            zone.locked = locked;
+    }
+    return result;
+}
+
+bool areZonesLocked(const Board &board, const QSet<ObjectId> &ids)
+{
+    return allHave(board.zones, ids, [](const Zone &item) { return item.locked; });
 }
 
 } // namespace ppcb

@@ -29,6 +29,12 @@ const int VIA_STEPS_KEPT = 100;
 const int TEXT_EDIT_LETTERS = 36;
 
 // Whether 'id' is a track, a via or a wire link of 'board'.
+// Said when a locked area is not moved, reshaped or deleted.
+QString zoneLockedMessage()
+{
+    return QCoreApplication::translate("ppcb::BoardEditor", "The area is locked");
+}
+
 bool isCopper(const Board &board, const ObjectId &id)
 {
     return findById(board.tracks, id) != nullptr || findById(board.vias, id) != nullptr
@@ -131,6 +137,10 @@ QString BoardEditor::actionName(Action action)
         return tr("Lock holes");
     case Action::UnlockHoles:
         return tr("Unlock holes");
+    case Action::LockZones:
+        return tr("Lock areas");
+    case Action::UnlockZones:
+        return tr("Unlock areas");
     case Action::PadSides:
         return tr("Pad side");
     case Action::PadNet:
@@ -810,8 +820,10 @@ bool BoardEditor::chosenLocked() const
     const Board &board = m_document->design().board;
     const QSet<ObjectId> placements = chosenPlacements();
     const QSet<ObjectId> holes = chosenHoles();
+    const QSet<ObjectId> zones = chosenZones();
     return (placements.isEmpty() || arePlacementsLocked(board, placements))
-           && (holes.isEmpty() || areHolesLocked(board, holes));
+           && (holes.isEmpty() || areHolesLocked(board, holes))
+           && (zones.isEmpty() || areZonesLocked(board, zones));
 }
 
 Point BoardEditor::turnCenter(const Board &board, const QSet<ObjectId> &placements,
@@ -957,13 +969,17 @@ void BoardEditor::deleteChosen()
     const QSet<ObjectId> tracks = chosenTracks().unite(
         tracksOfPads(board, design.library, QSet<ObjectId>(parts).unite(holes)));
     const QSet<ObjectId> texts = chosenTexts();
-    const QSet<ObjectId> zones = chosenZones();
+    QSet<ObjectId> zones;
+    for (const Zone &zone : board.zones) {
+        if (m_chosen.contains(zone.id) && !zone.locked)
+            zones.insert(zone.id);
+    }
     if (holes.isEmpty() && parts.isEmpty() && tracks.isEmpty() && texts.isEmpty()
         && zones.isEmpty()) {
         if (!chosenPlacements().isEmpty())
             emit message(partLockedMessage());
-        else
-            refuseHolesLocked();
+        else if (!refuseHolesLocked())
+            refuseZonesLocked();
         return;
     }
     // The parts stay chosen where they go; an Undo brings all back chosen.
@@ -1751,13 +1767,16 @@ void BoardEditor::move(const QPointF &at)
             const QSet<ObjectId> holes = chosenHoles();
             const bool holesGo =
                 !holes.isEmpty() && !areHolesLocked(m_document->design().board, holes);
+            const QSet<ObjectId> zones = chosenZones();
+            const bool zonesGo =
+                !zones.isEmpty() && !areZonesLocked(m_document->design().board, zones);
             if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo
-                && !linksChosen() && chosenTexts().isEmpty() && chosenZones().isEmpty()) {
+                && !linksChosen() && chosenTexts().isEmpty() && !zonesGo) {
                 if (!m_lockTold) {
                     flashLocked();
                     if (!placements.isEmpty())
                         emit message(partLockedMessage());
-                    else if (!refuseHolesLocked())
+                    else if (!refuseHolesLocked() && !refuseZonesLocked())
                         refuseLocked();
                 }
                 m_lockTold = true;
@@ -1770,6 +1789,14 @@ void BoardEditor::move(const QPointF &at)
         } else if (m_dragZone.isNull() && isOutlineLocked()) {
             if (!m_lockTold)
                 refuseLocked();
+            m_lockTold = true;
+            return;
+        } else if (!m_dragZone.isNull()
+                   && areZonesLocked(m_document->design().board, {m_dragZone})) {
+            if (!m_lockTold) {
+                m_lockFlash.flash({m_dragZone});
+                emit message(zoneLockedMessage());
+            }
             m_lockTold = true;
             return;
         }
@@ -2626,16 +2653,19 @@ void BoardEditor::setChosenLocked(bool locked)
     Design design = m_document->design();
     const QSet<ObjectId> placements = chosenPlacements();
     const QSet<ObjectId> holes = chosenHoles();
+    const QSet<ObjectId> zones = chosenZones();
     if (outlineChosen())
         design.board.outlineLocked = locked;
     design.board = withPlacementsLocked(design.board, placements, locked);
     design.board = withHolesLocked(design.board, holes, locked);
+    design.board = withZonesLocked(design.board, zones, locked);
     const Action action = !placements.isEmpty() ? (locked ? Action::LockParts : Action::UnlockParts)
                           : !holes.isEmpty()    ? (locked ? Action::LockHoles : Action::UnlockHoles)
+                          : !zones.isEmpty()    ? (locked ? Action::LockZones : Action::UnlockZones)
                                                 : (locked ? Action::LockOutline
                                                           : Action::UnlockOutline);
     m_document->change(actionName(action), design, boardPage(),
-                       QSet<ObjectId>(placements).unite(holes));
+                       QSet<ObjectId>(placements).unite(holes).unite(zones));
 }
 
 bool BoardEditor::refuseHolesLocked()
@@ -2644,6 +2674,16 @@ bool BoardEditor::refuseHolesLocked()
         return false;
     flashLocked();
     emit message(tr("The hole is locked"));
+    return true;
+}
+
+bool BoardEditor::refuseZonesLocked()
+{
+    const QSet<ObjectId> zones = chosenZones();
+    if (!areZonesLocked(m_document->design().board, zones))
+        return false;
+    flashLocked();
+    emit message(zoneLockedMessage());
     return true;
 }
 
@@ -2658,6 +2698,10 @@ void BoardEditor::flashLocked()
     for (const MountingHole &hole : board.holes) {
         if (hole.locked && m_chosen.contains(hole.id))
             locked.insert(hole.id);
+    }
+    for (const Zone &zone : board.zones) {
+        if (zone.locked && m_chosen.contains(zone.id))
+            locked.insert(zone.id);
     }
     m_lockFlash.flash(locked);
 }

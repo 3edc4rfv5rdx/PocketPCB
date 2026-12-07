@@ -2299,6 +2299,18 @@
         <translation>Отверстие заблокировано</translation>
     </message>
     <message>
+        <source>Lock areas</source>
+        <translation>Заблокировать полигоны</translation>
+    </message>
+    <message>
+        <source>Unlock areas</source>
+        <translation>Разблокировать полигоны</translation>
+    </message>
+    <message>
+        <source>The area is locked</source>
+        <translation>Полигон заблокирован</translation>
+    </message>
+    <message>
         <source>A plated hole needs a copper ring</source>
         <translation>Металлизированному отверстию нужен медный поясок</translation>
     </message>

@@ -1,4 +1,5 @@
 #include "boardedit.h"
+#include "outline.h"
 #include "ratsnest.h"
 #include "trackedit.h"
 
@@ -409,6 +410,32 @@ private slots:
         QCOMPARE(fewer.holes.size(), 1);
         QCOMPARE(fewer.holes.at(0).id, first);
         QCOMPARE(withHolesLocked(locked, {first}, false), board);
+    }
+
+    // A locked area is not moved, reshaped or taken off; the other one is.
+    void lockedZonesStay()
+    {
+        Board board;
+        board.zones = {newSlot({mm(0, 0), mm(5, 0), mm(5, 2)}),
+                       newKeepOut({mm(10, 0), mm(15, 0), mm(15, 2)})};
+        const ObjectId first = board.zones.at(0).id;
+        const ObjectId second = board.zones.at(1).id;
+        const QSet<ObjectId> both = {first, second};
+        QVERIFY(!areZonesLocked(board, both));
+        const Board locked = withZonesLocked(board, {first}, true);
+        QVERIFY(areZonesLocked(locked, {first}));
+        QVERIFY(!areZonesLocked(locked, both));
+        QVERIFY(!areZonesLocked(locked, {}));
+
+        const Board moved = withZonesMoved(locked, both, mm(1, 1));
+        QCOMPARE(moved.zones.at(0), locked.zones.at(0));
+        QCOMPARE(moved.zones.at(1).points.first(), mm(11, 1));
+        const QList<OutlineCorner> corners = sharpOutline({mm(0, 0), mm(6, 0), mm(6, 2)});
+        QCOMPARE(withZoneCorners(locked, first, corners), locked);
+        const Board fewer = withoutZones(locked, both);
+        QCOMPARE(fewer.zones.size(), 1);
+        QCOMPARE(fewer.zones.at(0).id, first);
+        QCOMPARE(withZonesLocked(locked, {first}, false), board);
     }
 
     void boardTexts()
