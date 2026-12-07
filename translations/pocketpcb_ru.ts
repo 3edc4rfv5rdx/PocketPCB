@@ -1383,6 +1383,10 @@
         <translation>Узкие места</translation>
     </message>
     <message>
+        <source>Lay wire links for the unrouted</source>
+        <translation>Положить перемычки для неразведённых</translation>
+    </message>
+    <message>
         <source>Unrouted</source>
         <translation>Не разведено</translation>
     </message>

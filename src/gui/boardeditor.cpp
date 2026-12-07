@@ -1104,7 +1104,7 @@ void BoardEditor::replaceChosenLinks()
     };
     Design without = design;
     without.board = withoutTracks(design.board, links);
-    const AutorouteResult result = autorouted(without, nets, {}, false);
+    const AutorouteResult result = autorouted(without, nets, {}, WireLinks::None);
     if (unrouted(result.board) > unrouted(design.board)) {
         emit message(tr("There is no way for a track there"));
         return;

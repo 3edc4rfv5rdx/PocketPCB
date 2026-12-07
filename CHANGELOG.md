@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: On a board of two sides the autorouter offers to lay wire links for what stays unrouted
 - F: The Russian and Ukrainian user guides describe slots, locked areas and the cut-out drawn by points
 - F: A cut-out is drawn corner by corner, of any shape, instead of dragged as a rectangle
 - F: Slots show cross-hatched in the outline's colour

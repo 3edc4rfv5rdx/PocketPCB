@@ -706,6 +706,10 @@ choice.</p>
     than the straight way, the autorouter lays a wire link, level or upright, 5.08 to 30.48 mm long; it goes under a
     part only when a short way round does not avoid it. Where
     that cannot go either, it lays an insulated one, drawn as a double line, any way and up to 150 mm long.</li>
+  <li>On a board of two sides, when connections stay unrouted, the box at the end asks whether to lay wire links
+    for them: Yes routes those nets again with links too, as one more <kbd>Ctrl+Z</kbd> step, and the box counts
+    both runs. A bare link's wire may cross tracks on the top: the solder mask of a factory board keeps them apart;
+    on a board made at home, mind it yourself.</li>
   <li>When a connection finds no way, the autorouter takes up tracks it laid itself that are in the way and lays
     them again. At the end it tries each wire link it laid again without one, taking up its own tracks in the way,
     and keeps that when the board comes out cheaper: a short connection laid first no longer pushes a longer one onto a

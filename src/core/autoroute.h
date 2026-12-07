@@ -17,12 +17,23 @@ namespace ppcb {
 // other, keeping the clearance of the net classes from copper of other
 // nets, from holes and from the edge of the board. On the top straight
 // pieces go level more cheaply, on the bottom upright; on a board with copper
-// on one side a wire link leaps what a track cannot pass or would go far
-// round. Where a track of its class's width does not pass, one not of the
+// on one side (or on any, as asked: WireLinks) a wire link leaps what a track
+// cannot pass or would go far round. Where a track of its class's width does not pass, one not of the
 // power class is narrowed for a short piece to a narrower width of the rules
 // (Track::necked). A step nearer to other copper than it need be costs more. The
 // tracks laid are then spread (withTracksSpread()), unless stopped; the
 // tracks already there are kept as they are.
+
+// Where the autorouter may lay wire links.
+enum class WireLinks {
+    None,
+    // On a board with copper on one side only.
+    OneSide,
+    // On any board: on one of two sides too, where tracks and vias find no
+    // way. The wire lies on the side of the parts over its copper, as the
+    // solder mask keeps them apart.
+    Any,
+};
 
 struct AutorouteResult
 {
@@ -34,6 +45,8 @@ struct AutorouteResult
     int unrouted = 0;
     int vias = 0;
     int links = 0;
+    // The nets of the connections still unrouted.
+    QSet<QString> unroutedNets;
     // The places a track was narrowed (Track::necked): each run of narrowed
     // tracks joined end to end is one.
     int narrowPlaces = 0;
@@ -46,9 +59,9 @@ struct AutorouteResult
 // left. 'progress', when set, is asked before each connection with how many
 // are done and how many there were at first, one more with 'links' for the
 // links tried again at the end; false stops the routing, keeping what is
-// laid. Without 'links' no wire link is laid.
+// laid. 'links' says where wire links may be laid.
 AutorouteResult autorouted(const Design &design, const QSet<QString> &nets = {},
                            const std::function<bool(int done, int total)> &progress = {},
-                           bool links = true);
+                           WireLinks links = WireLinks::OneSide);
 
 } // namespace ppcb

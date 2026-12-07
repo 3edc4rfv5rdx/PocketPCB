@@ -2931,54 +2931,84 @@ void MainWindow::routeBoard(bool chosen)
     }
     int frame = 0;
     qint64 turnedAt = 0;
-    const AutorouteResult result = autorouted(
-        m_document->design(), nets,
-        [&box, &clock, spinner, elapsed, spinnerWidth, &frame, &turnedAt,
-         frames](int done, int total) {
-            if (clock.elapsed() - turnedAt >= SPINNER_STEP_MS) {
-                turnedAt = clock.elapsed();
-                frame = (frame + 1) % frames;
-                spinner->setText(QString(QLatin1Char(SPINNER_FRAMES[frame])));
-                elapsed->setText(durationText(turnedAt, false));
-                // The box lays out its own pieces: the labels follow them.
-                const QWidget *stop = box.findChild<QPushButton *>();
-                const QWidget *bar = box.findChild<QProgressBar *>();
-                if (stop != nullptr && bar != nullptr) {
-                    const int gap = spinnerWidth;
-                    spinner->setGeometry(bar->x(), stop->y(), spinnerWidth, stop->height());
-                    const int timeX = bar->x() + spinnerWidth + gap;
-                    elapsed->setGeometry(timeX, stop->y(), std::max(0, stop->x() - timeX),
-                                         stop->height());
-                    spinner->show();
-                    elapsed->show();
-                }
+    const auto progress = [&box, &clock, spinner, elapsed, spinnerWidth, &frame, &turnedAt,
+                           frames](int done, int total) {
+        if (clock.elapsed() - turnedAt >= SPINNER_STEP_MS) {
+            turnedAt = clock.elapsed();
+            frame = (frame + 1) % frames;
+            spinner->setText(QString(QLatin1Char(SPINNER_FRAMES[frame])));
+            elapsed->setText(durationText(turnedAt, false));
+            // The box lays out its own pieces: the labels follow them.
+            const QWidget *stop = box.findChild<QPushButton *>();
+            const QWidget *bar = box.findChild<QProgressBar *>();
+            if (stop != nullptr && bar != nullptr) {
+                const int gap = spinnerWidth;
+                spinner->setGeometry(bar->x(), stop->y(), spinnerWidth, stop->height());
+                const int timeX = bar->x() + spinnerWidth + gap;
+                elapsed->setGeometry(timeX, stop->y(), std::max(0, stop->x() - timeX),
+                                     stop->height());
+                spinner->show();
+                elapsed->show();
             }
-            box.setMaximum(total);
-            box.setValue(done);
-            QCoreApplication::processEvents();
-            return !box.wasCanceled();
-        });
+        }
+        box.setMaximum(total);
+        box.setValue(done);
+        QCoreApplication::processEvents();
+        return !box.wasCanceled();
+    };
+    AutorouteResult result = autorouted(m_document->design(), nets, progress);
     box.reset();
     m_boardEditor->applyRouted(result.board);
-    const QString routed = tr("Routed") + QStringLiteral(": %1").arg(result.routed);
-    showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
     // What was done, in a box; the row of connections left unrouted white
     // on red, of wire links laid white on blue.
-    QString report;
-    if (result.stopped)
-        report += reportLine(tr("Routing stopped"));
-    report += reportTable(
-        reportRow(tr("Connections"), QString::number(result.total))
-        + reportRow(tr("Routed"), QString::number(result.routed))
-        + reportRow(tr("Unrouted"), QString::number(result.unrouted),
-                    result.unrouted > 0 ? paintcolor::error() : QColor())
-        + reportRow(BoardEditor::viasCountName(), QString::number(result.vias))
-        + reportRow(tr("Wire links"), QString::number(result.links),
-                    result.links > 0 ? paintcolor::noteCount() : QColor())
-        + reportRow(tr("Narrow places"), QString::number(result.narrowPlaces),
-                    result.narrowPlaces > 0 ? paintcolor::noteCount() : QColor())
-        + reportRow(tr("Time"), durationText(clock.elapsed())));
-    m_lastRouteReport = report;
+    // The routing's own time, without that of a question between its runs.
+    qint64 spent = clock.elapsed();
+    const auto reportOf = [this](const AutorouteResult &done, qint64 time) {
+        QString report;
+        if (done.stopped)
+            report += reportLine(tr("Routing stopped"));
+        return report
+               + reportTable(
+                   reportRow(tr("Connections"), QString::number(done.total))
+                   + reportRow(tr("Routed"), QString::number(done.routed))
+                   + reportRow(tr("Unrouted"), QString::number(done.unrouted),
+                               done.unrouted > 0 ? paintcolor::error() : QColor())
+                   + reportRow(BoardEditor::viasCountName(), QString::number(done.vias))
+                   + reportRow(tr("Wire links"), QString::number(done.links),
+                               done.links > 0 ? paintcolor::noteCount() : QColor())
+                   + reportRow(tr("Narrow places"), QString::number(done.narrowPlaces),
+                               done.narrowPlaces > 0 ? paintcolor::noteCount() : QColor())
+                   + reportRow(tr("Time"), durationText(time)));
+    };
+    // On a board of two sides what tracks and vias left may be laid again,
+    // asked first, with wire links; one step of its own, its counts added.
+    if (!result.stopped && result.unrouted > 0
+        && m_document->design().board.copper == CopperSides::Both) {
+        const QString question = QStringLiteral("<p>%1?</p>").arg(
+            tr("Lay wire links for the unrouted").toHtmlEscaped());
+        QMessageBox ask(QMessageBox::Question, title, reportOf(result, spent) + question,
+                        QMessageBox::Yes | QMessageBox::No, this);
+        if (ask.exec() == QMessageBox::Yes) {
+            clock.restart();
+            turnedAt = 0;
+            const AutorouteResult linked = autorouted(m_document->design(), result.unroutedNets,
+                                                      progress, WireLinks::Any);
+            box.reset();
+            m_boardEditor->applyRouted(linked.board);
+            result.board = linked.board;
+            result.unrouted = linked.unrouted;
+            result.unroutedNets = linked.unroutedNets;
+            result.routed = std::max(0, result.total - linked.unrouted);
+            result.vias += linked.vias;
+            result.links += linked.links;
+            result.narrowPlaces += linked.narrowPlaces;
+            result.stopped = linked.stopped;
+            spent += clock.elapsed();
+        }
+    }
+    const QString routed = tr("Routed") + QStringLiteral(": %1").arg(result.routed);
+    showStatus(result.stopped ? tr("Routing stopped") + QStringLiteral(". ") + routed : routed);
+    m_lastRouteReport = reportOf(result, spent);
     updateTools();
     showRouteReport();
 }

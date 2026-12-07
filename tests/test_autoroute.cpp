@@ -241,7 +241,20 @@ private slots:
         const AutorouteResult result = autorouted(design);
         QCOMPARE(result.routed, 0);
         QCOMPARE(result.unrouted, 1);
+        QCOMPARE(result.unroutedNets, QSet<QString>{QStringLiteral("A")});
         QCOMPARE(result.board.tracks.size(), 2);
+        QCOMPARE(result.links, 0);
+
+        // Asked for links on any board, one leaps both walls, its pads clear
+        // of them on both sides.
+        const AutorouteResult across =
+            autorouted(design, result.unroutedNets, {}, WireLinks::Any);
+        QCOMPARE(across.unrouted, 0);
+        QVERIFY(across.unroutedNets.isEmpty());
+        QCOMPARE(across.links, 1);
+        const WireLink &over = across.board.links.first();
+        QVERIFY((over.from.x < mmToNm(20)) != (over.to.x < mmToNm(20)));
+        QVERIFY(ratsnest(across.board, design.library).isEmpty());
 
         // On the only side of a board of one, a wire link leaps it.
         design.board.copper = CopperSides::Top;
@@ -275,7 +288,7 @@ private slots:
         }
         QVERIFY(ratsnest(leapt.board, design.library).isEmpty());
         // Asked for no links, it does not leap.
-        const AutorouteResult kept = autorouted(design, {}, {}, false);
+        const AutorouteResult kept = autorouted(design, {}, {}, WireLinks::None);
         QCOMPARE(kept.links, 0);
         QCOMPARE(kept.unrouted, 1);
     }
