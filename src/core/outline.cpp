@@ -225,11 +225,11 @@ std::optional<QList<OutlineCorner>> withOutlineSideMoved(const QList<OutlineCorn
     return moved;
 }
 
-OutlineCut withOutlineCut(const QList<OutlineCorner> &outline, const Point &a, const Point &b,
+OutlineCut withOutlineCut(const QList<OutlineCorner> &outline, const QList<Point> &cut,
                           Coord grid)
 {
     OutlineCut result{outline, OutlineCutProblem::Misses};
-    if (a.x == b.x || a.y == b.y || outline.size() < 3)
+    if (outlineProblem(sharpOutline(cut)) != OutlineProblem::None || outline.size() < 3)
         return result;
 
     // In nanometres: the corners are whole numbers, exact in a double.
@@ -239,18 +239,21 @@ OutlineCut withOutlineCut(const QList<OutlineCorner> &outline, const Point &a, c
     QPainterPath board;
     board.addPolygon(boardPolygon);
     board.closeSubpath();
-    const QRectF rect = QRectF(toPointF(a), toPointF(b)).normalized();
-    QPainterPath cut;
-    cut.addRect(rect);
+    QPolygonF cutPolygon;
+    for (const Point &point : cut)
+        cutPolygon.append(toPointF(point));
+    QPainterPath taken;
+    taken.addPolygon(cutPolygon);
+    taken.closeSubpath();
 
-    const QList<QPolygonF> pieces = board.subtracted(cut).toSubpathPolygons();
+    const QList<QPolygonF> pieces = board.subtracted(taken).toSubpathPolygons();
     if (pieces.isEmpty()) {
         result.problem = OutlineCutProblem::Splits;
         return result;
     }
     if (pieces.size() > 1) {
         result.problem =
-            board.contains(rect) ? OutlineCutProblem::Inside : OutlineCutProblem::Splits;
+            board.contains(taken) ? OutlineCutProblem::Inside : OutlineCutProblem::Splits;
         return result;
     }
     // The corners the cut made go to the grid; those that stay are where

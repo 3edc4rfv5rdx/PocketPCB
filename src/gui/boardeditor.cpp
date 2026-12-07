@@ -260,7 +260,6 @@ void BoardEditor::setActive(bool active)
     setHoveredNet(QString());
     dropChosen();
     m_outlinePoints.clear();
-    m_cutting = false;
     dropDrag();
     emit changed();
 }
@@ -273,7 +272,6 @@ void BoardEditor::chooseSelectTool()
     m_measureFrom.reset();
     m_measureTo.reset();
     m_outlinePoints.clear();
-    m_cutting = false;
     emit changed();
 }
 
@@ -1634,6 +1632,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     case Tool::Zone:
     case Tool::KeepOut:
     case Tool::Slot:
+    case Tool::CutOut:
         outlineClick(m_canvas->snapped(at));
         return;
     case Tool::Hole:
@@ -1664,12 +1663,6 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
         emit changed();
         return;
     }
-    case Tool::CutOut:
-        m_cutting = true;
-        m_cutFrom = m_canvas->snapped(at);
-        m_cutTo = m_cutFrom;
-        emit changed();
-        return;
     case Tool::Select:
         break;
     }
@@ -1739,14 +1732,6 @@ void BoardEditor::move(const QPointF &at)
 {
     if (!m_active)
         return;
-    if (m_cutting) {
-        const Point to = m_canvas->snapped(at);
-        if (to != m_cutTo) {
-            m_cutTo = to;
-            emit changed();
-        }
-        return;
-    }
     const bool takes = m_dragPlacements || m_dragText || !m_dragTrack.isNull();
     if (!m_pressed || (!takes && !m_pressEmpty && m_dragCorner < 0 && m_dragSide < 0))
         return;
@@ -1837,12 +1822,6 @@ void BoardEditor::release(const QPointF &at)
 {
     if (!m_active)
         return;
-    if (m_cutting) {
-        m_cutting = false;
-        cutOut(m_cutFrom, m_canvas->snapped(at));
-        emit changed();
-        return;
-    }
     if (m_framing) {
         const Design &design = m_document->design();
         const QSet<ObjectId> inside = (m_silkscreenShown
@@ -2791,8 +2770,6 @@ void BoardEditor::cancel()
     } else if (m_trackFrom) {
         // The track begun stops where it was last laid to.
         m_trackFrom.reset();
-    } else if (m_cutting) {
-        m_cutting = false;
     } else if (m_measureFrom) {
         m_measureFrom.reset();
         m_measureTo.reset();
@@ -2821,8 +2798,6 @@ std::optional<Point> BoardEditor::drawnPoint() const
 {
     if (!m_active)
         return std::nullopt;
-    if (m_cutting)
-        return m_cutTo;
     // A corner dragged, or the corner of a dragged side nearer to where it
     // was taken.
     const QList<OutlineCorner> *dragged =
@@ -2838,13 +2813,6 @@ std::optional<Point> BoardEditor::drawnPoint() const
     if (m_tool != Tool::Select)
         return m_cursor;
     return std::nullopt;
-}
-
-QRectF BoardEditor::cutRect() const
-{
-    if (!m_cutting)
-        return QRectF();
-    return QRectF(toMm(m_cutFrom), toMm(m_cutTo)).normalized();
 }
 
 void BoardEditor::outlineClick(const Point &at)
@@ -2869,7 +2837,7 @@ void BoardEditor::outlineClick(const Point &at)
 bool BoardEditor::closeOutline()
 {
     if ((m_tool != Tool::Outline && m_tool != Tool::Zone && m_tool != Tool::KeepOut
-         && m_tool != Tool::Slot)
+         && m_tool != Tool::Slot && m_tool != Tool::CutOut)
         || m_outlinePoints.size() < 3)
         return false;
     // Closed: the new outline takes the place of the old one; a new copper
@@ -2891,6 +2859,13 @@ bool BoardEditor::closeOutline()
         addZone(newSlot(outlinePoints(drawn)));
         return true;
     }
+    if (m_tool == Tool::CutOut) {
+        // Drawn anew after each, failed or not; the tool stays.
+        m_outlinePoints.clear();
+        cutOut(outlinePoints(drawn));
+        emit changed();
+        return true;
+    }
     m_outlinePoints.clear();
     m_tool = Tool::Select;
     apply(Action::DrawOutline, drawn);
@@ -2898,11 +2873,9 @@ bool BoardEditor::closeOutline()
     return true;
 }
 
-void BoardEditor::cutOut(const Point &a, const Point &b)
+void BoardEditor::cutOut(const QList<Point> &points)
 {
-    if (a == b)
-        return;
-    const OutlineCut cut = withOutlineCut(outline(), a, b, m_canvas->gridStep());
+    const OutlineCut cut = withOutlineCut(outline(), points, m_canvas->gridStep());
     switch (cut.problem) {
     case OutlineCutProblem::None:
         apply(Action::CutOut, cut.outline);

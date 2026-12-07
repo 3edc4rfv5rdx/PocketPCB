@@ -148,6 +148,8 @@ public:
     // Drawing a new outline, which takes the place of the old one once
     // closed.
     void startDrawingOutline();
+    // Drawing a cut-out corner by corner, as the outline is; closing it
+    // takes what it holds off the board.
     void startCuttingOut();
     // Drawing a new copper area on the side chosen (trackSide()). Closing
     // it asks for its net (zoneNetWanted()); closeZone() then adds it,
@@ -217,10 +219,10 @@ public:
     // measuring is going on: a short right click ends it, as Esc does.
     bool isDrawing() const
     {
-        return !m_outlinePoints.isEmpty() || m_cutting
+        return !m_outlinePoints.isEmpty()
                || (m_active
                    && (m_tool == Tool::Hole || m_tool == Tool::Track || m_tool == Tool::Paste
-                       || m_tool == Tool::Measure));
+                       || m_tool == Tool::Measure || m_tool == Tool::CutOut));
     }
     // The pieces of the track being laid, from its last point to the
     // cursor; empty when none is.
@@ -470,8 +472,6 @@ public:
     QRectF chooserFrame() const { return m_framing ? m_frame : QRectF(); }
     // The outline being drawn up to the cursor; empty when none is.
     QPolygonF drawnOutline() const;
-    // The cut-out being drawn; empty when none is.
-    QRectF cutRect() const;
     // Where the next corner of the outline or of the cut-out goes, or where
     // a dragged corner is, so that its coordinates can be shown: the cursor
     // while drawing, from before the first click on; the dragged corner, or
@@ -528,7 +528,8 @@ private:
     void apply(Action action, const QList<OutlineCorner> &outline);
     // A click while drawing the outline, at the grid point 'at'.
     void outlineClick(const Point &at);
-    void cutOut(const Point &a, const Point &b);
+    // The closed line through 'points' cut off the board, or why not.
+    void cutOut(const QList<Point> &points);
     // Opens the line to type the radius of 'corner' in.
     void editRadius(int corner);
     void radiusTyped(const QString &text);
@@ -622,11 +623,6 @@ private:
     // Drawing the outline: the corners set so far, and the cursor.
     QList<Point> m_outlinePoints;
     Point m_cursor;
-
-    // Cutting out: the rectangle's corners while the button is held.
-    bool m_cutting = false;
-    Point m_cutFrom;
-    Point m_cutTo;
 
     // Choosing: the press, what it took, and the outline as dragged so far.
     bool m_pressed = false;

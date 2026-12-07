@@ -21,6 +21,12 @@ QList<Point> pointsOf(const QList<OutlineCorner> &outline)
     return points;
 }
 
+// The corners of the rectangle between 'a' and 'b', as a cut-out is drawn.
+QList<Point> box(const Point &a, const Point &b)
+{
+    return {a, Point{b.x, a.y}, b, Point{a.x, b.y}};
+}
+
 QList<OutlineCorner> outlineOf(const QList<Point> &points)
 {
     QList<OutlineCorner> outline;
@@ -121,7 +127,7 @@ private slots:
     {
         const QList<OutlineCorner> board = rectangleOutline(mm(0, 0), 50 * MM, 30 * MM);
         // A notch in the top edge, the rectangle reaching beyond it.
-        OutlineCut cut = withOutlineCut(board, mm(20, -5), mm(30, 10), MM);
+        OutlineCut cut = withOutlineCut(board, box(mm(20, -5), mm(30, 10)), MM);
         QCOMPARE(cut.problem, OutlineCutProblem::None);
         QCOMPARE(pointsOf(cut.outline),
                  (QList<Point>{mm(0, 0), mm(20, 0), mm(20, 10), mm(30, 10), mm(30, 0), mm(50, 0),
@@ -129,31 +135,37 @@ private slots:
         // A corner cut off; the radius of a corner that stays is kept.
         QList<OutlineCorner> rounded = board;
         rounded[3].radius = 2 * MM;
-        cut = withOutlineCut(rounded, mm(60, 40), mm(40, 20), MM);
+        cut = withOutlineCut(rounded, box(mm(60, 40), mm(40, 20)), MM);
         QCOMPARE(cut.problem, OutlineCutProblem::None);
         QCOMPARE(pointsOf(cut.outline), (QList<Point>{mm(0, 0), mm(50, 0), mm(50, 20), mm(40, 20),
                                                       mm(40, 30), mm(0, 30)}));
         QCOMPARE(cut.outline.at(5).radius, 2 * MM);
         QCOMPARE(cut.outline.at(3).radius, Coord(0));
 
-        // A rectangle off the board, one inside it, one across it, one over it.
-        QCOMPARE(withOutlineCut(board, mm(60, 0), mm(70, 10), MM).problem,
+        // A rectangle off the board, one inside it, one across it, one over it,
+        // one of no width.
+        QCOMPARE(withOutlineCut(board, box(mm(60, 0), mm(70, 10)), MM).problem,
                  OutlineCutProblem::Misses);
-        QCOMPARE(withOutlineCut(board, mm(10, 10), mm(20, 20), MM).problem,
+        QCOMPARE(withOutlineCut(board, box(mm(10, 10), mm(20, 20)), MM).problem,
                  OutlineCutProblem::Inside);
-        QCOMPARE(withOutlineCut(board, mm(20, -5), mm(30, 35), MM).problem,
+        QCOMPARE(withOutlineCut(board, box(mm(20, -5), mm(30, 35)), MM).problem,
                  OutlineCutProblem::Splits);
-        QCOMPARE(withOutlineCut(board, mm(-5, -5), mm(55, 35), MM).problem,
+        QCOMPARE(withOutlineCut(board, box(mm(-5, -5), mm(55, 35)), MM).problem,
                  OutlineCutProblem::Splits);
-        QCOMPARE(withOutlineCut(board, mm(10, 10), mm(10, 20), MM).problem,
+        QCOMPARE(withOutlineCut(board, box(mm(10, 10), mm(10, 20)), MM).problem,
                  OutlineCutProblem::Misses);
         // A problem leaves the outline as it was.
-        QCOMPARE(withOutlineCut(board, mm(10, 10), mm(20, 20), MM).outline, board);
+        QCOMPARE(withOutlineCut(board, box(mm(10, 10), mm(20, 20)), MM).outline, board);
+        // Any shape over the edge: a corner cut off slanting.
+        cut = withOutlineCut(board, {mm(40, -5), mm(55, -5), mm(55, 10)}, MM);
+        QCOMPARE(cut.problem, OutlineCutProblem::None);
+        QCOMPARE(pointsOf(cut.outline),
+                 (QList<Point>{mm(0, 0), mm(45, 0), mm(50, 5), mm(50, 30), mm(0, 30)}));
 
         // A cut across a slanted side: the corners it makes go to the grid.
         const QList<OutlineCorner> slanted = outlineOf({mm(0, 0), mm(40, 23), mm(0, 46)});
         QCOMPARE(outlineProblem(slanted), OutlineProblem::None);
-        cut = withOutlineCut(slanted, mm(10, -10), mm(20, 8), MM);
+        cut = withOutlineCut(slanted, box(mm(10, -10), mm(20, 8)), MM);
         QCOMPARE(cut.problem, OutlineCutProblem::None);
         QCOMPARE(outlineProblem(cut.outline), OutlineProblem::None);
         for (const OutlineCorner &corner : cut.outline)

@@ -2140,18 +2140,27 @@ private slots:
         const auto outline = [&window] { return window.document()->design().board.outline; };
         QCOMPARE(outline().size(), 4);
 
-        // A notch cut in the top edge, as one step.
+        // A notch cut in the top edge, drawn corner by corner, as one step.
         cutOut->trigger();
         QVERIFY(cutOut->isChecked());
         QVERIFY(!select->isChecked());
-        editor->press(QPointF(20, -5));
-        editor->move(QPointF(30, 10));
-        QVERIFY(!editor->cutRect().isNull());
-        editor->release(QPointF(30, 10));
+        const auto click = [editor](const QPointF &at) {
+            editor->press(at);
+            editor->release(at);
+        };
+        for (const QPointF &at : {QPointF(20, -5), QPointF(30, -5), QPointF(30, 10),
+                                  QPointF(20, 10)})
+            click(at);
+        QVERIFY(editor->isDrawing());
+        QVERIFY(editor->closeOutline());
         QCOMPARE(outline().size(), 8);
+        // The tool stays for the next cut-out, until a right click or Esc.
+        QCOMPARE(editor->tool(), BoardEditor::Tool::CutOut);
+        QVERIFY(editor->isDrawing());
         // One inside the board is refused and says why.
-        editor->press(QPointF(5, 15));
-        editor->release(QPointF(10, 20));
+        for (const QPointF &at : {QPointF(5, 15), QPointF(10, 15), QPointF(10, 20),
+                                  QPointF(5, 20), QPointF(5, 15)})
+            click(at);
         QCOMPARE(outline().size(), 8);
         QVERIFY(!window.statusText().isEmpty());
 

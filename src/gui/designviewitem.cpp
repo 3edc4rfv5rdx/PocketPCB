@@ -557,12 +557,6 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setPen(QPen(paintcolor::selection(), 0, Qt::DashLine));
         painter.drawRect(frame);
     }
-    const QRectF cut = editor->cutRect();
-    if (!cut.isNull()) {
-        painter.setPen(QPen(paintcolor::selection(), 0, Qt::DashLine));
-        painter.setBrush(fill);
-        painter.drawRect(cut);
-    }
     if (const std::optional<QLineF> measured = editor->measurement())
         paintMeasurement(painter, *measured, painter.font());
     // The coordinates beside the corner being drawn, in the screen's font.

@@ -47,9 +47,10 @@ std::optional<QList<OutlineCorner>> withOutlineSideMoved(const QList<OutlineCorn
 
 enum class OutlineCutProblem {
     None,
-    // The rectangle has no width or height, or takes nothing off the board.
+    // The cut is no outline of its own (outlineProblem()), or takes nothing
+    // off the board.
     Misses,
-    // The rectangle lies inside the board without reaching its edge.
+    // The cut lies inside the board without reaching its edge.
     Inside,
     // What is left would be in several pieces, or nothing would be.
     Splits,
@@ -63,10 +64,10 @@ struct OutlineCut
     OutlineCutProblem problem = OutlineCutProblem::None;
 };
 
-// The rectangle between the grid points 'a' and 'b' cut off the board.
-// Corners that stay keep their radii; the new ones are sharp, and where the
-// rectangle crosses a slanted side they go to the grid.
-OutlineCut withOutlineCut(const QList<OutlineCorner> &outline, const Point &a, const Point &b,
+// What lies inside the closed line through the grid points 'cut' cut off
+// the board. Corners that stay keep their radii; the new ones are sharp, and
+// where the cut crosses a side off the grid they go to the grid.
+OutlineCut withOutlineCut(const QList<OutlineCorner> &outline, const QList<Point> &cut,
                           Coord grid);
 
 // The corner nearest to 'at' within 'reach', or -1; all in millimetres.
