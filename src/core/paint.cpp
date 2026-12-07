@@ -1061,7 +1061,43 @@ QPainterPath outlinePath(const QList<OutlineCorner> &outline)
     return path;
 }
 
+QPainterPath boardEdgePath(const Board &board)
+{
+    QPainterPath path = outlinePath(board.outline);
+    if (path.isEmpty())
+        return path;
+    path.setFillRule(Qt::OddEvenFill);
+    for (const Zone &zone : board.zones) {
+        if (zone.kind == ZoneKind::Slot) {
+            path.addPolygon(toPolygon(zone.points));
+            path.closeSubpath();
+        }
+    }
+    return path;
+}
+
+QList<QPolygonF> boardEdgeLines(const Board &board)
+{
+    QList<QPolygonF> lines = boardEdgePath(board).toSubpathPolygons();
+    for (QPolygonF &line : lines) {
+        if (!line.isEmpty() && !line.isClosed())
+            line.append(line.first());
+    }
+    return lines;
+}
+
 namespace {
+
+// The outline of the board and of its slots, in the painter's pen; the
+// slots also on a board without an outline yet, to be seen while drawn.
+void paintBoardEdge(QPainter &painter, const Board &board)
+{
+    painter.drawPath(outlinePath(board.outline));
+    for (const Zone &zone : board.zones) {
+        if (zone.kind == ZoneKind::Slot)
+            painter.drawPolygon(toPolygon(zone.points));
+    }
+}
 
 void paintTracks(QPainter &painter, const Board &board, BoardSide side,
                  const BoardLayerSet &shown, std::optional<BoardSide> bright)
@@ -2064,7 +2100,7 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
         }
         painter.setBrush(Qt::NoBrush);
         for (const Zone &zone : board.zones) {
-            if (zone.keepOut || zoneSide(zone) != side)
+            if (zone.kind != ZoneKind::Copper || zoneSide(zone) != side)
                 continue;
             painter.setPen(dashedPen(shownCopper(side, bright), ZONE_LINE_WIDTH));
             painter.drawPolygon(toPolygon(zone.points));
@@ -2079,7 +2115,7 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
                            && shown.contains(copperLayer(BoardSide::Top)))
                           || (copperOn(zone.sides, BoardSide::Bottom)
                               && shown.contains(copperLayer(BoardSide::Bottom)));
-        if (zone.keepOut && seen)
+        if (zone.kind == ZoneKind::KeepOut && seen)
             painter.drawPolygon(toPolygon(zone.points));
     }
     for (const Placement &placement : board.placements)
@@ -2113,7 +2149,7 @@ void paintBoard(QPainter &painter, const Board &board, const Library &library,
     if (shown.contains(BoardLayer::Outline)) {
         painter.setPen(linePen(paintcolor::boardOutline(), OUTLINE_WIDTH));
         painter.setBrush(Qt::NoBrush);
-        painter.drawPath(outlinePath(board.outline));
+        paintBoardEdge(painter, board);
     }
     painter.restore();
 }
@@ -2241,7 +2277,7 @@ void paintBoardLayerPrint(QPainter &painter, const Board &board, const Library &
 
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(ink, OUTLINE_WIDTH));
-    painter.drawPath(outlinePath(board.outline));
+    paintBoardEdge(painter, board);
     if (marks) {
         QPen pen(ink, REGISTRATION_MARK_LINE);
         pen.setCapStyle(Qt::FlatCap);

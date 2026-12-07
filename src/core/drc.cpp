@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace ppcb {
 
@@ -35,6 +36,9 @@ struct Shape
     // A hole without copper: kept clear of copper, never shorting it.
     bool hole = false;
 };
+
+// How many points along each side of a slot its width is measured from.
+const int SLOT_WIDTH_SAMPLES = 16;
 
 // The nearest points of the pieces 'a'-'b' and 'c'-'d'; where they cross,
 // that point twice.
@@ -75,9 +79,8 @@ public:
         , m_rules(design.project.rules)
         , m_classes(design)
     {
-        const QPainterPath outline = outlinePath(m_board.outline);
-        if (!outline.isEmpty())
-            m_outline = outline.toFillPolygon();
+        m_edge = boardEdgePath(m_board);
+        m_edgeLines = boardEdgeLines(m_board);
     }
 
     QList<DrcProblem> problems()
@@ -90,6 +93,7 @@ public:
         checkDrills();
         checkUnrouted();
         checkKeepOuts();
+        checkSlots();
         std::stable_sort(m_problems.begin(), m_problems.end(),
                          [](const DrcProblem &a, const DrcProblem &b) {
                              if (a.error != b.error)
@@ -127,7 +131,7 @@ private:
 
     bool onBoard(const QPointF &at) const
     {
-        return m_outline.isEmpty() || m_outline.containsPoint(at, Qt::OddEvenFill);
+        return m_edge.isEmpty() || m_edge.contains(at);
     }
 
     void collectShapes()
@@ -142,7 +146,7 @@ private:
                 footprint->pads.cbegin(), footprint->pads.cend(), [&](const Pad &pad) {
                     return onBoard(toMm(placedPadPoint(placement, pad.at)));
                 });
-            if (off && !m_outline.isEmpty()) {
+            if (off && !m_edge.isEmpty()) {
                 if (DrcProblem *problem =
                         add(DrcKind::OffBoard, CheckLevel::Warning, placement.at))
                     problem->name = placement.designator;
@@ -251,10 +255,10 @@ private:
         }
     }
 
-    // Copper too near the outline, or out of it.
+    // Copper too near the edge of the board or of a slot, or off the board.
     void checkEdge()
     {
-        if (m_outline.isEmpty())
+        if (m_edge.isEmpty())
             return;
         const double wanted = nmToMm(m_rules.edgeClearance);
         for (const Shape &shape : std::as_const(m_shapes)) {
@@ -262,12 +266,14 @@ private:
                 continue;
             QLineF nearest;
             double apart = std::numeric_limits<double>::max();
-            for (int i = 0; i + 1 < m_outline.size(); ++i) {
-                const QLineF line =
-                    nearestPoints(shape.from, shape.to, m_outline.at(i), m_outline.at(i + 1));
-                if (line.length() < apart) {
-                    apart = line.length();
-                    nearest = line;
+            for (const QPolygonF &edge : std::as_const(m_edgeLines)) {
+                for (int i = 0; i + 1 < edge.size(); ++i) {
+                    const QLineF line =
+                        nearestPoints(shape.from, shape.to, edge.at(i), edge.at(i + 1));
+                    if (line.length() < apart) {
+                        apart = line.length();
+                        nearest = line;
+                    }
                 }
             }
             const bool inside = onBoard(shape.from) && onBoard(shape.to);
@@ -393,7 +399,7 @@ private:
     void checkKeepOuts()
     {
         for (const Zone &zone : m_board.zones) {
-            if (!zone.keepOut)
+            if (zone.kind != ZoneKind::KeepOut)
                 continue;
             const QPolygonF area = toPolygon(zone.points);
             const DrcItem areaItem{DrcItem::Kind::KeepOut, zone.id, QString(), QString()};
@@ -423,11 +429,105 @@ private:
         }
     }
 
+    // Slots narrower than a mill, and slots not wholly inside the outline.
+    void checkSlots()
+    {
+        const QPolygonF outline = outlinePath(m_board.outline).toFillPolygon();
+        for (const Zone &zone : m_board.zones) {
+            if (zone.kind != ZoneKind::Slot)
+                continue;
+            const QPolygonF slot = toPolygon(zone.points);
+            const int count = int(slot.size());
+            const QList<DrcItem> items = {
+                DrcItem{DrcItem::Kind::Slot, zone.id, QString(), QString()}};
+            // The width across the slot from points along each side, inward
+            // square to it, to the first side met; not where that is a side
+            // next to it, as at a sharp corner the mill rounds anyway.
+            double area = 0;
+            for (int i = 0; i < count; ++i) {
+                const QPointF &a = slot.at(i);
+                const QPointF &b = slot.at((i + 1) % count);
+                area += a.x() * b.y() - b.x() * a.y();
+            }
+            const QRectF bounds = slot.boundingRect();
+            const double reach = bounds.width() + bounds.height() + 1;
+            QLineF narrowest;
+            double width = std::numeric_limits<double>::max();
+            for (int i = 0; i < count; ++i) {
+                const QPointF from = slot.at(i);
+                const QPointF to = slot.at((i + 1) % count);
+                const QLineF side(from, to);
+                if (side.length() <= 0)
+                    continue;
+                const QPointF along = (to - from) / side.length();
+                const QPointF inward =
+                    area > 0 ? QPointF(-along.y(), along.x()) : QPointF(along.y(), -along.x());
+                for (int k = 0; k < SLOT_WIDTH_SAMPLES; ++k) {
+                    const QPointF start =
+                        from + (to - from) * ((k + 0.5) / SLOT_WIDTH_SAMPLES);
+                    const QLineF ray(start, start + inward * reach);
+                    double first = std::numeric_limits<double>::max();
+                    int firstSide = -1;
+                    for (int j = 0; j < count; ++j) {
+                        if (j == i)
+                            continue;
+                        QPointF hit;
+                        const QLineF other(slot.at(j), slot.at((j + 1) % count));
+                        if (ray.intersects(other, &hit) != QLineF::BoundedIntersection)
+                            continue;
+                        const double apart = QLineF(start, hit).length();
+                        if (apart < first) {
+                            first = apart;
+                            firstSide = j;
+                        }
+                    }
+                    const bool next = firstSide == (i + 1) % count
+                                      || firstSide == (i + count - 1) % count;
+                    if (firstSide >= 0 && !next && first < width) {
+                        width = first;
+                        narrowest = QLineF(start, start + inward * first);
+                    }
+                }
+            }
+            if (width < nmToMm(SLOT_MIN_WIDTH)) {
+                if (DrcProblem *problem = add(DrcKind::SlotWidth, CheckLevel::Warning,
+                                              toNm(narrowest.center()))) {
+                    problem->items = items;
+                    problem->actual = mmToNm(width);
+                    problem->required = SLOT_MIN_WIDTH;
+                }
+            }
+            if (outline.isEmpty())
+                continue;
+            std::optional<QPointF> out;
+            for (const QPointF &corner : slot) {
+                if (!outline.containsPoint(corner, Qt::OddEvenFill)) {
+                    out = corner;
+                    break;
+                }
+            }
+            for (int i = 0; !out && i < count; ++i) {
+                for (int j = 0; !out && j + 1 < outline.size(); ++j) {
+                    const QLineF line = nearestPoints(slot.at(i), slot.at((i + 1) % count),
+                                                      outline.at(j), outline.at(j + 1));
+                    if (line.length() == 0)
+                        out = line.p1();
+                }
+            }
+            if (out) {
+                if (DrcProblem *problem = add(DrcKind::SlotOutside, CheckLevel::Error, toNm(*out)))
+                    problem->items = items;
+            }
+        }
+    }
+
     const Design &m_design;
     const Board &m_board;
     const Rules &m_rules;
     const TrackClasses m_classes;
-    QPolygonF m_outline;
+    // The edge of the board (boardEdgePath()) and its lines.
+    QPainterPath m_edge;
+    QList<QPolygonF> m_edgeLines;
     QList<Shape> m_shapes;
     // The pads with holes of the placements on the board.
     QList<QPair<Placement, Pad>> m_padHoles;

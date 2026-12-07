@@ -581,8 +581,8 @@ public:
             for (Point3 *axis : {&m_towards, &m_right, &m_down})
                 *axis = Point3{-axis->x, axis->y, -axis->z};
         }
-        if (!board.outline.isEmpty())
-            m_outline = outlinePath(board.outline);
+        m_outline = boardEdgePath(board);
+        m_edgeLines = boardEdgeLines(board);
         makeSolids();
         placeEye();
     }
@@ -808,26 +808,29 @@ private:
             }
         }
 
-        // The edge of the board: a wall under each side of its outline.
-        QPolygonF polygon = m_outline.toFillPolygon();
-        if (!polygon.isEmpty() && !polygon.isClosed())
-            polygon.append(polygon.first());
-        double area = 0;
-        for (int i = 0; i + 1 < polygon.size(); ++i)
-            area += polygon.at(i).x() * polygon.at(i + 1).y()
-                    - polygon.at(i + 1).x() * polygon.at(i).y();
-        for (int i = 0; i + 1 < polygon.size(); ++i) {
-            const QPointF a = polygon.at(i);
-            const QPointF b = polygon.at(i + 1);
-            const QPointF d = b - a;
-            if (QLineF(a, b).length() <= 0)
-                continue;
-            const Point3 out = area > 0 ? Point3{d.y(), -d.x(), 0} : Point3{-d.y(), d.x(), 0};
-            m_walls.append(seenSolid({face({{a.x(), a.y(), -BOARD_THICKNESS},
-                                            {b.x(), b.y(), -BOARD_THICKNESS},
-                                            {b.x(), b.y(), 0},
-                                            {a.x(), a.y(), 0}},
-                                           out, EDGE_COLOR)}));
+        // The edge of the board: a wall under each side of its outline,
+        // facing out of the board, and of each slot's, facing into the slot.
+        for (int line = 0; line < m_edgeLines.size(); ++line) {
+            const QPolygonF &polygon = m_edgeLines.at(line);
+            double area = 0;
+            for (int i = 0; i + 1 < polygon.size(); ++i)
+                area += polygon.at(i).x() * polygon.at(i + 1).y()
+                        - polygon.at(i + 1).x() * polygon.at(i).y();
+            // The outline is the first line; a slot's wall faces the other way.
+            const bool outward = (area > 0) == (line == 0);
+            for (int i = 0; i + 1 < polygon.size(); ++i) {
+                const QPointF a = polygon.at(i);
+                const QPointF b = polygon.at(i + 1);
+                const QPointF d = b - a;
+                if (QLineF(a, b).length() <= 0)
+                    continue;
+                const Point3 out = outward ? Point3{d.y(), -d.x(), 0} : Point3{-d.y(), d.x(), 0};
+                m_walls.append(seenSolid({face({{a.x(), a.y(), -BOARD_THICKNESS},
+                                                {b.x(), b.y(), -BOARD_THICKNESS},
+                                                {b.x(), b.y(), 0},
+                                                {a.x(), a.y(), 0}},
+                                               out, EDGE_COLOR)}));
+            }
         }
     }
 
@@ -969,7 +972,9 @@ private:
     Point3 m_right;
     Point3 m_down;
     Point3 m_towards;
+    // The edge of the board, its slots in it (boardEdgePath()), and its lines.
     QPainterPath m_outline;
+    QList<QPolygonF> m_edgeLines;
     // The solids beyond the board, its edge, and those on the side seen,
     // each the far ones first.
     QList<Solid> m_far;

@@ -82,7 +82,8 @@ public:
         , m_rules(design.project.rules)
         , m_classes(design)
     {
-        const QPainterPath outline = outlinePath(m_board.outline);
+        // The board between its edge and its slots' edges.
+        const QPainterPath outline = boardEdgePath(m_board);
         const double edge = nmToMm(m_rules.edgeClearance);
         if (outline.isEmpty() || edge <= 0) {
             m_inside = outline;
@@ -98,7 +99,7 @@ public:
     {
         QList<ZoneFill> result;
         for (const Zone &zone : m_board.zones) {
-            if (zone.keepOut || zone.points.size() < 3
+            if (zone.kind != ZoneKind::Copper || zone.points.size() < 3
                 || !copperOn(m_board.copper, zoneSide(zone)))
                 continue;
             ZoneFill fill{zone.id, zoneSide(zone), zone.net, QPainterPath(), filled(zone)};
@@ -128,7 +129,7 @@ private:
         // The keep-out areas on its side left out, up to their edges.
         QPainterPath keptOut;
         for (const Zone &other : m_board.zones) {
-            if (other.keepOut && copperOn(other.sides, side))
+            if (other.kind == ZoneKind::KeepOut && copperOn(other.sides, side))
                 addClosed(keptOut, toPolygon(other.points));
         }
         if (!keptOut.isEmpty()) {

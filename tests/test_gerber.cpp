@@ -175,6 +175,30 @@ private slots:
         QVERIFY(mask.contains(QStringLiteral("X18000000Y-8000000D03*")));
     }
 
+    // A slot is milled: its outline goes into the profile after the board's.
+    void slotGoesIntoTheProfile()
+    {
+        Design design = smallDesign();
+        Zone slot;
+        slot.id = newObjectId();
+        slot.kind = ZoneKind::Slot;
+        slot.sides = CopperSides::Both;
+        slot.points = {Point{mmToNm(8), mmToNm(2)}, Point{mmToNm(12), mmToNm(2)},
+                       Point{mmToNm(12), mmToNm(3)}, Point{mmToNm(8), mmToNm(3)}};
+        design.board.zones.append(slot);
+        QStringList profile;
+        for (const OutputFile &file : gerberFiles(design, QStringLiteral("amp"))) {
+            if (file.name == QStringLiteral("amp.GKO"))
+                profile = lines(file.data);
+        }
+        const qsizetype board = profile.indexOf(QStringLiteral("X20000000Y-10000000D01*"));
+        const qsizetype start = profile.indexOf(QStringLiteral("X8000000Y-2000000D02*"));
+        QVERIFY(board >= 0);
+        QVERIFY(start > board);
+        QVERIFY(profile.indexOf(QStringLiteral("X12000000Y-3000000D01*")) > start);
+        QVERIFY(profile.lastIndexOf(QStringLiteral("X8000000Y-2000000D01*")) > start);
+    }
+
     // A copper area over the board: a region before the track, with the
     // hole without a pad cleared out of it.
     void fillIsARegionWithHolesCleared()

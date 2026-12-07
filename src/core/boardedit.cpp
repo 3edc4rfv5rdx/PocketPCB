@@ -660,9 +660,16 @@ Zone newKeepOut(const QList<Point> &points)
 {
     Zone zone;
     zone.id = newObjectId();
-    zone.keepOut = true;
+    zone.kind = ZoneKind::KeepOut;
     zone.sides = CopperSides::Both;
     zone.points = points;
+    return zone;
+}
+
+Zone newSlot(const QList<Point> &points)
+{
+    Zone zone = newKeepOut(points);
+    zone.kind = ZoneKind::Slot;
     return zone;
 }
 
@@ -773,7 +780,9 @@ Board withZonesSides(const Board &board, const QSet<ObjectId> &ids, CopperSides 
 {
     Board result = board;
     for (Zone &zone : result.zones) {
-        if (ids.contains(zone.id) && (zone.keepOut || sides != CopperSides::Both))
+        const bool fits = zone.kind == ZoneKind::KeepOut
+                          || (zone.kind == ZoneKind::Copper && sides != CopperSides::Both);
+        if (ids.contains(zone.id) && fits)
             zone.sides = sides;
     }
     return result;

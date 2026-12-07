@@ -282,7 +282,8 @@ public:
         m_widths = widths;
         m_room = nmToMm(clearance);
         m_edgeRoom = nmToMm(rules.edgeClearance);
-        m_outline = outlinePath(m_board.outline);
+        m_outline = boardEdgePath(m_board);
+        m_edgeLines = boardEdgeLines(m_board);
         m_fills = zoneFills(design);
         buildGrid();
     }
@@ -395,7 +396,9 @@ private:
     // and from the edge of the board, in millimetres.
     double m_room = 0;
     double m_edgeRoom = 0;
+    // The edge of the board, its slots in it (boardEdgePath()), and its lines.
     QPainterPath m_outline;
+    QList<QPolygonF> m_edgeLines;
     QList<ZoneFill> m_fills;
     BoardSide m_singleSide = BoardSide::Top;
     std::optional<RouteGrid> m_grid;
@@ -427,18 +430,19 @@ void Router::buildGrid()
         halfWidths.append(nmToMm(width) / 2);
     m_grid.emplace(origin, step, columns, rows, layers, halfWidths);
 
-    // Off the board, or too near its edge for a track of a level.
+    // Off the board, or too near its edge or a slot's for a track of a level.
     if (!m_board.outline.isEmpty()) {
-        const QPolygonF edge = m_outline.toFillPolygon();
         for (int row = 0; row < rows; ++row) {
             for (int column = 0; column < columns; ++column) {
                 const GridNode node{column, row, 0};
                 const QPointF at = toMm(m_grid->point(node));
                 double apart = m_outline.contains(at) ? std::numeric_limits<double>::max() : -1;
-                for (int i = 0; apart >= 0 && i + 1 < edge.size(); ++i)
-                    apart = std::min(
-                        apart,
-                        QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), at), at).length());
+                for (const QPolygonF &edge : std::as_const(m_edgeLines)) {
+                    for (int i = 0; apart >= 0 && i + 1 < edge.size(); ++i)
+                        apart = std::min(
+                            apart,
+                            QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), at), at).length());
+                }
                 for (int level = 0; level < m_grid->levels(); ++level) {
                     if (apart < m_grid->halfWidth(level) + m_edgeRoom)
                         m_grid->markAll(node, level);
@@ -471,7 +475,7 @@ void Router::buildGrid()
     // of a track of a level; a via needs both sides clear (layerCost).
     const double widest = m_grid->halfWidth(m_grid->levels() - 1);
     for (const Zone &zone : m_board.zones) {
-        if (!zone.keepOut)
+        if (zone.kind != ZoneKind::KeepOut)
             continue;
         const QPolygonF area = toPolygon(zone.points);
         const QRectF around = area.boundingRect().adjusted(-widest, -widest, widest, widest);
@@ -708,15 +712,16 @@ bool Router::route(const RatsnestLine &line)
     const QList<PadPoint> padsThere = padPoints(m_board, library);
     // Where a pad of a link may go: on the board, its edge clearance off, not
     // under a part, clear of every pad, hole and link pad there is.
-    const QPolygonF edge = m_outline.toFillPolygon();
     const double edgeClearance = nmToMm(linkRules.edgeClearance);
     const auto endClear = [&](const QPointF &end) {
         if (!m_board.outline.isEmpty() && !m_outline.contains(end))
             return false;
-        for (int i = 0; i + 1 < edge.size(); ++i) {
-            if (QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), end), end).length()
-                < linkPad + edgeClearance)
-                return false;
+        for (const QPolygonF &edge : std::as_const(m_edgeLines)) {
+            for (int i = 0; i + 1 < edge.size(); ++i) {
+                if (QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), end), end).length()
+                    < linkPad + edgeClearance)
+                    return false;
+            }
         }
         for (const QRectF &body : std::as_const(bodies)) {
             if (body.contains(end))

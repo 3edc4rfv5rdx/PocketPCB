@@ -373,6 +373,14 @@ QLineF leaderLine(const Placement &placement, ComponentText text);
 // The closed outline of the board, its corners rounded; empty for a board
 // without one.
 QPainterPath outlinePath(const QList<OutlineCorner> &outline);
+// The edge of the board: its outline and the outline of each slot in it
+// (ZoneKind::Slot), each a closed subpath, filled odd-even so that what it
+// holds (contains()) is the board left between them. Empty for a board
+// without an outline: its slots then count for nothing.
+QPainterPath boardEdgePath(const Board &board);
+// The lines of boardEdgePath(), each closed (its last point its first):
+// the outline's, then the slots'.
+QList<QPolygonF> boardEdgeLines(const Board &board);
 // A rectangle that holds everything paintBoard() draws; never empty.
 QRectF boardBounds(const Board &board, const Library &library);
 // A rectangle that holds what is laid on the board, without its outline:

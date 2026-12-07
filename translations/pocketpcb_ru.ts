@@ -39,6 +39,10 @@
         <translation>запретная зона</translation>
     </message>
     <message>
+        <source>slot</source>
+        <translation>прорезь</translation>
+    </message>
+    <message>
         <source>mounting hole of %1</source>
         <translation>монтажное отверстие %1</translation>
     </message>
@@ -85,6 +89,14 @@
     <message>
         <source>%1 in a keep-out area</source>
         <translation>%1 в запретной зоне</translation>
+    </message>
+    <message>
+        <source>Slot narrower than a mill</source>
+        <translation>Прорезь уже фрезы</translation>
+    </message>
+    <message>
+        <source>Slot not inside the board</source>
+        <translation>Прорезь не внутри платы</translation>
     </message>
     <message>
         <source>Errors</source>
@@ -396,6 +408,14 @@
     <message>
         <source>a copper area is on one side</source>
         <translation>полигон лежит на одной стороне</translation>
+    </message>
+    <message>
+        <source>an area is either a keep-out or a slot</source>
+        <translation>область бывает запретной зоной или прорезью</translation>
+    </message>
+    <message>
+        <source>a slot goes through both sides</source>
+        <translation>прорезь проходит через обе стороны</translation>
     </message>
     <message>
         <source>a round pad must have equal width and height</source>
@@ -2141,6 +2161,10 @@
     <message>
         <source>Keep-out area sides</source>
         <translation>Стороны запретной зоны</translation>
+    </message>
+    <message>
+        <source>Draw slot</source>
+        <translation>Нарисовать прорезь (паз)</translation>
     </message>
     <message>
         <source>Cut out of the board</source>

@@ -248,7 +248,7 @@ private slots:
         Design d = design();
         Zone keepOut;
         keepOut.id = ObjectId{9};
-        keepOut.keepOut = true;
+        keepOut.kind = ZoneKind::KeepOut;
         keepOut.sides = CopperSides::Top;
         keepOut.points = {mm(10, 10), mm(20, 10), mm(20, 20), mm(10, 20)};
         d.board.zones = {keepOut};
@@ -266,6 +266,55 @@ private slots:
             QVERIFY(problem.items.first().id == ObjectId{1}
                     || problem.items.first().id == ObjectId{2});
         }
+    }
+
+    // A slot is the board's edge too: copper keeps the edge clearance off
+    // it and is off the board inside it; a slot narrower than a mill, or
+    // not wholly inside the outline, is told.
+    void slotsAreEdgesOfTheBoard()
+    {
+        Design d = design();
+        Zone slot;
+        slot.id = ObjectId{9};
+        slot.kind = ZoneKind::Slot;
+        slot.sides = CopperSides::Both;
+        slot.points = {mm(10, 10), mm(30, 10), mm(30, 12), mm(10, 12)};
+        d.board.zones = {slot};
+        QVERIFY(drcProblems(d).isEmpty());
+
+        // 0.25 mm from the slot's edge, then across it.
+        d.board.tracks = {track(1, QStringLiteral("A"), mm(5, 9.5), mm(35, 9.5))};
+        QList<DrcProblem> problems = drcProblems(d);
+        QCOMPARE(problems.size(), 1);
+        QCOMPARE(problems.first().kind, DrcKind::EdgeClearance);
+        QCOMPARE(problems.first().actual, mmToNm(0.25));
+        d.board.tracks = {track(1, QStringLiteral("A"), mm(20, 5), mm(20, 20))};
+        QCOMPARE(ofKind(drcProblems(d), DrcKind::EdgeClearance).first().actual, 0);
+        d.board.tracks.clear();
+
+        // 0.8 mm wide: narrower than a mill.
+        d.board.zones[0].points = {mm(10, 10), mm(30, 10), mm(30, 10.8), mm(10, 10.8)};
+        problems = drcProblems(d);
+        QCOMPARE(problems.size(), 1);
+        QCOMPARE(problems.first().kind, DrcKind::SlotWidth);
+        QVERIFY(!problems.first().error);
+        QCOMPARE(problems.first().actual, mmToNm(0.8));
+        QCOMPARE(problems.first().required, SLOT_MIN_WIDTH);
+        QCOMPARE(problems.first().items.first().id, ObjectId{9});
+
+        // A step of 0.5 mm in its edge is no narrow place.
+        d.board.zones[0].points = {mm(10, 10), mm(20, 10), mm(20, 10.5),
+                                   mm(30, 10.5), mm(30, 14), mm(10, 14)};
+        QVERIFY(drcProblems(d).isEmpty());
+
+        // Over the outline, then off the board.
+        d.board.zones[0].points = {mm(30, 10), mm(45, 10), mm(45, 12), mm(30, 12)};
+        problems = drcProblems(d);
+        QCOMPARE(problems.size(), 1);
+        QCOMPARE(problems.first().kind, DrcKind::SlotOutside);
+        QVERIFY(problems.first().error);
+        d.board.zones[0].points = {mm(50, 10), mm(60, 10), mm(60, 12), mm(50, 12)};
+        QCOMPARE(ofKind(drcProblems(d), DrcKind::SlotOutside).size(), 1);
     }
 };
 

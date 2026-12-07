@@ -200,6 +200,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Draw keep-out area");
     case Action::KeepOutSides:
         return tr("Keep-out area sides");
+    case Action::DrawSlot:
+        return tr("Draw slot");
     case Action::LockParts:
         return lockPartsName(true);
     case Action::UnlockParts:
@@ -299,6 +301,11 @@ void BoardEditor::startDrawingKeepOut()
     startDrawingArea(Tool::KeepOut);
 }
 
+void BoardEditor::startDrawingSlot()
+{
+    startDrawingArea(Tool::Slot);
+}
+
 void BoardEditor::startDrawingArea(Tool tool)
 {
     if (!m_active)
@@ -328,7 +335,10 @@ void BoardEditor::addZone(const Zone &added)
     board.zones.append(added);
     dropChosen();
     m_chosen = {added.id};
-    applyBoard(added.keepOut ? Action::DrawKeepOut : Action::DrawZone, board, {added.id});
+    const Action action = added.kind == ZoneKind::Slot      ? Action::DrawSlot
+                          : added.kind == ZoneKind::KeepOut ? Action::DrawKeepOut
+                                                            : Action::DrawZone;
+    applyBoard(action, board, {added.id});
     emit changed();
 }
 
@@ -1607,6 +1617,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     case Tool::Outline:
     case Tool::Zone:
     case Tool::KeepOut:
+    case Tool::Slot:
         outlineClick(m_canvas->snapped(at));
         return;
     case Tool::Hole:
@@ -2084,10 +2095,10 @@ std::optional<CopperSides> BoardEditor::chosenZonesSides() const
                     [](const Zone &zone) { return zone.sides; });
 }
 
-std::optional<bool> BoardEditor::chosenZonesKeepOut() const
+std::optional<ZoneKind> BoardEditor::chosenZonesKind() const
 {
     return commonOf(m_document->design().board.zones, chosenZones(),
-                    [](const Zone &zone) { return zone.keepOut; });
+                    [](const Zone &zone) { return zone.kind; });
 }
 
 void BoardEditor::setChosenZonesNet(const QString &net)
@@ -2105,8 +2116,9 @@ void BoardEditor::setChosenZonesSides(CopperSides sides)
     const Board &board = m_document->design().board;
     const Board result = withZonesSides(board, ids, sides);
     if (result != board)
-        applyBoard(chosenZonesKeepOut() == true ? Action::KeepOutSides : Action::ZoneSide, result,
-                   ids);
+        applyBoard(chosenZonesKind() == ZoneKind::KeepOut ? Action::KeepOutSides
+                                                          : Action::ZoneSide,
+                   result, ids);
 }
 
 Coord BoardEditor::chosenTracksWidth() const
@@ -2812,7 +2824,8 @@ void BoardEditor::outlineClick(const Point &at)
 
 bool BoardEditor::closeOutline()
 {
-    if ((m_tool != Tool::Outline && m_tool != Tool::Zone && m_tool != Tool::KeepOut)
+    if ((m_tool != Tool::Outline && m_tool != Tool::Zone && m_tool != Tool::KeepOut
+         && m_tool != Tool::Slot)
         || m_outlinePoints.size() < 3)
         return false;
     // Closed: the new outline takes the place of the old one; a new copper
@@ -2828,6 +2841,10 @@ bool BoardEditor::closeOutline()
     }
     if (m_tool == Tool::KeepOut) {
         addZone(newKeepOut(outlinePoints(drawn)));
+        return true;
+    }
+    if (m_tool == Tool::Slot) {
+        addZone(newSlot(outlinePoints(drawn)));
         return true;
     }
     m_outlinePoints.clear();

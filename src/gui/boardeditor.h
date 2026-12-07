@@ -122,6 +122,7 @@ public:
         ZoneSide,
         DrawKeepOut,
         KeepOutSides,
+        DrawSlot,
     };
     static QString actionName(Action action);
     // Asks for a hole's diameter in millimetres, after a wrong one.
@@ -139,7 +140,7 @@ public:
 
     // What the mouse does now.
     // Paste: a copy follows the cursor (copyChosen(), paste()).
-    enum class Tool { Select, Outline, Zone, KeepOut, CutOut, Hole, Track, Paste, Measure };
+    enum class Tool { Select, Outline, Zone, KeepOut, Slot, CutOut, Hole, Track, Paste, Measure };
     Tool tool() const { return m_tool; }
     void chooseSelectTool();
     // Drawing a new outline, which takes the place of the old one once
@@ -154,6 +155,8 @@ public:
     // Drawing a new keep-out area, on both sides; closing it adds it,
     // chosen.
     void startDrawingKeepOut();
+    // Drawing a new slot through the board; closing it adds it, chosen.
+    void startDrawingSlot();
     // The outline or the copper area being drawn closed from its last
     // corner to its first, as a click on the first does: by a double click
     // or a short right click. False, and nothing done, while it has fewer
@@ -261,11 +264,11 @@ public:
     QSet<ObjectId> chosenHoles() const;
     // The copper areas chosen, of those the board has.
     QSet<ObjectId> chosenZones() const;
-    // The net, the sides, or whether they keep out, of every copper or
-    // keep-out area chosen; nothing when they differ or none is.
+    // The net, the sides, or the kind, of every copper or keep-out area or
+    // slot chosen; nothing when they differ or none is.
     std::optional<QString> chosenZonesNet() const;
     std::optional<CopperSides> chosenZonesSides() const;
-    std::optional<bool> chosenZonesKeepOut() const;
+    std::optional<ZoneKind> chosenZonesKind() const;
     // Given to the areas chosen as one step; both sides only to keep-outs.
     void setChosenZonesNet(const QString &net);
     void setChosenZonesSides(CopperSides sides);

@@ -98,7 +98,7 @@ private slots:
         Design design = boardWithArea(QString());
         Zone keepOut;
         keepOut.id = newObjectId();
-        keepOut.keepOut = true;
+        keepOut.kind = ZoneKind::KeepOut;
         keepOut.sides = CopperSides::Top;
         keepOut.points = {Point{5 * MM, 5 * MM}, Point{10 * MM, 5 * MM},
                           Point{10 * MM, 10 * MM}, Point{5 * MM, 10 * MM}};
@@ -114,6 +114,26 @@ private slots:
         QVERIFY(!fills.first().copper.contains(QPointF(7.5, 7.5)));
         QVERIFY(fills.first().copper.contains(QPointF(4.5, 7.5)));
         QVERIFY(fills.first().copper.contains(QPointF(14.5, 7.5)));
+    }
+
+    // A slot is left out, the edge clearance round it too, on both sides.
+    void slotIsLeftOut()
+    {
+        Design design = boardWithArea(QString());
+        Zone slot;
+        slot.id = newObjectId();
+        slot.kind = ZoneKind::Slot;
+        slot.sides = CopperSides::Both;
+        slot.points = {Point{5 * MM, 9 * MM}, Point{15 * MM, 9 * MM}, Point{15 * MM, 11 * MM},
+                       Point{5 * MM, 11 * MM}};
+        design.board.zones.append(slot);
+        const QList<ZoneFill> fills = zoneFills(design);
+        QCOMPARE(fills.size(), 1);
+        const QPainterPath &copper = fills.first().copper;
+        QVERIFY(!copper.contains(QPointF(10, 10)));
+        QVERIFY(!copper.contains(QPointF(10, 8.6)));
+        QVERIFY(copper.contains(QPointF(10, 8.4)));
+        QVERIFY(copper.contains(QPointF(10, 2)));
     }
 
     // Nothing reaches the net yet: all of it stays, to be joined.

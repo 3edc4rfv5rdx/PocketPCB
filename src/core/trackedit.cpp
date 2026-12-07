@@ -69,7 +69,7 @@ std::optional<QPointF> pieceInArea(const QPolygonF &area, const QPointF &from, c
 bool trackInKeepOut(const Board &board, const Track &track)
 {
     return std::any_of(board.zones.cbegin(), board.zones.cend(), [&track](const Zone &zone) {
-        return zone.keepOut && copperOn(zone.sides, track.side)
+        return zone.kind == ZoneKind::KeepOut && copperOn(zone.sides, track.side)
                && pieceInArea(toPolygon(zone.points), toMm(track.from), toMm(track.to),
                               nmToMm(track.width) / 2);
     });
@@ -1100,15 +1100,16 @@ const int SPREAD_PASSES = 4;
 const double SPREAD_GAIN_MM = 0.01;
 
 // The room of 'track' of 'board': to the nearest copper of another net on
-// its side (the pads it ends on are its own), and to the edge 'edge' of the
-// board, held by 'outline' (none when empty), in millimetres.
+// its side (the pads it ends on are its own), and to the edge of the board
+// 'edgeLines' (boardEdgeLines()), held by 'outline' (none when empty), in
+// millimetres.
 struct Room
 {
     double copper = std::numeric_limits<double>::max();
     double edge = std::numeric_limits<double>::max();
 };
 Room roomOf(const Board &board, const QList<PadPoint> &pads, const QPainterPath &outline,
-            const QPolygonF &edge, const Track &track)
+            const QList<QPolygonF> &edgeLines, const Track &track)
 {
     Room room;
     const double half = nmToMm(track.width) / 2;
@@ -1135,8 +1136,11 @@ Room roomOf(const Board &board, const QList<PadPoint> &pads, const QPainterPath 
     if (!outline.isEmpty()) {
         if (!outline.contains(a) || !outline.contains(b))
             room.edge = -1;
-        for (int i = 0; i + 1 < edge.size(); ++i)
-            room.edge = std::min(room.edge, piecesApart(a, b, edge.at(i), edge.at(i + 1)) - half);
+        for (const QPolygonF &edge : edgeLines) {
+            for (int i = 0; i + 1 < edge.size(); ++i)
+                room.edge =
+                    std::min(room.edge, piecesApart(a, b, edge.at(i), edge.at(i + 1)) - half);
+        }
     }
     return room;
 }
@@ -1163,8 +1167,8 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
 {
     const Library &library = design.library;
     const QList<PadPoint> pads = padPoints(board, library);
-    const QPainterPath outline = outlinePath(board.outline);
-    const QPolygonF edge = outline.toFillPolygon();
+    const QPainterPath outline = boardEdgePath(board);
+    const QList<QPolygonF> edgeLines = boardEdgeLines(board);
     const double edgeClearance = nmToMm(design.project.rules.edgeClearance);
     // The least room of the pieces of 'after' that are not as in 'before';
     // nothing when one of them comes too near the edge.
@@ -1174,7 +1178,7 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
             const Track *was = findById(before.tracks, track.id);
             if (was != nullptr && was->from == track.from && was->to == track.to)
                 continue;
-            const Room room = roomOf(after, pads, outline, edge, track);
+            const Room room = roomOf(after, pads, outline, edgeLines, track);
             if (room.edge < edgeClearance || touchesOwnNet(after, track)
                 || trackInKeepOut(after, track))
                 return std::nullopt;
@@ -1217,7 +1221,7 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
             for (const Track &piece : result.tracks) {
                 if (!beside.contains(piece.id))
                     continue;
-                const Room room = roomOf(result, pads, outline, edge, piece);
+                const Room room = roomOf(result, pads, outline, edgeLines, piece);
                 best = std::min({best, room.copper, room.edge});
             }
             std::optional<Board> better;

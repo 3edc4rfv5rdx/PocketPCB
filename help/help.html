@@ -55,6 +55,7 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
       <li><a href="#outline">Outline</a></li>
       <li><a href="#zones">Copper areas</a></li>
       <li><a href="#keepouts">Keep-out areas</a></li>
+      <li><a href="#slots">Slots</a></li>
       <li><a href="#parts">Parts</a></li>
       <li><a href="#holes">Mounting holes</a></li>
       <li><a href="#texts">Texts</a></li>
@@ -529,6 +530,17 @@ choice.</p>
     track or via there, the auto-placer puts no part over it (on either side, as leads go through), and DRC tells of
     copper, or a part's body, in it as an error.</li>
   <li>Its menu: <b>Keep-out area sides</b> (both, top, bottom; on a board of two sides), Delete.</li>
+</ul>
+
+<h3 id="slots">Slots</h3>
+<ul>
+  <li><b>Draw slot</b>, under Draw keep-out area, is drawn and changed the same way: a hole milled through the board,
+    for mains creepage or a case latch. Its line is the edge of the board left round it, as the outline's is; draw a
+    narrow slot as a long thin shape, 1 x 15 mm say. The mill rounds its inner corners.</li>
+  <li>It is part of the board's edge: copper keeps the edge clearance off it, fills, the autorouter and the
+    auto-placer keep out of it, the outline Gerber (.GKO) carries it, and the print and the 3D view show it.</li>
+  <li>DRC warns of a slot narrower than 1 mm, the narrowest mill, and tells of one not wholly inside the board as an
+    error.</li>
 </ul>
 
 <h3 id="parts">Parts</h3>

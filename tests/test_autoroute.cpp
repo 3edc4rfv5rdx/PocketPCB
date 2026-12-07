@@ -415,7 +415,7 @@ private slots:
         Design design = twoParts();
         Zone keepOut;
         keepOut.id = newObjectId();
-        keepOut.keepOut = true;
+        keepOut.kind = ZoneKind::KeepOut;
         keepOut.sides = CopperSides::Both;
         keepOut.points = {mm(17, 8), mm(21, 8), mm(21, 22), mm(17, 22)};
         design.board.zones.append(keepOut);

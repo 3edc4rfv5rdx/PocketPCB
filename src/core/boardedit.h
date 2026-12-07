@@ -180,7 +180,7 @@ Board withBoardText(const Board &board, const ObjectId &id, const QString &text)
 // The board without the texts 'ids'.
 Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids);
 
-// Copper and keep-out areas (Zone): drawn and changed corner by corner as
+// Copper and keep-out areas and slots (Zone): drawn and changed corner by corner as
 // the outline is (outline.h, sharpOutline()); the helpers below take both.
 
 // A new copper area with its corners at 'points', on 'side', joined to
@@ -188,6 +188,8 @@ Board withoutBoardTexts(const Board &board, const QSet<ObjectId> &ids);
 Zone newZone(const QList<Point> &points, BoardSide side, const QString &net, Coord clearance);
 // A new keep-out area with its corners at 'points', on both sides.
 Zone newKeepOut(const QList<Point> &points);
+// A new slot with its corners at 'points'.
+Zone newSlot(const QList<Point> &points);
 // The corner, or else the side, of a copper area within 'reach'
 // millimetres of 'at', on the sides 'sides': of those among 'first' before
 // the others, of the one drawn last before those under it.

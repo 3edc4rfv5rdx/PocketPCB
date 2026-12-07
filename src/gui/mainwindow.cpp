@@ -786,6 +786,8 @@ void MainWindow::createMenus()
                    &BoardEditor::startDrawingZone);
     addBoardAction(BoardEditor::Action::DrawKeepOut, "actionDrawKeepOut",
                    &BoardEditor::startDrawingKeepOut);
+    addBoardAction(BoardEditor::Action::DrawSlot, "actionDrawSlot",
+                   &BoardEditor::startDrawingSlot);
     QAction *rectangleAction = editMenu->addAction(
         BoardEditor::actionName(BoardEditor::Action::RectangleBoard) + QStringLiteral("…"));
     rectangleAction->setObjectName(QStringLiteral("actionRectangleBoard"));
@@ -1537,18 +1539,20 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         break;
     }
     case BoardEditor::MenuTarget::Zone: {
-        // A net for copper areas only; both sides for keep-outs only.
-        const std::optional<bool> keepOut = m_boardEditor->chosenZonesKeepOut();
-        if (keepOut == false) {
+        // A net for copper areas only; both sides for keep-outs only; a
+        // slot goes through the board.
+        const std::optional<ZoneKind> kind = m_boardEditor->chosenZonesKind();
+        const bool keepOut = kind == ZoneKind::KeepOut;
+        if (kind == ZoneKind::Copper) {
             QMenu *net = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::ZoneNet));
             fillNetMenu(net, m_boardEditor->chosenZonesNet(),
                         [this](const QString &name) { m_boardEditor->setChosenZonesNet(name); });
         }
-        if (m_document->design().board.copper == CopperSides::Both) {
+        if (m_document->design().board.copper == CopperSides::Both
+            && kind != ZoneKind::Slot) {
             QMenu *layer = menu.addMenu(BoardEditor::actionName(
-                keepOut == true ? BoardEditor::Action::KeepOutSides
-                                : BoardEditor::Action::ZoneSide));
-            fillSidesMenu(layer, m_boardEditor->chosenZonesSides(), keepOut == true,
+                keepOut ? BoardEditor::Action::KeepOutSides : BoardEditor::Action::ZoneSide));
+            fillSidesMenu(layer, m_boardEditor->chosenZonesSides(), keepOut,
                           [this](CopperSides sides) { m_boardEditor->setChosenZonesSides(sides); });
         }
         menu.addSeparator();
@@ -2388,6 +2392,7 @@ void MainWindow::createToolBar()
     QAction *cutOut = dress("actionCutOut", ToolIcon::CutOut);
     QAction *drawZone = dress("actionDrawZone", ToolIcon::Zone);
     QAction *drawKeepOut = dress("actionDrawKeepOut", ToolIcon::KeepOut);
+    QAction *drawSlot = dress("actionDrawSlot", ToolIcon::Slot);
     addModes({{int(BoardEditor::Tool::Outline), drawOutline},
               {int(BoardEditor::Tool::CutOut), cutOut}},
              m_boardToolActions, m_boardActions);
@@ -2396,17 +2401,18 @@ void MainWindow::createToolBar()
     // updateTools()); these are the actions it stops.
     m_outlineActions = m_boardActions;
     addModes({{int(BoardEditor::Tool::Zone), drawZone},
-              {int(BoardEditor::Tool::KeepOut), drawKeepOut}},
+              {int(BoardEditor::Tool::KeepOut), drawKeepOut},
+              {int(BoardEditor::Tool::Slot), drawSlot}},
              m_boardToolActions, m_boardActions);
     m_outlineButtonActions = m_outlineActions;
-    m_outlineButtonActions << drawZone << drawKeepOut;
+    m_outlineButtonActions << drawZone << drawKeepOut << drawSlot;
     auto *outlineButton = qobject_cast<QToolButton *>(bar->widgetForAction(rectangleBoard));
     Q_ASSERT(outlineButton != nullptr);
     m_outlineButton = outlineButton;
     QMenu *outlineMenu = new QMenu(this);
     outlineMenu->addActions({rectangleBoard, cutOut, drawOutline});
     outlineMenu->addSeparator();
-    outlineMenu->addActions({drawZone, drawKeepOut});
+    outlineMenu->addActions({drawZone, drawKeepOut, drawSlot});
     outlineButton->setMenu(outlineMenu);
     outlineButton->setPopupMode(QToolButton::MenuButtonPopup);
     connect(outlineMenu, &QMenu::triggered, outlineButton, &QToolButton::setDefaultAction);

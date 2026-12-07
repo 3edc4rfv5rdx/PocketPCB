@@ -29,6 +29,7 @@ enum class ToolIcon {
     CutOut,
     Zone,
     KeepOut,
+    Slot,
     RectangleBoard,
     Hole,
     Track,

@@ -86,6 +86,8 @@ QString DrcPanel::itemText(const DrcItem &item)
         return item.name;
     case DrcItem::Kind::KeepOut:
         return tr("keep-out area");
+    case DrcItem::Kind::Slot:
+        return tr("slot");
     }
     return QString();
 }
@@ -120,6 +122,10 @@ QString DrcPanel::problemText(const DrcProblem &problem)
         return tr("Unrouted connection of %1").arg(problem.name);
     case DrcKind::KeepOut:
         return capitalized(tr("%1 in a keep-out area").arg(first));
+    case DrcKind::SlotWidth:
+        return tr("Slot narrower than a mill") + measured;
+    case DrcKind::SlotOutside:
+        return tr("Slot not inside the board");
     }
     return QString();
 }

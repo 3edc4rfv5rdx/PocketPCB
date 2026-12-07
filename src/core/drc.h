@@ -18,7 +18,8 @@ enum class DrcKind {
     // Copper of two nets nearer than the clearance of their classes, the
     // larger of the two; or copper nearer than it to a hole without a pad.
     Clearance,
-    // Copper nearer to the outline than the edge clearance, or out of it.
+    // Copper nearer to the edge of the board or of a slot than the edge
+    // clearance, or off the board.
     EdgeClearance,
     // The copper round the hole of a pad, a via, a wire link's pad or a
     // mounting hole's ring narrower than the rules allow.
@@ -38,14 +39,19 @@ enum class DrcKind {
     // Copper, or the body of a part, in a keep-out area on its side; always
     // an error. Its items: what is there, then the area.
     KeepOut,
+    // A slot narrower than a mill (SLOT_MIN_WIDTH) somewhere; a warning.
+    SlotWidth,
+    // A slot not wholly inside the outline: crossing or touching it, or
+    // off the board; always an error.
+    SlotOutside,
 };
 
 // Copper or a hole a problem is about.
 struct DrcItem
 {
-    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole, Part, KeepOut };
+    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole, Part, KeepOut, Slot };
     Kind kind = Kind::Track;
-    // The track, via, wire link, mounting hole, keep-out area, or for a pad
+    // The track, via, wire link, mounting hole, keep-out area, slot, or for a pad
     // or a part, placement.
     ObjectId id;
     // The pad's designator and number ("R1.2"), a wire link's or a part's
@@ -66,7 +72,8 @@ struct DrcProblem
     // none for DrillNotInSet and Unrouted.
     QList<DrcItem> items;
     // What there is and what the rules ask for, in nanometres: the gap and
-    // the clearance, the width, the ring; the diameter for DrillNotInSet.
+    // the clearance, the width, the ring; the diameter for DrillNotInSet;
+    // the slot's width and a mill's for SlotWidth.
     Coord actual = 0;
     Coord required = 0;
     // The holes of that diameter, for DrillNotInSet.

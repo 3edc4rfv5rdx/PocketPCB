@@ -232,16 +232,30 @@ struct BoardGraphic
     int rotation = 0;
 };
 
-// A copper pour. Only kept in the file for now: nothing fills it yet.
+// What an area (Zone) is.
+enum class ZoneKind {
+    // A copper pour.
+    Copper,
+    // Nothing of copper, no track, via or part may be in it, and the fills
+    // of copper areas leave it out. It has no net.
+    KeepOut,
+    // A hole milled through the board, its outline the edge of the board
+    // left round it (boardEdgePath()): what lies in it is off the board.
+    // It has no net and goes through both sides.
+    Slot,
+};
+
+// The narrowest slot a mill makes: the narrowest mill a factory has.
+constexpr Coord SLOT_MIN_WIDTH = 1000000;
+
+// An area drawn corner by corner on the board: of copper, a keep-out or a
+// slot.
 struct Zone
 {
     ObjectId id;
-    // A keep-out area rather than one of copper: nothing of copper, no
-    // track, via or part may be in it, and the fills of copper areas leave
-    // it out. It has no net.
-    bool keepOut = false;
+    ZoneKind kind = ZoneKind::Copper;
     // The sides it is on: one for copper (zoneSide()), one or both for a
-    // keep-out.
+    // keep-out, both for a slot.
     CopperSides sides = CopperSides::Top;
     QString net;
     // Gap between the pour and the copper of other nets.

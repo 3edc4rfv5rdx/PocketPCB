@@ -119,10 +119,17 @@ Board fullBoard()
     board.zones.append(zone);
     Zone keepOut;
     keepOut.id = id(0x62);
-    keepOut.keepOut = true;
+    keepOut.kind = ZoneKind::KeepOut;
     keepOut.sides = CopperSides::Both;
     keepOut.points = {Point{2 * MM, 2 * MM}, Point{8 * MM, 2 * MM}, Point{8 * MM, 8 * MM}};
     board.zones.append(keepOut);
+    Zone slot;
+    slot.id = id(0x63);
+    slot.kind = ZoneKind::Slot;
+    slot.sides = CopperSides::Both;
+    slot.points = {Point{20 * MM, 2 * MM}, Point{30 * MM, 2 * MM}, Point{30 * MM, 3 * MM},
+                   Point{20 * MM, 3 * MM}};
+    board.zones.append(slot);
     return board;
 }
 
@@ -303,7 +310,7 @@ private slots:
 
         CHANGED(other.zones[0].id = id(1));
         CHANGED(other.zones[0].sides = CopperSides::Top);
-        CHANGED(other.zones[0].keepOut = true);
+        CHANGED(other.zones[0].kind = ZoneKind::KeepOut);
         CHANGED(other.zones[0].net.clear());
         CHANGED(other.zones[0].clearance += 1);
         CHANGED(other.zones[0].points[1].x += 1);
@@ -717,6 +724,11 @@ private slots:
         // Only a keep-out is on both sides.
         error = errorOfChange("zones", "side", QStringLiteral("both"));
         QVERIFY2(error.startsWith(QStringLiteral("zones[0].side: ")), qPrintable(error));
+        // A slot is on both sides, and no keep-out.
+        error = errorOfChange("zones", 2, "side", QStringLiteral("top"));
+        QVERIFY2(error.startsWith(QStringLiteral("zones[2].side: ")), qPrintable(error));
+        error = errorOfChange("zones", 1, "slot", true);
+        QVERIFY2(error.startsWith(QStringLiteral("zones[1].slot: ")), qPrintable(error));
 
         // No clearance and no net are both fine.
         error = errorOfChange("zones", "clearance", 0);

@@ -182,6 +182,11 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.drawLine(QPointF(7, 17), QPointF(17, 7));
         break;
     }
+    case ToolIcon::Slot:
+        // A board with a long narrow slot through it.
+        painter.drawRect(QRectF(3, 4, 18, 16));
+        painter.drawRoundedRect(QRectF(7, 10, 10, 4), 2, 2);
+        break;
     case ToolIcon::RectangleBoard:
         // A board with its width marked over it.
         painter.drawRect(QRectF(4, 9, 16, 11));

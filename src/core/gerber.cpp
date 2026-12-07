@@ -291,7 +291,7 @@ QByteArray silkscreenFile(const Board &board, const Library &library, BoardSide 
 QByteArray profileFile(const Board &board)
 {
     GerberWriter writer(QStringLiteral("Profile,NP"));
-    for (const QPolygonF &polygon : outlinePath(board.outline).toSubpathPolygons())
+    for (const QPolygonF &polygon : boardEdgeLines(board))
         writer.polyline(polygon, PROFILE_LINE);
     return writer.data();
 }

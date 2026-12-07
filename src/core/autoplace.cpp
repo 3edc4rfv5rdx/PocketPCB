@@ -309,11 +309,13 @@ public:
         m_sides = polygonSides(m_polygon);
         m_bounds = m_polygon.boundingRect();
         // A part's pads go through the board: a keep-out on either side
-        // keeps it out.
+        // keeps it out; a slot keeps it the edge clearance off too, as the
+        // outline does.
         for (const Zone &zone : board.zones) {
-            if (zone.keepOut) {
+            if (zone.kind != ZoneKind::Copper) {
                 const QPolygonF area = toPolygon(zone.points);
-                m_keepOuts.emplace_back(area, polygonSides(area));
+                m_keepOuts.push_back(
+                    {area, polygonSides(area), zone.kind == ZoneKind::Slot});
             }
         }
         m_step = std::max<Coord>(design.project.boardGridStep, 1);
@@ -605,8 +607,10 @@ private:
             if (!rectInside(m_polygon, m_sides,
                             rect.adjusted(-m_margin, -m_margin, m_margin, m_margin)))
                 return false;
-            for (const auto &[area, sides] : m_keepOuts) {
-                if (rectMeets(area, sides, rect))
+            for (const KeptOut &kept : m_keepOuts) {
+                const double margin = kept.slot ? m_margin : 0;
+                if (rectMeets(kept.area, kept.sides,
+                              rect.adjusted(-margin, -margin, margin, margin)))
                     return false;
             }
             const QRectF room = rect.adjusted(-half, -half, half, half);
@@ -980,7 +984,14 @@ private:
     QPolygonF m_polygon;
     std::vector<QLineF> m_sides;
     // The keep-out areas and their sides.
-    std::vector<std::pair<QPolygonF, std::vector<QLineF>>> m_keepOuts;
+    // The keep-out areas and the slots, with their sides.
+    struct KeptOut
+    {
+        QPolygonF area;
+        std::vector<QLineF> sides;
+        bool slot = false;
+    };
+    std::vector<KeptOut> m_keepOuts;
     QRectF m_bounds;
     Coord m_step = 1;
     // In millimetres: the gap between parts, from the edge, and the
