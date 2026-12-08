@@ -21,7 +21,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -Wpedantic)
 elseif(MSVC)
-    add_compile_options(/W4)
+    # The sources are UTF-8 (arrows, ellipses in strings); M_PI is not
+    # defined without asking.
+    add_compile_options(/W4 /utf-8)
+    add_compile_definitions(_USE_MATH_DEFINES)
 endif()
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Network LinguistTools Test)

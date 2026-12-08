@@ -10,22 +10,57 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 namespace ppcb {
 
 namespace {
 
-// Exact for products of two coordinates, which int64 cannot hold. GCC and
-// Clang have it, MinGW too; __extension__ keeps -Wpedantic quiet about it.
-__extension__ typedef __int128 Wide;
-
-Wide cross(const Point &a, const Point &b)
+// A product of two coordinates, exact, which int64 cannot hold: its high
+// and its low 64 bits. MSVC has no __int128, but an intrinsic for it.
+struct Wide
 {
-    return Wide(a.x) * b.y - Wide(a.y) * b.x;
+    qint64 high = 0;
+    quint64 low = 0;
+};
+
+Wide product(qint64 a, qint64 b)
+{
+    Wide result;
+#if defined(_MSC_VER)
+    result.low = quint64(_mul128(a, b, &result.high));
+#else
+    // __extension__ keeps -Wpedantic quiet about the type.
+    __extension__ const __int128 exact = static_cast<__int128>(a) * b;
+    result.high = qint64(exact >> 64);
+    result.low = quint64(exact);
+#endif
+    return result;
 }
 
-Wide dot(const Point &a, const Point &b)
+// -1, 0 or 1 as 'a' is less than, equal to or greater than 'b'.
+int compare(const Wide &a, const Wide &b)
 {
-    return Wide(a.x) * b.x + Wide(a.y) * b.y;
+    if (a.high != b.high)
+        return a.high < b.high ? -1 : 1;
+    if (a.low != b.low)
+        return a.low < b.low ? -1 : 1;
+    return 0;
+}
+
+// The signs (-1, 0, 1) of the cross and the dot products of 'a' and 'b'.
+int crossSign(const Point &a, const Point &b)
+{
+    return compare(product(a.x, b.y), product(a.y, b.x));
+}
+
+int dotSign(const Point &a, const Point &b)
+{
+    // a.x * b.x + a.y * b.y against 0; no coordinate is the lowest int64,
+    // so its negation holds.
+    return compare(product(a.x, b.x), product(-a.y, b.y));
 }
 
 QPointF toPointF(const Point &point)
@@ -40,8 +75,7 @@ Point rounded(const QPointF &point)
 
 int orientation(const Point &a, const Point &b, const Point &c)
 {
-    const Wide value = cross(b - a, c - a);
-    return value > 0 ? 1 : (value < 0 ? -1 : 0);
+    return crossSign(b - a, c - a);
 }
 
 // 'c', in line with 'a' and 'b', lies between them.
@@ -109,7 +143,7 @@ QList<Point> cleaned(QList<Point> points)
             const Point &at = result.at(i);
             const Point in = at - previous;
             const Point out = next - at;
-            if (in == Point() || (cross(in, out) == 0 && dot(in, out) > 0)) {
+            if (in == Point() || (crossSign(in, out) == 0 && dotSign(in, out) > 0)) {
                 result.removeAt(i);
                 changed = true;
                 --i;
@@ -157,7 +191,8 @@ OutlineProblem outlineProblem(const QList<OutlineCorner> &outline)
     }
     for (int side = 0; side < count; ++side) {
         // Turning back along the side before.
-        if (cross(step(side), step(side + 1)) == 0 && dot(step(side), step(side + 1)) < 0)
+        if (crossSign(step(side), step(side + 1)) == 0
+            && dotSign(step(side), step(side + 1)) < 0)
             return OutlineProblem::Crossing;
         // Sides next to each other share a corner and nothing else.
         for (int other = side + 2; other < count; ++other) {
@@ -218,7 +253,7 @@ std::optional<QList<OutlineCorner>> withOutlineSideMoved(const QList<OutlineCorn
     const Point oldOut = outline.at(after).at - outline.at(end).at;
     const Point newIn = moved.at(start).at - moved.at(before).at;
     const Point newOut = moved.at(after).at - moved.at(end).at;
-    if (dot(newIn, oldIn) <= 0 || dot(newOut, oldOut) <= 0)
+    if (dotSign(newIn, oldIn) <= 0 || dotSign(newOut, oldOut) <= 0)
         return std::nullopt;
     if (outlineProblem(moved) != OutlineProblem::None)
         return std::nullopt;

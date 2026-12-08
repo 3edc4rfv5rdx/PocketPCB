@@ -43,6 +43,8 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-tools-dev qt
 
 `14-MakeAppImage.sh` then packs that build into `OUT/pocketpcb-<version>-x86_64.AppImage`, one file with Qt, the built-in library and the user guide inside, keeping the last three. It needs `linuxdeploy` and `linuxdeploy-plugin-qt` in `tools/` (kept out of git) and says how to get them when they are missing.
 
+Windows: every pushed tag `v*` is built on GitHub Actions (`.github/workflows/windows.yml`, Qt for MSVC, zlib from vcpkg) into `pocketpcb-<version>-windows-x64.zip` on the tag's release; unpack it and run `bin/pocketpcb.exe`.
+
 ## License
 
 GPL-3.0-or-later, see [`LICENSE`](LICENSE). The Newstroke font (`src/core/strokefont_data.cpp`) is taken from KiCad, GPL-2.0-or-later, by Vladimir Uryvaev and the KiCad developers, after the Hershey fonts.

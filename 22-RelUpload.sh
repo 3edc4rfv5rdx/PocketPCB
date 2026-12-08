@@ -142,7 +142,10 @@ if $DRY_RUN; then
     echo "[DRY RUN] Title: Release $TAG"
     echo "[DRY RUN] Notes file: $NOTES_FILE"
 elif gh release view "$TAG" >/dev/null 2>&1; then
-    echo "Release already exists."
+    # The Windows build (.github/workflows/windows.yml) may have made it
+    # first, without these notes.
+    echo "Release already exists; setting its title and notes."
+    gh release edit "$TAG" --title "Release $TAG" --notes-file "$NOTES_FILE"
 else
     echo "Creating GitHub Release..."
     gh release create "$TAG" --title "Release $TAG" --notes-file "$NOTES_FILE"

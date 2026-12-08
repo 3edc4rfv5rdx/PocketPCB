@@ -1,0 +1,89 @@
+# The Windows build: on a pushed tag v*, a zip of the program, Qt and the
+# built-in library, uploaded to the tag's release (made here when
+# 22-RelUpload.sh has not made it yet; that script then sets its notes).
+# Run by hand, it only keeps the zip as the run's artifact.
+name: Windows build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      # zlib built in, with the same C runtime as Qt: no DLL of its own.
+      - name: zlib
+        run: vcpkg install zlib:x64-windows-static-md
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $line = Select-String -Path build_number.txt -Pattern '^version=(.+)$'
+          "version=$($line.Matches[0].Groups[1].Value.Trim())" >> $env:GITHUB_OUTPUT
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+          -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/PocketPCB"
+
+      - name: Build
+        run: cmake --build build --target pocketpcb
+
+      # bin/pocketpcb.exe beside Qt and the C++ runtime, so that nothing
+      # needs installing; the library and the guide in share/pocketpcb,
+      # where the program looks for them.
+      - name: Install
+        shell: pwsh
+        run: |
+          cmake --install build
+          windeployqt --release --no-compiler-runtime "PocketPCB/bin/pocketpcb.exe"
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" PocketPCB/bin/
+
+      - name: Zip
+        id: zip
+        shell: pwsh
+        run: |
+          $name = "pocketpcb-${{ steps.version.outputs.version }}-windows-x64.zip"
+          Compress-Archive -Path PocketPCB -DestinationPath $name
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.name }}
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A failed create is 22-RelUpload.sh making it meanwhile.
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --title "Release $env:TAG" --notes " "
+          }
+          gh release upload $env:TAG "${{ steps.zip.outputs.name }}" --clobber

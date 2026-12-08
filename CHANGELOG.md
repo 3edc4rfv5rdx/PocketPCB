@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: Windows build on GitHub Actions: a zip on the release of every tag
 - N: Compare with current lists how the project differs from a version, or two versions chosen with Ctrl: parts, connections and board
 ## v0.25.562 (2026-12-07)
 - N: On a board of two sides the autorouter offers to lay wire links for what stays unrouted
