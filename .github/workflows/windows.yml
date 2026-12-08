@@ -59,7 +59,8 @@ jobs:
         run: |
           cmake --install build
           windeployqt --release --no-compiler-runtime "PocketPCB/bin/pocketpcb.exe"
-          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" PocketPCB/bin/
+          # The folder is named after the toolset (VC143, VC145...).
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT/*.dll" PocketPCB/bin/
 
       - name: Zip
         id: zip
