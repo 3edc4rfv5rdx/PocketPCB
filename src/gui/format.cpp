@@ -243,4 +243,14 @@ QString noProblemsMessage()
     return QCoreApplication::translate("ppcb::Format", "No problems found");
 }
 
+QString expandAllText()
+{
+    return QCoreApplication::translate("ppcb::Format", "Expand all");
+}
+
+QString collapseAllText()
+{
+    return QCoreApplication::translate("ppcb::Format", "Collapse all");
+}
+
 } // namespace ppcb

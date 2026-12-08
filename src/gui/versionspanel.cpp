@@ -13,6 +13,8 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace ppcb {
 
 namespace {
@@ -32,20 +34,27 @@ VersionsPanel::VersionsPanel(Document *document, QWidget *parent)
     m_tree->setColumnCount(ColumnCount);
     m_tree->setHeaderLabels({tr("Number"), tr("Date"), revisionWord(), tr("Description")});
     m_tree->setRootIsDecorated(false);
-    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
+    // Two may be chosen, to compare them.
+    m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_tree->header()->setStretchLastSection(true);
     m_tree->setContextMenuPolicy(Qt::ActionsContextMenu);
     m_restoreAction = new QAction(restoreTitle() + QStringLiteral("…"), this);
     m_openAction = new QAction(openCopyTitle(), this);
-    m_tree->addActions({m_restoreAction, m_openAction});
+    m_compareAction = new QAction(compareTitle(), this);
+    m_tree->addActions({m_restoreAction, m_openAction, m_compareAction});
     m_restoreButton = new QPushButton(restoreTitle() + QStringLiteral("…"), this);
     m_restoreButton->setObjectName(QStringLiteral("restoreVersionButton"));
     m_openButton = new QPushButton(openCopyTitle(), this);
     m_openButton->setObjectName(QStringLiteral("openVersionCopyButton"));
+    m_compareButton = new QPushButton(compareTitle(), this);
+    m_compareButton->setObjectName(QStringLiteral("compareVersionButton"));
+    m_compareButton->setToolTip(
+        tr("Choose two versions with Ctrl to compare them with each other"));
 
     QHBoxLayout *buttons = new QHBoxLayout;
     buttons->addWidget(m_restoreButton);
     buttons->addWidget(m_openButton);
+    buttons->addWidget(m_compareButton);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addLayout(buttons);
     layout->addWidget(m_tree);
@@ -62,11 +71,25 @@ VersionsPanel::VersionsPanel(Document *document, QWidget *parent)
         if (chosenVersion(number, path))
             emit openRequested(number, path);
     };
+    const auto compare = [this] {
+        const QList<QPair<int, QString>> chosen = chosenVersions();
+        for (const QPair<int, QString> &version : chosen) {
+            if (version.second.isEmpty())
+                return;
+        }
+        if (chosen.size() == 1)
+            emit compareRequested(chosen.first().first, chosen.first().second);
+        else if (chosen.size() == 2)
+            emit compareTwoRequested(chosen.first().first, chosen.first().second,
+                                     chosen.last().first, chosen.last().second);
+    };
     connect(m_tree, &QTreeWidget::itemSelectionChanged, this, &VersionsPanel::updateRestore);
     connect(m_restoreAction, &QAction::triggered, this, restore);
     connect(m_restoreButton, &QPushButton::clicked, this, restore);
     connect(m_openAction, &QAction::triggered, this, open);
     connect(m_openButton, &QPushButton::clicked, this, open);
+    connect(m_compareAction, &QAction::triggered, this, compare);
+    connect(m_compareButton, &QPushButton::clicked, this, compare);
     // A double click opens the copy.
     connect(m_tree, &QTreeWidget::itemDoubleClicked, this, open);
     updateRestore();
@@ -91,13 +114,34 @@ QString VersionsPanel::openCopyTitle()
     return tr("Open a copy");
 }
 
+QString VersionsPanel::compareTitle()
+{
+    return tr("Compare with current");
+}
+
+QString VersionsPanel::compareTwoTitle()
+{
+    return tr("Compare the two");
+}
+
+QList<QPair<int, QString>> VersionsPanel::chosenVersions() const
+{
+    QList<QPair<int, QString>> result;
+    for (const QTreeWidgetItem *item : m_tree->selectedItems())
+        result.append(qMakePair(item->text(NumberColumn).toInt(),
+                                item->data(NumberColumn, PATH_ROLE).toString()));
+    std::sort(result.begin(), result.end(),
+              [](const auto &a, const auto &b) { return a.first < b.first; });
+    return result;
+}
+
 bool VersionsPanel::chosenVersion(int &number, QString &path) const
 {
-    const QList<QTreeWidgetItem *> chosen = m_tree->selectedItems();
-    if (chosen.isEmpty())
+    const QList<QPair<int, QString>> chosen = chosenVersions();
+    if (chosen.size() != 1)
         return false;
-    path = chosen.first()->data(NumberColumn, PATH_ROLE).toString();
-    number = chosen.first()->text(NumberColumn).toInt();
+    number = chosen.first().first;
+    path = chosen.first().second;
     return !path.isEmpty();
 }
 
@@ -105,11 +149,19 @@ void VersionsPanel::updateRestore()
 {
     int number = 0;
     QString path;
-    const bool readable = chosenVersion(number, path);
+    const bool one = chosenVersion(number, path);
+    const QList<QPair<int, QString>> chosen = chosenVersions();
+    const bool two = chosen.size() == 2 && !chosen.first().second.isEmpty()
+                     && !chosen.last().second.isEmpty();
     for (QAction *action : {m_restoreAction, m_openAction})
-        action->setEnabled(readable);
+        action->setEnabled(one);
     for (QPushButton *button : {m_restoreButton, m_openButton})
-        button->setEnabled(readable);
+        button->setEnabled(one);
+    const QString compare = two ? compareTwoTitle() : compareTitle();
+    m_compareAction->setText(compare);
+    m_compareAction->setEnabled(one || two);
+    m_compareButton->setText(compare);
+    m_compareButton->setEnabled(one || two);
 }
 
 void VersionsPanel::showEvent(QShowEvent *event)

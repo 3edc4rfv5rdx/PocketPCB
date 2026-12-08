@@ -34,7 +34,9 @@ struct Shortened;
 class BoardEditor;
 class BomPanel;
 class DrcPanel;
+class DifferencesPanel;
 class VersionsPanel;
+struct DesignDifference;
 class CanvasView;
 class DesignViewItem;
 class ErcPanel;
@@ -350,6 +352,16 @@ private:
     void restoreVersion(int number, const QString &path);
     // Opens version 'number' in a new window for reading (showVersionCopy()).
     void openVersionCopy(int number, const QString &path);
+    // Lists how the project differs from version 'number', the archive
+    // 'path', in the Differences panel, shown.
+    void compareWithVersion(int number, const QString &path);
+    // The same for how version 'laterNumber', the archive 'laterPath',
+    // differs from version 'number', the archive 'path'.
+    void compareVersions(int number, const QString &path, int laterNumber,
+                         const QString &laterPath);
+    // A difference chosen there: what it is about chosen on its sheet or on
+    // the board, centred on a part moved.
+    void showDifference(const DesignDifference &difference);
     // File > Update parts from library: the parts chosen in the dialog
     // (partDifferences(), withPartsUpdated()) as one step.
     void updatePartsFromLibrary();
@@ -476,6 +488,8 @@ private:
     QDockWidget *m_bomDock = nullptr;
     VersionsPanel *m_versionsPanel = nullptr;
     QDockWidget *m_versionsDock = nullptr;
+    DifferencesPanel *m_differencesPanel = nullptr;
+    QDockWidget *m_differencesDock = nullptr;
     // File, Edit, View and Settings, behind the menu button: there is no
     // menu bar.
     QMenu *m_mainMenu = nullptr;

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Compare with current lists how the project differs from a version, or two versions chosen with Ctrl: parts, connections and board
 ## v0.25.562 (2026-12-07)
 - N: On a board of two sides the autorouter offers to lay wire links for what stays unrouted
 - F: The Russian and Ukrainian user guides describe slots, locked areas and the cut-out drawn by points

@@ -1,5 +1,6 @@
 #include "librarypanel.h"
 
+#include "format.h"
 #include "language.h"
 #include "paint.h"
 #include "sheetedit.h"
@@ -348,7 +349,7 @@ LibraryPanel::LibraryPanel(QWidget *parent)
     QToolButton *collapseButton = new QToolButton(this);
     collapseButton->setObjectName(QStringLiteral("libraryCollapseAll"));
     collapseButton->setText(QStringLiteral("⊟"));
-    collapseButton->setToolTip(tr("Collapse all"));
+    collapseButton->setToolTip(collapseAllText());
 
     QHBoxLayout *searchRow = new QHBoxLayout;
     searchRow->addWidget(m_search, 1);

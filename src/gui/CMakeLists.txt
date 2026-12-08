@@ -45,6 +45,7 @@ add_library(pocketpcb_gui STATIC
     updateboarddialog.h updateboarddialog.cpp
     updatepartsdialog.h updatepartsdialog.cpp
     versionspanel.h versionspanel.cpp
+    differencespanel.h differencespanel.cpp
     saveprojectdialog.h saveprojectdialog.cpp
     schematicprint.h schematicprint.cpp
     screensizedialog.h screensizedialog.cpp

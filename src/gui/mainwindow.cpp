@@ -10,6 +10,7 @@
 #include "bompanel.h"
 #include "canvasview.h"
 #include "designviewitem.h"
+#include "differencespanel.h"
 #include "drcpanel.h"
 #include "ercpanel.h"
 #include "document.h"
@@ -375,9 +376,23 @@ MainWindow::MainWindow(QWidget *parent)
     m_versionsDock->setWidget(m_versionsPanel);
     splitDockWidget(m_bomDock, m_versionsDock, Qt::Vertical);
     m_versionsDock->hide();
+    // How the project differs from a version, under the versions; hidden
+    // until a version is compared.
+    m_differencesPanel = new DifferencesPanel(m_document, this);
+    m_differencesDock = new QDockWidget(DifferencesPanel::differencesTitle(), this);
+    m_differencesDock->setObjectName(QStringLiteral("differencesDock"));
+    m_differencesDock->setWidget(m_differencesPanel);
+    splitDockWidget(m_versionsDock, m_differencesDock, Qt::Vertical);
+    m_differencesDock->hide();
     setStyleSheet(panelButtonStyle(QStringLiteral("QDockWidget")));
     connect(m_versionsPanel, &VersionsPanel::restoreRequested, this, &MainWindow::restoreVersion);
     connect(m_versionsPanel, &VersionsPanel::openRequested, this, &MainWindow::openVersionCopy);
+    connect(m_versionsPanel, &VersionsPanel::compareRequested, this,
+            &MainWindow::compareWithVersion);
+    connect(m_versionsPanel, &VersionsPanel::compareTwoRequested, this,
+            &MainWindow::compareVersions);
+    connect(m_differencesPanel, &DifferencesPanel::differenceChosen, this,
+            &MainWindow::showDifference);
     connect(m_bomPanel, &BomPanel::componentsChosen, this, &MainWindow::showComponents);
     // A problem chosen there is shown: its sheet, centred on it, with what
     // it is about chosen; a missing value is typed in at once.
@@ -886,6 +901,7 @@ void MainWindow::createMenus()
     viewMenu->addAction(m_drcDock->toggleViewAction());
     viewMenu->addAction(m_bomDock->toggleViewAction());
     viewMenu->addAction(m_versionsDock->toggleViewAction());
+    viewMenu->addAction(m_differencesDock->toggleViewAction());
     viewMenu->addSeparator();
 
     QAction *zoomInAction = viewMenu->addAction(zoomInTitle());
@@ -1884,6 +1900,51 @@ void MainWindow::openVersionCopy(int number, const QString &path)
         return;
     }
     window->show();
+}
+
+void MainWindow::compareWithVersion(int number, const QString &path)
+{
+    Design design;
+    QString error;
+    if (!readProjectVersion(path, design, error)) {
+        QMessageBox::warning(this, VersionsPanel::compareTitle(), error);
+        return;
+    }
+    m_differencesPanel->setVersion(number, design);
+    m_differencesDock->show();
+    m_differencesDock->raise();
+}
+
+void MainWindow::compareVersions(int number, const QString &path, int laterNumber,
+                                 const QString &laterPath)
+{
+    Design design;
+    Design later;
+    QString error;
+    if (!readProjectVersion(path, design, error) || !readProjectVersion(laterPath, later, error)) {
+        QMessageBox::warning(this, VersionsPanel::compareTwoTitle(), error);
+        return;
+    }
+    m_differencesPanel->setVersions(number, design, laterNumber, later);
+    m_differencesDock->show();
+    m_differencesDock->raise();
+}
+
+void MainWindow::showDifference(const DesignDifference &difference)
+{
+    if (differenceGroup(difference.kind) != DifferenceGroup::Board) {
+        showComponents(difference.objects);
+        return;
+    }
+    if (m_designItem->page() != m_designItem->boardPage())
+        showPage(m_designItem->boardPage());
+    if (difference.objects.size() == 1) {
+        const Placement *placement =
+            findById(m_document->design().board.placements, *difference.objects.cbegin());
+        if (placement != nullptr)
+            m_canvas->setView(toMm(placement->at), m_canvas->pixelsPerMm());
+    }
+    m_boardEditor->setChosen(difference.objects);
 }
 
 bool MainWindow::showVersionCopy(int number, const QString &path, const QString &projectPath)

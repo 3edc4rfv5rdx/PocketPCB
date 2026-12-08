@@ -149,6 +149,14 @@
 <context>
     <name>ppcb::Format</name>
     <message>
+        <source>Expand all</source>
+        <translation>Розгорнути все</translation>
+    </message>
+    <message>
+        <source>Collapse all</source>
+        <translation>Згорнути все</translation>
+    </message>
+    <message>
         <source>Measure</source>
         <translation>Виміряти</translation>
     </message>
@@ -783,10 +791,6 @@
     <message>
         <source>Expand the chosen section</source>
         <translation>Розгорнути вибраний розділ</translation>
-    </message>
-    <message>
-        <source>Collapse all</source>
-        <translation>Згорнути все</translation>
     </message>
     <message>
         <source>Power</source>
@@ -2651,6 +2655,18 @@
 <context>
     <name>ppcb::VersionsPanel</name>
     <message>
+        <source>Compare the two</source>
+        <translation>Порівняти дві</translation>
+    </message>
+    <message>
+        <source>Choose two versions with Ctrl to compare them with each other</source>
+        <translation>Виберіть дві версії з Ctrl, щоб порівняти їх між собою</translation>
+    </message>
+    <message>
+        <source>Compare with current</source>
+        <translation>Порівняти з поточним</translation>
+    </message>
+    <message>
         <source>Open a copy</source>
         <translation>Відкрити копію</translation>
     </message>
@@ -2677,6 +2693,161 @@
     <message>
         <source>Cannot be read</source>
         <translation>Не читається</translation>
+    </message>
+</context>
+<context>
+    <name>ppcb::DifferencesPanel</name>
+    <message>
+        <source>Version %1 and version %2</source>
+        <translation>Версія %1 і версія %2</translation>
+    </message>
+    <message>
+        <source>Mounting holes added</source>
+        <translation>Додано монтажних отворів</translation>
+    </message>
+    <message>
+        <source>Mounting holes removed</source>
+        <translation>Видалено монтажних отворів</translation>
+    </message>
+    <message>
+        <source>Mounting holes changed</source>
+        <translation>Змінено монтажних отворів</translation>
+    </message>
+    <message>
+        <source>Copper areas added</source>
+        <translation>Додано полігонів</translation>
+    </message>
+    <message>
+        <source>Copper areas removed</source>
+        <translation>Видалено полігонів</translation>
+    </message>
+    <message>
+        <source>Copper areas changed</source>
+        <translation>Змінено полігонів</translation>
+    </message>
+    <message>
+        <source>Keep-out areas added</source>
+        <translation>Додано заборонених зон</translation>
+    </message>
+    <message>
+        <source>Keep-out areas removed</source>
+        <translation>Видалено заборонених зон</translation>
+    </message>
+    <message>
+        <source>Keep-out areas changed</source>
+        <translation>Змінено заборонених зон</translation>
+    </message>
+    <message>
+        <source>Slots added</source>
+        <translation>Додано прорізів</translation>
+    </message>
+    <message>
+        <source>Slots removed</source>
+        <translation>Видалено прорізів</translation>
+    </message>
+    <message>
+        <source>Slots changed</source>
+        <translation>Змінено прорізів</translation>
+    </message>
+    <message>
+        <source>Differences</source>
+        <translation>Відмінності</translation>
+    </message>
+    <message>
+        <source>no net</source>
+        <translation>немає кола</translation>
+    </message>
+    <message>
+        <source>%1 added</source>
+        <translation>Додано деталь %1</translation>
+    </message>
+    <message>
+        <source>%1 removed</source>
+        <translation>Видалено деталь %1</translation>
+    </message>
+    <message>
+        <source>Net %1 added</source>
+        <translation>Додано коло %1</translation>
+    </message>
+    <message>
+        <source>Net %1 removed</source>
+        <translation>Видалено коло %1</translation>
+    </message>
+    <message>
+        <source>Net %1 renamed %2</source>
+        <translation>Коло %1 перейменовано на %2</translation>
+    </message>
+    <message>
+        <source>%1 put on the board</source>
+        <translation>Деталь %1 розміщено на платі</translation>
+    </message>
+    <message>
+        <source>%1 taken off the board</source>
+        <translation>Деталь %1 прибрано з плати</translation>
+    </message>
+    <message>
+        <source>%1 moved</source>
+        <translation>Деталь %1 зсунуто</translation>
+    </message>
+    <message>
+        <source>%1 turned</source>
+        <translation>Деталь %1 повернуто</translation>
+    </message>
+    <message>
+        <source>%1 moved to the other side</source>
+        <translation>Деталь %1 перенесено на інший бік</translation>
+    </message>
+    <message>
+        <source>Tracks laid</source>
+        <translation>Прокладено доріжок</translation>
+    </message>
+    <message>
+        <source>Tracks taken up</source>
+        <translation>Прибрано доріжок</translation>
+    </message>
+    <message>
+        <source>Vias added</source>
+        <translation>Додано перехідних отворів</translation>
+    </message>
+    <message>
+        <source>Vias removed</source>
+        <translation>Видалено перехідних отворів</translation>
+    </message>
+    <message>
+        <source>Wire links added</source>
+        <translation>Додано перемичок</translation>
+    </message>
+    <message>
+        <source>Wire links removed</source>
+        <translation>Видалено перемичок</translation>
+    </message>
+    <message>
+        <source>Board outline changed</source>
+        <translation>Контур плати змінено</translation>
+    </message>
+    <message>
+        <source>Choose a version in Versions to compare the project with</source>
+        <translation>Виберіть у панелі Версії версію, з якою порівняти проєкт</translation>
+    </message>
+    <message>
+        <source>Version %1 and the project now</source>
+        <translation>Версія %1 і проєкт зараз</translation>
+    </message>
+    <message>
+        <source>No differences</source>
+        <translation>Відмінностей немає</translation>
+    </message>
+    <message>
+        <source>Parts</source>
+        <translation>Деталі</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>З'єднання</translation>
+    </message>
+    <message>
+        <source>Board</source>
+        <translation>Плата</translation>
     </message>
 </context>
 <context>

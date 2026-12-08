@@ -90,5 +90,8 @@ QString noProblemsMessage();
 QString notCheckedMessage();
 // The button of a rules check panel that runs it.
 QString checkButtonText();
+// The tips of the buttons that open, or close, every heading of a tree.
+QString expandAllText();
+QString collapseAllText();
 
 } // namespace ppcb

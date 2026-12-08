@@ -37,6 +37,7 @@ add_library(pocketpcb_core STATIC
     reference.h reference.cpp
     projectview.h projectview.cpp
     projectversions.h projectversions.cpp
+    versiondiff.h versiondiff.cpp
     library.h library.cpp
     drc.h drc.cpp
     erc.h erc.cpp
