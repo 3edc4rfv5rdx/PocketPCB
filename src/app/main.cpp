@@ -5,10 +5,14 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QStyle>
 
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    // The same light look on every system, whatever its theme: the colours
+    // drawn into the window (menus, panels, marks) are chosen for it.
+    QApplication::setPalette(QApplication::setStyle(QStringLiteral("Fusion"))->standardPalette());
     ppcb::AppSettings::initApplication();
     // Before any setting is read: they may be in the folders of an earlier
     // version still.
