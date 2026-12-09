@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A library import no longer gives two items one new name, losing one of them
 - E: Islands of a copper fill inside a hole of another piece, and fills of one net over each other, come out whole in the Gerber
 - E: The build broken by merging overlapping slots compiles again
 - E: Slots that overlap are milled as one, and their overlap is no longer taken for board

@@ -189,6 +189,27 @@ private slots:
         QCOMPARE(fixed.footprints.keys(), QStringList({QStringLiteral("dip28.atmega.atmega")}));
     }
 
+    // Two items are never given one new name: "r" would become "r.atm.atm",
+    // which "r.atm" would become too.
+    void newNamesAreNotGivenTwice()
+    {
+        Library existing;
+        existing.footprints.insert(QStringLiteral("r"), sampleFootprint());
+        existing.footprints.insert(QStringLiteral("r.atm"), sampleFootprint());
+        Library imported;
+        imported.footprints.insert(QStringLiteral("r"), sampleFootprint(2000000));
+        imported.footprints.insert(QStringLiteral("r.atm"), sampleFootprint(500000));
+        QStringList renamed;
+        const Library fixed =
+            importedNamesFixed(imported, existing, importSuffix(QStringLiteral("atm")), renamed);
+        QCOMPARE(fixed.footprints.keys(), QStringList({QStringLiteral("r.atm.atm"),
+                                                       QStringLiteral("r.atm.atm.atm")}));
+        QCOMPARE(fixed.footprints.value(QStringLiteral("r.atm.atm")), sampleFootprint(2000000));
+        QCOMPARE(fixed.footprints.value(QStringLiteral("r.atm.atm.atm")), sampleFootprint(500000));
+        QCOMPARE(renamed, QStringList({QStringLiteral("r → r.atm.atm"),
+                                       QStringLiteral("r.atm → r.atm.atm.atm")}));
+    }
+
     void missingItemsAreTold()
     {
         Library existing;

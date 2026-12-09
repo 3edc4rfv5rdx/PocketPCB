@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QSet>
 
 #include <algorithm>
 
@@ -29,13 +30,14 @@ const char KEY_RENAMED[] = "renamed";
 // Between the old and the new name in "renamed"; UTF-8.
 const char RENAMED_ARROW[] = " → ";
 
-// 'name' with 'suffix', once more for each time the result is taken.
+// 'name' with 'suffix', once more for each time the result is taken: by
+// an item of 'existing' or 'imported', or as a new name in 'given'.
 template <typename Item>
 QString freeName(const QString &name, const QString &suffix, const QMap<QString, Item> &existing,
-                 const QMap<QString, Item> &imported)
+                 const QMap<QString, Item> &imported, const QSet<QString> &given)
 {
     QString result = name + suffix;
-    while (existing.contains(result) || imported.contains(result))
+    while (existing.contains(result) || imported.contains(result) || given.contains(result))
         result += suffix;
     return result;
 }
@@ -47,10 +49,15 @@ QMap<QString, QString> clashingNames(const QMap<QString, Item> &imported,
                                      const QMap<QString, Item> &existing, const QString &suffix)
 {
     QMap<QString, QString> names;
+    // The new names chosen so far: no two items get one.
+    QSet<QString> given;
     for (auto it = imported.constBegin(); it != imported.constEnd(); ++it) {
         const auto there = existing.constFind(it.key());
-        if (there != existing.constEnd() && *there != it.value())
-            names.insert(it.key(), freeName(it.key(), suffix, existing, imported));
+        if (there != existing.constEnd() && *there != it.value()) {
+            const QString name = freeName(it.key(), suffix, existing, imported, given);
+            given.insert(name);
+            names.insert(it.key(), name);
+        }
     }
     return names;
 }
