@@ -14,6 +14,7 @@ add_library(pocketpcb_core STATIC
     trackedit.h trackedit.cpp
     bom.h bom.cpp
     contacts.h contacts.cpp
+    coppershape.h coppershape.cpp
     document.h document.cpp
     footprint.h footprint.cpp
     footprintedit.h footprintedit.cpp

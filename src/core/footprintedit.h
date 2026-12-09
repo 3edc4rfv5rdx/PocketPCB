@@ -53,17 +53,8 @@ Footprint withOriginAt(const Footprint &footprint, const Point &at);
 // neither. Not on any grid.
 Point footprintMiddle(const Footprint &footprint);
 
-// A pad as the rules check measures it: a stroke from 'from' to 'to',
-// 'radius' round it; a rectangle is taken as the oval it holds.
-struct PadStroke
-{
-    Point from;
-    Point to;
-    Coord radius = 0;
-};
-PadStroke padStroke(const Pad &pad);
-// The copper between 'a' and 'b', edge to edge as padStroke() takes them;
-// 0 for pads that touch or overlap.
+// The copper between 'a' and 'b', edge to edge as the rules check measures
+// it (padCopper()); 0 for pads that touch or overlap.
 Coord padsApart(const Pad &a, const Pad &b);
 
 // Two pads of a footprint nearer than a clearance: their indices, the gap

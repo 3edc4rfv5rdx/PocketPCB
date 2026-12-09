@@ -183,20 +183,9 @@ Point footprintMiddle(const Footprint &footprint)
     return Point{mmToNm(bounds.center().x()), mmToNm(bounds.center().y())};
 }
 
-PadStroke padStroke(const Pad &pad)
-{
-    const Coord narrow = std::min(pad.sizeX, pad.sizeY);
-    const Point half = pad.sizeX > pad.sizeY ? Point{(pad.sizeX - narrow) / 2, 0}
-                                             : Point{0, (pad.sizeY - narrow) / 2};
-    return PadStroke{pad.at - half, pad.at + half, narrow / 2};
-}
-
 Coord padsApart(const Pad &a, const Pad &b)
 {
-    const PadStroke sa = padStroke(a);
-    const PadStroke sb = padStroke(b);
-    const double apart = piecesApart(toMm(sa.from), toMm(sa.to), toMm(sb.from), toMm(sb.to));
-    return std::max<Coord>(0, mmToNm(apart) - sa.radius - sb.radius);
+    return std::max<Coord>(0, mmToNm(copperApart(padCopper(a), padCopper(b))));
 }
 
 bool operator==(const PadGap &a, const PadGap &b)

@@ -50,28 +50,13 @@ QPointF nearestOnPiece(const QPointF &from, const QPointF &to, const QPointF &at
     return from + along * t;
 }
 
-std::optional<QPointF> pieceInArea(const QPolygonF &area, const QPointF &from, const QPointF &to,
-                                   double radius)
-{
-    for (const QPointF &end : {from, to}) {
-        if (area.containsPoint(end, Qt::OddEvenFill))
-            return end;
-    }
-    for (int i = 0; i < area.size(); ++i) {
-        const QPointF &a = area.at(i);
-        const QPointF &b = area.at((i + 1) % area.size());
-        if (piecesApart(from, to, a, b) < radius)
-            return nearestOnPiece(a, b, nearestOnPiece(from, to, a));
-    }
-    return std::nullopt;
-}
-
 bool trackInKeepOut(const Board &board, const Track &track)
 {
     return std::any_of(board.zones.cbegin(), board.zones.cend(), [&track](const Zone &zone) {
         return zone.kind == ZoneKind::KeepOut && copperOn(zone.sides, track.side)
-               && pieceInArea(toPolygon(zone.points), toMm(track.from), toMm(track.to),
-                              nmToMm(track.width) / 2);
+               && copperInArea(toPolygon(zone.points),
+                               CopperShape::line(toMm(track.from), toMm(track.to),
+                                                 nmToMm(track.width) / 2));
     });
 }
 
@@ -253,18 +238,16 @@ namespace {
 // How far 'at' is from the copper of 'pad' (millimetres), 0 on it.
 double offPad(const PadPoint &pad, const Point &at)
 {
-    const QPointF point = toMm(at);
-    const double apart =
-        QLineF(nearestOnPiece(toMm(pad.axisFrom), toMm(pad.axisTo), point), point).length();
-    return std::max(0.0, apart - nmToMm(pad.radius));
+    return std::max(0.0, coreDistance(pad.copper, toMm(at)) - pad.copper.radius);
 }
 
 // Whether 'at' joins 'pad' as copperRoots() has it: within the square of
-// the pad's larger size, the long axis and a round end on each.
+// the pad's larger size.
 bool joinsPad(const PadPoint &pad, const Point &at)
 {
+    const QRectF core = pad.copper.core.boundingRect();
     const Coord size =
-        mmToNm(QLineF(toMm(pad.axisFrom), toMm(pad.axisTo)).length()) + 2 * pad.radius;
+        mmToNm(std::max(core.width(), core.height()) + 2 * pad.copper.radius);
     return onPadSquare(pad.at, size, size, at);
 }
 
@@ -547,29 +530,25 @@ QList<PadPoint> padPoints(const Board &board, const Library &library)
             continue;
         for (const Pad &pad : footprint->pads) {
             const CopperSides sides = padCopperSides(pad.layers, placement.side);
-            const Coord narrow = std::min(pad.sizeX, pad.sizeY);
-            const Point half = pad.sizeX > pad.sizeY ? Point{(pad.sizeX - narrow) / 2, 0}
-                                                     : Point{0, (pad.sizeY - narrow) / 2};
             points.append(PadPoint{placedPadPoint(placement, pad.at),
                                    copperOn(sides, BoardSide::Top),
                                    copperOn(sides, BoardSide::Bottom), placement.id,
                                    placement.padNets.value(pad.number),
-                                   placedPadPoint(placement, pad.at - half),
-                                   placedPadPoint(placement, pad.at + half), narrow / 2});
+                                   placedPadCopper(placement, pad)});
         }
     }
     for (const MountingHole &hole : board.holes) {
         if (hole.ring > 0)
             points.append(PadPoint{hole.at, holePadOn(board, hole, BoardSide::Top),
                                    holePadOn(board, hole, BoardSide::Bottom), hole.id, hole.net,
-                                   hole.at, hole.at, holeOuterDiameter(hole) / 2});
+                                   CopperShape::round(hole.at, holeOuterDiameter(hole))});
     }
     // The pads at the ends of wire links, through the board.
     for (const WireLink &link : board.links) {
         for (const Point &end : {link.from, link.to})
             points.append(PadPoint{end, copperOn(board.copper, BoardSide::Top),
                                    copperOn(board.copper, BoardSide::Bottom), link.id, link.net,
-                                   end, end, link.size / 2});
+                                   CopperShape::round(end, link.size)});
     }
     return points;
 }
@@ -796,8 +775,7 @@ QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QS
             shorts = shorts
                      || (pad.on(track.side) && pad.net != track.net && pad.at != track.from
                          && pad.at != track.to
-                         && piecesApart(a, b, toMm(pad.axisFrom), toMm(pad.axisTo))
-                                < half + nmToMm(pad.radius) + clearance);
+                         && copperApart(CopperShape::line(a, b, half), pad.copper) < clearance);
         }
         if (shorts)
             shorting.insert(track.id);
@@ -1129,9 +1107,8 @@ Room roomOf(const Board &board, const QList<PadPoint> &pads, const QPainterPath 
     for (const PadPoint &pad : pads) {
         if (pad.on(track.side) && pad.net != track.net && pad.at != track.from
             && pad.at != track.to)
-            room.copper = std::min(room.copper,
-                                   piecesApart(a, b, toMm(pad.axisFrom), toMm(pad.axisTo)) - half
-                                       - nmToMm(pad.radius));
+            room.copper =
+                std::min(room.copper, copperApart(CopperShape::line(a, b, half), pad.copper));
     }
     if (!outline.isEmpty()) {
         if (!outline.contains(a) || !outline.contains(b))

@@ -1,5 +1,6 @@
 #include "drc.h"
 
+#include "coppershape.h"
 #include "footprintedit.h"
 #include "paint.h"
 #include "ratsnest.h"
@@ -20,9 +21,9 @@ namespace ppcb {
 
 namespace {
 
-// Copper of the board, or a hole without a pad, as a line with a round end
-// of 'radius' on each (millimetres): the long axis of a pill or a
-// rectangle, a track, or the middle alone of a round pad, a via or a hole.
+// Copper of the board, or a hole without a pad, as the checks measure it
+// (CopperShape): a pad as it is, a track, or round about its middle a via
+// or a hole.
 struct Shape
 {
     DrcItem item;
@@ -30,33 +31,13 @@ struct Shape
     ObjectId placement;
     bool top = false;
     bool bottom = false;
-    QPointF from;
-    QPointF to;
-    double radius = 0;
+    CopperShape copper;
     // A hole without copper: kept clear of copper, never shorting it.
     bool hole = false;
 };
 
 // How many points along each side of a slot its width is measured from.
 const int SLOT_WIDTH_SAMPLES = 16;
-
-// The nearest points of the pieces 'a'-'b' and 'c'-'d'; where they cross,
-// that point twice.
-QLineF nearestPoints(const QPointF &a, const QPointF &b, const QPointF &c, const QPointF &d)
-{
-    if (piecesApart(a, b, c, d) == 0) {
-        // Crossing: where the lines meet.
-        QPointF at;
-        if (QLineF(a, b).intersects(QLineF(c, d), &at) == QLineF::BoundedIntersection)
-            return QLineF(at, at);
-    }
-    const QList<QLineF> candidates = {QLineF(nearestOnPiece(a, b, c), c),
-                                      QLineF(nearestOnPiece(a, b, d), d),
-                                      QLineF(a, nearestOnPiece(c, d, a)),
-                                      QLineF(b, nearestOnPiece(c, d, b))};
-    return *std::min_element(candidates.cbegin(), candidates.cend(),
-                             [](const QLineF &x, const QLineF &y) { return x.length() < y.length(); });
-}
 
 Point toNm(const QPointF &mm)
 {
@@ -154,16 +135,13 @@ private:
             }
             for (const Pad &pad : footprint->pads) {
                 const CopperSides sides = padCopperSides(pad.layers, placement.side);
-                const PadStroke stroke = padStroke(pad);
                 Shape shape;
                 shape.item = DrcItem{DrcItem::Kind::Pad, placement.id, padName(placement, pad),
                                      placement.padNets.value(pad.number)};
                 shape.placement = placement.id;
                 shape.top = top && copperOn(sides, BoardSide::Top);
                 shape.bottom = bottom && copperOn(sides, BoardSide::Bottom);
-                shape.from = toMm(placedPadPoint(placement, stroke.from));
-                shape.to = toMm(placedPadPoint(placement, stroke.to));
-                shape.radius = nmToMm(stroke.radius);
+                shape.copper = placedPadCopper(placement, pad);
                 m_shapes.append(shape);
                 if (pad.hole > 0)
                     m_padHoles.append({placement, pad});
@@ -174,9 +152,8 @@ private:
             shape.item = DrcItem{DrcItem::Kind::Track, track.id, QString(), track.net};
             shape.top = track.side == BoardSide::Top;
             shape.bottom = track.side == BoardSide::Bottom;
-            shape.from = toMm(track.from);
-            shape.to = toMm(track.to);
-            shape.radius = nmToMm(track.width) / 2;
+            shape.copper =
+                CopperShape::line(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2);
             m_shapes.append(shape);
         }
         for (const Via &via : m_board.vias) {
@@ -184,8 +161,7 @@ private:
             shape.item = DrcItem{DrcItem::Kind::Via, via.id, QString(), via.net};
             shape.top = top;
             shape.bottom = bottom;
-            shape.from = shape.to = toMm(via.at);
-            shape.radius = nmToMm(via.size) / 2;
+            shape.copper = CopperShape::round(via.at, via.size);
             m_shapes.append(shape);
         }
         for (const WireLink &link : m_board.links) {
@@ -194,15 +170,13 @@ private:
                 shape.item = DrcItem{DrcItem::Kind::LinkPad, link.id, link.designator, link.net};
                 shape.top = top;
                 shape.bottom = bottom;
-                shape.from = shape.to = toMm(end);
-                shape.radius = nmToMm(link.size) / 2;
+                shape.copper = CopperShape::round(end, link.size);
                 m_shapes.append(shape);
             }
         }
         for (const MountingHole &hole : m_board.holes) {
             Shape shape;
-            shape.from = shape.to = toMm(hole.at);
-            shape.radius = nmToMm(holeOuterDiameter(hole)) / 2;
+            shape.copper = CopperShape::round(hole.at, holeOuterDiameter(hole));
             if (hole.ring > 0) {
                 shape.item = DrcItem{DrcItem::Kind::HolePad, hole.id, QString(), hole.net};
                 shape.top = holePadOn(m_board, hole, BoardSide::Top);
@@ -235,8 +209,8 @@ private:
                 // The two pads of one wire link.
                 if (a.item.id == b.item.id)
                     continue;
-                const QLineF nearest = nearestPoints(a.from, a.to, b.from, b.to);
-                const double gap = nearest.length() - a.radius - b.radius;
+                const QLineF nearest = copperNearest(a.copper, b.copper);
+                const double gap = nearest.length() - a.copper.radius - b.copper.radius;
                 const Coord clearance =
                     hole ? m_rules.clearance
                          : std::max(netClearance(a.item.net), netClearance(b.item.net));
@@ -268,16 +242,18 @@ private:
             double apart = std::numeric_limits<double>::max();
             for (const QPolygonF &edge : std::as_const(m_edgeLines)) {
                 for (int i = 0; i + 1 < edge.size(); ++i) {
-                    const QLineF line =
-                        nearestPoints(shape.from, shape.to, edge.at(i), edge.at(i + 1));
+                    const QLineF line = copperNearest(
+                        shape.copper, CopperShape::line(edge.at(i), edge.at(i + 1), 0));
                     if (line.length() < apart) {
                         apart = line.length();
                         nearest = line;
                     }
                 }
             }
-            const bool inside = onBoard(shape.from) && onBoard(shape.to);
-            const double gap = inside ? apart - shape.radius : 0;
+            const bool inside =
+                std::all_of(shape.copper.core.cbegin(), shape.copper.core.cend(),
+                            [this](const QPointF &corner) { return onBoard(corner); });
+            const double gap = inside ? apart - shape.copper.radius : 0;
             if (gap >= wanted)
                 continue;
             if (DrcProblem *problem =
@@ -412,8 +388,7 @@ private:
             for (const Shape &shape : std::as_const(m_shapes)) {
                 if (shape.hole || !((shape.top && top) || (shape.bottom && bottom)))
                     continue;
-                if (const std::optional<QPointF> at =
-                        pieceInArea(area, shape.from, shape.to, shape.radius))
+                if (const std::optional<QPointF> at = copperInArea(area, shape.copper))
                     found(shape.item, *at);
             }
             for (const Placement &placement : m_board.placements) {
@@ -508,7 +483,7 @@ private:
             }
             for (int i = 0; !out && i < count; ++i) {
                 for (int j = 0; !out && j + 1 < outline.size(); ++j) {
-                    const QLineF line = nearestPoints(slot.at(i), slot.at((i + 1) % count),
+                    const QLineF line = piecesNearest(slot.at(i), slot.at((i + 1) % count),
                                                       outline.at(j), outline.at(j + 1));
                     if (line.length() == 0)
                         out = line.p1();

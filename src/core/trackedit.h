@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coppershape.h"
 #include "project.h"
 
 #include <QHash>
@@ -27,11 +28,6 @@ QPointF nearestOnPiece(const QPointF &from, const QPointF &to, const QPointF &at
 // How far apart the pieces 'a'-'b' and 'c'-'d' are (millimetres): 0 when
 // they cross.
 double piecesApart(const QPointF &a, const QPointF &b, const QPointF &c, const QPointF &d);
-// Where the piece 'from'-'to' grown by 'radius' (millimetres) has room in
-// common with 'area': an end of it inside, else a point of the edge it comes
-// over; nothing when they keep apart.
-std::optional<QPointF> pieceInArea(const QPolygonF &area, const QPointF &from, const QPointF &to,
-                                   double radius);
 // 'track' of 'board' has copper in a keep-out area on its side.
 bool trackInKeepOut(const Board &board, const Track &track);
 
@@ -61,11 +57,8 @@ struct PadPoint
     ObjectId owner;
     // Its net, empty for none.
     QString net;
-    // Its copper as a line with a round end of 'radius' on each: the long
-    // axis of a pill or a rectangle, the middle alone of a round pad.
-    Point axisFrom;
-    Point axisTo;
-    Coord radius = 0;
+    // Its copper (placedPadCopper()).
+    CopperShape copper;
 
     bool on(BoardSide side) const { return side == BoardSide::Top ? top : bottom; }
 };

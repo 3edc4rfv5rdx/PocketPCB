@@ -1,3 +1,4 @@
+#include "coppershape.h"
 #include "footprintedit.h"
 
 #include <QtTest>
@@ -173,15 +174,23 @@ private slots:
         footprint.pads[1].layers = PadLayers::Back;
         QVERIFY(padsTooNear(footprint, 400000).isEmpty());
         // A long pad is measured along its length.
-        const PadStroke stroke = padStroke([] {
-            Pad p;
-            p.sizeX = 4 * MM;
-            p.sizeY = 2 * MM;
-            return p;
-        }());
-        QCOMPARE(stroke.from, mm(-1, 0));
-        QCOMPARE(stroke.to, mm(1, 0));
-        QCOMPARE(stroke.radius, MM);
+        Pad oval;
+        oval.shape = PadShape::Oval;
+        oval.sizeX = 4 * MM;
+        oval.sizeY = 2 * MM;
+        const CopperShape stroke = padCopper(oval);
+        QCOMPARE(stroke.core, QPolygonF({QPointF(-1, 0), QPointF(1, 0)}));
+        QCOMPARE(stroke.radius, 1.0);
+        // A rectangle by its corners: a round pad 2 mm across, 2.3 mm along
+        // a diagonal from another round one, keeps 0.3 mm off it, but
+        // overlaps the corner of a square pad 2 mm across in its place.
+        Pad square = pad(QStringLiteral("1"), mm(0, 0));
+        square.shape = PadShape::Rect;
+        const Pad diagonal = pad(QStringLiteral("2"), Point{1626346, 1626346});
+        QCOMPARE(padCopper(square).core.size(), 4);
+        QCOMPARE(padCopper(square).radius, 0.0);
+        QVERIFY(qAbs(padsApart(pad(QStringLiteral("1"), mm(0, 0)), diagonal) - 300000) <= 1);
+        QCOMPARE(padsApart(square, diagonal), 0);
     }
 
     void theBodyStandsOverTheMiddleOfThePart()

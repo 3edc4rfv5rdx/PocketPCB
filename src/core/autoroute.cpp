@@ -162,28 +162,30 @@ public:
 
     // The room of copper of 'net' (or of what no net may touch, BLOCKED) on
     // 'layer', for a track of each level: the nodes nearer than 'reach'
-    // millimetres and the track's half width to the line 'a'-'b', and those
-    // nearer than that and SOFT_ROOM_MM, which are crowded.
-    void mark(int layer, const QPointF &a, const QPointF &b, double reach, int net)
+    // millimetres and the track's half width to the copper 'shape', and
+    // those nearer than that and SOFT_ROOM_MM, which are crowded.
+    void mark(int layer, const CopperShape &shape, double reach, int net)
     {
+        reach += shape.radius;
         const double soft = reach + m_halfWidths.last() + SOFT_ROOM_MM;
         const double step = nmToMm(m_step);
         const QPointF origin = toMm(m_origin);
-        // The nodes of the rectangle round the line, on the grid.
-        const auto low = [step](double a, double b, double from, double around) {
-            return std::max(0, int(std::floor((std::min(a, b) - around - from) / step)));
+        // The nodes of the rectangle round the core, on the grid.
+        const QRectF core = shape.core.boundingRect();
+        const auto low = [step](double from, double start, double around) {
+            return std::max(0, int(std::floor((from - around - start) / step)));
         };
-        const auto high = [step](double a, double b, double from, int count, double around) {
-            return std::min(count - 1, int(std::ceil((std::max(a, b) + around - from) / step)));
+        const auto high = [step](double to, double start, int count, double around) {
+            return std::min(count - 1, int(std::ceil((to + around - start) / step)));
         };
-        const int columnFrom = low(a.x(), b.x(), origin.x(), soft);
-        const int columnTo = high(a.x(), b.x(), origin.x(), m_columns, soft);
-        const int rowFrom = low(a.y(), b.y(), origin.y(), soft);
-        const int rowTo = high(a.y(), b.y(), origin.y(), m_rows, soft);
+        const int columnFrom = low(core.left(), origin.x(), soft);
+        const int columnTo = high(core.right(), origin.x(), m_columns, soft);
+        const int rowFrom = low(core.top(), origin.y(), soft);
+        const int rowTo = high(core.bottom(), origin.y(), m_rows, soft);
         for (int row = rowFrom; row <= rowTo; ++row) {
             for (int column = columnFrom; column <= columnTo; ++column) {
                 const QPointF at = origin + QPointF(column * step, row * step);
-                const double apart = QLineF(nearestOnPiece(a, b, at), at).length();
+                const double apart = coreDistance(shape, at);
                 const auto take = [net](int &occupant) {
                     occupant =
                         net == BLOCKED || (occupant != FREE && occupant != net) ? BLOCKED : net;
@@ -367,21 +369,23 @@ private:
     {
         const int layer = layerOf(track.side);
         if (layer >= 0)
-            m_grid->mark(layer, toMm(track.from), toMm(track.to),
-                         nmToMm(track.width) / 2 + m_room, netIndex(track.net));
+            m_grid->mark(layer,
+                         CopperShape::line(toMm(track.from), toMm(track.to),
+                                           nmToMm(track.width) / 2),
+                         m_room, netIndex(track.net));
     }
     void markVia(const Via &via)
     {
         for (int layer = 0; layer < m_grid->layers(); ++layer)
-            m_grid->mark(layer, toMm(via.at), toMm(via.at), nmToMm(via.size) / 2 + m_room,
-                         netIndex(via.net));
+            m_grid->mark(layer, CopperShape::round(via.at, via.size),
+                         m_room, netIndex(via.net));
     }
     void markLink(const WireLink &link)
     {
         for (const Point &end : {link.from, link.to}) {
             for (int layer = 0; layer < m_grid->layers(); ++layer)
-                m_grid->mark(layer, toMm(end), toMm(end), nmToMm(link.size) / 2 + m_room,
-                             netIndex(link.net));
+                m_grid->mark(layer, CopperShape::round(end, link.size),
+                             m_room, netIndex(link.net));
         }
     }
     void buildGrid();
@@ -457,16 +461,16 @@ void Router::buildGrid()
         for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
             const int layer = layerOf(side);
             if (layer >= 0 && pad.on(side))
-                m_grid->mark(layer, toMm(pad.axisFrom), toMm(pad.axisTo),
-                             nmToMm(pad.radius) + m_room, netIndex(pad.net));
+                m_grid->mark(layer, pad.copper, m_room, netIndex(pad.net));
         }
     }
     for (const MountingHole &hole : m_board.holes) {
         for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
             const int layer = layerOf(side);
             if (layer >= 0 && !(hole.ring > 0 && holePadOn(m_board, hole, side)))
-                m_grid->mark(layer, toMm(hole.at), toMm(hole.at), nmToMm(hole.drill) / 2 + m_room,
-                             BLOCKED);
+                m_grid->mark(layer,
+                             CopperShape::round(hole.at, hole.drill),
+                             m_room, BLOCKED);
         }
     }
     for (const Track &track : m_board.tracks)
@@ -730,8 +734,7 @@ bool Router::route(const RatsnestLine &line)
                 return false;
         }
         for (const PadPoint &pad : padsThere) {
-            if (piecesApart(end, end, toMm(pad.axisFrom), toMm(pad.axisTo))
-                < nmToMm(pad.radius) + linkPad + gap)
+            if (copperApart(CopperShape::line(end, end, linkPad), pad.copper) < gap)
                 return false;
         }
         for (const MountingHole &hole : m_board.holes) {
@@ -758,7 +761,7 @@ bool Router::route(const RatsnestLine &line)
             return piecesApart(from, to, p, q);
         };
         for (const PadPoint &pad : padsThere) {
-            if (apart(toMm(pad.axisFrom), toMm(pad.axisTo)) < nmToMm(pad.radius) + wireHalf + gap)
+            if (copperApart(CopperShape::line(from, to, wireHalf), pad.copper) < gap)
                 return false;
         }
         for (const MountingHole &hole : m_board.holes) {

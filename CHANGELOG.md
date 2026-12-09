@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: DRC, the autorouter and moving tracks keep clear of the corners of rectangular pads
 - F: Built-in screw terminals show screw heads and wire openings in 3D
 - F: Built-in IDC box headers show their shroud with the key gap and the pins inside in 3D
 - F: Built-in pin headers show their square gold pins in 3D

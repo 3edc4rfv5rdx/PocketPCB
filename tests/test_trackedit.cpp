@@ -496,6 +496,42 @@ private slots:
         QVERIFY(shortingTracks(moved, design, {across}).isEmpty());
     }
 
+    // A track of another net at 45 degrees, 1.45 mm from the middle of a
+    // square pad 1.6 mm across, clears the round pad it holds by 0.4 mm
+    // but the corner by 0.07 mm: nearer than the clearance of 0.3 mm.
+    void tracksKeepOffTheCornersOfPads()
+    {
+        Footprint footprint;
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.shape = PadShape::Rect;
+        pad.sizeX = pad.sizeY = 1600000;
+        pad.hole = 800000;
+        footprint.pads = {pad};
+        Design design = newDesign(QStringLiteral("t"));
+        design.library.footprints.insert(QStringLiteral("square"), footprint);
+        design.project.rules.clearance = 300000;
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.clearance = 300000;
+        Placement placement;
+        placement.id = newObjectId();
+        placement.footprint = QStringLiteral("square");
+        placement.designator = QStringLiteral("U1");
+        placement.at = mm(10, 10);
+        placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
+        Track track;
+        track.id = newObjectId();
+        track.net = QStringLiteral("B");
+        track.width = MM / 2;
+        track.from = Point{9611091, 12439518};
+        track.to = Point{12439518, 9611091};
+        design.board.placements = {placement};
+        design.board.tracks = {track};
+        QCOMPARE(shortingTracks(design.board, design, {track.id}), QSet<ObjectId>{track.id});
+        design.library.footprints[QStringLiteral("square")].pads[0].shape = PadShape::Circle;
+        QVERIFY(shortingTracks(design.board, design, {track.id}).isEmpty());
+    }
+
     void tracksAreSpreadToTheMiddleOfTheirRoom()
     {
         // From pad 1 down to (-5, 10), right to (5, 10), down to (5, 20);

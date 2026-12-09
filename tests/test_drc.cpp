@@ -216,6 +216,46 @@ private slots:
         QCOMPARE(problems.first().name, QStringLiteral("U2"));
     }
 
+    // A rectangular pad is checked by its corners, not as the round pad it
+    // holds: a track at 45 degrees square to its diagonal, 1.2 mm from its
+    // middle, clears a round pad 1.6 mm across by 0.15 mm but lies over the
+    // corner of a square one; 1.45 mm off, it clears the round pad by 0.4 mm
+    // and the corner by 0.07 mm only.
+    void rectangularPadsAreCheckedByTheirCorners()
+    {
+        Design d = design();
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.shape = PadShape::Rect;
+        pad.sizeX = pad.sizeY = mmToNm(1.6);
+        pad.hole = mmToNm(0.8);
+        Footprint footprint;
+        footprint.pads = {pad};
+        d.library.footprints.insert(QStringLiteral("square"), footprint);
+        Placement placement;
+        placement.id = ObjectId{10};
+        placement.footprint = QStringLiteral("square");
+        placement.designator = QStringLiteral("U1");
+        placement.at = mm(10, 10);
+        placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
+        d.board.placements = {placement};
+
+        d.board.tracks = {track(1, QStringLiteral("B"), mm(9.434314, 12.262742),
+                                mm(12.262742, 9.434314))};
+        QCOMPARE(ofKind(drcProblems(d), DrcKind::Short).size(), 1);
+        d.library.footprints[QStringLiteral("square")].pads[0].shape = PadShape::Circle;
+        QVERIFY(ofKind(drcProblems(d), DrcKind::Short).isEmpty());
+        QCOMPARE(ofKind(drcProblems(d), DrcKind::Clearance).size(), 1);
+
+        d.board.tracks = {track(1, QStringLiteral("B"), mm(9.611091, 12.439518),
+                                mm(12.439518, 9.611091))};
+        QVERIFY(drcProblems(d).isEmpty());
+        d.library.footprints[QStringLiteral("square")].pads[0].shape = PadShape::Rect;
+        const QList<DrcProblem> near = ofKind(drcProblems(d), DrcKind::Clearance);
+        QCOMPARE(near.size(), 1);
+        QVERIFY(qAbs(near.first().actual - mmToNm(0.0686)) < mmToNm(0.001));
+    }
+
     // A connection still to lay is a warning about its net.
     void unroutedConnectionsAreWarned()
     {
