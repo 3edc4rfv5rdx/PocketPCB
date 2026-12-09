@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The user guide shows the version of the program, set when it is built
 - E: The Windows build finds the C++ runtime of any Visual Studio version
 - F: The window keeps the same light colours on every system, a dark theme included
 ## v0.26.567 (2026-12-08)

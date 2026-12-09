@@ -36,12 +36,19 @@ set(CMAKE_SKIP_INSTALL_RPATH ON)
 
 enable_testing()
 
+# The user guides get the version in their heading.
+file(GLOB PPCB_HELP_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/help/*.html")
+foreach(help_file IN LISTS PPCB_HELP_FILES)
+    get_filename_component(help_name "${help_file}" NAME)
+    configure_file("${help_file}" "${PROJECT_BINARY_DIR}/help/${help_name}" @ONLY)
+endforeach()
+
 # The installed layout, as the AppImage carries it: the program in bin/, the
 # built-in library where it looks for it (../share/pocketpcb/library), the
 # desktop entry and the icon.
 include(GNUInstallDirs)
 install(DIRECTORY library/ DESTINATION ${CMAKE_INSTALL_DATADIR}/pocketpcb/library)
-install(DIRECTORY help/ DESTINATION ${CMAKE_INSTALL_DATADIR}/pocketpcb/help)
+install(DIRECTORY ${PROJECT_BINARY_DIR}/help/ DESTINATION ${CMAKE_INSTALL_DATADIR}/pocketpcb/help)
 install(FILES res/pocketpcb.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES res/pocketpcb.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 

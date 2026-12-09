@@ -464,7 +464,7 @@ QString AppSettings::helpFile(const QString &language)
     const QString installed = QDir(QCoreApplication::applicationDirPath())
                                   .filePath(QLatin1String(INSTALLED_HELP_FILE));
     const QString english = QFileInfo(installed).isFile() ? QDir::cleanPath(installed)
-                                                          : QStringLiteral(PPCB_SOURCE_HELP_FILE);
+                                                          : QStringLiteral(PPCB_BUILD_HELP_FILE);
     // help.html gives help_ru.html beside it.
     const QFileInfo info(english);
     const QString translated = info.dir().filePath(info.completeBaseName() + QLatin1Char('_')
