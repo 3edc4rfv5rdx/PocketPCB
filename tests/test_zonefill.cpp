@@ -1,4 +1,5 @@
 #include "outline.h"
+#include "paint.h"
 #include "zonefill.h"
 
 #include <QtTest>
@@ -167,6 +168,35 @@ private slots:
         QVERIFY(!copper.contains(QPointF(10, 8.6)));
         QVERIFY(copper.contains(QPointF(10, 8.4)));
         QVERIFY(copper.contains(QPointF(10, 2)));
+    }
+
+    // Two slots across each other are milled as one: their overlap is not
+    // board, and no copper fills it.
+    void overlappingSlotsAreOne()
+    {
+        Design design = boardWithArea(QString());
+        Zone slot;
+        slot.id = newObjectId();
+        slot.kind = ZoneKind::Slot;
+        slot.sides = CopperSides::Both;
+        slot.points = {Point{5 * MM, 9 * MM}, Point{15 * MM, 9 * MM}, Point{15 * MM, 11 * MM},
+                       Point{5 * MM, 11 * MM}};
+        Zone across = slot;
+        across.id = newObjectId();
+        across.points = {Point{9 * MM, 5 * MM}, Point{11 * MM, 5 * MM}, Point{11 * MM, 15 * MM},
+                         Point{9 * MM, 15 * MM}};
+        design.board.zones.append(slot);
+        design.board.zones.append(across);
+        const QPainterPath edge = boardEdgePath(design.board);
+        QVERIFY(!edge.contains(QPointF(10, 10)));
+        QVERIFY(!edge.contains(QPointF(6, 10)));
+        QVERIFY(!edge.contains(QPointF(10, 6)));
+        QVERIFY(edge.contains(QPointF(2, 2)));
+        QCOMPARE(boardEdgeLines(design.board).size(), 2);
+        const QList<ZoneFill> fills = zoneFills(design);
+        QCOMPARE(fills.size(), 1);
+        QVERIFY(!fills.first().copper.contains(QPointF(10, 10)));
+        QVERIFY(fills.first().copper.contains(QPointF(2, 2)));
     }
 
     // Nothing reaches the net yet: all of it stays, to be joined.

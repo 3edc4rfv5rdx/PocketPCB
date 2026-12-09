@@ -375,7 +375,8 @@ QLineF leaderLine(const Placement &placement, ComponentText text);
 QPainterPath outlinePath(const QList<OutlineCorner> &outline);
 // The edge of the board: its outline and the outline of each slot in it
 // (ZoneKind::Slot), each a closed subpath, filled odd-even so that what it
-// holds (contains()) is the board left between them. Empty for a board
+// holds (contains()) is the board left between them; slots that overlap or
+// touch are one subpath, their union. Empty for a board
 // without an outline: its slots then count for nothing.
 QPainterPath boardEdgePath(const Board &board);
 // The lines of boardEdgePath(), each closed (its last point its first):
