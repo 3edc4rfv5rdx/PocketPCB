@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Built-in IDC box headers show their shroud with the key gap and the pins inside in 3D
 - F: Built-in pin headers show their square gold pins in 3D
 - F: Number fields of the symbol and footprint panels are a few digits wide and long labels break into lines
 - F: The side panels of the symbol, footprint and part editors start narrow and keep the width the user drags them to
