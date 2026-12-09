@@ -75,6 +75,8 @@ QString ItemChooser::sourceTitle(Source source)
         return tr("Built-in");
     case Source::User:
         return tr("User");
+    case Source::Imported:
+        break;
     }
     return QString();
 }
@@ -91,8 +93,25 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
     const bool switchable =
         options != nullptr && options->builtIn != nullptr && options->user != nullptr;
     Source source = switchable ? options->source : Source::All;
+    QString imported = source == Source::Imported ? options->imported : QString();
+    // The import shown, or none.
+    const auto importNamed = [options](const QString &name) -> const ImportedLibrary * {
+        if (options == nullptr || options->imports == nullptr)
+            return nullptr;
+        for (const ImportedLibrary &each : *options->imports) {
+            if (each.name == name)
+                return &each;
+        }
+        return nullptr;
+    };
+    // An import shown last and deleted since: all instead.
+    if (source == Source::Imported && importNamed(imported) == nullptr) {
+        source = Source::All;
+        imported.clear();
+    }
     // The library the list shows now.
-    const auto shownLibrary = [&library, &source, options]() -> const Library & {
+    const auto shownLibrary = [&library, &source, &imported, options,
+                               importNamed]() -> const Library & {
         switch (source) {
         case Source::All:
             break;
@@ -100,6 +119,10 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
             return *options->builtIn;
         case Source::User:
             return *options->user;
+        case Source::Imported:
+            if (const ImportedLibrary *shown = importNamed(imported))
+                return shown->items;
+            break;
         }
         return library;
     };
@@ -127,6 +150,15 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
         for (const Source each : {Source::All, Source::BuiltIn, Source::User})
             sources->addItem(sourceTitle(each), int(each));
         sources->setCurrentIndex(sources->findData(int(source)));
+        // An import is told by its name, the item's text, which may be the
+        // title of another choice too.
+        if (options->imports != nullptr) {
+            for (const ImportedLibrary &each : *options->imports) {
+                sources->addItem(each.name, int(Source::Imported));
+                if (source == Source::Imported && each.name == imported)
+                    sources->setCurrentIndex(sources->count() - 1);
+            }
+        }
         kindRow->addWidget(new QLabel(tr("Library") + QLatin1Char(':'), &dialog));
         kindRow->addWidget(sources);
     }
@@ -211,9 +243,11 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
                      });
     if (sources != nullptr) {
         QObject::connect(sources, &QComboBox::activated, &dialog,
-                         [sources, &source, shown, fill](int index) {
+                         [sources, &source, &imported, shown, fill](int index) {
                              const QString was = shown();
                              source = Source(sources->itemData(index).toInt());
+                             imported = source == Source::Imported ? sources->itemText(index)
+                                                                   : QString();
                              fill(was);
                          });
     }
@@ -259,8 +293,10 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
     const QString name = shown();
     // The preview points into the library: nothing is drawn any more.
     preview->setContent(nullptr, nullptr);
-    if (options != nullptr)
+    if (options != nullptr) {
         options->source = source;
+        options->imported = imported;
+    }
     return accepted ? name : QString();
 }
 

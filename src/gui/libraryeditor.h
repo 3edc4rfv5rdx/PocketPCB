@@ -137,6 +137,8 @@ private:
     // What Open… lists.
     LibraryKind m_openKind = LibraryKind::Symbol;
     ItemChooser::Source m_openSource = ItemChooser::Source::All;
+    // With Source::Imported, the name of the import listed.
+    QString m_openImport;
     QStackedWidget *m_pages = nullptr;
     QTabWidget *m_tabs = nullptr;
     QWidget *m_start = nullptr;

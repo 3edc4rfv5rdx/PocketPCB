@@ -542,10 +542,14 @@ LibraryTab *LibraryEditor::askOpen()
     QStringList problems;
     const Library builtIn = LibraryFolder::read(AppSettings::builtInLibraryFolder(), problems);
     Library user = LibraryFolder::read(AppSettings::userLibraryFolder(), problems);
+    const QList<ImportedLibrary> imports =
+        LibraryImports::read(AppSettings::userLibraryFolder(), problems);
     ItemChooser::Options options;
     options.builtIn = &builtIn;
     options.user = &user;
+    options.imports = &imports;
     options.source = m_openSource;
+    options.imported = m_openImport;
     options.remove = [this, &user](LibraryKind kind, const QString &name) {
         if (!deleteFromLibrary(kind, name))
             return false;
@@ -558,26 +562,35 @@ LibraryTab *LibraryEditor::askOpen()
         {LibraryKind::Symbol, LibraryKind::Footprint, LibraryKind::Part}, m_openKind,
         QDialogButtonBox::Open, QString(), &options);
     m_openSource = options.source;
+    m_openImport = options.imported;
     if (name.isEmpty())
         return nullptr;
-    const Library &from = m_openSource == ItemChooser::Source::BuiltIn ? builtIn
-                          : m_openSource == ItemChooser::Source::User  ? user
-                                                                       : *m_library;
+    const Library *from = m_library;
+    if (m_openSource == ItemChooser::Source::BuiltIn)
+        from = &builtIn;
+    else if (m_openSource == ItemChooser::Source::User)
+        from = &user;
+    else if (m_openSource == ItemChooser::Source::Imported) {
+        for (const ImportedLibrary &each : imports) {
+            if (each.name == m_openImport)
+                from = &each.items;
+        }
+    }
     switch (m_openKind) {
     case LibraryKind::Symbol: {
-        const Symbol *symbol = from.findSymbol(name);
+        const Symbol *symbol = from->findSymbol(name);
         return symbol == nullptr
                    ? nullptr
                    : openSymbol(name, *symbol, SymbolEditor::isInUserLibrary(name));
     }
     case LibraryKind::Footprint: {
-        const Footprint *footprint = from.findFootprint(name);
+        const Footprint *footprint = from->findFootprint(name);
         return footprint == nullptr
                    ? nullptr
                    : openFootprint(name, *footprint, FootprintEditor::isInUserLibrary(name));
     }
     case LibraryKind::Part: {
-        const Part *part = from.findPart(name);
+        const Part *part = from->findPart(name);
         return part == nullptr ? nullptr
                                : openPart(name, *part, PartEditor::isInUserLibrary(name));
     }

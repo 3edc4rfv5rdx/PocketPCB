@@ -23,16 +23,21 @@ class ItemChooser
 
 public:
     // Which library the list shows: the one given, the built-in one with
-    // the user's over it, or either alone.
-    enum class Source { All, BuiltIn, User };
+    // the user's over it, either alone, or one imported library alone.
+    enum class Source { All, BuiltIn, User, Imported };
     // What a chooser may offer beyond the list.
     struct Options
     {
         // With both, a switch over the list between Source::All and these.
         const Library *builtIn = nullptr;
         const Library *user = nullptr;
+        // With them too, one more choice of that switch for each, by its
+        // name: Source::Imported with 'imported' naming it.
+        const QList<ImportedLibrary> *imports = nullptr;
         // Shown at first, and the one shown last afterwards.
         Source source = Source::All;
+        // With Source::Imported, the name of the import shown.
+        QString imported;
         // With it, Delete under the list, while the user's library is
         // shown: it is called with the kind and the name chosen, and true
         // when it deleted that, the lists having been read again.
@@ -49,7 +54,8 @@ public:
                           const QList<LibraryKind> &kinds, LibraryKind &kind,
                           QDialogButtonBox::StandardButton accept,
                           const QString &current = QString(), Options *options = nullptr);
-    // "All", "Built-in", "User".
+    // "All", "Built-in", "User"; empty for Source::Imported, which is
+    // shown by the import's name.
     static QString sourceTitle(Source source);
     // "Footprints", "Symbols", "Parts".
     static QString kindTitle(LibraryKind kind);
