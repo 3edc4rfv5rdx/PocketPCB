@@ -279,6 +279,25 @@ Footprint withBodyMovedTo(const Footprint &footprint, int index, const Point &to
     return result;
 }
 
+Coord bodiesRaised(const QList<Body> &bodies)
+{
+    if (bodies.isEmpty())
+        return 0;
+    Coord lowest = bodies.first().raised;
+    for (const Body &body : bodies)
+        lowest = std::min(lowest, body.raised);
+    return lowest;
+}
+
+QList<Body> bodiesRaisedTo(const QList<Body> &bodies, Coord raised)
+{
+    const Coord by = raised - bodiesRaised(bodies);
+    QList<Body> result = bodies;
+    for (Body &body : result)
+        body.raised += by;
+    return result;
+}
+
 QStringList partsUsingFootprint(const Library &library, const QString &name)
 {
     QStringList using_;

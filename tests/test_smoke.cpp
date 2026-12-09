@@ -894,6 +894,13 @@ private slots:
         QCOMPARE(editor->footprint().bodies.size(), 2);
         QCOMPARE(editor->footprint().bodies.at(1).raised, 7000000);
         QCOMPARE(editor->bodyPiece(), 1);
+        // The whole body raised: both pieces go up together.
+        QLineEdit *bodyLift = editor->findChild<QLineEdit *>(QStringLiteral("bodyLift"));
+        QVERIFY(bodyLift != nullptr);
+        bodyLift->setText(QStringLiteral("5"));
+        emit bodyLift->editingFinished();
+        QCOMPARE(editor->footprint().bodies.at(0).raised, 5000000);
+        QCOMPARE(editor->footprint().bodies.at(1).raised, 12000000);
         emit bodyShape->activated(int(BodyShape::Dome) + 1);
         QCOMPARE(editor->footprint().bodies.at(1).shape, BodyShape::Dome);
         emit bodyShape->activated(0);

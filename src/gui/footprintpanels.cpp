@@ -374,6 +374,7 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     m_sizeY->setPlaceholderText(tr("by the silkscreen"));
     m_height = panelLineEdit(this, "bodyHeight");
     m_raised = panelLineEdit(this, "bodyRaised");
+    m_lift = panelLineEdit(this, "bodyLift");
     m_offsetX = panelLineEdit(this, "bodyOffsetX");
     m_offsetY = panelLineEdit(this, "bodyOffsetY");
     m_topSize = panelLineEdit(this, "bodyTopSize");
@@ -418,6 +419,7 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     offsetRow->addWidget(m_offsetY);
     QFormLayout *form = new QFormLayout;
     const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
+    form->addRow(tr("Whole body above the board") + unit, m_lift);
     form->addRow(tr("Piece") + QLatin1Char(':'), pieceRow);
     form->addRow(tr("Shape") + QLatin1Char(':'), shapeRow);
     form->addRow(tr("Size") + unit, sizeRow);
@@ -468,6 +470,7 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     });
     for (QLineEdit *edit : {m_sizeX, m_sizeY, m_height, m_raised, m_offsetX, m_offsetY, m_topSize})
         connect(edit, &QLineEdit::editingFinished, this, &BodyPanel::commitMm);
+    connect(m_lift, &QLineEdit::editingFinished, this, &BodyPanel::commitLift);
     connect(m_across, &QCheckBox::clicked, this, [this](bool on) {
         commitPiece([on](Body &body) { body.across = on; });
     });
@@ -546,6 +549,7 @@ void BodyPanel::refresh(bool force)
     m_addPiece->setEnabled(body != nullptr);
     m_removePiece->setEnabled(body != nullptr);
     m_shape->setCurrentIndex(body != nullptr ? int(body->shape) + 1 : 0);
+    m_lift->setEnabled(!bodies.isEmpty());
     for (QWidget *field : {static_cast<QWidget *>(m_sizeX), static_cast<QWidget *>(m_sizeY),
                            static_cast<QWidget *>(m_height), static_cast<QWidget *>(m_raised),
                            static_cast<QWidget *>(m_offsetX), static_cast<QWidget *>(m_offsetY),
@@ -566,6 +570,7 @@ void BodyPanel::refresh(bool force)
     show(m_sizeY, sized ? mmText(body->sizeY) : QString());
     show(m_height, body != nullptr ? mmText(body->height) : QString());
     show(m_raised, body != nullptr ? mmText(body->raised) : QString());
+    show(m_lift, !bodies.isEmpty() ? mmText(bodiesRaised(bodies)) : QString());
     show(m_offsetX, body != nullptr ? mmText(body->offset.x) : QString());
     show(m_offsetY, body != nullptr ? mmText(body->offset.y) : QString());
     show(m_topSize, body != nullptr && body->shape == BodyShape::Cone ? mmText(body->topSize)
@@ -654,6 +659,17 @@ void BodyPanel::commitMm()
         if (piece.shape == BodyShape::Cone)
             piece.topSize = topSize;
     });
+}
+
+void BodyPanel::commitLift()
+{
+    const QList<Body> &bodies = m_editor->footprint().bodies;
+    Coord raised = 0;
+    if (bodies.isEmpty() || !parseMm(m_lift->text(), raised) || raised < 0) {
+        refresh(true);
+        return;
+    }
+    commit(bodiesRaisedTo(bodies, raised), m_editor->bodyPiece());
 }
 
 } // namespace ppcb

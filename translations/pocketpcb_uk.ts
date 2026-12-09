@@ -3361,6 +3361,10 @@
         <translation>Висота</translation>
     </message>
     <message>
+        <source>Whole body above the board</source>
+        <translation>Весь корпус над платою</translation>
+    </message>
+    <message>
         <source>Above the board</source>
         <translation>Над платою</translation>
     </message>

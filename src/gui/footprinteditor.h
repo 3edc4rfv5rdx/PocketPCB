@@ -216,6 +216,7 @@ private:
     void removeShown();
     // A length field typed into the piece shown.
     void commitMm();
+    void commitLift();
 
     FootprintEditor *m_editor;
     QComboBox *m_piece = nullptr;
@@ -226,6 +227,7 @@ private:
     QLineEdit *m_sizeY = nullptr;
     QLineEdit *m_height = nullptr;
     QLineEdit *m_raised = nullptr;
+    QLineEdit *m_lift = nullptr;
     QLineEdit *m_offsetX = nullptr;
     QLineEdit *m_offsetY = nullptr;
     QLineEdit *m_topSize = nullptr;

@@ -234,6 +234,15 @@ private slots:
         QCOMPARE(moved.bodies.at(0), footprint.bodies.at(0));
         QVERIFY(!bodyMiddle(footprint, 2));
         QVERIFY(withBodyMovedTo(footprint, 2, mm(0, 0)) == footprint);
+
+        // The whole body raised: every piece by the same, the lowest to the given height.
+        footprint.bodies[1].raised = 9 * MM;
+        QCOMPARE(bodiesRaised(footprint.bodies), Coord(0));
+        const QList<Body> raised = bodiesRaisedTo(footprint.bodies, 5 * MM);
+        QCOMPARE(bodiesRaised(raised), Coord(5 * MM));
+        QCOMPARE(raised.at(0).raised, Coord(5 * MM));
+        QCOMPARE(raised.at(1).raised, Coord(14 * MM));
+        QCOMPARE(bodiesRaised({}), Coord(0));
     }
 
     void partsFollowARenamedFootprint()

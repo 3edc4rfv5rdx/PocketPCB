@@ -95,6 +95,11 @@ QRectF bodiesPlan(const Footprint &footprint);
 // 'footprint' with the piece 'index' of its body moved so that its middle
 // is at 'to'.
 Footprint withBodyMovedTo(const Footprint &footprint, int index, const Point &to);
+// How high above the board the lowest piece of 'bodies' starts; 0 for none.
+Coord bodiesRaised(const QList<Body> &bodies);
+// 'bodies' moved up or down together so that the lowest piece starts at
+// 'raised'.
+QList<Body> bodiesRaisedTo(const QList<Body> &bodies, Coord raised);
 // The middle of the piece 'index' of the body of 'footprint'; none when it
 // has no plan.
 std::optional<Point> bodyMiddle(const Footprint &footprint, int index);
