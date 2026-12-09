@@ -2,6 +2,7 @@
 
 #include "bom.h"
 #include "netlist.h"
+#include "sheetedit.h"
 
 #include <QHash>
 #include <QPair>
@@ -16,9 +17,9 @@ namespace ppcb {
 
 namespace {
 
-// A part: its units, the components of one designator; one with no
-// designator stands alone. Its value and footprint are those of its first
-// unit.
+// A part: its units, the components of one group (unitLeaders()), as the
+// bill of materials and the board count them; one with no designator
+// stands alone. Its value and footprint are those of its first unit.
 struct PartEntry
 {
     QSet<ObjectId> ids;
@@ -28,21 +29,22 @@ struct PartEntry
     int unit = INT_MAX;
 };
 
-QList<PartEntry> partEntries(const Schematic &schematic)
+QList<PartEntry> partEntries(const Schematic &schematic, const Library &library)
 {
+    const QHash<ObjectId, ObjectId> leaders = unitLeaders(schematic, library);
     QList<PartEntry> entries;
-    QHash<QString, int> byDesignator;
+    // The entry of each group, by its leader.
+    QHash<ObjectId, int> byLeader;
     for (const Sheet &sheet : schematic.sheets) {
         for (const Component &component : sheet.components) {
-            int index = component.designator.isEmpty()
-                            ? -1
-                            : byDesignator.value(component.designator, -1);
+            const ObjectId leader = leaders.value(component.id, component.id);
+            int index = component.designator.isEmpty() ? -1 : byLeader.value(leader, -1);
             if (index < 0) {
                 index = int(entries.size());
                 entries.append(PartEntry());
                 entries.last().designator = component.designator;
                 if (!component.designator.isEmpty())
-                    byDesignator.insert(component.designator, index);
+                    byLeader.insert(leader, index);
             }
             PartEntry &entry = entries[index];
             entry.ids.insert(component.id);
@@ -85,10 +87,10 @@ void sortByName(QList<DesignDifference> &rows, bool (*less)(const QString &, con
                      });
 }
 
-QList<DesignDifference> partDifferences(const Schematic &before, const Schematic &after)
+QList<DesignDifference> partDifferences(const Design &before, const Design &after)
 {
-    const QList<PartEntry> was = partEntries(before);
-    const QList<PartEntry> is = partEntries(after);
+    const QList<PartEntry> was = partEntries(before.schematic, before.library);
+    const QList<PartEntry> is = partEntries(after.schematic, after.library);
     QHash<ObjectId, int> isByComponent;
     for (int i = 0; i < is.size(); ++i) {
         for (const ObjectId &id : is.at(i).ids)
@@ -519,7 +521,7 @@ DifferenceGroup differenceGroup(DifferenceKind kind)
 
 QList<DesignDifference> designDifferences(const Design &before, const Design &after)
 {
-    return partDifferences(before.schematic, after.schematic)
+    return partDifferences(before, after)
            + connectionDifferences(before, after)
            + boardDifferences(before.board, after.board);
 }

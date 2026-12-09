@@ -142,6 +142,7 @@ private slots:
     void unitsAreOnePart()
     {
         Design before = design();
+        before.library.parts[QStringLiteral("two")].units = {QStringLiteral("two")};
         Component second = part(QStringLiteral("R1"), mm(60, 0));
         second.unit = 1;
         before.schematic.sheets.first().components.append(second);
@@ -153,6 +154,26 @@ private slots:
         const QList<DesignDifference> found = designDifferences(before, after);
         QCOMPARE(kinds(found), kinds({DifferenceKind::PartRenamed}));
         QCOMPARE(found.first().objects.size(), 2);
+    }
+
+    // Two parts given one designator stay two, as in the bill of materials:
+    // a value changed on the second is told.
+    void partsOfOneDesignatorAreTwo()
+    {
+        Design before = design();
+        before.library.parts.insert(QStringLiteral("other"),
+                                    before.library.parts.value(QStringLiteral("two")));
+        Component other = part(QStringLiteral("R1"), mm(60, 0));
+        other.part = QStringLiteral("other");
+        other.unit = 1;
+        before.schematic.sheets.first().components.append(other);
+        Design after = before;
+        after.schematic.sheets.first().components.last().value = QStringLiteral("4k7");
+        const QList<DesignDifference> found = designDifferences(before, after);
+        QCOMPARE(kinds(found), kinds({DifferenceKind::PartValue}));
+        QCOMPARE(found.first().name, QStringLiteral("R1"));
+        QCOMPARE(found.first().after, QStringLiteral("4k7"));
+        QCOMPARE(found.first().objects, QSet<ObjectId>{other.id});
     }
 
     // R1.2 to R2.1 becomes R1.2 to R3.2: the net is the same one, R2.1 left
