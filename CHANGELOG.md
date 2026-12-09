@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A 3D body is made of pieces of their own colours, cones and domes among them, dragged on the drawing; built-in LEDs, TO-220, electrolytics, resistors, diodes with their cathode band and disc capacitors use them
 - N: Pins have types, and ERC finds joined outputs, supply pins without power and inputs driven by nothing
 - F: Settings shows Check for updates at start only in an AppImage, where the program updates itself
 - E: The user guide shows the version of the program, set when it is built

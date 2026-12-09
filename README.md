@@ -25,7 +25,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Versions: numbered zips in `versions/`, a Versions panel, restore, a read-only copy, comparison with the current project or of two versions.
 - Project properties: title block, designator style, copper sides, net classes, rules.
 - Library: built-in parts with ESKD symbols, your own and the project's copy; Update parts from library; delete from your own; export it to a dated zip.
-- Library editor: footprints in tabs, pads, rows and DIP, silkscreen, REF and VALUE places, pad clearance, body for 3D, origin, Save as, copy and paste between tabs, recent items.
+- Library editor: footprints in tabs, pads, rows and DIP, silkscreen, REF and VALUE places, pad clearance, body for 3D of several pieces (boxes, cylinders, cones, domes) dragged with the mouse, origin, Save as, copy and paste between tabs, recent items.
 - Symbol editor: pins on the 2.54 mm grid, drawings, pin numbers, names and types, power symbols, ready-made ESKD pieces and chips.
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
 - Schematic: sheets, parts and their units, wires that follow what is moved, buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts, renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.

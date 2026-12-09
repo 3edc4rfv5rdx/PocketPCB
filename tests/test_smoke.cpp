@@ -881,14 +881,26 @@ private slots:
         QComboBox *bodyShape = editor->findChild<QComboBox *>(QStringLiteral("bodyShape"));
         QVERIFY(bodyShape != nullptr);
         emit bodyShape->activated(int(BodyShape::Upright) + 1);
-        QVERIFY(editor->footprint().body.has_value());
-        QCOMPARE(editor->footprint().body->shape, BodyShape::Upright);
+        QCOMPARE(editor->footprint().bodies.size(), 1);
+        QCOMPARE(editor->footprint().bodies.first().shape, BodyShape::Upright);
         QLineEdit *bodyHeight = editor->findChild<QLineEdit *>(QStringLiteral("bodyHeight"));
         bodyHeight->setText(QStringLiteral("7"));
         emit bodyHeight->editingFinished();
-        QCOMPARE(editor->footprint().body->height, 7000000);
+        QCOMPARE(editor->footprint().bodies.first().height, 7000000);
+        // A second piece stands on the first; None removes the piece shown.
+        QToolButton *addPiece = editor->findChild<QToolButton *>(QStringLiteral("bodyAddPiece"));
+        QVERIFY(addPiece != nullptr);
+        addPiece->click();
+        QCOMPARE(editor->footprint().bodies.size(), 2);
+        QCOMPARE(editor->footprint().bodies.at(1).raised, 7000000);
+        QCOMPARE(editor->bodyPiece(), 1);
+        emit bodyShape->activated(int(BodyShape::Dome) + 1);
+        QCOMPARE(editor->footprint().bodies.at(1).shape, BodyShape::Dome);
         emit bodyShape->activated(0);
-        QVERIFY(!editor->footprint().body.has_value());
+        QCOMPARE(editor->footprint().bodies.size(), 1);
+        QCOMPARE(editor->bodyPiece(), 0);
+        emit bodyShape->activated(0);
+        QVERIFY(editor->footprint().bodies.isEmpty());
 
         // Pads nearer than the project's clearance are found.
         QVERIFY(editor->padGaps().isEmpty());

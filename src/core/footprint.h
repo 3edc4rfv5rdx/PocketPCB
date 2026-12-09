@@ -34,17 +34,22 @@ struct Pad
 bool operator==(const Pad &a, const Pad &b);
 inline bool operator!=(const Pad &a, const Pad &b) { return !(a == b); }
 
-// The body of a part over the board, for the picture of the board in
-// three dimensions: a box, a cylinder standing up, or one lying along the
-// longer side of its plan.
-enum class BodyShape { Box, Upright, Lying };
+// A piece of the body of a part over the board, for the picture of the
+// board in three dimensions: a box, a cylinder standing up, one lying along
+// the longer side of its plan, a cone standing up (cut at its top or not),
+// or a dome (half of an ellipsoid, round its plan).
+enum class BodyShape { Box, Upright, Lying, Cone, Dome };
+
+// True for the shapes standing round over a circle in the square of their
+// plan: an upright cylinder, a cone and a dome.
+bool isRoundBody(BodyShape shape);
 
 struct Body
 {
     BodyShape shape = BodyShape::Box;
     // Across and down the page; 0 for both takes the drawing of the body
-    // on the silkscreen. An upright cylinder is as wide as the smaller,
-    // a lying one as thick.
+    // on the silkscreen. A round one (isRoundBody()) is as wide as the
+    // smaller, a lying cylinder as thick.
     Coord sizeX = 0;
     Coord sizeY = 0;
     // How high it stands, its top above its bottom; a lying cylinder's is
@@ -54,6 +59,15 @@ struct Body
     Coord raised = 0;
     // "#rrggbb".
     QString color;
+    // How far its middle is from the middle of the footprint, or of the
+    // drawing of the silkscreen when it takes that.
+    Point offset;
+    // The width of a cone's top; 0 for a point. Not used by other shapes.
+    Coord topSize = 0;
+    // A lying cylinder lies along the shorter side of its plan, a disc
+    // standing on its edge: the thick end of a resistor. Not used by other
+    // shapes.
+    bool across = false;
 };
 
 bool operator==(const Body &a, const Body &b);
@@ -72,9 +86,9 @@ struct Footprint
     // Where the reference designator and the value are first placed.
     Point refAt;
     Point valueAt;
-    // None for a part drawn in three dimensions without a body: only its
-    // pads and silkscreen.
-    std::optional<Body> body;
+    // The pieces of its body, each a solid of its own; none for a part drawn
+    // in three dimensions with only its pads and silkscreen.
+    QList<Body> bodies;
 };
 
 bool operator==(const Footprint &a, const Footprint &b);

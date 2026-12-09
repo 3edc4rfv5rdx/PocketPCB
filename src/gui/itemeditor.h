@@ -252,13 +252,15 @@ protected:
     // A drag of what is chosen from 'm_dragAnchor', the point taken, which
     // lands on the grid; by 'm_dragDelta' so far. With 'm_dragGraphic' set,
     // only its corner 'm_dragCorner' moves; with 'm_dragTerminal' set, only
-    // that terminal's end (ItemEditorOf::terminalEnd()).
+    // that terminal's end (ItemEditorOf::terminalEnd()); see 'm_dragHandle'.
     bool m_dragging = false;
     Point m_dragAnchor;
     Point m_dragDelta;
     int m_dragGraphic = -1;
     int m_dragCorner = -1;
     int m_dragTerminal = -1;
+    // With it set, only that handle of the item (ItemEditorOf::itemHandles()).
+    int m_dragHandle = -1;
     QPointF m_pressAt;
     // What the press took of several chosen: chosen alone when the mouse
     // is let go without a drag.
@@ -343,6 +345,19 @@ protected:
         Q_UNUSED(to);
         return item;
     }
+    // Points of the item each dragged by itself, changing it, under the
+    // corners of the drawings and the ends of terminals: none for a kind
+    // without them.
+    virtual QList<Point> itemHandles() const { return {}; }
+    // 'item' with handle 'handle' dragged to 'to'.
+    virtual Item withHandleAt(const Item &item, int handle, const Point &to) const
+    {
+        Q_UNUSED(handle);
+        Q_UNUSED(to);
+        return item;
+    }
+    // Handle 'handle' is taken to be dragged.
+    virtual void handleTaken(int handle) { Q_UNUSED(handle); }
     // A click of the Place or the Row mode at 'at'.
     virtual void placeAt(const QPointF &at) = 0;
     // R while placing.
@@ -395,6 +410,7 @@ private:
     // of drawing 'graphic', or the end of 'terminal'.
     void dragCorner(int graphic, int corner);
     void dragTerminalEnd(int terminal);
+    void dragHandle(int handle);
 };
 
 // Made once, in itemeditor.cpp.

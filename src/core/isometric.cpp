@@ -4,6 +4,7 @@
 #include "footprintedit.h"
 #include "paint.h"
 
+#include <QHash>
 #include <QLineF>
 #include <QPainter>
 #include <QPainterPath>
@@ -80,6 +81,82 @@ Point3 scaled(const Point3 &a, double factor)
 Point3 plus(const Point3 &a, const Point3 &b)
 {
     return Point3{a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+// How far a corner may lie inside the plane of a face and still count as
+// beyond it, in millimetres: pieces of a body touching each other.
+const double PLANE_TOLERANCE = 1e-6;
+
+// Which of the convex solids 'a' and 'b' is painted first, so that the
+// nearer covers the farther, when the plane of a face of one has the other
+// wholly beyond it: -1 for 'a' first, 1 for 'b' first, 0 when no face
+// tells. 'eyeOutside(face)' says whether the viewer is beyond the plane of
+// 'face', on the side its normal points to.
+template <typename EyeOutside>
+int paintOrder(const QList<SolidFace> &a, const QList<SolidFace> &b, EyeOutside eyeOutside)
+{
+    // Whether every corner of 'solid' is beyond the plane of 'face'.
+    const auto beyond = [](const SolidFace &face, const QList<SolidFace> &solid) {
+        const double scale = length(face.normal);
+        if (face.corners.isEmpty() || scale <= 0)
+            return false;
+        for (const SolidFace &other : solid) {
+            for (const Point3 &corner : other.corners) {
+                if (dot(face.normal, minus(corner, face.corners.first())) / scale
+                    < -PLANE_TOLERANCE)
+                    return false;
+            }
+        }
+        return true;
+    };
+    // The one beyond a face is nearer when the viewer is beyond it too.
+    for (const SolidFace &face : a) {
+        if (beyond(face, b))
+            return eyeOutside(face) ? -1 : 1;
+    }
+    for (const SolidFace &face : b) {
+        if (beyond(face, a))
+            return eyeOutside(face) ? 1 : -1;
+    }
+    return 0;
+}
+
+// 'items', in the order they are painted, with the members of each group
+// ('groups', by item; -1 for none), the pieces of one body, put in the
+// places they take in the order paintOrder() asks for between them: such
+// pieces touch, and the order of their middles may be wrong (a tall metal
+// tab behind a low body). 'facesOf(item)' gives an item's faces.
+template <typename T, typename FacesOf, typename EyeOutside>
+void orderWithinGroups(QList<T> &items, const QList<int> &groups, FacesOf facesOf,
+                       EyeOutside eyeOutside)
+{
+    QHash<int, QList<int>> places;
+    for (int i = 0; i < items.size(); ++i) {
+        if (groups.at(i) >= 0)
+            places[groups.at(i)].append(i);
+    }
+    for (const QList<int> &at : std::as_const(places)) {
+        if (at.size() < 2)
+            continue;
+        QList<T> left;
+        for (const int i : at)
+            left.append(items.at(i));
+        // Each time the first left that none left must come before; the
+        // first left when they ask in a ring.
+        for (const int place : at) {
+            int pick = 0;
+            for (int i = 0; i < left.size(); ++i) {
+                bool free = true;
+                for (int j = 0; j < left.size() && free; ++j)
+                    free = j == i || paintOrder(facesOf(left.at(j)), facesOf(left.at(i)), eyeOutside) >= 0;
+                if (free) {
+                    pick = i;
+                    break;
+                }
+            }
+            items[place] = left.takeAt(pick);
+        }
+    }
 }
 
 // The viewer stands towards +X, +Y and +Z.
@@ -230,23 +307,40 @@ QList<Point3> roundedCorners(const QList<Point3> &corners, double radius)
     return points;
 }
 
-// Whether the body over 'plan' stands over the point 'at' of the board.
-bool overPoint(BodyShape shape, const QRectF &plan, const QPointF &at)
+// How far the point 'at' of the board is from under the body over 'plan':
+// 0 under it.
+double distanceFrom(BodyShape shape, const QRectF &plan, const QPointF &at)
 {
-    if (shape != BodyShape::Upright)
-        return plan.contains(at);
-    return QLineF(plan.center(), at).length() <= std::min(plan.width(), plan.height()) / 2;
+    if (isRoundBody(shape))
+        return std::max(0.0, QLineF(plan.center(), at).length()
+                                 - std::min(plan.width(), plan.height()) / 2);
+    const double dx = std::max({plan.left() - at.x(), 0.0, at.x() - plan.right()});
+    const double dy = std::max({plan.top() - at.y(), 0.0, at.y() - plan.bottom()});
+    return std::hypot(dx, dy);
+}
+
+// How high the underside of 'body', standing over 'plan' from 'bottom', is
+// over the point 'at' under it: the round side of a lying cylinder rises
+// away from its lowest line.
+double undersideAt(const Body &body, const QRectF &plan, double bottom, const QPointF &at)
+{
+    if (body.shape != BodyShape::Lying)
+        return bottom;
+    const bool alongX = (plan.width() >= plan.height()) != body.across;
+    const double radius = (alongX ? plan.height() : plan.width()) / 2;
+    const double off = alongX ? at.y() - plan.center().y() : at.x() - plan.center().x();
+    return bottom + radius - std::sqrt(std::max(radius * radius - off * off, 0.0));
 }
 
 // Where the lead of a pad at 'at', beside the body over 'plan' from
 // 'bottom' to 'top', goes into it, the lead 'width' across: out of the
 // middle of a box's nearest side, of a lying cylinder's end along its axis,
-// into an upright one's underside at its rim.
-Point3 leadEntry(BodyShape shape, const QRectF &plan, double bottom, double top,
+// into a round one's underside at its rim.
+Point3 leadEntry(const Body &body, const QRectF &plan, double bottom, double top,
                  const QPointF &at, double width)
 {
     const QPointF center = plan.center();
-    switch (shape) {
+    switch (body.shape) {
     case BodyShape::Box: {
         const QPointF side(std::clamp(at.x(), plan.left(), plan.right()),
                            std::clamp(at.y(), plan.top(), plan.bottom()));
@@ -257,7 +351,7 @@ Point3 leadEntry(BodyShape shape, const QRectF &plan, double bottom, double top,
         return Point3{in.x(), in.y(), (bottom + top) / 2};
     }
     case BodyShape::Lying: {
-        const bool alongX = plan.width() >= plan.height();
+        const bool alongX = (plan.width() >= plan.height()) != body.across;
         const double radius = (alongX ? plan.height() : plan.width()) / 2;
         const double from = (alongX ? plan.left() : plan.top()) + width / 2;
         const double to = (alongX ? plan.right() : plan.bottom()) - width / 2;
@@ -266,7 +360,9 @@ Point3 leadEntry(BodyShape shape, const QRectF &plan, double bottom, double top,
         return alongX ? Point3{along, center.y(), bottom + radius}
                       : Point3{center.x(), along, bottom + radius};
     }
-    case BodyShape::Upright: {
+    case BodyShape::Upright:
+    case BodyShape::Cone:
+    case BodyShape::Dome: {
         const QLineF out(center, at);
         const double rim =
             std::max(std::min(plan.width(), plan.height()) / 2 - width / 2, 0.0);
@@ -321,10 +417,12 @@ QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, con
     return faces;
 }
 
-QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color)
+QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color,
+                            bool shortSide)
 {
-    // Along X when the plan is wider than it is deep, else along Y.
-    const bool alongX = plan.width() >= plan.height();
+    // Along X when the plan is wider than it is deep, else along Y; the
+    // other way along its shorter side.
+    const bool alongX = (plan.width() >= plan.height()) != shortSide;
     const double radius = (alongX ? plan.height() : plan.width()) / 2;
     const double from = alongX ? plan.left() : plan.top();
     const double to = alongX ? plan.right() : plan.bottom();
@@ -354,16 +452,137 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
     return faces;
 }
 
-QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
+QList<SolidFace> coneFaces(const QRectF &plan, double bottom, double top, double topWidth,
+                           const QColor &color)
 {
-    if (!footprint.body)
-        return {};
-    const Body &body = *footprint.body;
-    const QRectF plan = bodyPlan(footprint);
+    const QPointF center = plan.center();
+    const double radius = std::min(plan.width(), plan.height()) / 2;
+    const double topRadius = std::clamp(topWidth / 2, 0.0, radius);
+    const double height = top - bottom;
+    // The side leans in by 'radius - topRadius' over 'height': its normal
+    // leans up by as much as that.
+    const double rise = height > 0 ? (radius - topRadius) / height : 0;
+    QList<SolidFace> faces;
+    QList<Point3> topRing;
+    QList<Point3> bottomRing;
+    for (int i = 0; i < ROUND_PIECES; ++i) {
+        const double a = 2 * M_PI * i / ROUND_PIECES;
+        const double b = 2 * M_PI * (i + 1) / ROUND_PIECES;
+        const double middle = (a + b) / 2;
+        const auto ring = [&](double angle, double r, double z) {
+            return Point3{center.x() + r * std::cos(angle), center.y() + r * std::sin(angle), z};
+        };
+        QList<Point3> side = {ring(a, radius, bottom), ring(b, radius, bottom)};
+        if (topRadius > 0)
+            side << ring(b, topRadius, top) << ring(a, topRadius, top);
+        else
+            side << ring(a, 0, top);
+        faces.append(face(side, {std::cos(middle), std::sin(middle), rise}, color));
+        topRing.append(ring(a, topRadius, top));
+        bottomRing.prepend(ring(a, radius, bottom));
+    }
+    if (topRadius > 0)
+        faces.append(face(topRing, {0, 0, 1}, color));
+    faces.append(face(bottomRing, {0, 0, -1}, color));
+    return faces;
+}
+
+QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const QColor &color)
+{
+    const QPointF center = plan.center();
+    const double radius = std::min(plan.width(), plan.height()) / 2;
+    const double height = std::max(top - bottom, 0.0);
+    // Rings of latitude from the rim up to the top.
+    const int rings = ROUND_PIECES / 4;
+    const auto at = [&](double around, double up) {
+        return Point3{center.x() + radius * std::cos(up) * std::cos(around),
+                      center.y() + radius * std::cos(up) * std::sin(around),
+                      bottom + height * std::sin(up)};
+    };
+    // The normal of the ellipsoid at a point of it: (x/r², y/r², z/h²).
+    const auto normalAt = [&](double around, double up) {
+        const double r = std::max(radius, 1e-9);
+        const double h = std::max(height, 1e-9);
+        return Point3{std::cos(up) * std::cos(around) / r, std::cos(up) * std::sin(around) / r,
+                      std::sin(up) / h};
+    };
+    QList<SolidFace> faces;
+    QList<Point3> bottomRing;
+    for (int i = 0; i < ROUND_PIECES; ++i) {
+        const double a = 2 * M_PI * i / ROUND_PIECES;
+        const double b = 2 * M_PI * (i + 1) / ROUND_PIECES;
+        for (int j = 0; j < rings; ++j) {
+            const double low = M_PI / 2 * j / rings;
+            const double high = M_PI / 2 * (j + 1) / rings;
+            QList<Point3> corners = {at(a, low), at(b, low)};
+            // The top ring is a point: three corners.
+            if (j + 1 < rings)
+                corners << at(b, high) << at(a, high);
+            else
+                corners << at(a, high);
+            faces.append(face(corners, normalAt((a + b) / 2, (low + high) / 2), color));
+        }
+        bottomRing.prepend(at(a, 0));
+    }
+    faces.append(face(bottomRing, {0, 0, -1}, color));
+    return faces;
+}
+
+namespace {
+
+// The piece 'body' of the body of 'footprint'; none when it has no plan.
+QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body)
+{
+    const QRectF plan = bodyPlan(footprint, body);
     if (plan.isNull())
         return {};
+    const QColor color(body.color);
     const double bottom = nmToMm(body.raised);
     const double top = bottom + nmToMm(body.height);
+    switch (body.shape) {
+    case BodyShape::Box:
+        return boxFaces(plan, bottom, top, color);
+    case BodyShape::Upright:
+        return uprightFaces(plan, bottom, top, color);
+    case BodyShape::Lying:
+        return lyingFaces(plan, bottom, color, body.across);
+    case BodyShape::Cone:
+        return coneFaces(plan, bottom, top, nmToMm(body.topSize), color);
+    case BodyShape::Dome:
+        return domeFaces(plan, bottom, top, color);
+    }
+    return {};
+}
+
+} // namespace
+
+QList<QList<SolidFace>> bodySolids(const Footprint &footprint)
+{
+    QList<QList<SolidFace>> solids;
+    for (const Body &body : footprint.bodies) {
+        const QList<SolidFace> faces = bodyPieceFaces(footprint, body);
+        if (!faces.isEmpty())
+            solids.append(faces);
+    }
+    return solids;
+}
+
+QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
+{
+    // The pieces of the body that have a plan.
+    struct Piece
+    {
+        const Body *body;
+        QRectF plan;
+    };
+    QList<Piece> pieces;
+    for (const Body &body : footprint.bodies) {
+        const QRectF plan = bodyPlan(footprint, body);
+        if (!plan.isNull())
+            pieces.append(Piece{&body, plan});
+    }
+    if (pieces.isEmpty())
+        return {};
     QList<QList<SolidFace>> solids;
     // A piece of round wire between each two points of 'path'.
     const auto wire = [&solids](const QList<Point3> &path, double width) {
@@ -381,17 +600,32 @@ QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
         const QPointF at = toMm(pad.at);
         const double width = nmToMm(pad.hole) * LEAD_SHARE;
         const Point3 foot{at.x(), at.y(), 0};
-        if (overPoint(body.shape, plan, at)) {
+        // The piece nearest the pad, the lowest of those over it.
+        const Piece *nearest = nullptr;
+        double nearestDistance = 0;
+        for (const Piece &piece : pieces) {
+            const double distance = distanceFrom(piece.body->shape, piece.plan, at);
+            if (nearest == nullptr || distance < nearestDistance
+                || (distance == nearestDistance && piece.body->raised < nearest->body->raised)) {
+                nearest = &piece;
+                nearestDistance = distance;
+            }
+        }
+        const Body &body = *nearest->body;
+        const double bottom = nmToMm(body.raised);
+        const double top = bottom + nmToMm(body.height);
+        if (nearestDistance <= 0) {
             // Straight up into the body when it stands over the board.
-            if (bottom > 0)
-                wire({foot, Point3{at.x(), at.y(), bottom}}, width);
+            const double underside = undersideAt(body, nearest->plan, bottom, at);
+            if (underside > 0)
+                wire({foot, Point3{at.x(), at.y(), underside}}, width);
             continue;
         }
-        const Point3 entry = leadEntry(body.shape, plan, bottom, top, at, width);
+        const Point3 entry = leadEntry(body, nearest->plan, bottom, top, at, width);
         // Up from the pad, then into the body: level out of a box or a lying
-        // cylinder, slanting into an upright one from half its height; bent
+        // cylinder, slanting into a round one from half its height; bent
         // round.
-        const double bend = body.shape == BodyShape::Upright ? entry.z / 2 : entry.z;
+        const double bend = isRoundBody(body.shape) ? entry.z / 2 : entry.z;
         wire(roundedCorners({foot, Point3{at.x(), at.y(), bend}, entry}, LEAD_BEND * width),
              width);
     }
@@ -406,7 +640,7 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
         all.insert(i);
     QRectF extent;
     for (const QRectF &rect : {padsBounds(footprint, all), footprintBodyBounds(footprint),
-                               bodyPlan(footprint)}) {
+                               bodiesPlan(footprint)}) {
         if (rect.isNull())
             continue;
         extent = extent.isNull() ? rect : extent.united(rect);
@@ -425,9 +659,18 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
             faces.append(flat(circlePolygon(toMm(pad.at), nmToMm(pad.hole) / 2), HOLE_LIFT,
                               HOLE_COLOR));
     }
-    // The body and its leads, the farthest from the viewer first.
-    QList<QList<SolidFace>> solids = leadSolids(footprint);
-    solids.append(bodyFaces(footprint));
+    // The body and its leads, the farthest from the viewer first, the
+    // pieces of the body in the order their faces ask for.
+    struct Item
+    {
+        QList<SolidFace> faces;
+        int group = -1;
+    };
+    QList<Item> solids;
+    for (const QList<SolidFace> &lead : leadSolids(footprint))
+        solids.append(Item{lead, -1});
+    for (const QList<SolidFace> &piece : bodySolids(footprint))
+        solids.append(Item{piece, 0});
     const auto nearness = [](const QList<SolidFace> &solid) {
         double sum = 0;
         int count = 0;
@@ -439,35 +682,18 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
         }
         return count > 0 ? sum / count : 0;
     };
-    std::stable_sort(solids.begin(), solids.end(),
-                     [&nearness](const QList<SolidFace> &a, const QList<SolidFace> &b) {
-                         return nearness(a) < nearness(b);
-                     });
-    for (const QList<SolidFace> &solid : std::as_const(solids))
-        faces.append(solid);
+    std::stable_sort(solids.begin(), solids.end(), [&nearness](const Item &a, const Item &b) {
+        return nearness(a.faces) < nearness(b.faces);
+    });
+    QList<int> groups;
+    for (const Item &item : std::as_const(solids))
+        groups.append(item.group);
+    orderWithinGroups(
+        solids, groups, [](const Item &item) -> const QList<SolidFace> & { return item.faces; },
+        [](const SolidFace &face) { return dot(face.normal, Point3{1, 1, 1}) > 0; });
+    for (const Item &solid : std::as_const(solids))
+        faces.append(solid.faces);
     return faces;
-}
-
-QList<SolidFace> bodyFaces(const Footprint &footprint)
-{
-    if (!footprint.body)
-        return {};
-    const Body &body = *footprint.body;
-    const QRectF plan = bodyPlan(footprint);
-    if (plan.isNull())
-        return {};
-    const QColor color(body.color);
-    const double bottom = nmToMm(body.raised);
-    const double top = bottom + nmToMm(body.height);
-    switch (body.shape) {
-    case BodyShape::Box:
-        return boxFaces(plan, bottom, top, color);
-    case BodyShape::Upright:
-        return uprightFaces(plan, bottom, top, color);
-    case BodyShape::Lying:
-        return lyingFaces(plan, bottom, color);
-    }
-    return {};
 }
 
 void paintIsometric(QPainter &painter, const QList<SolidFace> &faces, const QRectF &target)
@@ -528,6 +754,9 @@ struct Solid
     QList<SolidFace> faces;
     // The middle of its corners.
     Point3 middle;
+    // The pieces of one body have one, the index of their placement; -1
+    // for the others.
+    int group = -1;
 };
 
 // A footprint's point 'p' on the board as 'placement' puts it: turned over
@@ -744,8 +973,19 @@ private:
         const auto farFirst = [this](const Solid &a, const Solid &b) {
             return length(minus(a.middle, m_eye)) > length(minus(b.middle, m_eye));
         };
-        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids})
+        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids}) {
             std::stable_sort(solids->begin(), solids->end(), farFirst);
+            QList<int> groups;
+            for (const Solid &solid : std::as_const(*solids))
+                groups.append(solid.group);
+            orderWithinGroups(
+                *solids, groups,
+                [](const Solid &solid) -> const QList<SolidFace> & { return solid.faces; },
+                [this](const SolidFace &face) {
+                    return !face.corners.isEmpty()
+                           && dot(face.normal, minus(m_eye, face.corners.first())) > 0;
+                });
+        }
     }
 
     // Where 'p' of the viewer's space is drawn, before it is fitted: the
@@ -768,15 +1008,18 @@ private:
     void makeSolids()
     {
         const Board &board = m_design.board;
-        for (const Placement &placement : board.placements) {
+        for (int p = 0; p < board.placements.size(); ++p) {
+            const Placement &placement = board.placements.at(p);
             const Footprint *footprint = m_design.library.findFootprint(placement.footprint);
             if (footprint == nullptr)
                 continue;
             // The body and each straight piece of its leads, a convex
             // solid each.
             QList<QList<SolidFace>> solids = leadSolids(*footprint);
-            solids.append(bodyFaces(*footprint));
-            for (QList<SolidFace> &faces : solids) {
+            const qsizetype leads = solids.size();
+            solids.append(bodySolids(*footprint));
+            for (qsizetype i = 0; i < solids.size(); ++i) {
+                QList<SolidFace> &faces = solids[i];
                 if (faces.isEmpty())
                     continue;
                 for (SolidFace &face : faces) {
@@ -784,7 +1027,10 @@ private:
                     for (Point3 &corner : face.corners)
                         corner = placedPoint3(placement, corner, false);
                 }
-                (placement.side == m_near ? m_nearSolids : m_far).append(seenSolid(faces));
+                Solid solid = seenSolid(faces);
+                if (i >= leads)
+                    solid.group = p;
+                (placement.side == m_near ? m_nearSolids : m_far).append(solid);
             }
         }
         for (const WireLink &link : board.links) {

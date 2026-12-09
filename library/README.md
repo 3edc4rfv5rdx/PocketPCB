@@ -78,7 +78,11 @@ Keep to the look of the symbols already here: bodies on whole or half steps of
   ],
   "refAt": [0, -2.4],
   "valueAt": [0, 2.4],
-  "body": {"shape": "lying", "size": [6.5, 2.5], "height": 2.5, "raised": 0.5, "color": "#d9c3a0"}
+  "bodies": [
+    {"shape": "lying", "size": [1.6, 2.5], "height": 2.5, "raised": 0.5, "color": "#d9c3a0", "offset": [-2.45, 0], "across": true},
+    {"shape": "lying", "size": [3.3, 2.1], "height": 2.1, "raised": 0.7, "color": "#d9c3a0"},
+    {"shape": "lying", "size": [1.6, 2.5], "height": 2.5, "raised": 0.5, "color": "#d9c3a0", "offset": [2.45, 0], "across": true}
+  ]
 }
 ```
 
@@ -88,12 +92,17 @@ Keep to the look of the symbols already here: bodies on whole or half steps of
   Pad 1 is usually square. The pitch is usually 2.54 or a multiple.
 - `graphics`: the outline of the body on the silkscreen, as in a symbol, kept
   clear of the pads; `oval` too (two corners, its short sides round).
-- `body` (optional): the part over the board for the picture in three dimensions.
-  `shape` is `box`, `upright` (a cylinder standing up, as wide as the smaller side
-  of `size`) or `lying` (a cylinder along the longer side, as thick as the shorter);
-  `size` across and down about the middle of the part, left out for the drawing of
-  the silkscreen; `height` (not used by `lying`); `raised` how far above the board,
-  0 by default; `color` as `#rrggbb`.
+- `bodies` (optional): the pieces of the part over the board for the picture in
+  three dimensions, each a solid of its own colour. `shape` is `box`, `upright` (a
+  cylinder standing up, as wide as the smaller side of `size`), `lying` (a cylinder
+  along the longer side, as thick as the shorter; with `"across": true` along the
+  shorter side, a disc on its edge), `cone` (standing up, `topSize` across its top,
+  0 or left out for a point) or `dome` (half an ellipsoid, `height` high); `size`
+  across and down about the middle of the part, left out for the drawing of the
+  silkscreen; `offset` how far its middle is moved from there, none by default;
+  `height` (not used by `lying`); `raised` how far above the board, 0 by default;
+  `color` as `#rrggbb`. A lead goes into the piece nearest its pad. The one piece
+  of an older file's `body` is read as well.
 
 ## Part
 

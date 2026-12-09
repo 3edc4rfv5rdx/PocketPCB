@@ -3368,6 +3368,42 @@
         <source>Colour</source>
         <translation>Цвет</translation>
     </message>
+    <message>
+        <source>Add a piece on top of this one</source>
+        <translation>Добавить часть поверх этой</translation>
+    </message>
+    <message>
+        <source>Remove this piece</source>
+        <translation>Убрать эту часть</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation>Конус</translation>
+    </message>
+    <message>
+        <source>Dome</source>
+        <translation>Купол</translation>
+    </message>
+    <message>
+        <source>Along the shorter side</source>
+        <translation>Вдоль короткой стороны</translation>
+    </message>
+    <message>
+        <source>A disc on its edge, as the thick end of a resistor</source>
+        <translation>Диск на ребре, как толстый конец резистора</translation>
+    </message>
+    <message>
+        <source>Piece</source>
+        <translation>Часть</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Смещение</translation>
+    </message>
+    <message>
+        <source>Top width</source>
+        <translation>Ширина верха</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::PadPanel</name>

@@ -12,5 +12,9 @@
   ],
   "refAt": [0, -3.3],
   "valueAt": [0, 3.3],
-  "body": {"shape": "lying", "size": [11.7, 4.7], "height": 4.7, "raised": 0.5, "color": "#e6c2ac"}
+  "bodies": [
+    {"shape": "lying", "size": [2.92, 4.7], "height": 4.7, "raised": 0.5, "color": "#e6c2ac", "offset": [-4.39, 0], "across": true},
+    {"shape": "lying", "size": [5.86, 4], "height": 4, "raised": 0.85, "color": "#e6c2ac"},
+    {"shape": "lying", "size": [2.92, 4.7], "height": 4.7, "raised": 0.5, "color": "#e6c2ac", "offset": [4.39, 0], "across": true}
+  ]
 }

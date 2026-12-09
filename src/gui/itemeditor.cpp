@@ -592,7 +592,8 @@ void ItemEditor::move(const QPointF &at, bool free)
         return;
     Point delta;
     const Coord step = terminalGrid();
-    if (step > 0 && m_dragGraphic < 0 && m_dragTerminal < 0 && !m_chosen.terminals.isEmpty()) {
+    if (step > 0 && m_dragGraphic < 0 && m_dragTerminal < 0 && m_dragHandle < 0
+        && !m_chosen.terminals.isEmpty()) {
         // Terminals go by whole steps of their grid, whatever is taken.
         const QPointF moved = at - m_pressAt;
         delta = Point{snapToGrid(mmToNm(moved.x()), step), snapToGrid(mmToNm(moved.y()), step)};
@@ -641,6 +642,7 @@ void ItemEditor::escape()
         m_dragDelta = Point{};
         m_dragGraphic = -1;
         m_dragTerminal = -1;
+        m_dragHandle = -1;
         emit changed();
     } else if (!m_drawPoints.isEmpty()) {
         // A line ends where it got to; a polygon not closed is dropped.
@@ -718,6 +720,8 @@ Item ItemEditorOf<Item>::shownItem() const
         return m_item;
     if (m_dragTerminal >= 0)
         return withTerminalEnd(m_item, m_dragTerminal, m_dragAnchor + m_dragDelta);
+    if (m_dragHandle >= 0)
+        return withHandleAt(m_item, m_dragHandle, m_dragAnchor + m_dragDelta);
     if (m_dragGraphic >= 0) {
         Item result = m_item;
         result.graphics[m_dragGraphic] = withCornerMoved(m_item.graphics.at(m_dragGraphic),
@@ -945,8 +949,9 @@ void ItemEditorOf<Item>::press(const QPointF &at, bool adding, bool free)
     m_dragGraphic = -1;
     m_dragCorner = -1;
     m_dragTerminal = -1;
+    m_dragHandle = -1;
     // An end of a chosen terminal, then a corner of a drawing, then an end
-    // of a terminal not chosen, is dragged alone.
+    // of a terminal not chosen, then a handle of the item, is dragged alone.
     const double cornerReach = m_canvas->pixelsToMm(CanvasView::END_PIXELS);
     if (!adding) {
         if (const int terminal = terminalEndNear(at, cornerReach, true); terminal >= 0) {
@@ -963,6 +968,13 @@ void ItemEditorOf<Item>::press(const QPointF &at, bool adding, bool free)
         if (const int terminal = terminalEndNear(at, cornerReach, false); terminal >= 0) {
             dragTerminalEnd(terminal);
             return;
+        }
+        const QList<Point> handles = itemHandles();
+        for (int i = int(handles.size()) - 1; i >= 0; --i) {
+            if (QLineF(toMm(handles.at(i)), at).length() <= cornerReach) {
+                dragHandle(i);
+                return;
+            }
         }
     }
     Point anchor;
@@ -1050,6 +1062,17 @@ void ItemEditorOf<Item>::dragTerminalEnd(int terminal)
 }
 
 template <class Item>
+void ItemEditorOf<Item>::dragHandle(int handle)
+{
+    setChosen({});
+    handleTaken(handle);
+    m_dragging = true;
+    m_dragHandle = handle;
+    m_dragAnchor = itemHandles().at(handle);
+    m_dragDelta = Point{};
+}
+
+template <class Item>
 void ItemEditorOf<Item>::release(const QPointF &at)
 {
     if (m_framing) {
@@ -1077,6 +1100,7 @@ void ItemEditorOf<Item>::release(const QPointF &at)
     m_dragGraphic = -1;
     m_dragCorner = -1;
     m_dragTerminal = -1;
+    m_dragHandle = -1;
     if (dragged) {
         change(SheetEditor::actionName(SheetEditor::Action::Move), moved, m_chosen);
     } else if (m_pressAlone) {

@@ -199,10 +199,15 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     delete and choose all, with their keys; a pad, pin or drawing under it that is not chosen is chosen first.</li>
   <li>Pads nearer each other than the clearance of the open project are framed in red, and the status bar
     says by how much. With two pads chosen, it tells the copper and the centres between them.</li>
-  <li><b>Body</b>, under the panel, is the part over the board for its picture in three dimensions: a box, a
-    cylinder standing up or one lying, its size (empty for the drawing of the silkscreen), height, how far
-    above the board and its colour from a table of 160 (the colour under the mouse shows at large left of it); <b>Ready-made</b> fills it for TO-92, TO-220, DIP, a
-    resistor, an electrolytic or an LED. It shows dashed on the drawing, and under the fields the part stands
+  <li><b>Body</b>, under the panel, is the part over the board for its picture in three dimensions, made of
+    pieces, each a solid of its own colour: <b>Piece</b> picks the one the fields show, <b>+</b> adds a copy standing
+    on it, <b>&minus;</b> (or the shape <b>None</b>) removes it. A piece is a box, a cylinder standing up or one lying
+    (<b>Along the shorter side</b> makes it a disc on its edge, as the thick end of a resistor), a cone (<b>Top width</b>
+    0 for a point) or a dome; its size (empty for the drawing of the silkscreen), height, how far above the board,
+    <b>Offset</b> of its middle and its colour from a table of 160 (the colour under the mouse shows at large left of
+    it). <b>Ready-made</b> fills it for TO-92, TO-220 with its metal tab, DIP, a resistor of three cylinders, an
+    electrolytic with its top, or an LED with its rim and dome. The pieces show on the drawing, the one picked
+    drawn whole, the others dashed; the square in the middle of each drags it. Under the fields the part stands
     on a piece of board in three dimensions.</li>
   <li><b>Measure</b> (<kbd>M</kbd>): click, then click again; the length and, under it, the distances across and up and
     down stay shown on a dark plate until <kbd>Esc</kbd>. A point on a pad is taken at its centre, one near a drawing at its corner, end or centre,
@@ -472,9 +477,10 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li>The <b>3D</b> button on the board's strip (or View &gt; 3D view) opens a tab <b>3D</b> after the board's,
     showing the board from a corner: the outline with its cut-outs and holes, tracks and pads, silkscreen,
     wire links and the bodies of the parts (a part without a body in its footprint shows only its pads and
-    silkscreen). Leads are drawn from each numbered pad with a hole: straight up into a raised body over the
-    pad, or up and into the body beside it — out of the middle of a box's side, a lying cylinder's end, or
-    slanting into the underside of an upright one, as the outer legs of a TO-92. Leads and wire links are round
+    silkscreen). Leads are drawn from each numbered pad with a hole into the piece of the body nearest it:
+    straight up into a raised piece over the pad, or up and into the piece beside it — out of the middle of a
+    box's side, a lying cylinder's end, or slanting into the underside of a round one, as the outer legs of a
+    TO-92. Leads and wire links are round
     wires bent smoothly.</li>
   <li>A drag with the left button turns it round and raises or lowers you, from straight over it down past its edge
     to straight under it; the right or middle button moves it; the wheel zooms.</li>

@@ -188,28 +188,52 @@ private slots:
     {
         Footprint footprint;
         footprint.pads = {pad(QStringLiteral("1"), mm(0, 0)), pad(QStringLiteral("2"), mm(10, 0))};
-        QVERIFY(bodyPlan(footprint).isNull());
+        QVERIFY(bodiesPlan(footprint).isNull());
+        QVERIFY(!bodyMiddle(footprint, 0));
         Body body;
         body.sizeX = 6 * MM;
         body.sizeY = 2 * MM;
         body.height = 2 * MM;
-        footprint.body = body;
         // No drawing: about the middle of the pads.
-        QCOMPARE(bodyPlan(footprint), QRectF(2, -1, 6, 2));
-        footprint.body->shape = BodyShape::Upright;
-        QCOMPARE(bodyPlan(footprint), QRectF(4, -1, 2, 2));
+        QCOMPARE(bodyPlan(footprint, body), QRectF(2, -1, 6, 2));
+        body.shape = BodyShape::Upright;
+        QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
+        // Cones and domes are round too.
+        body.shape = BodyShape::Cone;
+        QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
+        body.shape = BodyShape::Dome;
+        QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
+        // Moved by its offset.
+        body.offset = mm(1, -2);
+        QCOMPARE(bodyPlan(footprint, body), QRectF(5, -3, 2, 2));
         // No size: the drawing of the silkscreen.
-        footprint.body->shape = BodyShape::Box;
-        footprint.body->sizeX = 0;
-        footprint.body->sizeY = 0;
-        QVERIFY(bodyPlan(footprint).isNull());
+        body.shape = BodyShape::Box;
+        body.offset = Point{};
+        body.sizeX = 0;
+        body.sizeY = 0;
+        QVERIFY(bodyPlan(footprint, body).isNull());
         Graphic outline;
         outline.kind = GraphicKind::Rect;
         outline.a = mm(1, -2);
         outline.b = mm(9, 2);
         outline.width = 0;
         footprint.graphics = {outline};
-        QCOMPARE(bodyPlan(footprint), QRectF(1, -2, 8, 4));
+        QCOMPARE(bodyPlan(footprint, body), QRectF(1, -2, 8, 4));
+
+        // Two pieces: their plans together, each moved by its middle.
+        Body tab = body;
+        tab.sizeX = 2 * MM;
+        tab.sizeY = 2 * MM;
+        tab.offset = mm(6, 0);
+        footprint.bodies = {body, tab};
+        QCOMPARE(bodiesPlan(footprint), QRectF(1, -2, 11, 4));
+        QCOMPARE(*bodyMiddle(footprint, 1), mm(11, 0));
+        const Footprint moved = withBodyMovedTo(footprint, 1, mm(5, 3));
+        QCOMPARE(moved.bodies.at(1).offset, mm(0, 3));
+        QCOMPARE(*bodyMiddle(moved, 1), mm(5, 3));
+        QCOMPARE(moved.bodies.at(0), footprint.bodies.at(0));
+        QVERIFY(!bodyMiddle(footprint, 2));
+        QVERIFY(withBodyMovedTo(footprint, 2, mm(0, 0)) == footprint);
     }
 
     void partsFollowARenamedFootprint()

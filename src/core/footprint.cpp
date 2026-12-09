@@ -19,7 +19,12 @@ const char KEY_SHAPE[] = "shape";
 const char KEY_SIZE[] = "size";
 const char KEY_HOLE[] = "hole";
 const char KEY_LAYERS[] = "layers";
+// One piece, as files before pieces have it.
 const char KEY_BODY[] = "body";
+const char KEY_BODIES[] = "bodies";
+const char KEY_BODY_OFFSET[] = "offset";
+const char KEY_BODY_TOP_SIZE[] = "topSize";
+const char KEY_BODY_ACROSS[] = "across";
 const char KEY_BODY_SHAPE[] = "shape";
 const char KEY_BODY_HEIGHT[] = "height";
 const char KEY_BODY_RAISED[] = "raised";
@@ -29,7 +34,8 @@ const char KEY_BODY_COLOR[] = "color";
 const QStringList &bodyShapeNames()
 {
     static const QStringList names = {
-        QStringLiteral("box"), QStringLiteral("upright"), QStringLiteral("lying"),
+        QStringLiteral("box"),  QStringLiteral("upright"), QStringLiteral("lying"),
+        QStringLiteral("cone"), QStringLiteral("dome"),
     };
     return names;
 }
@@ -50,6 +56,12 @@ QJsonObject bodyToJson(const Body &body)
     if (body.raised > 0)
         object.insert(QLatin1String(KEY_BODY_RAISED), mmToJson(body.raised));
     object.insert(QLatin1String(KEY_BODY_COLOR), body.color);
+    if (body.offset != Point{})
+        object.insert(QLatin1String(KEY_BODY_OFFSET), pointToJson(body.offset));
+    if (body.shape == BodyShape::Cone && body.topSize > 0)
+        object.insert(QLatin1String(KEY_BODY_TOP_SIZE), mmToJson(body.topSize));
+    if (body.shape == BodyShape::Lying && body.across)
+        object.insert(QLatin1String(KEY_BODY_ACROSS), true);
     return object;
 }
 
@@ -73,6 +85,13 @@ Body bodyFromJson(const QJsonObject &object, const QString &where, JsonReader &r
     if (reader.ok() && !isColorCode(body.color))
         reader.fail(JsonReader::pathOf(where, KEY_BODY_COLOR),
                     JsonReader::tr("a colour as #rrggbb is expected"));
+    // Optional: in the middle, and a cone to a point, when absent.
+    if (object.contains(QLatin1String(KEY_BODY_OFFSET)))
+        body.offset = reader.point(object, KEY_BODY_OFFSET, where);
+    if (object.contains(QLatin1String(KEY_BODY_TOP_SIZE)))
+        body.topSize = reader.nonNegativeMm(object, KEY_BODY_TOP_SIZE, where);
+    if (object.contains(QLatin1String(KEY_BODY_ACROSS)))
+        body.across = reader.boolean(object, KEY_BODY_ACROSS, where);
     return body;
 }
 
@@ -158,13 +177,19 @@ const char DEFAULT_BODY_COLOR[] = "#202020";
 bool operator==(const Body &a, const Body &b)
 {
     return a.shape == b.shape && a.sizeX == b.sizeX && a.sizeY == b.sizeY && a.height == b.height
-           && a.raised == b.raised && a.color == b.color;
+           && a.raised == b.raised && a.color == b.color && a.offset == b.offset
+           && a.topSize == b.topSize && a.across == b.across;
+}
+
+bool isRoundBody(BodyShape shape)
+{
+    return shape == BodyShape::Upright || shape == BodyShape::Cone || shape == BodyShape::Dome;
 }
 
 bool operator==(const Footprint &a, const Footprint &b)
 {
     return a.pads == b.pads && a.graphics == b.graphics && a.refAt == b.refAt
-           && a.valueAt == b.valueAt && a.body == b.body;
+           && a.valueAt == b.valueAt && a.bodies == b.bodies;
 }
 
 QJsonObject footprintToJson(const Footprint &footprint)
@@ -181,8 +206,12 @@ QJsonObject footprintToJson(const Footprint &footprint)
     object.insert(QLatin1String(KEY_GRAPHICS), graphics);
     object.insert(QLatin1String(KEY_REF_AT), pointToJson(footprint.refAt));
     object.insert(QLatin1String(KEY_VALUE_AT), pointToJson(footprint.valueAt));
-    if (footprint.body)
-        object.insert(QLatin1String(KEY_BODY), bodyToJson(*footprint.body));
+    if (!footprint.bodies.isEmpty()) {
+        QJsonArray bodies;
+        for (const Body &body : footprint.bodies)
+            bodies.append(bodyToJson(body));
+        object.insert(QLatin1String(KEY_BODIES), bodies);
+    }
     return object;
 }
 
@@ -204,10 +233,17 @@ Footprint footprintFromJson(const QJsonObject &object, const QString &where, Jso
 
     footprint.refAt = reader.point(object, KEY_REF_AT, where);
     footprint.valueAt = reader.point(object, KEY_VALUE_AT, where);
-    // Optional: a thin box over the silkscreen when absent.
-    if (object.contains(QLatin1String(KEY_BODY))) {
-        footprint.body = bodyFromJson(reader.object(object, KEY_BODY, where),
-                                      JsonReader::pathOf(where, KEY_BODY), reader);
+    // Optional: no body when absent; one piece under the old key.
+    if (object.contains(QLatin1String(KEY_BODIES))) {
+        const QList<QJsonObject> bodies = reader.objectList(object, KEY_BODIES, where);
+        const QString bodiesWhere = JsonReader::pathOf(where, KEY_BODIES);
+        for (int i = 0; i < bodies.size(); ++i) {
+            footprint.bodies.append(
+                bodyFromJson(bodies.at(i), JsonReader::pathOf(bodiesWhere, i), reader));
+        }
+    } else if (object.contains(QLatin1String(KEY_BODY))) {
+        footprint.bodies.append(bodyFromJson(reader.object(object, KEY_BODY, where),
+                                             JsonReader::pathOf(where, KEY_BODY), reader));
     }
     return footprint;
 }

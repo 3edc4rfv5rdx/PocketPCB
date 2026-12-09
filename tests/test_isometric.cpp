@@ -80,7 +80,7 @@ private slots:
         body.sizeX = body.sizeY = 3000000;
         body.height = 2000000;
         body.color = QStringLiteral("#c03030");
-        footprint.body = body;
+        footprint.bodies = {body};
         const QList<SolidFace> faces = footprintFaces(footprint);
         QCOMPARE(faces.size(), 14);
         QCOMPARE(faces.last().color, QColor(QStringLiteral("#c03030")));
@@ -121,7 +121,7 @@ private slots:
         lying.sizeX = 4 * mm;
         lying.sizeY = 2 * mm;
         lying.raised = mm / 2;
-        resistor.body = lying;
+        resistor.bodies = {lying};
         const QList<QList<SolidFace>> leads = leadSolids(resistor);
         QVERIFY(leads.size() > 2);
         double high = 0;
@@ -141,16 +141,117 @@ private slots:
         upright.shape = BodyShape::Upright;
         upright.sizeX = upright.sizeY = 5 * mm;
         upright.height = 8 * mm;
-        led.body = upright;
+        led.bodies = {upright};
         QCOMPARE(leadSolids(led).size(), 0);
         upright.raised = mm;
-        led.body = upright;
+        led.bodies = {upright};
         QCOMPARE(leadSolids(led).size(), 2);
         // The hole of a screw has no lead; without a body nothing has.
         led.pads.append(pad(QString(), 0, 3 * mm));
         QCOMPARE(leadSolids(led).size(), 2);
-        led.body.reset();
+        led.bodies.clear();
         QCOMPARE(leadSolids(led).size(), 0);
+
+        // A resistor of three pieces: each lead goes into the end nearest
+        // it, at the height of the ends' axis, never into the middle.
+        Body end = lying;
+        end.sizeX = mm;
+        end.sizeY = 2 * mm;
+        end.across = true;
+        Body leftEnd = end;
+        leftEnd.offset = Point{-2 * mm, 0};
+        Body rightEnd = end;
+        rightEnd.offset = Point{2 * mm, 0};
+        Body middle = lying;
+        middle.sizeX = 3 * mm;
+        middle.sizeY = mm;
+        middle.raised = mm;
+        resistor.bodies = {middle, leftEnd, rightEnd};
+        double nearest = 1e9;
+        high = 0;
+        for (const QList<SolidFace> &piece : leadSolids(resistor)) {
+            for (const SolidFace &face : piece) {
+                for (const Point3 &corner : face.corners) {
+                    high = std::max(high, corner.z);
+                    nearest = std::min(nearest, std::abs(corner.x));
+                }
+            }
+        }
+        // The ends' axis 1.5 mm high; no lead reaches the middle piece
+        // (1.5 mm each way from the middle).
+        QVERIFY(std::abs(high - (1.5 + 0.375)) < 0.01);
+        QVERIFY(nearest > 1.5);
+    }
+
+    // Touching pieces are painted the far one first, though the middle of a
+    // tall one behind is nearer the viewer than that of a low one in front.
+    void aTallPieceBehindIsPaintedFirst()
+    {
+        Footprint footprint;
+        Body low;
+        low.shape = BodyShape::Box;
+        low.sizeX = 10000000;
+        low.sizeY = 3000000;
+        low.height = 3000000;
+        low.offset = Point{0, 1500000};
+        low.color = QStringLiteral("#c03030");
+        Body tall = low;
+        tall.sizeY = 1000000;
+        tall.height = 10000000;
+        tall.offset = Point{0, -500000};
+        tall.color = QStringLiteral("#b4b4b4");
+        footprint.bodies = {low, tall};
+        const QList<SolidFace> faces = footprintFaces(footprint);
+        qsizetype firstLow = -1;
+        qsizetype firstTall = -1;
+        for (qsizetype i = 0; i < faces.size(); ++i) {
+            if (firstLow < 0 && faces.at(i).color == QColor(low.color))
+                firstLow = i;
+            if (firstTall < 0 && faces.at(i).color == QColor(tall.color))
+                firstTall = i;
+        }
+        QVERIFY(firstLow >= 0 && firstTall >= 0);
+        QVERIFY(firstTall < firstLow);
+    }
+
+    // A cone, cut or not, and a dome show a side to the viewer, stand on
+    // their plan and reach their top.
+    void conesAndDomes()
+    {
+        const QList<SolidFace> cut = coneFaces(QRectF(0, 0, 4, 4), 1, 5, 2, Qt::black);
+        // The side in pieces, the top and the bottom.
+        QCOMPARE(cut.size(), 34);
+        const QList<SolidFace> pointed = coneFaces(QRectF(0, 0, 4, 4), 1, 5, 0, Qt::black);
+        QCOMPARE(pointed.size(), 33);
+        const QList<SolidFace> dome = domeFaces(QRectF(0, 0, 4, 4), 1, 3, Qt::black);
+        const QList<QList<SolidFace>> solids = {cut, pointed, dome};
+        for (int i = 0; i < solids.size(); ++i) {
+            const QList<SolidFace> &solid = solids.at(i);
+            QVERIFY(seen(solid) > 0);
+            double low = 1e9;
+            double top = -1e9;
+            for (const SolidFace &face : solid) {
+                for (const Point3 &corner : face.corners) {
+                    low = std::min(low, corner.z);
+                    top = std::max(top, corner.z);
+                    QVERIFY(std::hypot(corner.x - 2, corner.y - 2) <= 2 + 1e-9);
+                }
+            }
+            QVERIFY(std::abs(low - 1) < 1e-9);
+            QVERIFY(std::abs(top - (i == 2 ? 3 : 5)) < 1e-9);
+        }
+        // A lying disc across: its axis along the shorter side.
+        const QList<SolidFace> disc = lyingFaces(QRectF(0, 0, 1, 4), 0, Qt::black, true);
+        double top = 0;
+        double farX = 0;
+        for (const SolidFace &face : disc) {
+            for (const Point3 &corner : face.corners) {
+                top = std::max(top, corner.z);
+                farX = std::max(farX, corner.x);
+            }
+        }
+        QVERIFY(std::abs(top - 4) < 1e-9);
+        QVERIFY(std::abs(farX - 1) < 1e-9);
     }
 
     void aHoleStaysOpenSeenAtASlant()
@@ -194,7 +295,7 @@ private slots:
             body.sizeX = body.sizeY = 8 * mm;
             body.height = 4 * mm;
             body.color = top ? QStringLiteral("#d02020") : QStringLiteral("#2020d0");
-            footprint.body = body;
+            footprint.bodies = {body};
             const QString name = top ? QStringLiteral("red") : QStringLiteral("blue");
             design.library.footprints.insert(name, footprint);
             Placement placement;

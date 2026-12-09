@@ -331,14 +331,20 @@ void FootprintEditor::paintShown(QPainter &painter, const Footprint &shown) cons
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setBrush(Qt::NoBrush);
-    // The body seen from above, dashed in its colour.
-    const QRectF plan = bodyPlan(shown);
-    if (!plan.isNull()) {
-        painter.setPen(markPen(QColor(shown.body->color), Qt::DashLine));
-        if (shown.body->shape == BodyShape::Upright)
+    // The pieces of the body seen from above, dashed in their colours, the
+    // piece shown in the panel drawn whole; a handle in the middle of each.
+    for (int i = 0; i < shown.bodies.size(); ++i) {
+        const Body &body = shown.bodies.at(i);
+        const QRectF plan = bodyPlan(shown, body);
+        if (plan.isNull())
+            continue;
+        const QPen pen = markPen(QColor(body.color), i == bodyPiece() ? Qt::SolidLine : Qt::DashLine);
+        painter.setPen(pen);
+        if (isRoundBody(body.shape))
             painter.drawEllipse(plan);
         else
             painter.drawRect(plan);
+        paintHandle(painter, Point{mmToNm(plan.center().x()), mmToNm(plan.center().y())});
     }
     // Pads too near each other, in red.
     painter.setPen(markPen(paintcolor::ercMark()));
@@ -349,6 +355,52 @@ void FootprintEditor::paintShown(QPainter &painter, const Footprint &shown) cons
         }
     }
     painter.restore();
+}
+
+int FootprintEditor::bodyPiece() const
+{
+    return std::clamp(m_bodyPiece, 0, std::max(int(m_item.bodies.size()) - 1, 0));
+}
+
+void FootprintEditor::setBodyPiece(int piece)
+{
+    if (piece == m_bodyPiece)
+        return;
+    m_bodyPiece = piece;
+    emit changed();
+}
+
+QList<int> FootprintEditor::piecesWithPlans(const Footprint &footprint)
+{
+    QList<int> pieces;
+    for (int i = 0; i < footprint.bodies.size(); ++i) {
+        if (bodyMiddle(footprint, i))
+            pieces.append(i);
+    }
+    return pieces;
+}
+
+QList<Point> FootprintEditor::itemHandles() const
+{
+    QList<Point> handles;
+    for (const int piece : piecesWithPlans(m_item))
+        handles.append(*bodyMiddle(m_item, piece));
+    return handles;
+}
+
+Footprint FootprintEditor::withHandleAt(const Footprint &item, int handle, const Point &to) const
+{
+    const QList<int> pieces = piecesWithPlans(item);
+    if (handle < 0 || handle >= pieces.size())
+        return item;
+    return withBodyMovedTo(item, pieces.at(handle), to);
+}
+
+void FootprintEditor::handleTaken(int handle)
+{
+    const QList<int> pieces = piecesWithPlans(m_item);
+    if (handle >= 0 && handle < pieces.size())
+        setBodyPiece(pieces.at(handle));
 }
 
 void FootprintEditor::paintChosenTerminals(QPainter &painter, const Footprint &shown) const

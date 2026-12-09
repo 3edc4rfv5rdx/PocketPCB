@@ -11,5 +11,8 @@
   ],
   "refAt": [0, -5.1],
   "valueAt": [0, 5.1],
-  "body": {"shape": "upright", "height": 12, "color": "#155f8c"}
+  "bodies": [
+    {"shape": "upright", "height": 11.7, "color": "#155f8c"},
+    {"shape": "upright", "size": [7.6, 7.6], "height": 0.3, "raised": 11.7, "color": "#b4b4b4"}
+  ]
 }

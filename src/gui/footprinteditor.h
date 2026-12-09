@@ -8,6 +8,7 @@
 
 #include <optional>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -37,6 +38,11 @@ public:
     QString newItemTitle() const override { return newFootprintTitle(); }
 
     const Footprint &footprint() const { return m_item; }
+
+    // The piece of the body the body panel shows and edits, by index in
+    // Footprint::bodies; within them, 0 when there are none.
+    int bodyPiece() const;
+    void setBodyPiece(int piece);
 
     // The least copper between two pads, of the open project's rules; 0
     // checks nothing.
@@ -93,6 +99,11 @@ protected:
     Point itemMiddle() const override { return footprintMiddle(m_item); }
     void paintShown(QPainter &painter, const Footprint &shown) const override;
     void paintChosenTerminals(QPainter &painter, const Footprint &shown) const override;
+    // The middles of the pieces of the body that have a plan: dragged to
+    // move them, the one taken becoming the piece shown.
+    QList<Point> itemHandles() const override;
+    Footprint withHandleAt(const Footprint &item, int handle, const Point &to) const override;
+    void handleTaken(int handle) override;
     void paintFloating(QPainter &painter, const QList<Graphic> &graphics) const override;
     void clipTerminals(ItemClip &clip, const QSet<int> &terminals,
                        const Point &delta) const override;
@@ -101,6 +112,9 @@ protected:
 private:
     // The gaps found again, and the first told in the status bar.
     void checkGaps();
+    // The pieces of the body of 'footprint' that have a plan, by index: a
+    // handle each, in this order.
+    static QList<int> piecesWithPlans(const Footprint &footprint);
 
     Coord m_clearance = 0;
     QList<PadGap> m_gaps;
@@ -111,6 +125,7 @@ private:
     QList<Graphic> m_rowGraphics;
     bool m_rowPasted = false;
     PadRow m_row;
+    int m_bodyPiece = 0;
 };
 
 // The properties of the pads chosen in a footprint editor: number, shape,
@@ -163,11 +178,13 @@ private:
     QLineEdit *m_y = nullptr;
 };
 
-// The body of the footprint, under the other panel: its shape or none, a
-// ready-made one, its size (empty for the drawing of the silkscreen), its
-// height, how far above the board it stands, and its colour from a table;
-// under them the footprint in three dimensions. Each field set is a step
-// of its own.
+// The body of the footprint, under the other panel, piece by piece: the
+// piece shown (FootprintEditor::bodyPiece()), one added on top of it or it
+// removed; its shape or none, a ready-made body of one piece or several,
+// its size (empty for the drawing of the silkscreen), its height, how far
+// above the board it stands, how far from the middle, a cone's top width, a
+// lying cylinder across, and its colour from a table; under them the
+// footprint in three dimensions. Each field set is a step of its own.
 class BodyPanel : public ItemPanel
 {
     Q_OBJECT
@@ -185,18 +202,34 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    // The footprint with 'body', as one step; the fields again when it is
-    // the same.
-    void commit(const std::optional<Body> &body);
-    // A size field typed into the body there is.
+    // The piece shown; none when the footprint has no body.
+    const Body *shownBody() const;
+    // A new piece: a box over the silkscreen 3 mm high, black.
+    static Body newBody();
+    // The footprint with 'bodies', as one step, piece 'piece' shown; the
+    // fields again when they are the same.
+    void commit(const QList<Body> &bodies, int piece);
+    // The piece shown changed by 'apply', as one step.
+    template <typename Apply>
+    void commitPiece(Apply apply);
+    // The piece shown removed, the one before it shown.
+    void removeShown();
+    // A length field typed into the piece shown.
     void commitMm();
 
     FootprintEditor *m_editor;
+    QComboBox *m_piece = nullptr;
+    QToolButton *m_addPiece = nullptr;
+    QToolButton *m_removePiece = nullptr;
     QComboBox *m_shape = nullptr;
     QLineEdit *m_sizeX = nullptr;
     QLineEdit *m_sizeY = nullptr;
     QLineEdit *m_height = nullptr;
     QLineEdit *m_raised = nullptr;
+    QLineEdit *m_offsetX = nullptr;
+    QLineEdit *m_offsetY = nullptr;
+    QLineEdit *m_topSize = nullptr;
+    QCheckBox *m_across = nullptr;
     QToolButton *m_color = nullptr;
     QToolButton *m_presets = nullptr;
     // The footprint on a piece of board in three dimensions.

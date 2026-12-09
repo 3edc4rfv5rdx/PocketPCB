@@ -228,11 +228,8 @@ QList<PadGap> padsTooNear(const Footprint &footprint, Coord clearance)
     return gaps;
 }
 
-QRectF bodyPlan(const Footprint &footprint)
+QRectF bodyPlan(const Footprint &footprint, const Body &body)
 {
-    if (!footprint.body)
-        return QRectF();
-    const Body &body = *footprint.body;
     QRectF plan;
     if (body.sizeX > 0 && body.sizeY > 0) {
         const QPointF middle = toMm(footprintMiddle(footprint));
@@ -241,10 +238,45 @@ QRectF bodyPlan(const Footprint &footprint)
     } else {
         plan = footprintBodyBounds(footprint);
     }
-    if (plan.isNull() || body.shape != BodyShape::Upright)
+    if (plan.isNull())
+        return plan;
+    plan.translate(toMm(body.offset));
+    if (!isRoundBody(body.shape))
         return plan;
     const double across = std::min(plan.width(), plan.height());
     return QRectF(plan.center() - QPointF(across / 2, across / 2), QSizeF(across, across));
+}
+
+QRectF bodiesPlan(const Footprint &footprint)
+{
+    QRectF all;
+    for (const Body &body : footprint.bodies) {
+        const QRectF plan = bodyPlan(footprint, body);
+        if (!plan.isNull())
+            all = all.isNull() ? plan : all.united(plan);
+    }
+    return all;
+}
+
+std::optional<Point> bodyMiddle(const Footprint &footprint, int index)
+{
+    if (index < 0 || index >= footprint.bodies.size())
+        return std::nullopt;
+    const QRectF plan = bodyPlan(footprint, footprint.bodies.at(index));
+    if (plan.isNull())
+        return std::nullopt;
+    return Point{mmToNm(plan.center().x()), mmToNm(plan.center().y())};
+}
+
+Footprint withBodyMovedTo(const Footprint &footprint, int index, const Point &to)
+{
+    const std::optional<Point> middle = bodyMiddle(footprint, index);
+    if (!middle)
+        return footprint;
+    Footprint result = footprint;
+    Body &body = result.bodies[index];
+    body.offset = body.offset + (to - *middle);
+    return result;
 }
 
 QStringList partsUsingFootprint(const Library &library, const QString &name)

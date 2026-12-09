@@ -82,17 +82,29 @@ private:
     const FootprintEditor *m_editor;
 };
 
-Body bodyOf(BodyShape shape, Coord sizeX, Coord sizeY, Coord height, Coord raised,
-            const char *color)
+// A piece of a ready-made body, its sizes in millimetres; 'color' taken
+// from the table of bodies.
+Body bodyOf(BodyShape shape, double sizeX, double sizeY, double height, double raised,
+            const char *color, double offsetX = 0, double offsetY = 0)
 {
     Body body;
     body.shape = shape;
-    body.sizeX = sizeX;
-    body.sizeY = sizeY;
-    body.height = height;
-    body.raised = raised;
+    body.sizeX = mmToNm(sizeX);
+    body.sizeY = mmToNm(sizeY);
+    body.height = mmToNm(height);
+    body.raised = mmToNm(raised);
     body.color = nearestBodyColor(QLatin1String(color));
+    body.offset = Point{mmToNm(offsetX), mmToNm(offsetY)};
     return body;
+}
+
+// The end of a resistor: a disc on its edge 'length' long and 'thickness'
+// across, its middle 'x' along.
+Body resistorEnd(double length, double thickness, double raised, double x, const char *color)
+{
+    Body end = bodyOf(BodyShape::Lying, length, thickness, thickness, raised, color, x);
+    end.across = true;
+    return end;
 }
 
 } // namespace
@@ -301,10 +313,21 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
 {
     QLabel *heading = panelHeading(this);
     heading->setText(bodyTitle());
+    m_piece = new QComboBox(this);
+    m_piece->setObjectName(QStringLiteral("bodyPiece"));
+    m_addPiece = new QToolButton(this);
+    m_addPiece->setObjectName(QStringLiteral("bodyAddPiece"));
+    m_addPiece->setText(QStringLiteral("+"));
+    m_addPiece->setToolTip(tr("Add a piece on top of this one"));
+    m_removePiece = new QToolButton(this);
+    m_removePiece->setObjectName(QStringLiteral("bodyRemovePiece"));
+    m_removePiece->setText(QStringLiteral("\u2212"));
+    m_removePiece->setToolTip(tr("Remove this piece"));
     m_shape = new QComboBox(this);
     m_shape->setObjectName(QStringLiteral("bodyShape"));
     // None, then in the order of BodyShape.
-    m_shape->addItems({tr("None"), tr("Box"), tr("Upright cylinder"), tr("Lying cylinder")});
+    m_shape->addItems({tr("None"), tr("Box"), tr("Upright cylinder"), tr("Lying cylinder"),
+                       tr("Cone"), tr("Dome")});
     m_presets = new QToolButton(this);
     m_presets->setObjectName(QStringLiteral("bodyPresets"));
     m_presets->setText(tr("Ready-made"));
@@ -313,19 +336,36 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     struct Preset
     {
         QString name;
-        Body body;
+        QList<Body> bodies;
     };
+    const char black[] = "#202020";
+    const char metal[] = "#b4b4b4";
+    const char beige[] = "#d9c3a0";
+    const char red[] = "#c03030";
     const QList<Preset> ready = {
-        {QStringLiteral("TO-92"), bodyOf(BodyShape::Upright, 4800000, 4800000, 4800000, 2500000, "#202020")},
-        {QStringLiteral("TO-220"), bodyOf(BodyShape::Box, 10200000, 4600000, 9200000, 0, "#202020")},
-        {QStringLiteral("DIP"), bodyOf(BodyShape::Box, 0, 0, 3500000, 500000, "#202020")},
-        {tr("Resistor 0.25 W"), bodyOf(BodyShape::Lying, 6500000, 2500000, 2500000, 500000, "#d9c3a0")},
-        {tr("Electrolytic 5 × 11"), bodyOf(BodyShape::Upright, 5000000, 5000000, 11000000, 0, "#1f4fa0")},
-        {tr("LED 5 mm"), bodyOf(BodyShape::Upright, 5000000, 5000000, 8600000, 1000000, "#c03030")},
+        {QStringLiteral("TO-92"), {bodyOf(BodyShape::Upright, 4.8, 4.8, 4.8, 2.5, black)}},
+        // The plastic in front, the metal tab behind it, higher.
+        {QStringLiteral("TO-220"),
+         {bodyOf(BodyShape::Box, 10.2, 3.3, 9.2, 0, black, 0, 0.65),
+          bodyOf(BodyShape::Box, 10.2, 1.3, 15.6, 0, metal, 0, -1.65)}},
+        {QStringLiteral("DIP"), {bodyOf(BodyShape::Box, 0, 0, 3.5, 0.5, black)}},
+        // Thick ends, a thinner middle on the same axis.
+        {tr("Resistor 0.25 W"),
+         {resistorEnd(1.5, 2.5, 0.5, -2.5, beige),
+          bodyOf(BodyShape::Lying, 3.5, 2.1, 2.1, 0.7, beige),
+          resistorEnd(1.5, 2.5, 0.5, 2.5, beige)}},
+        {tr("Electrolytic 5 × 11"),
+         {bodyOf(BodyShape::Upright, 5, 5, 10.6, 0, "#1f4fa0"),
+          bodyOf(BodyShape::Upright, 4.4, 4.4, 0.4, 10.6, metal)}},
+        // A rim, the cylinder and its round top.
+        {tr("LED 5 mm"),
+         {bodyOf(BodyShape::Upright, 5.8, 5.8, 1, 1, red),
+          bodyOf(BodyShape::Upright, 5, 5, 5.1, 2, red),
+          bodyOf(BodyShape::Dome, 5, 5, 2.5, 7.1, red)}},
     };
     for (const Preset &preset : ready) {
         connect(presets->addAction(preset.name), &QAction::triggered, this,
-                [this, body = preset.body] { commit(body); });
+                [this, bodies = preset.bodies] { commit(bodies, 0); });
     }
     m_presets->setMenu(presets);
     m_sizeX = panelLineEdit(this, "bodySizeX");
@@ -334,6 +374,12 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     m_sizeY->setPlaceholderText(tr("by the silkscreen"));
     m_height = panelLineEdit(this, "bodyHeight");
     m_raised = panelLineEdit(this, "bodyRaised");
+    m_offsetX = panelLineEdit(this, "bodyOffsetX");
+    m_offsetY = panelLineEdit(this, "bodyOffsetY");
+    m_topSize = panelLineEdit(this, "bodyTopSize");
+    m_across = new QCheckBox(tr("Along the shorter side"), this);
+    m_across->setObjectName(QStringLiteral("bodyAcross"));
+    m_across->setToolTip(tr("A disc on its edge, as the thick end of a resistor"));
     m_color = new QToolButton(this);
     m_color->setObjectName(QStringLiteral("bodyColor"));
     m_color->setIconSize(BODY_BUTTON_SWATCH);
@@ -342,16 +388,12 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     // the button, its right edge at the button's, over the window.
     connect(m_color, &QToolButton::clicked, this, [this, colors] {
         colors->clear();
-        const std::optional<Body> &body = m_editor->footprint().body;
-        addSwatchTable(colors, bodyColors(), body ? QColor(body->color) : QColor(), BODY_SWATCH,
-                       BODY_COLOR_COLUMNS,
+        const Body *body = shownBody();
+        addSwatchTable(colors, bodyColors(), body != nullptr ? QColor(body->color) : QColor(),
+                       BODY_SWATCH, BODY_COLOR_COLUMNS,
                        [](const QColor &color) { return colorSwatch(color, BODY_SWATCH); },
                        [this](const QColor &color) {
-                           std::optional<Body> changed = m_editor->footprint().body;
-                           if (!changed)
-                               return;
-                           changed->color = color.name();
-                           commit(changed);
+                           commitPiece([&color](Body &body) { body.color = color.name(); });
                        },
                        nullptr, nullptr, true);
         const QSize size = colors->sizeHint();
@@ -359,6 +401,10 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
                                                    m_color->height())));
     });
 
+    QHBoxLayout *pieceRow = new QHBoxLayout;
+    pieceRow->addWidget(m_piece, 1);
+    pieceRow->addWidget(m_addPiece);
+    pieceRow->addWidget(m_removePiece);
     QHBoxLayout *shapeRow = new QHBoxLayout;
     shapeRow->addWidget(m_shape, 1);
     shapeRow->addWidget(m_presets);
@@ -366,12 +412,20 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     sizeRow->addWidget(m_sizeX);
     sizeRow->addWidget(new QLabel(QStringLiteral("×"), this));
     sizeRow->addWidget(m_sizeY);
+    QHBoxLayout *offsetRow = new QHBoxLayout;
+    offsetRow->addWidget(m_offsetX);
+    offsetRow->addWidget(new QLabel(QStringLiteral(","), this));
+    offsetRow->addWidget(m_offsetY);
     QFormLayout *form = new QFormLayout;
     const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
+    form->addRow(tr("Piece") + QLatin1Char(':'), pieceRow);
     form->addRow(tr("Shape") + QLatin1Char(':'), shapeRow);
     form->addRow(tr("Size") + unit, sizeRow);
     form->addRow(tr("Height") + unit, m_height);
     form->addRow(tr("Above the board") + unit, m_raised);
+    form->addRow(tr("Offset") + unit, offsetRow);
+    form->addRow(tr("Top width") + unit, m_topSize);
+    form->addRow(QString(), m_across);
     form->addRow(tr("Colour") + QLatin1Char(':'), m_color);
     m_preview = new BodyPreview(editor, this);
     m_preview->setObjectName(QStringLiteral("bodyPreview"));
@@ -380,18 +434,43 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     layout->addLayout(form);
     layout->addWidget(m_preview);
 
+    connect(m_piece, &QComboBox::activated, this, [this](int index) {
+        if (index >= 0)
+            m_editor->setBodyPiece(index);
+    });
+    connect(m_addPiece, &QToolButton::clicked, this, [this] {
+        QList<Body> bodies = m_editor->footprint().bodies;
+        // A copy of the piece shown standing on it, or a new box.
+        Body added = newBody();
+        if (const Body *body = shownBody()) {
+            added = *body;
+            const Coord thickness = body->shape == BodyShape::Lying
+                                        ? std::min(body->sizeX, body->sizeY)
+                                        : body->height;
+            added.raised = body->raised + thickness;
+        }
+        bodies.append(added);
+        commit(bodies, int(bodies.size()) - 1);
+    });
+    connect(m_removePiece, &QToolButton::clicked, this, [this] { removeShown(); });
     connect(m_shape, &QComboBox::activated, this, [this](int index) {
         if (index <= 0) {
-            commit(std::nullopt);
+            removeShown();
             return;
         }
-        Body body = m_editor->footprint().body.value_or(
-            bodyOf(BodyShape::Box, 0, 0, NEW_BODY_HEIGHT, 0, DEFAULT_BODY_COLOR));
-        body.shape = BodyShape(index - 1);
-        commit(body);
+        if (shownBody() == nullptr) {
+            Body body = newBody();
+            body.shape = BodyShape(index - 1);
+            commit({body}, 0);
+            return;
+        }
+        commitPiece([index](Body &body) { body.shape = BodyShape(index - 1); });
     });
-    for (QLineEdit *edit : {m_sizeX, m_sizeY, m_height, m_raised})
+    for (QLineEdit *edit : {m_sizeX, m_sizeY, m_height, m_raised, m_offsetX, m_offsetY, m_topSize})
         connect(edit, &QLineEdit::editingFinished, this, &BodyPanel::commitMm);
+    connect(m_across, &QCheckBox::clicked, this, [this](bool on) {
+        commitPiece([on](Body &body) { body.across = on; });
+    });
     refresh(true);
 }
 
@@ -437,46 +516,106 @@ bool BodyPanel::eventFilter(QObject *watched, QEvent *event)
            || QWidget::eventFilter(watched, event);
 }
 
+const Body *BodyPanel::shownBody() const
+{
+    const QList<Body> &bodies = m_editor->footprint().bodies;
+    const int piece = m_editor->bodyPiece();
+    return piece < bodies.size() ? &bodies.at(piece) : nullptr;
+}
+
+Body BodyPanel::newBody()
+{
+    Body body;
+    body.height = NEW_BODY_HEIGHT;
+    body.color = nearestBodyColor(QLatin1String(DEFAULT_BODY_COLOR));
+    return body;
+}
+
 void BodyPanel::refresh(bool force)
 {
-    const std::optional<Body> &body = m_editor->footprint().body;
-    m_shape->setCurrentIndex(body ? int(body->shape) + 1 : 0);
+    const QList<Body> &bodies = m_editor->footprint().bodies;
+    const Body *body = shownBody();
+    // The pieces by number from 1, the one shown chosen.
+    if (m_piece->count() != bodies.size()) {
+        m_piece->clear();
+        for (int i = 0; i < bodies.size(); ++i)
+            m_piece->addItem(QString::number(i + 1));
+    }
+    m_piece->setCurrentIndex(body != nullptr ? m_editor->bodyPiece() : -1);
+    m_piece->setEnabled(bodies.size() > 1);
+    m_addPiece->setEnabled(body != nullptr);
+    m_removePiece->setEnabled(body != nullptr);
+    m_shape->setCurrentIndex(body != nullptr ? int(body->shape) + 1 : 0);
     for (QWidget *field : {static_cast<QWidget *>(m_sizeX), static_cast<QWidget *>(m_sizeY),
                            static_cast<QWidget *>(m_height), static_cast<QWidget *>(m_raised),
+                           static_cast<QWidget *>(m_offsetX), static_cast<QWidget *>(m_offsetY),
                            static_cast<QWidget *>(m_color)})
-        field->setEnabled(body.has_value());
-    // A lying cylinder is as high as it is thick.
-    m_height->setEnabled(body && body->shape != BodyShape::Lying);
+        field->setEnabled(body != nullptr);
+    // A lying cylinder is as high as it is thick; only a cone has a top
+    // width, only a lying cylinder lies across.
+    m_height->setEnabled(body != nullptr && body->shape != BodyShape::Lying);
+    m_topSize->setEnabled(body != nullptr && body->shape == BodyShape::Cone);
+    m_across->setEnabled(body != nullptr && body->shape == BodyShape::Lying);
+    m_across->setChecked(body != nullptr && body->across);
     const auto show = [force](QLineEdit *edit, const QString &text) {
         if (!isTyping(edit, force))
             edit->setText(text);
     };
-    const bool sized = body && body->sizeX > 0 && body->sizeY > 0;
+    const bool sized = body != nullptr && body->sizeX > 0 && body->sizeY > 0;
     show(m_sizeX, sized ? mmText(body->sizeX) : QString());
     show(m_sizeY, sized ? mmText(body->sizeY) : QString());
-    show(m_height, body ? mmText(body->height) : QString());
-    show(m_raised, body ? mmText(body->raised) : QString());
-    m_color->setIcon(body ? QIcon(colorSwatch(QColor(body->color), BODY_BUTTON_SWATCH)) : QIcon());
-    m_color->setToolTip(body ? body->color.toUpper() : QString());
+    show(m_height, body != nullptr ? mmText(body->height) : QString());
+    show(m_raised, body != nullptr ? mmText(body->raised) : QString());
+    show(m_offsetX, body != nullptr ? mmText(body->offset.x) : QString());
+    show(m_offsetY, body != nullptr ? mmText(body->offset.y) : QString());
+    show(m_topSize, body != nullptr && body->shape == BodyShape::Cone ? mmText(body->topSize)
+                                                                      : QString());
+    m_color->setIcon(body != nullptr ? QIcon(colorSwatch(QColor(body->color), BODY_BUTTON_SWATCH))
+                                     : QIcon());
+    m_color->setToolTip(body != nullptr ? body->color.toUpper() : QString());
     m_preview->update();
 }
 
-void BodyPanel::commit(const std::optional<Body> &body)
+void BodyPanel::commit(const QList<Body> &bodies, int piece)
 {
-    if (body == m_editor->footprint().body) {
+    m_editor->setBodyPiece(piece);
+    if (bodies == m_editor->footprint().bodies) {
         refresh(true);
         return;
     }
     Footprint changed = m_editor->footprint();
-    changed.body = body;
+    changed.bodies = bodies;
     m_editor->change(bodyTitle(), changed, m_editor->chosen());
     refresh(true);
 }
 
+template <typename Apply>
+void BodyPanel::commitPiece(Apply apply)
+{
+    if (shownBody() == nullptr)
+        return;
+    const int piece = m_editor->bodyPiece();
+    QList<Body> bodies = m_editor->footprint().bodies;
+    apply(bodies[piece]);
+    commit(bodies, piece);
+}
+
+void BodyPanel::removeShown()
+{
+    if (shownBody() == nullptr) {
+        refresh(true);
+        return;
+    }
+    const int piece = m_editor->bodyPiece();
+    QList<Body> bodies = m_editor->footprint().bodies;
+    bodies.removeAt(piece);
+    commit(bodies, std::max(piece - 1, 0));
+}
+
 void BodyPanel::commitMm()
 {
-    std::optional<Body> body = m_editor->footprint().body;
-    if (!body)
+    const Body *body = shownBody();
+    if (body == nullptr)
         return;
     const auto read = [](const QLineEdit *edit, Coord &nm) {
         return parseMm(edit->text(), nm);
@@ -494,15 +633,27 @@ void BodyPanel::commitMm()
     }
     Coord height = body->height;
     Coord raised = 0;
-    if (!read(m_height, height) || height <= 0 || !read(m_raised, raised) || raised < 0) {
+    Point offset;
+    Coord topSize = body->topSize;
+    // An empty top width is none: a cone to a point.
+    const bool noTop = m_topSize->text().trimmed().isEmpty();
+    if (!read(m_height, height) || height <= 0 || !read(m_raised, raised) || raised < 0
+        || !read(m_offsetX, offset.x) || !read(m_offsetY, offset.y)
+        || (!noTop && (!read(m_topSize, topSize) || topSize < 0))) {
         refresh(true);
         return;
     }
-    body->sizeX = sizeX;
-    body->sizeY = sizeY;
-    body->height = height;
-    body->raised = raised;
-    commit(body);
+    if (noTop)
+        topSize = 0;
+    commitPiece([&](Body &piece) {
+        piece.sizeX = sizeX;
+        piece.sizeY = sizeY;
+        piece.height = height;
+        piece.raised = raised;
+        piece.offset = offset;
+        if (piece.shape == BodyShape::Cone)
+            piece.topSize = topSize;
+    });
 }
 
 } // namespace ppcb

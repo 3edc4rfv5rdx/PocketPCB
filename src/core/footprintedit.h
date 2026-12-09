@@ -83,11 +83,21 @@ bool operator==(const PadGap &a, const PadGap &b);
 // one pin and may touch.
 QList<PadGap> padsTooNear(const Footprint &footprint, Coord clearance);
 
-// Where the body of 'footprint' stands, seen from above, in millimetres:
-// its size about the middle of the part (footprintMiddle()), or the
-// drawing of the silkscreen; a square for an upright cylinder, the circle
-// in it. Null with no body, or with no size and no drawing.
-QRectF bodyPlan(const Footprint &footprint);
+// Where the piece 'body' of the body of 'footprint' stands, seen from
+// above, in millimetres: its size about the middle of the part
+// (footprintMiddle()), or the drawing of the silkscreen, moved by its
+// offset; a square for a round one (isRoundBody()), the circle in it. Null
+// with no size and no drawing.
+QRectF bodyPlan(const Footprint &footprint, const Body &body);
+// The plans of all the pieces of the body of 'footprint' together; null
+// for none.
+QRectF bodiesPlan(const Footprint &footprint);
+// 'footprint' with the piece 'index' of its body moved so that its middle
+// is at 'to'.
+Footprint withBodyMovedTo(const Footprint &footprint, int index, const Point &to);
+// The middle of the piece 'index' of the body of 'footprint'; none when it
+// has no plan.
+std::optional<Point> bodyMiddle(const Footprint &footprint, int index);
 
 // The parts of 'library' that list the footprint 'name', by name.
 QStringList partsUsingFootprint(const Library &library, const QString &name);

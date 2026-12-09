@@ -39,19 +39,28 @@ QList<SolidFace> boxFaces(const QRectF &plan, double bottom, double top, const Q
 // A cylinder standing up in the square 'plan', from 'bottom' to 'top'.
 QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, const QColor &color);
 // A cylinder lying along the longer side of 'plan', as thick as the
-// shorter, its underside at 'bottom'.
-QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color);
+// shorter, its underside at 'bottom'; with 'shortSide', along the shorter
+// side, as thick as the longer: a disc on its edge.
+QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color,
+                            bool shortSide = false);
+// A cone standing up in the square 'plan', from 'bottom' to 'top', its top
+// 'topWidth' across (0 for a point).
+QList<SolidFace> coneFaces(const QRectF &plan, double bottom, double top, double topWidth,
+                           const QColor &color);
+// Half an ellipsoid standing on the circle in the square 'plan', from
+// 'bottom' up to its top at 'top'.
+QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const QColor &color);
 
-// The body of 'footprint' over the board, in the footprint's millimetres;
-// none when it has no body.
-QList<SolidFace> bodyFaces(const Footprint &footprint);
+// The pieces of the body of 'footprint' over the board, in the footprint's
+// millimetres, a convex solid each; none when it has no body.
+QList<QList<SolidFace>> bodySolids(const Footprint &footprint);
 
 // The leads of the body of 'footprint', in its millimetres, round wires,
 // each straight piece the faces of a convex solid: from each numbered pad
-// with a hole straight up into the body standing over it, or up and then,
-// bent round, into the body beside it (out of the middle of a box's side,
-// of a lying cylinder's end, slanting into an upright one's underside).
-// None without a body.
+// with a hole into the piece of the body nearest it, straight up into the
+// lowest piece standing over it, or up and then, bent round, into the piece
+// beside it (out of the middle of a box's side, of a lying cylinder's end,
+// slanting into the underside of a round one). None without a body.
 QList<QList<SolidFace>> leadSolids(const Footprint &footprint);
 
 // The faces of 'footprint' on a piece of board 1.5 mm thick round it: the
@@ -83,7 +92,7 @@ struct BoardView
 // board within its outline, 1.5 mm thick, with its holes; on the side seen
 // its tracks and the fills of its copper areas ('fills', zoneFills()) under
 // the solder mask, its pads tinned and
-// its silkscreen; the bodies of the parts (bodyFaces()), those of the other
+// its silkscreen; the bodies of the parts (bodySolids()), those of the other
 // side showing past the board's edge; the wires of wire links over the top.
 // In perspective, from where an isometric drawing is seen: what is farther
 // is smaller. Fitted into 'target', then made 'zoom' times as large about its

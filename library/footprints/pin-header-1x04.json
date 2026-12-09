@@ -12,5 +12,5 @@
   ],
   "refAt": [0, -2.27],
   "valueAt": [0, 9.89],
-  "body": {"shape": "box", "height": 2.5, "color": "#272727"}
+  "bodies": [{"shape": "box", "height": 2.5, "color": "#272727"}]
 }

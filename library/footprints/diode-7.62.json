@@ -13,5 +13,8 @@
   ],
   "refAt": [0, -1.9],
   "valueAt": [0, 1.9],
-  "body": {"shape": "lying", "size": [3.8, 1.9], "height": 1.9, "color": "#cc6628"}
+  "bodies": [
+    {"shape": "lying", "size": [3.3, 1.9], "height": 1.9, "color": "#cc6628", "offset": [-0.25, 0]},
+    {"shape": "lying", "size": [0.5, 1.9], "height": 1.9, "color": "#202020", "offset": [1.65, 0], "across": true}
+  ]
 }
