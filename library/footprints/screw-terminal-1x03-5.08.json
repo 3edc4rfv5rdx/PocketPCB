@@ -11,5 +11,13 @@
   ],
   "refAt": [0, -3.6],
   "valueAt": [0, 13.76],
-  "bodies": [{"shape": "box", "height": 10, "color": "#158c33"}]
+  "bodies": [
+    {"shape": "box", "height": 10, "color": "#158c33"},
+    {"shape": "upright", "size": [3.3, 3.3], "height": 0.2, "raised": 10, "color": "#b4b4b4", "offset": [0, -5.08]},
+    {"shape": "box", "size": [0.1, 2.79], "height": 3.5, "raised": 2, "color": "#101010", "offset": [3.8, -5.08]},
+    {"shape": "upright", "size": [3.3, 3.3], "height": 0.2, "raised": 10, "color": "#b4b4b4"},
+    {"shape": "box", "size": [0.1, 2.79], "height": 3.5, "raised": 2, "color": "#101010", "offset": [3.8, 0]},
+    {"shape": "upright", "size": [3.3, 3.3], "height": 0.2, "raised": 10, "color": "#b4b4b4", "offset": [0, 5.08]},
+    {"shape": "box", "size": [0.1, 2.79], "height": 3.5, "raised": 2, "color": "#101010", "offset": [3.8, 5.08]}
+  ]
 }
