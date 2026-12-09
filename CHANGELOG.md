@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The build broken by merging overlapping slots compiles again
 - E: Slots that overlap are milled as one, and their overlap is no longer taken for board
 - E: Gerber export asks first when DRC finds errors, parts off the board or unrouted connections, and leaves parts off the board out
 - E: Spreading tracks, dragging parts and the autorouter keep the larger clearance of the two nets' classes, as DRC asks

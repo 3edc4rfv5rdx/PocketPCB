@@ -1069,24 +1069,24 @@ QPainterPath boardEdgePath(const Board &board)
     path.setFillRule(Qt::OddEvenFill);
     // Slots that overlap or touch are milled as one: their union is one
     // contour, so that their overlap is not board again by parity.
-    QList<QPainterPath> slots;
+    QList<QPainterPath> milled;
     for (const Zone &zone : board.zones) {
         if (zone.kind != ZoneKind::Slot)
             continue;
         QPainterPath slot;
         slot.addPolygon(toPolygon(zone.points));
         slot.closeSubpath();
-        for (int i = 0; i < slots.size();) {
-            if (slots.at(i).intersects(slot)) {
-                slot = slot.united(slots.takeAt(i));
+        for (int i = 0; i < milled.size();) {
+            if (milled.at(i).intersects(slot)) {
+                slot = slot.united(milled.takeAt(i));
                 i = 0;
             } else {
                 ++i;
             }
         }
-        slots.append(slot);
+        milled.append(slot);
     }
-    for (const QPainterPath &slot : std::as_const(slots))
+    for (const QPainterPath &slot : std::as_const(milled))
         path.addPath(slot);
     return path;
 }
