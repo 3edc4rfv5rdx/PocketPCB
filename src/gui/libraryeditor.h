@@ -45,6 +45,18 @@ public:
     // came of it, for the status bar or a box; empty when the user called
     // it off.
     static Alert exportUserLibrary(QWidget *parent);
+    // "Import library".
+    static QString importLibraryTitle();
+    // Reads a zip file asked for into an imported library of a name asked
+    // for (libraryimport.h). What came of it, for the status bar or a box;
+    // empty when the user called it off. The libraries are to be read
+    // again after it.
+    static Alert importLibrary(QWidget *parent);
+    // "Delete import".
+    static QString deleteImportTitle();
+    // Asks which imported library to delete, and whether to, and removes
+    // its folder. What came of it, as importLibrary() says it.
+    static Alert deleteImport(QWidget *parent);
 
     // Opens the footprint 'name' (see ItemEditor) in a new tab, or shows
     // the tab it is open in already; a new footprint for an empty name,
@@ -99,7 +111,8 @@ public:
     bool closeTab(int index);
 
 signals:
-    // An item was written into the user's library.
+    // An item was written into the user's library, or one deleted, or a
+    // library imported: the libraries are to be read again.
     void saved();
 
 protected:

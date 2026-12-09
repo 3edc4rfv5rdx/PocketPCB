@@ -21,6 +21,7 @@ const char FILE_TYPE_PART[] = "pocketpcb-part";
 const char FILE_TYPE_VIEW[] = "pocketpcb-view";
 const char FILE_TYPE_VERSION[] = "pocketpcb-version";
 const char FILE_TYPE_SHEET_PIECE[] = "pocketpcb-sheet-piece";
+const char FILE_TYPE_LIBRARY_IMPORT[] = "pocketpcb-library-import";
 
 namespace {
 
@@ -437,18 +438,23 @@ bool JsonFile::read(const QString &path, QJsonObject &root, QString &error)
     QByteArray data;
     if (!readData(path, data, error))
         return false;
+    return parse(data, path, root, error);
+}
 
+bool JsonFile::parse(const QByteArray &data, const QString &place, QJsonObject &root,
+                     QString &error)
+{
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(data, &parseError);
     if (parseError.error != QJsonParseError::NoError) {
         const int line = int(data.left(parseError.offset).count('\n')) + 1;
-        error = withPlace(path, tr("the file is damaged") + QLatin1String(", ")
-                                    + tr("line %1").arg(line) + QLatin1String(" (")
-                                    + parseError.errorString() + QLatin1Char(')'));
+        error = withPlace(place, tr("the file is damaged") + QLatin1String(", ")
+                                     + tr("line %1").arg(line) + QLatin1String(" (")
+                                     + parseError.errorString() + QLatin1Char(')'));
         return false;
     }
     if (!document.isObject()) {
-        error = withPlace(path, tr("this is not a PocketPCB file"));
+        error = withPlace(place, tr("this is not a PocketPCB file"));
         return false;
     }
     root = document.object();

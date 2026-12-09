@@ -12,6 +12,7 @@
 #include <QHash>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
@@ -33,11 +34,13 @@ namespace ppcb {
 namespace {
 
 // Item data: the name of the part or of the power symbol, on their items
-// only; the source, on those items and on section items; and on the items of
-// power symbols, that they are.
+// only; the source, on those items and on section items; on the items of
+// power symbols, that they are; on section items, the key they are
+// remembered by (sectionKey()).
 const int PART_ROLE = Qt::UserRole;
 const int SOURCE_ROLE = Qt::UserRole + 1;
 const int POWER_ROLE = Qt::UserRole + 2;
+const int SECTION_ROLE = Qt::UserRole + 3;
 
 bool isPowerItem(const QTreeWidgetItem *item)
 {
@@ -430,10 +433,17 @@ QString LibraryPanel::libraryTitle()
     return tr("Library");
 }
 
+QString LibraryPanel::importedLibraryTitle()
+{
+    return tr("Imported library");
+}
+
 void LibraryPanel::setLibraries(const MergedLibrary &library, const Library &project)
 {
     if (m_hasLibraries && library.items == m_library.items
-        && library.replacedParts == m_library.replacedParts && project == m_project) {
+        && library.ownAndBuiltIn == m_library.ownAndBuiltIn
+        && library.replacedParts == m_library.replacedParts && library.imports == m_library.imports
+        && project == m_project) {
         return;
     }
     m_library = library;
@@ -574,9 +584,22 @@ void LibraryPanel::rebuild()
     const int scroll = m_tree->verticalScrollBar()->value();
 
     m_tree->clear();
-    addSection(libraryTitle(), m_library.items, Source::Library, m_library.replacedParts);
+    addSection(libraryTitle(), QString::number(int(Source::Library)), m_library.ownAndBuiltIn,
+               Source::Library, m_library.replacedParts);
+    // Each imported library apart, under the name it was given. Its parts
+    // are placed from the merged library, where their names are their own.
+    for (const ImportedLibrary &imported : std::as_const(m_library.imports)) {
+        QTreeWidgetItem *section =
+            addSection(imported.name, QStringLiteral("imp:") + imported.name, imported.items,
+                       Source::Library, m_library.replacedParts);
+        QString tip = importedLibraryTitle() + QStringLiteral(": ") + imported.source;
+        if (imported.imported.isValid())
+            tip += QStringLiteral(", ") + QLocale().toString(imported.imported, QLocale::ShortFormat);
+        section->setToolTip(0, tip);
+    }
     if (!m_project.parts.isEmpty() || hasPowerSymbols(m_project))
-        addSection(tr("Project"), m_project, Source::Project, QSet<QString>());
+        addSection(tr("Project"), QString::number(int(Source::Project)), m_project,
+                   Source::Project, QSet<QString>());
 
     for (QTreeWidgetItemIterator it(m_tree); *it != nullptr; ++it) {
         if ((*it)->data(0, PART_ROLE).toString() == part && isPowerItem(*it) == power
@@ -599,7 +622,7 @@ QString LibraryPanel::groupKey(const QTreeWidgetItem *group)
 
 QString LibraryPanel::sectionKey(const QTreeWidgetItem *section)
 {
-    return QString::number(section->data(0, SOURCE_ROLE).toInt());
+    return section->data(0, SECTION_ROLE).toString();
 }
 
 void LibraryPanel::noteExpanded(QTreeWidgetItem *item, bool expanded)
@@ -623,8 +646,9 @@ void LibraryPanel::noteExpanded(QTreeWidgetItem *item, bool expanded)
         m_expandedGroups.remove(groupKey(item));
 }
 
-void LibraryPanel::addSection(const QString &title, const Library &library, Source source,
-                              const QSet<QString> &replaced)
+QTreeWidgetItem *LibraryPanel::addSection(const QString &title, const QString &key,
+                                          const Library &library, Source source,
+                                          const QSet<QString> &replaced)
 {
     QTreeWidgetItem *section = new QTreeWidgetItem(m_tree, {title});
     section->setFlags(HEADER_FLAGS);
@@ -636,6 +660,7 @@ void LibraryPanel::addSection(const QString &title, const Library &library, Sour
         font.setPixelSize(qRound(font.pixelSize() * SECTION_FONT_SCALE));
     section->setFont(0, font);
     section->setData(0, SOURCE_ROLE, int(source));
+    section->setData(0, SECTION_ROLE, key);
     const QStringList languages = nameLanguages();
 
     addPowerGroup(section, library, source);
@@ -676,6 +701,7 @@ void LibraryPanel::addSection(const QString &title, const Library &library, Sour
         }
     }
     section->setExpanded(!m_collapsedSections.contains(sectionKey(section)));
+    return section;
 }
 
 void LibraryPanel::addPowerGroup(QTreeWidgetItem *section, const Library &library, Source source)

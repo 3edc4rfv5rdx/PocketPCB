@@ -41,6 +41,12 @@ public:
     // Gives the keyboard to the tab, once it is shown.
     virtual void takeFocus() = 0;
 
+    // What a name may hold (isLibraryItemName()), for the user.
+    static QString nameRuleMessage();
+    // True when an imported library (libraryimport.h) has an item 'name' in
+    // 'folder' (LIBRARY_PARTS_FOLDER and so on).
+    static bool importsHave(const char *folder, const QString &name);
+
     QString name() const { return m_name; }
     QUndoStack *undoStack() { return &m_undoStack; }
     // True when there is nothing unsaved.
@@ -49,7 +55,7 @@ public:
     // while something is not saved.
     QString tabTitle() const;
     // What its tab says when the mouse rests on it: the kind, the name, and
-    // whether it is still the built-in item.
+    // whether it is still the built-in or an imported item.
     QString tabTip() const;
     // The last message it put into the status bar.
     Alert status() const { return m_status; }

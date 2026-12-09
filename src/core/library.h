@@ -6,6 +6,8 @@
 #include "zipfile.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QList>
 #include <QMap>
 #include <QSet>
 #include <QString>
@@ -20,6 +22,10 @@ extern const char LIBRARY_SYMBOLS_FOLDER[];
 extern const char LIBRARY_FOOTPRINTS_FOLDER[];
 extern const char LIBRARY_PARTS_FOLDER[];
 extern const char LIBRARY_FILE_EXT[];
+
+// Whether 'name' may name a library item, which is the name of its file:
+// Latin letters, digits and the signs . _ + -, a letter or a digit first.
+bool isLibraryItemName(const QString &name);
 
 // What a library file holds.
 enum class LibraryKind { Symbol, Footprint, Part };
@@ -47,18 +53,45 @@ struct Library
 bool operator==(const Library &a, const Library &b);
 inline bool operator!=(const Library &a, const Library &b) { return !(a == b); }
 
-// The built-in library with the user's over it: a file of the user's
-// replaces the built-in one of the same kind and name.
+// A library imported from an archive, as libraryimport.h keeps it: what
+// its about.json says and what its folder holds.
+struct ImportedLibrary
+{
+    // The name the user gave it ("atmega"): of its folder and of the suffix
+    // of its renamed items, and shown in the library panel.
+    QString name;
+    // The name of the archive it came from.
+    QString source;
+    QDateTime imported;
+    // "dip8 → dip8.atmega" for each item given the suffix.
+    QStringList renamed;
+    // What its folder holds.
+    Library items;
+};
+
+bool operator==(const ImportedLibrary &a, const ImportedLibrary &b);
+inline bool operator!=(const ImportedLibrary &a, const ImportedLibrary &b) { return !(a == b); }
+
+// The built-in library, the imported ones over it (libraryimport.h), the
+// newest on top, and the user's over them all: a file of the user's
+// replaces one of the same kind and name below it.
 struct MergedLibrary
 {
     Library items;
+    // The built-in library with the user's over it alone, the imported
+    // ones left out: what the library panel lists before them.
+    Library ownAndBuiltIn;
     // The names the user's library replaces, by kind.
     QSet<QString> replacedSymbols;
     QSet<QString> replacedFootprints;
     QSet<QString> replacedParts;
+    // The imported libraries, the newest first.
+    QList<ImportedLibrary> imports;
 };
 
-MergedLibrary mergeLibraries(const Library &builtIn, const Library &user);
+// 'imports' the newest first, as LibraryImports::read() gives them.
+MergedLibrary mergeLibraries(const Library &builtIn, const QList<ImportedLibrary> &imports,
+                             const Library &user);
 
 // The files of a library folder: '<folder>/symbols/<name>.json' and so on.
 // A project's library has the format of the user's, so files can be copied

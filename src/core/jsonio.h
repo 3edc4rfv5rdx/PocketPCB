@@ -28,6 +28,8 @@ extern const char FILE_TYPE_VIEW[];
 extern const char FILE_TYPE_VERSION[];
 // A piece of a sheet on the clipboard (sheetPieceToData()).
 extern const char FILE_TYPE_SHEET_PIECE[];
+// The description of an imported library (libraryimport.h).
+extern const char FILE_TYPE_LIBRARY_IMPORT[];
 
 // "<place>: <message>", or the message alone when there is no place.
 QString withPlace(const QString &place, const QString &message);
@@ -165,6 +167,9 @@ class JsonFile
 
 public:
     static bool read(const QString &path, QJsonObject &root, QString &error);
+    // The same for what a file named 'place' holds, already read.
+    static bool parse(const QByteArray &data, const QString &place, QJsonObject &root,
+                      QString &error);
     // Writes through a temporary file, so a failure leaves the old file intact.
     static bool write(const QString &path, const QJsonObject &root, QString &error);
     // The same for a file of any kind: all it holds, or 'data' written whole.

@@ -17,6 +17,7 @@
 #include "footprinteditor.h"
 #include "symboleditor.h"
 #include "libraryeditor.h"
+#include "libraryimport.h"
 #include "parteditor.h"
 #include "format.h"
 #include "gerberexport.h"
@@ -610,6 +611,13 @@ void MainWindow::createMenus()
     QAction *libraryFolderAction = fileMenu->addAction(tr("Open library folder"));
     libraryFolderAction->setObjectName(QStringLiteral("actionOpenLibraryFolder"));
     connect(libraryFolderAction, &QAction::triggered, this, &MainWindow::openLibraryFolder);
+    QAction *importLibraryAction =
+        fileMenu->addAction(LibraryEditor::importLibraryTitle() + QStringLiteral("…"));
+    importLibraryAction->setObjectName(QStringLiteral("actionImportLibrary"));
+    connect(importLibraryAction, &QAction::triggered, this, [this] {
+        alert(LibraryEditor::importLibrary(this));
+        loadLibrary();
+    });
     QAction *exportLibraryAction =
         fileMenu->addAction(LibraryEditor::exportLibraryTitle() + QStringLiteral("…"));
     exportLibraryAction->setObjectName(QStringLiteral("actionExportLibrary"));
@@ -3489,8 +3497,10 @@ void MainWindow::loadLibrary()
     if (!AppSettings::makeUserLibraryFolders(error))
         problems.append(error);
     const Library builtIn = LibraryFolder::read(AppSettings::builtInLibraryFolder(), problems);
+    const QList<ImportedLibrary> imports =
+        LibraryImports::read(AppSettings::userLibraryFolder(), problems);
     const Library user = LibraryFolder::read(AppSettings::userLibraryFolder(), problems);
-    m_library = mergeLibraries(builtIn, user);
+    m_library = mergeLibraries(builtIn, imports, user);
     // Its part tabs read the library: told it changed.
     if (!m_libraryEditor.isNull())
         m_libraryEditor->setLibrary(&m_library.items);

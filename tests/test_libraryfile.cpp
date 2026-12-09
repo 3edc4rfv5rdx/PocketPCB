@@ -202,7 +202,7 @@ private slots:
         user.symbols.insert(QStringLiteral("resistor"), own);
         user.parts.insert(QStringLiteral("diode"), Part());
 
-        const MergedLibrary merged = mergeLibraries(builtIn, user);
+        const MergedLibrary merged = mergeLibraries(builtIn, {}, user);
         QVERIFY(merged.items.symbols.value(QStringLiteral("resistor")) == own);
         QCOMPARE(merged.items.footprints.size(), 1);
         QCOMPARE(merged.items.parts.keys(),

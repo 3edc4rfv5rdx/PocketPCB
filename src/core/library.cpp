@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 namespace ppcb {
 
@@ -12,6 +13,12 @@ const char LIBRARY_SYMBOLS_FOLDER[] = "symbols";
 const char LIBRARY_FOOTPRINTS_FOLDER[] = "footprints";
 const char LIBRARY_PARTS_FOLDER[] = "parts";
 const char LIBRARY_FILE_EXT[] = ".json";
+
+bool isLibraryItemName(const QString &name)
+{
+    static const QRegularExpression rule(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]*$"));
+    return rule.match(name).hasMatch();
+}
 
 QString LibraryFolder::itemPath(const QString &folder, const char *subfolder, const QString &name)
 {
@@ -191,19 +198,37 @@ void mergeInto(QMap<QString, Item> &items, const QMap<QString, Item> &user,
 
 } // namespace
 
-MergedLibrary mergeLibraries(const Library &builtIn, const Library &user)
+MergedLibrary mergeLibraries(const Library &builtIn, const QList<ImportedLibrary> &imports,
+                             const Library &user)
 {
     MergedLibrary merged;
+    merged.imports = imports;
     merged.items = builtIn;
+    merged.ownAndBuiltIn = builtIn;
+    // The oldest first, so that a newer one is over it.
+    for (auto it = imports.crbegin(); it != imports.crend(); ++it) {
+        merged.items.symbols.insert(it->items.symbols);
+        merged.items.footprints.insert(it->items.footprints);
+        merged.items.parts.insert(it->items.parts);
+    }
     mergeInto(merged.items.symbols, user.symbols, merged.replacedSymbols);
     mergeInto(merged.items.footprints, user.footprints, merged.replacedFootprints);
     mergeInto(merged.items.parts, user.parts, merged.replacedParts);
+    merged.ownAndBuiltIn.symbols.insert(user.symbols);
+    merged.ownAndBuiltIn.footprints.insert(user.footprints);
+    merged.ownAndBuiltIn.parts.insert(user.parts);
     return merged;
 }
 
 bool operator==(const Library &a, const Library &b)
 {
     return a.symbols == b.symbols && a.footprints == b.footprints && a.parts == b.parts;
+}
+
+bool operator==(const ImportedLibrary &a, const ImportedLibrary &b)
+{
+    return a.name == b.name && a.source == b.source
+           && a.imported == b.imported && a.renamed == b.renamed && a.items == b.items;
 }
 
 Library LibraryFolder::read(const QString &folder, QStringList &problems)

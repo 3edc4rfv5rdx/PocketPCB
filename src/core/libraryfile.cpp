@@ -22,8 +22,15 @@ const char *fileTypeOfKind(LibraryKind kind)
 
 bool LibraryFile::read(const QString &path, LibraryItem &item, QString &error)
 {
+    QByteArray data;
+    return JsonFile::readData(path, data, error) && parse(data, path, item, error);
+}
+
+bool LibraryFile::parse(const QByteArray &data, const QString &path, LibraryItem &item,
+                        QString &error)
+{
     QJsonObject root;
-    if (!JsonFile::read(path, root, error))
+    if (!JsonFile::parse(data, path, root, error))
         return false;
 
     const QString type = fileTypeOf(root);

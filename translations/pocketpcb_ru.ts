@@ -816,6 +816,10 @@
         <source>Power</source>
         <translation>Питание</translation>
     </message>
+    <message>
+        <source>Imported library</source>
+        <translation>Импортированная библиотека</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::LibraryFolder</name>
@@ -2935,6 +2939,54 @@
         <source>%1 is no longer in the library</source>
         <translation>%1 больше нет в библиотеке</translation>
     </message>
+    <message>
+        <source>Import library</source>
+        <translation>Импорт библиотеки</translation>
+    </message>
+    <message>
+        <source>%1 holds no library files</source>
+        <translation>В %1 нет файлов библиотеки</translation>
+    </message>
+    <message>
+        <source>Library name, Latin</source>
+        <translation>Имя библиотеки, латиницей</translation>
+    </message>
+    <message>
+        <source>An imported library %1 is there already</source>
+        <translation>Импортированная библиотека %1 уже есть</translation>
+    </message>
+    <message>
+        <source>Library %1 imported: symbols %2, footprints %3, parts %4</source>
+        <translation>Библиотека %1 импортирована: символов %2, посадочных мест %3, деталей %4</translation>
+    </message>
+    <message>
+        <source>Renamed, as other libraries have others of these names</source>
+        <translation>Переименованы, так как в других библиотеках есть другие элементы с такими именами</translation>
+    </message>
+    <message>
+        <source>The imported one of that name is used again</source>
+        <translation>Снова будет использоваться импортированный элемент с этим именем</translation>
+    </message>
+    <message>
+        <source>Delete the imported library %1 with all its files</source>
+        <translation>Удалить импортированную библиотеку %1 со всеми её файлами</translation>
+    </message>
+    <message>
+        <source>Projects keep their own copies of what they use</source>
+        <translation>Проекты сохраняют свои копии того, что используют</translation>
+    </message>
+    <message>
+        <source>Delete import</source>
+        <translation>Удалить импорт</translation>
+    </message>
+    <message>
+        <source>There are no imported libraries</source>
+        <translation>Импортированных библиотек нет</translation>
+    </message>
+    <message>
+        <source>Imported library %1 deleted</source>
+        <translation>Импортированная библиотека %1 удалена</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::ItemChooser</name>
@@ -3552,6 +3604,10 @@
         <source>Deletes it from your library</source>
         <translation>Удаляет его из вашей библиотеки</translation>
     </message>
+    <message>
+        <source>from an imported library</source>
+        <translation>из импортированной библиотеки</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SymbolEditor</name>
@@ -3946,6 +4002,45 @@
     <message>
         <source>Restart</source>
         <translation>Перезапустить</translation>
+    </message>
+</context>
+<context>
+    <name>ppcb::LibraryImports</name>
+    <message>
+        <source>this is not a zip archive</source>
+        <translation>это не zip-архив</translation>
+    </message>
+    <message>
+        <source>the name is not allowed</source>
+        <translation>такое имя недопустимо</translation>
+    </message>
+    <message>
+        <source>one of this name is in the archive already</source>
+        <translation>элемент с таким именем в архиве уже есть</translation>
+    </message>
+    <message>
+        <source>cannot be unpacked</source>
+        <translation>не удаётся распаковать</translation>
+    </message>
+    <message>
+        <source>Part %1 lists symbol %2, which no library has</source>
+        <translation>Деталь %1 ссылается на символ %2, которого нет ни в одной библиотеке</translation>
+    </message>
+    <message>
+        <source>Part %1 lists footprint %2, which no library has</source>
+        <translation>Деталь %1 ссылается на посадочное место %2, которого нет ни в одной библиотеке</translation>
+    </message>
+    <message>
+        <source>Part %1 mates with part %2, which no library has</source>
+        <translation>Деталь %1 сочленяется с деталью %2, которой нет ни в одной библиотеке</translation>
+    </message>
+    <message>
+        <source>the folder is there already</source>
+        <translation>папка уже существует</translation>
+    </message>
+    <message>
+        <source>the folder cannot be removed</source>
+        <translation>папку не удаётся удалить</translation>
     </message>
 </context>
 </TS>

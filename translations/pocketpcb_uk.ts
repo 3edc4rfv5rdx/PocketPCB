@@ -816,6 +816,10 @@
         <source>Power</source>
         <translation>Живлення</translation>
     </message>
+    <message>
+        <source>Imported library</source>
+        <translation>Імпортована бібліотека</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::LibraryFolder</name>
@@ -2935,6 +2939,54 @@
         <source>%1 is no longer in the library</source>
         <translation>%1 більше немає в бібліотеці</translation>
     </message>
+    <message>
+        <source>Import library</source>
+        <translation>Імпорт бібліотеки</translation>
+    </message>
+    <message>
+        <source>%1 holds no library files</source>
+        <translation>У %1 немає файлів бібліотеки</translation>
+    </message>
+    <message>
+        <source>Library name, Latin</source>
+        <translation>Ім'я бібліотеки, латиницею</translation>
+    </message>
+    <message>
+        <source>An imported library %1 is there already</source>
+        <translation>Імпортована бібліотека %1 вже є</translation>
+    </message>
+    <message>
+        <source>Library %1 imported: symbols %2, footprints %3, parts %4</source>
+        <translation>Бібліотеку %1 імпортовано: символів %2, посадкових місць %3, деталей %4</translation>
+    </message>
+    <message>
+        <source>Renamed, as other libraries have others of these names</source>
+        <translation>Перейменовано, бо в інших бібліотеках є інші елементи з такими іменами</translation>
+    </message>
+    <message>
+        <source>The imported one of that name is used again</source>
+        <translation>Знову використовуватиметься імпортований елемент з цим ім'ям</translation>
+    </message>
+    <message>
+        <source>Delete the imported library %1 with all its files</source>
+        <translation>Видалити імпортовану бібліотеку %1 з усіма її файлами</translation>
+    </message>
+    <message>
+        <source>Projects keep their own copies of what they use</source>
+        <translation>Проєкти зберігають власні копії того, що використовують</translation>
+    </message>
+    <message>
+        <source>Delete import</source>
+        <translation>Видалити імпорт</translation>
+    </message>
+    <message>
+        <source>There are no imported libraries</source>
+        <translation>Імпортованих бібліотек немає</translation>
+    </message>
+    <message>
+        <source>Imported library %1 deleted</source>
+        <translation>Імпортовану бібліотеку %1 видалено</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::ItemChooser</name>
@@ -3552,6 +3604,10 @@
         <source>Deletes it from your library</source>
         <translation>Видаляє його з вашої бібліотеки</translation>
     </message>
+    <message>
+        <source>from an imported library</source>
+        <translation>з імпортованої бібліотеки</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SymbolEditor</name>
@@ -3946,6 +4002,45 @@
     <message>
         <source>Restart</source>
         <translation>Перезапустити</translation>
+    </message>
+</context>
+<context>
+    <name>ppcb::LibraryImports</name>
+    <message>
+        <source>this is not a zip archive</source>
+        <translation>це не zip-архів</translation>
+    </message>
+    <message>
+        <source>the name is not allowed</source>
+        <translation>таке ім'я неприпустиме</translation>
+    </message>
+    <message>
+        <source>one of this name is in the archive already</source>
+        <translation>елемент з таким ім'ям в архіві вже є</translation>
+    </message>
+    <message>
+        <source>cannot be unpacked</source>
+        <translation>не вдається розпакувати</translation>
+    </message>
+    <message>
+        <source>Part %1 lists symbol %2, which no library has</source>
+        <translation>Деталь %1 посилається на символ %2, якого немає в жодній бібліотеці</translation>
+    </message>
+    <message>
+        <source>Part %1 lists footprint %2, which no library has</source>
+        <translation>Деталь %1 посилається на посадкове місце %2, якого немає в жодній бібліотеці</translation>
+    </message>
+    <message>
+        <source>Part %1 mates with part %2, which no library has</source>
+        <translation>Деталь %1 з'єднується з деталлю %2, якої немає в жодній бібліотеці</translation>
+    </message>
+    <message>
+        <source>the folder is there already</source>
+        <translation>тека вже існує</translation>
+    </message>
+    <message>
+        <source>the folder cannot be removed</source>
+        <translation>теку не вдається видалити</translation>
     </message>
 </context>
 </TS>

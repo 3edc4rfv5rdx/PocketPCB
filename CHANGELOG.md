@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Import library reads a zip into a separate read-only library, shown apart in the Library panel
 ## v0.27.575 (2026-12-09)
 - F: The built-in 5 mm LED stands 3 mm above the board
 - F: In the footprint editor a pad under the mouse is dragged before the square of a body piece on it

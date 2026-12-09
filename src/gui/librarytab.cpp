@@ -2,6 +2,7 @@
 
 #include "appsettings.h"
 #include "format.h"
+#include "libraryimport.h"
 #include "mainwindow.h"
 #include "sheeteditor.h"
 
@@ -12,22 +13,10 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
-#include <QRegularExpression>
 #include <QToolBar>
 #include <QToolButton>
 
 namespace ppcb {
-
-namespace {
-
-// What an item's name may hold: it is the name of its file.
-const QRegularExpression &nameRule()
-{
-    static const QRegularExpression rule(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._+-]*$"));
-    return rule;
-}
-
-} // namespace
 
 LibraryTab::LibraryTab(const QString &name, bool inUserLibrary, QWidget *parent)
     : QWidget(parent)
@@ -42,6 +31,22 @@ LibraryTab::~LibraryTab()
     // The stack going last says it is clean no more, or again: nobody is to
     // hear it, the tab is gone.
     m_undoStack.disconnect();
+}
+
+QString LibraryTab::nameRuleMessage()
+{
+    return tr("A name may hold Latin letters, digits and these signs") + QStringLiteral(": . _ + -");
+}
+
+bool LibraryTab::importsHave(const char *folder, const QString &name)
+{
+    const QString userFolder = AppSettings::userLibraryFolder();
+    for (const QString &imported : LibraryImports::names(userFolder)) {
+        if (QFileInfo::exists(LibraryFolder::itemPath(LibraryImports::folder(userFolder, imported),
+                                                      folder, name)))
+            return true;
+    }
+    return false;
 }
 
 bool LibraryTab::userLibraryHas(const char *folder, const QString &name)
@@ -149,7 +154,10 @@ QString LibraryTab::tabTip() const
 {
     QString tip = editorTitle() + QStringLiteral(": ") + (m_name.isEmpty() ? newItemTitle() : m_name);
     if (!m_name.isEmpty() && !m_inUserLibrary)
-        tip += QStringLiteral(" (") + tr("from the built-in library") + QLatin1Char(')');
+        tip += QStringLiteral(" (")
+               + (importsHave(libraryFolder(), m_name) ? tr("from an imported library")
+                                                       : tr("from the built-in library"))
+               + QLatin1Char(')');
     return tip;
 }
 
@@ -199,10 +207,8 @@ QString LibraryTab::askName(const QString &title)
                              .trimmed();
     if (!ok || name.isEmpty())
         return QString();
-    if (!nameRule().match(name).hasMatch()) {
-        alert(Alert::warning(tr("A name may hold Latin letters, digits and these signs")
-                                 + QStringLiteral(": . _ + -"),
-                             QStringLiteral("footprintName")));
+    if (!isLibraryItemName(name)) {
+        alert(Alert::warning(nameRuleMessage(), QStringLiteral("footprintName")));
         return QString();
     }
     // Its own name it keeps without asking.
@@ -211,6 +217,7 @@ QString LibraryTab::askName(const QString &title)
         name != m_name
         && (QFileInfo::exists(
                 LibraryFolder::itemPath(AppSettings::userLibraryFolder(), folder, name))
+            || importsHave(folder, name)
             || QFileInfo::exists(
                 LibraryFolder::itemPath(AppSettings::builtInLibraryFolder(), folder, name)));
     if (taken

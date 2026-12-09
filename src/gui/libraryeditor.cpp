@@ -9,6 +9,8 @@
 #include "graphicedit.h"
 #include "itemchooser.h"
 #include "jsonio.h"
+#include "libraryimport.h"
+#include "librarypanel.h"
 #include "parteditor.h"
 #include "sheeteditor.h"
 #include "symboledit.h"
@@ -23,7 +25,9 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -41,7 +45,7 @@ namespace {
 const double ADD_BUTTON_SCALE = 1.4;
 // The buttons of an empty window, at least this wide, in pixels.
 const int START_BUTTON_WIDTH = 220;
-// The gap above the export among them, in pixels.
+// The gap above the import, its delete and the export among them, in pixels.
 const int START_EXPORT_GAP = 32;
 // The size of the window at first, in pixels.
 const int EDITOR_WIDTH = 900;
@@ -88,6 +92,21 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     startPart->setObjectName(QStringLiteral("startNewPart"));
     connect(startPart, &QPushButton::clicked, this, &LibraryEditor::openNewPart);
     QWidget *startOpen = openButtons(m_start, "startOpenItem");
+    QPushButton *startImport = new QPushButton(importLibraryTitle() + QStringLiteral("…"), m_start);
+    startImport->setObjectName(QStringLiteral("startImportLibrary"));
+    connect(startImport, &QPushButton::clicked, this, [this] {
+        Alerts::show(this, importLibrary(this),
+                     [this](const Alert &told) { Alerts::showInLabel(m_status, told); });
+        emit saved();
+    });
+    QPushButton *startDeleteImport =
+        new QPushButton(deleteImportTitle() + QStringLiteral("…"), m_start);
+    startDeleteImport->setObjectName(QStringLiteral("startDeleteImport"));
+    connect(startDeleteImport, &QPushButton::clicked, this, [this] {
+        Alerts::show(this, deleteImport(this),
+                     [this](const Alert &told) { Alerts::showInLabel(m_status, told); });
+        emit saved();
+    });
     QPushButton *startExport = new QPushButton(exportLibraryTitle() + QStringLiteral("…"), m_start);
     startExport->setObjectName(QStringLiteral("startExportLibrary"));
     connect(startExport, &QPushButton::clicked, this, [this] {
@@ -98,10 +117,12 @@ LibraryEditor::LibraryEditor(QWidget *parent)
     startLayout->addStretch();
     // Symbols first, then footprints, then parts.
     for (QWidget *button : std::initializer_list<QWidget *>{startSymbol, startFootprint, startPart,
-                                                            startOpen, startExport}) {
+                                                            startOpen, startImport,
+                                                            startDeleteImport, startExport}) {
         button->setMinimumWidth(START_BUTTON_WIDTH);
-        // The export, which edits nothing, set apart below.
-        if (button == startExport)
+        // The import, its delete and the export, which edit nothing, set
+        // apart below.
+        if (button == startImport)
             startLayout->addSpacing(START_EXPORT_GAP);
         startLayout->addWidget(button, 0, Qt::AlignHCenter);
     }
@@ -183,6 +204,118 @@ Alert LibraryEditor::exportUserLibrary(QWidget *parent)
     if (!JsonFile::writeData(path, zipArchive(files, QDateTime::currentDateTime()), error))
         return Alert::error(error);
     return Alert::info(writtenMessage(path));
+}
+
+QString LibraryEditor::importLibraryTitle()
+{
+    return tr("Import library");
+}
+
+Alert LibraryEditor::importLibrary(QWidget *parent)
+{
+    const QString path = QFileDialog::getOpenFileName(
+        parent, importLibraryTitle(), AppSettings::projectsFolder(),
+        tr("Zip archives") + QStringLiteral(" (*.zip)"));
+    if (path.isEmpty())
+        return Alert::info(QString());
+    const QString shownPath = QDir::toNativeSeparators(path);
+    QByteArray archive;
+    QString error;
+    if (!JsonFile::readData(path, archive, error))
+        return Alert::error(error);
+    Library found;
+    QStringList problems;
+    if (!libraryInArchive(archive, found, problems, error))
+        return Alert::error(withPlace(shownPath, error));
+    if (found.symbols.isEmpty() && found.footprints.isEmpty() && found.parts.isEmpty()) {
+        problems.prepend(tr("%1 holds no library files").arg(shownPath));
+        return Alert::error(problems.join(QLatin1Char('\n')));
+    }
+
+    // Its name, until one is given that may be and is not taken.
+    const QString userFolder = AppSettings::userLibraryFolder();
+    QString name = QFileInfo(path).completeBaseName();
+    for (;;) {
+        bool ok = false;
+        name = QInputDialog::getText(parent, importLibraryTitle(),
+                                     tr("Library name, Latin") + QLatin1Char(':'),
+                                     QLineEdit::Normal, name, &ok)
+                   .trimmed();
+        if (!ok || name.isEmpty())
+            return Alert::info(QString());
+        if (!isLibraryItemName(name)) {
+            QMessageBox::warning(parent, importLibraryTitle(), LibraryTab::nameRuleMessage());
+            continue;
+        }
+        if (QFileInfo::exists(LibraryImports::folder(userFolder, name))) {
+            QMessageBox::warning(parent, importLibraryTitle(),
+                                 tr("An imported library %1 is there already").arg(name));
+            continue;
+        }
+        break;
+    }
+
+    QStringList ignored;
+    const MergedLibrary existing =
+        mergeLibraries(LibraryFolder::read(AppSettings::builtInLibraryFolder(), ignored),
+                       LibraryImports::read(userFolder, ignored),
+                       LibraryFolder::read(userFolder, ignored));
+    ImportedLibrary imported;
+    imported.name = name;
+    imported.source = QFileInfo(path).fileName();
+    imported.imported = QDateTime::currentDateTime();
+    imported.items = importedNamesFixed(found, existing.items, importSuffix(name),
+                                        imported.renamed);
+    problems.append(missingInImport(imported.items, existing.items));
+    if (!LibraryImports::write(userFolder, imported, error))
+        return Alert::error(error);
+
+    QStringList told{tr("Library %1 imported: symbols %2, footprints %3, parts %4")
+                         .arg(name)
+                         .arg(imported.items.symbols.size())
+                         .arg(imported.items.footprints.size())
+                         .arg(imported.items.parts.size())};
+    if (imported.renamed.isEmpty() && problems.isEmpty())
+        return Alert::info(told.first());
+    if (!imported.renamed.isEmpty())
+        told.append(tr("Renamed, as other libraries have others of these names") + QLatin1Char(':')
+                    + QLatin1Char('\n') + imported.renamed.join(QLatin1Char('\n')));
+    if (!problems.isEmpty())
+        told.append(problems.join(QLatin1Char('\n')));
+    return Alert::warning(told.join(QStringLiteral("\n\n")), QString());
+}
+
+QString LibraryEditor::deleteImportTitle()
+{
+    return tr("Delete import");
+}
+
+Alert LibraryEditor::deleteImport(QWidget *parent)
+{
+    const QString userFolder = AppSettings::userLibraryFolder();
+    const QStringList names = LibraryImports::names(userFolder);
+    if (names.isEmpty())
+        return Alert::info(tr("There are no imported libraries"));
+    bool ok = false;
+    const QString name =
+        QInputDialog::getItem(parent, deleteImportTitle(),
+                              LibraryPanel::importedLibraryTitle() + QLatin1Char(':'), names, 0,
+                              false, &ok);
+    if (!ok || name.isEmpty())
+        return Alert::info(QString());
+    if (QMessageBox::warning(parent, deleteImportTitle(),
+                             tr("Delete the imported library %1 with all its files").arg(name)
+                                 + QStringLiteral("? ")
+                                 + tr("Projects keep their own copies of what they use")
+                                 + QLatin1Char('.'),
+                             QMessageBox::Yes | QMessageBox::No, QMessageBox::No)
+        != QMessageBox::Yes) {
+        return Alert::info(QString());
+    }
+    QString error;
+    if (!LibraryImports::remove(userFolder, name, error))
+        return Alert::error(error);
+    return Alert::info(tr("Imported library %1 deleted").arg(name));
 }
 
 void LibraryEditor::addEditorTab(LibraryTab *editor)
@@ -373,7 +506,8 @@ LibraryTab *LibraryEditor::openRecent(LibraryKind kind, const QString &name)
     const bool own = kind == LibraryKind::Symbol      ? user.findSymbol(name) != nullptr
                      : kind == LibraryKind::Footprint ? user.findFootprint(name) != nullptr
                                                       : user.findPart(name) != nullptr;
-    const Library &from = own ? user : builtIn;
+    // Not the user's: the one the program uses, imported or built-in.
+    const Library &from = own ? user : m_library != nullptr ? *m_library : builtIn;
     switch (kind) {
     case LibraryKind::Symbol:
         if (const Symbol *symbol = from.findSymbol(name))
@@ -468,8 +602,10 @@ bool LibraryEditor::deleteFromLibrary(LibraryKind kind, const QString &name)
     if (!using_.isEmpty())
         question += QStringLiteral(". ")
                     + tr("These parts list it: %1").arg(using_.join(QStringLiteral(", ")));
-    if (QFileInfo::exists(
-            LibraryFolder::itemPath(AppSettings::builtInLibraryFolder(), subfolder, name)))
+    if (LibraryTab::importsHave(subfolder, name))
+        question += QStringLiteral(". ") + tr("The imported one of that name is used again");
+    else if (QFileInfo::exists(
+                 LibraryFolder::itemPath(AppSettings::builtInLibraryFolder(), subfolder, name)))
         question += QStringLiteral(". ") + tr("The built-in one of that name is used again");
     if (QMessageBox::warning(this, SheetEditor::actionName(SheetEditor::Action::Delete),
                              question + QLatin1Char('?'),

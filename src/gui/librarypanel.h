@@ -95,6 +95,8 @@ public:
 
     // "Library": the panel's title and that of its first section.
     static QString libraryTitle();
+    // "Imported library".
+    static QString importedLibraryTitle();
 
     // Shows these libraries. Nothing is rebuilt when nothing changed, so
     // the choice stays.
@@ -152,9 +154,10 @@ private:
     bool requestPlacing(const QTreeWidgetItem *item, bool drag);
     // Adds the power symbols of 'library' as the first group of 'section'.
     void addPowerGroup(QTreeWidgetItem *section, const Library &library, Source source);
-    // Adds the parts of 'library' under a new top item 'title'.
-    void addSection(const QString &title, const Library &library, Source source,
-                    const QSet<QString> &replaced);
+    // Adds the parts of 'library' under a new top item 'title', remembered
+    // by 'key' (sectionKey()); returns that item.
+    QTreeWidgetItem *addSection(const QString &title, const QString &key, const Library &library,
+                                Source source, const QSet<QString> &replaced);
     void applyFilter();
     // Fills the footprint box for the chosen part and shows it.
     void showCurrentPart();
@@ -169,7 +172,8 @@ private:
     void noteExpanded(QTreeWidgetItem *item, bool expanded);
     // The key a group is remembered by: its section and its name.
     static QString groupKey(const QTreeWidgetItem *group);
-    // The key a section is remembered by: its source.
+    // The key a section is remembered by: its source, and for an imported
+    // library its name too.
     static QString sectionKey(const QTreeWidgetItem *section);
 
     MergedLibrary m_library;

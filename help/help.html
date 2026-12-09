@@ -157,6 +157,13 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     zip file named with the day (pocketpcb-library-20261127.zip), offered in the projects folder: a backup, or a
     copy for another computer. Its files keep their path from the home folder (.PocketPCB/library/…), so unpacked
     in the home folder they are in place.</li>
+  <li>File &gt; <b>Import library…</b>, or the button of an empty library editor window, reads such a zip (someone
+    else's library) into a folder of its own beside yours, under a Latin name you give (atmega:
+    library.imp.atmega). It is read only and shows as a section of its own in the Library panel; your library
+    comes first, then the imported ones, the newest first, then the built-in one. An item whose name another
+    library already has with another content gets the import's name added (dip28.atmega), and its parts follow;
+    the import tells what it renamed and what its parts list that no library has. <b>Delete import…</b> in an
+    empty library editor window asks which one and deletes its folder; projects keep their own copies.</li>
   <li>File &gt; Update parts from library (also at the bottom of the arrow of the Library editor button) lists the project's parts and power symbols that differ from the library
     and updates those you tick.</li>
   <li>A part or a power symbol placed from the library takes the project's own copy of it (for a part, its symbol

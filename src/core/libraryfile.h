@@ -23,6 +23,9 @@ class LibraryFile
 public:
     // The kind is taken from the file itself. 'item' is changed only on success.
     static bool read(const QString &path, LibraryItem &item, QString &error);
+    // The same for what a file named 'place' holds, already read.
+    static bool parse(const QByteArray &data, const QString &place, LibraryItem &item,
+                      QString &error);
     static bool write(const QString &path, const LibraryItem &item, QString &error);
 };
 

@@ -26,6 +26,7 @@ add_library(pocketpcb_core STATIC
     joins.h
     jsonio.h jsonio.cpp
     libraryfile.h libraryfile.cpp
+    libraryimport.h libraryimport.cpp
     objectid.h objectid.cpp
     outline.h outline.cpp
     paint.h paint.cpp
