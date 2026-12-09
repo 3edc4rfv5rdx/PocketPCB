@@ -72,6 +72,8 @@ const char INSTALLED_HELP_FILE[] = "../share/pocketpcb/help/help.html";
 const char KEY_WINDOW_GEOMETRY[] = "window/geometry";
 const char KEY_WINDOW_STATE[] = "window/state";
 const char KEY_LIBRARY_EDITOR_GEOMETRY[] = "window/libraryEditorGeometry";
+const char KEY_ITEM_PANEL_WIDTH[] = "window/itemPanelWidth";
+const char KEY_PART_PANEL_WIDTH[] = "window/partPanelWidth";
 
 const char GRID_LINES[] = "lines";
 const char GRID_DOTS[] = "dots";
@@ -112,6 +114,14 @@ void writeValue(const char *key, const QVariant &value)
 {
     QSettings settings(AppSettings::filePath(), QSettings::IniFormat);
     settings.setValue(QLatin1String(key), value);
+}
+
+// A width kept in pixels; 0 when none is.
+int panelWidth(const char *key)
+{
+    bool ok = false;
+    const int width = readValue(key, 0).toInt(&ok);
+    return ok && width > 0 ? width : 0;
 }
 
 QString defaultLibraryFolder()
@@ -640,6 +650,26 @@ QByteArray AppSettings::libraryEditorGeometry()
 void AppSettings::setLibraryEditorGeometry(const QByteArray &geometry)
 {
     writeValue(KEY_LIBRARY_EDITOR_GEOMETRY, geometry);
+}
+
+int AppSettings::itemPanelWidth()
+{
+    return panelWidth(KEY_ITEM_PANEL_WIDTH);
+}
+
+void AppSettings::setItemPanelWidth(int width)
+{
+    writeValue(KEY_ITEM_PANEL_WIDTH, width);
+}
+
+int AppSettings::partPanelWidth()
+{
+    return panelWidth(KEY_PART_PANEL_WIDTH);
+}
+
+void AppSettings::setPartPanelWidth(int width)
+{
+    writeValue(KEY_PART_PANEL_WIDTH, width);
 }
 
 } // namespace ppcb

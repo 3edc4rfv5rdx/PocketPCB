@@ -216,7 +216,7 @@ void ItemEditor::build(ItemPanel *terminalPanel, ItemPanel *itemPanel, Coord gri
     m_panels->addWidget(m_terminalPanel);
     m_panels->addWidget(m_graphicPanel);
     // The panel of what is chosen, that of the item under it.
-    QWidget *side = new QWidget(this);
+    QWidget *side = new SplitterSide(AppSettings::itemPanelWidth(), this);
     QVBoxLayout *sideLayout = new QVBoxLayout(side);
     sideLayout->setContentsMargins(0, 0, 0, 0);
     sideLayout->addWidget(m_panels);
@@ -230,6 +230,8 @@ void ItemEditor::build(ItemPanel *terminalPanel, ItemPanel *itemPanel, Coord gri
     splitter->setStretchFactor(0, 1);
     splitter->setStretchFactor(1, 0);
     splitter->setChildrenCollapsible(false);
+    connect(splitter, &QSplitter::splitterMoved, this,
+            [side] { AppSettings::setItemPanelWidth(side->width()); });
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);

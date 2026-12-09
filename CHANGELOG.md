@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The side panels of the symbol, footprint and part editors start narrow and keep the width the user drags them to
 - F: The library editor window opens where it was closed last
 - F: Open… in the library editor can list one imported library alone
 - N: One print window with a page preview prints schematic sheets, board layers, the board in 3D and the BOM

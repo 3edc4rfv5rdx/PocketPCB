@@ -182,6 +182,15 @@ public:
     // gives it; empty before.
     static QByteArray libraryEditorGeometry();
     static void setLibraryEditorGeometry(const QByteArray &geometry);
+
+    // The width of the panels beside the canvas of the symbol and the
+    // footprint editors, in pixels, as the user left it; 0 before: as
+    // narrow as they go.
+    static int itemPanelWidth();
+    static void setItemPanelWidth(int width);
+    // The same for the fields beside the drawing of the part editor.
+    static int partPanelWidth();
+    static void setPartPanelWidth(int width);
 };
 
 } // namespace ppcb

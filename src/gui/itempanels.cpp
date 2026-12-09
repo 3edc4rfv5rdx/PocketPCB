@@ -10,6 +10,17 @@
 
 namespace ppcb {
 
+SplitterSide::SplitterSide(int width, QWidget *parent)
+    : QWidget(parent)
+    , m_width(width)
+{
+}
+
+QSize SplitterSide::sizeHint() const
+{
+    return {m_width > 0 ? m_width : minimumSizeHint().width(), QWidget::sizeHint().height()};
+}
+
 QLabel *panelHeading(QWidget *parent)
 {
     QLabel *heading = new QLabel(parent);

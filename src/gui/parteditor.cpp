@@ -1,7 +1,9 @@
 #include "parteditor.h"
 
+#include "appsettings.h"
 #include "format.h"
 #include "itemchooser.h"
+#include "itempanels.h"
 #include "librarypanel.h"
 #include "namefield.h"
 #include "partedit.h"
@@ -87,7 +89,7 @@ PartEditor::PartEditor(const QString &name, const Part &part, bool inUserLibrary
     styleToolBar(bar);
     addFileTools(bar);
 
-    QWidget *form = new QWidget(this);
+    QWidget *form = new SplitterSide(AppSettings::partPanelWidth(), this);
     m_symbol = formButton(form, QString(), "partSymbol");
     connect(m_symbol, &QPushButton::clicked, this, &PartEditor::askSymbol);
     m_units = new QListWidget(form);
@@ -205,6 +207,8 @@ PartEditor::PartEditor(const QString &name, const Part &part, bool inUserLibrary
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setChildrenCollapsible(false);
+    connect(splitter, &QSplitter::splitterMoved, this,
+            [form] { AppSettings::setPartPanelWidth(form->width()); });
     m_check = new QLabel(this);
     m_check->setObjectName(QStringLiteral("partCheck"));
     m_check->setWordWrap(true);

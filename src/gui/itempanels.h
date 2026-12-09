@@ -51,6 +51,19 @@ private:
 
 // What the panels of the item editors share.
 
+// The side of a splitter beside a canvas or a drawing, as wide at first as
+// 'width', the width the user left it (AppSettings), or with 0 as narrow
+// as it goes.
+class SplitterSide : public QWidget
+{
+public:
+    SplitterSide(int width, QWidget *parent);
+    QSize sizeHint() const override;
+
+private:
+    int m_width;
+};
+
 // Esc in one of the line fields of a panel: the panel shows what is chosen
 // again and the field lets go of the keyboard, the window keeping its Esc.
 // True when 'event' was that.
