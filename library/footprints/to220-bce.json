@@ -13,7 +13,7 @@
   "refAt": [0, -4.2],
   "valueAt": [0, 2.6],
   "bodies": [
-    {"shape": "box", "size": [10.2, 3.3], "height": 9.2, "color": "#272727", "offset": [0, 0.65]},
-    {"shape": "box", "size": [10.2, 1.3], "height": 15.6, "color": "#b4b4b4", "offset": [0, -1.65]}
+    {"shape": "box", "size": [10.2, 3.3], "height": 9.2, "raised": 5, "color": "#272727", "offset": [0, 0.65]},
+    {"shape": "box", "size": [10.2, 1.3], "height": 15.6, "raised": 5, "color": "#b4b4b4", "offset": [0, -1.65]}
   ]
 }
