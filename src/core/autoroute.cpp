@@ -1,5 +1,6 @@
 #include "autoroute.h"
 
+#include "boardcopper.h"
 #include "gridroute.h"
 #include "paint.h"
 #include "ratsnest.h"
@@ -469,7 +470,8 @@ void Router::buildGrid()
             const int layer = layerOf(side);
             if (layer >= 0 && !(hole.ring > 0 && holePadOn(m_board, hole, side)))
                 m_grid->mark(layer,
-                             CopperShape::round(hole.at, hole.drill),
+                             CopperShape::round(hole.at,
+                                                drilledDiameter(hole.drill, m_design.project.rules)),
                              m_room, BLOCKED);
         }
     }

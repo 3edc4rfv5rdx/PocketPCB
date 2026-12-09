@@ -172,6 +172,48 @@ private slots:
         QCOMPARE(drills.first().count, 1);
     }
 
+    // With only the drills of the set, a ring is measured round the hole as
+    // it is drilled: a pad 1.5 mm across with a hole of 0.85 mm, drilled
+    // 1.0 mm, keeps a ring of 0.25 mm, not 0.325 mm; and a hole without a
+    // ring keeps copper off as drilled.
+    void ringsAreMeasuredAsDrilled()
+    {
+        Design d = design();
+        d.project.rules.annularRing = mmToNm(0.3);
+        d.project.rules.drills = {mmToNm(0.8), mmToNm(1.0)};
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = mmToNm(1.5);
+        pad.hole = mmToNm(0.85);
+        Footprint footprint;
+        footprint.pads = {pad};
+        d.library.footprints.insert(QStringLiteral("one"), footprint);
+        Placement placement;
+        placement.id = ObjectId{10};
+        placement.footprint = QStringLiteral("one");
+        placement.designator = QStringLiteral("U1");
+        placement.at = mm(10, 10);
+        d.board.placements = {placement};
+        QVERIFY(ofKind(drcProblems(d), DrcKind::AnnularRing).isEmpty());
+        d.project.rules.drillsOnly = true;
+        const QList<DrcProblem> rings = ofKind(drcProblems(d), DrcKind::AnnularRing);
+        QCOMPARE(rings.size(), 1);
+        QCOMPARE(rings.first().actual, mmToNm(0.25));
+
+        // A hole of 0.85 mm drilled 1.0 mm: a track 0.5 mm wide 1 mm from its
+        // middle clears it by 0.325 mm as drawn, 0.25 mm as drilled.
+        d.board.placements.clear();
+        MountingHole hole;
+        hole.id = ObjectId{11};
+        hole.at = mm(20, 20);
+        hole.drill = mmToNm(0.85);
+        d.board.holes = {hole};
+        d.board.tracks = {track(1, QStringLiteral("A"), mm(15, 21), mm(25, 21))};
+        QCOMPARE(ofKind(drcProblems(d), DrcKind::Clearance).size(), 1);
+        d.project.rules.drillsOnly = false;
+        QVERIFY(ofKind(drcProblems(d), DrcKind::Clearance).isEmpty());
+    }
+
     // The pads of one part are not checked against each other, those of
     // two are; a part wholly off the outline is one warning and nothing
     // else.

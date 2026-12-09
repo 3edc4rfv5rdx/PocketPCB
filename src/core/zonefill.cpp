@@ -195,7 +195,7 @@ private:
                 continue;
             CopperPad bare;
             bare.at = hole.at;
-            bare.sizeX = bare.sizeY = hole.drill;
+            bare.sizeX = bare.sizeY = drilledDiameter(hole.drill, m_rules);
             addClosed(others, padGrown(bare, holeGap));
         }
         others.setFillRule(Qt::WindingFill);

@@ -1,5 +1,6 @@
 #include "drc.h"
 
+#include "boardcopper.h"
 #include "coppershape.h"
 #include "footprintedit.h"
 #include "paint.h"
@@ -177,7 +178,9 @@ private:
         }
         for (const MountingHole &hole : m_board.holes) {
             Shape shape;
-            shape.copper = CopperShape::round(hole.at, holeOuterDiameter(hole));
+            // A hole without a ring as large as it is drilled.
+            shape.copper = CopperShape::round(
+                hole.at, hole.ring > 0 ? holeOuterDiameter(hole) : drilled(hole.drill));
             if (hole.ring > 0) {
                 shape.item = DrcItem{DrcItem::Kind::HolePad, hole.id, QString(), hole.net};
                 shape.top = holePadOn(m_board, hole, BoardSide::Top);
@@ -266,10 +269,15 @@ private:
         }
     }
 
-    // The copper round each hole.
+    // The diameter 'diameter' is drilled with (drilledDiameter()).
+    Coord drilled(Coord diameter) const { return drilledDiameter(diameter, m_rules); }
+
+    // The copper round each hole, as large as it is drilled.
     void checkRings()
     {
         const auto check = [this](const DrcItem &item, const Point &at, Coord ring) {
+            // A hole drilled larger than its copper leaves none.
+            ring = std::max<Coord>(0, ring);
             if (ring >= m_rules.annularRing)
                 return;
             if (DrcProblem *problem = add(DrcKind::AnnularRing, m_rules.annularRingLevel, at)) {
@@ -282,19 +290,19 @@ private:
             check(DrcItem{DrcItem::Kind::Pad, placement.id, padName(placement, pad),
                           placement.padNets.value(pad.number)},
                   placedPadPoint(placement, pad.at),
-                  (std::min(pad.sizeX, pad.sizeY) - pad.hole) / 2);
+                  (std::min(pad.sizeX, pad.sizeY) - drilled(pad.hole)) / 2);
         }
         for (const Via &via : m_board.vias)
             check(DrcItem{DrcItem::Kind::Via, via.id, QString(), via.net}, via.at,
-                  (via.size - via.drill) / 2);
+                  (via.size - drilled(via.drill)) / 2);
         for (const WireLink &link : m_board.links) {
             check(DrcItem{DrcItem::Kind::LinkPad, link.id, link.designator, link.net}, link.from,
-                  (link.size - link.drill) / 2);
+                  (link.size - drilled(link.drill)) / 2);
         }
         for (const MountingHole &hole : m_board.holes) {
             if (hole.ring > 0)
                 check(DrcItem{DrcItem::Kind::HolePad, hole.id, QString(), hole.net}, hole.at,
-                      hole.ring);
+                      (holeOuterDiameter(hole) - drilled(hole.drill)) / 2);
         }
     }
 
