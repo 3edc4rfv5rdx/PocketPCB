@@ -7,14 +7,14 @@
     {"kind": "circle", "center": [-8.12, -5.08], "radius": 0.5}
   ],
   "pins": [
-    {"number": "2", "name": "-IN", "at": [-12.7, -5.08], "side": "left", "length": 4.08},
-    {"number": "3", "name": "+IN", "at": [-12.7, 0], "side": "left", "length": 5.08},
+    {"number": "2", "name": "-IN", "at": [-12.7, -5.08], "side": "left", "length": 4.08, "type": "input"},
+    {"number": "3", "name": "+IN", "at": [-12.7, 0], "side": "left", "length": 5.08, "type": "input"},
     {"number": "7", "name": "BYP", "at": [-12.7, 5.08], "side": "left", "length": 5.08},
-    {"number": "5", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08},
+    {"number": "5", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08, "type": "output"},
     {"number": "1", "name": "GAIN", "at": [-5.08, -15.24], "side": "up", "length": 5.08},
     {"number": "8", "name": "GAIN", "at": [0, -15.24], "side": "up", "length": 5.08},
-    {"number": "6", "name": "VS", "at": [5.08, -15.24], "side": "up", "length": 5.08},
-    {"number": "4", "name": "GND", "at": [0, 15.24], "side": "down", "length": 5.08}
+    {"number": "6", "name": "VS", "at": [5.08, -15.24], "side": "up", "length": 5.08, "type": "powerInput"},
+    {"number": "4", "name": "GND", "at": [0, 15.24], "side": "down", "length": 5.08, "type": "powerInput"}
   ],
   "refAt": [10.16, -12.7],
   "valueAt": [10.16, 12.7],

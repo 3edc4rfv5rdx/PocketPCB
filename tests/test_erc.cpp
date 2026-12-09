@@ -48,6 +48,20 @@ Library twoPinLibrary()
     Part connector = plain;
     connector.connector = true;
     library.parts.insert(QStringLiteral("connector"), connector);
+    // Chips of typed pins: "io" input 1, output 2; "fed" power input 1,
+    // unused 2; "regulator" open collector 1, power output 2.
+    const auto typed = [&](const char *name, PinType first, PinType second) {
+        Symbol chip = symbol;
+        chip.pins[0].type = first;
+        chip.pins[1].type = second;
+        library.symbols.insert(QLatin1String(name), chip);
+        Part chipPart = plain;
+        chipPart.symbol = QLatin1String(name);
+        library.parts.insert(QLatin1String(name), chipPart);
+    };
+    typed("io", PinType::Input, PinType::Output);
+    typed("fed", PinType::PowerInput, PinType::Unused);
+    typed("regulator", PinType::OpenCollector, PinType::PowerOutput);
     return library;
 }
 
@@ -60,6 +74,24 @@ Component part(const QString &designator, const Point &at)
     component.value = QStringLiteral("1k");
     component.at = at;
     return component;
+}
+
+// A component of the part 'partName' with pins at (-5, 0) and (5, 0) mm
+// from 'at'.
+Component chip(const QString &partName, const QString &designator, const Point &at)
+{
+    Component component = part(designator, at);
+    component.part = partName;
+    return component;
+}
+
+PowerSymbol powerSymbol(const QString &name, const Point &at)
+{
+    PowerSymbol result;
+    result.id = newObjectId();
+    result.name = name;
+    result.at = at;
+    return result;
 }
 
 Wire wire(const QList<Point> &points)
@@ -109,6 +141,9 @@ QStringList describe(const QList<ErcProblem> &problems)
         QStringLiteral("WireLoop"),
         QStringLiteral("ShortedComponent"), QStringLiteral("TwoNames"),         QStringLiteral("LostTableName"),
         QStringLiteral("NameOfAnotherNet"),
+        QStringLiteral("JoinedOutputs"),    QStringLiteral("PowerPinOnOutput"),
+        QStringLiteral("UnpoweredPowerPin"), QStringLiteral("UndrivenInputs"),
+        QStringLiteral("ConnectedUnusedPin"),
     };
     QStringList lines;
     for (const ErcProblem &problem : problems)
@@ -315,6 +350,127 @@ private slots:
         QVERIFY(!ercIsError(ErcKind::EmptyValue));
         QVERIFY(!ercIsError(ErcKind::LooseWireEnd));
         QVERIFY(!ercIsError(ErcKind::WireLoop));
+        QVERIFY(ercIsError(ErcKind::JoinedOutputs));
+        QVERIFY(ercIsError(ErcKind::PowerPinOnOutput));
+        QVERIFY(!ercIsError(ErcKind::UnpoweredPowerPin));
+        QVERIFY(!ercIsError(ErcKind::UndrivenInputs));
+        QVERIFY(!ercIsError(ErcKind::ConnectedUnusedPin));
+    }
+
+    // Two outputs on a net, or an output and an open collector, are an
+    // error; open collectors share a net.
+    void outputsJoined()
+    {
+        Schematic schematic;
+        Sheet sheet;
+        sheet.components = {chip(QStringLiteral("io"), QStringLiteral("U1"), mm(0, 0)),
+                            chip(QStringLiteral("io"), QStringLiteral("U2"), mm(20, 0))};
+        // U1.2 at (5, 0) to U2.2 at (25, 0); the inputs marked free.
+        sheet.wires = {wire({mm(5, 0), mm(5, 5), mm(25, 5), mm(25, 0)})};
+        sheet.noConnects = {noConnect(mm(-5, 0)), noConnect(mm(15, 0))};
+        schematic.sheets = {sheet};
+        const QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("JoinedOutputs U1.2, U2.2")}));
+        QVERIFY(problems.first().at == mm(5, 0));
+        QVERIFY(problems.first().object == sheet.components.first().id);
+
+        // U2 a regulator: its pin 2 a power output, as bad.
+        schematic.sheets[0].components[1].part = QStringLiteral("regulator");
+        QCOMPARE(describe(check(schematic)), QStringList({QStringLiteral("JoinedOutputs U1.2, U2.2")}));
+        // An output and an open collector (U3.1 at (35, 0)).
+        schematic.sheets[0].components[1].part = QStringLiteral("io");
+        schematic.sheets[0].components.append(
+            chip(QStringLiteral("regulator"), QStringLiteral("U3"), mm(40, 0)));
+        schematic.sheets[0].wires = {wire({mm(5, 0), mm(5, 5), mm(35, 5), mm(35, 0)})};
+        schematic.sheets[0].noConnects = {noConnect(mm(-5, 0)), noConnect(mm(15, 0)),
+                                          noConnect(mm(25, 0)), noConnect(mm(45, 0))};
+        QCOMPARE(describe(check(schematic)), QStringList({QStringLiteral("JoinedOutputs U1.2, U3.1")}));
+        // Two open collectors: fine.
+        schematic.sheets[0].components[0].part = QStringLiteral("regulator");
+        schematic.sheets[0].wires = {wire({mm(-5, 0), mm(-5, 5), mm(35, 5), mm(35, 0)})};
+        schematic.sheets[0].noConnects = {noConnect(mm(5, 0)), noConnect(mm(15, 0)),
+                                          noConnect(mm(25, 0)), noConnect(mm(45, 0))};
+        QCOMPARE(describe(check(schematic)), QStringList());
+    }
+
+    // A supply pin wants a power symbol or a power output on its net, and
+    // never an output.
+    void supplyPins()
+    {
+        Schematic schematic;
+        Sheet sheet;
+        // R1.2 at (5, 0) to U2.1 at (15, 0); U2.2 is unused.
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)),
+                            chip(QStringLiteral("fed"), QStringLiteral("U2"), mm(20, 0))};
+        sheet.wires = {wire({mm(5, 0), mm(15, 0)})};
+        sheet.noConnects = {noConnect(mm(-5, 0))};
+        schematic.sheets = {sheet};
+        QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("UnpoweredPowerPin U2.1")}));
+        QVERIFY(problems.first().at == mm(15, 0));
+
+        // A power symbol on the wire feeds it.
+        schematic.sheets[0].powerSymbols = {powerSymbol(QStringLiteral("+5V"), mm(10, 0))};
+        QCOMPARE(describe(check(schematic)), QStringList());
+        // So does a regulator's power output, R1 replaced by it.
+        schematic.sheets[0].powerSymbols.clear();
+        schematic.sheets[0].components[0].part = QStringLiteral("regulator");
+        QCOMPARE(describe(check(schematic)), QStringList());
+        // A plain output is an error, said instead of the warning.
+        schematic.sheets[0].components[0].part = QStringLiteral("io");
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("PowerPinOnOutput R1.2, U2.1")}));
+        // A supply pin joined to nothing is only UnconnectedPin.
+        schematic.sheets[0].wires.clear();
+        schematic.sheets[0].components[0].part = QStringLiteral("two");
+        schematic.sheets[0].noConnects.append(noConnect(mm(5, 0)));
+        QCOMPARE(describe(check(schematic)), QStringList({QStringLiteral("UnconnectedPin U2.1")}));
+    }
+
+    // Inputs joined only to each other are driven by nothing, unless a
+    // power symbol ties them; a passive pin may drive them.
+    void inputsDrivenByNothing()
+    {
+        Schematic schematic;
+        Sheet sheet;
+        sheet.components = {chip(QStringLiteral("io"), QStringLiteral("U1"), mm(0, 0)),
+                            chip(QStringLiteral("io"), QStringLiteral("U2"), mm(20, 0))};
+        // U1.1 at (-5, 0) to U2.1 at (15, 0); the outputs marked free.
+        sheet.wires = {wire({mm(-5, 0), mm(-5, 5), mm(15, 5), mm(15, 0)})};
+        sheet.noConnects = {noConnect(mm(5, 0)), noConnect(mm(25, 0))};
+        schematic.sheets = {sheet};
+        QCOMPARE(describe(check(schematic)), QStringList({QStringLiteral("UndrivenInputs U1.1, U2.1")}));
+
+        Schematic tied = schematic;
+        tied.sheets[0].powerSymbols = {powerSymbol(QStringLiteral("GND"), mm(5, 5))};
+        QCOMPARE(describe(check(tied)), QStringList());
+
+        // R3.2 at (5, 20) on the same wire, its other end free.
+        Schematic pulled = schematic;
+        pulled.sheets[0].components.append(part(QStringLiteral("R3"), mm(0, 20)));
+        pulled.sheets[0].wires.append(wire({mm(5, 5), mm(5, 20)}));
+        pulled.sheets[0].noConnects.append(noConnect(mm(-5, 20)));
+        QCOMPARE(describe(check(pulled)), QStringList());
+    }
+
+    // An unused pin needs no wire and no mark; wired, it is warned of.
+    void unusedPins()
+    {
+        Schematic schematic;
+        Sheet sheet;
+        // U1.1 (a supply pin) marked free, U1.2 unused and left alone.
+        sheet.components = {chip(QStringLiteral("fed"), QStringLiteral("U1"), mm(0, 0))};
+        sheet.noConnects = {noConnect(mm(-5, 0))};
+        schematic.sheets = {sheet};
+        QCOMPARE(describe(check(schematic)), QStringList());
+
+        // U1.2 at (5, 0) wired to R2.1 at (15, 0).
+        schematic.sheets[0].components.append(part(QStringLiteral("R2"), mm(20, 0)));
+        schematic.sheets[0].wires = {wire({mm(5, 0), mm(15, 0)})};
+        schematic.sheets[0].noConnects.append(noConnect(mm(25, 0)));
+        const QList<ErcProblem> problems = check(schematic);
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("ConnectedUnusedPin U1.2")}));
+        QVERIFY(problems.first().at == mm(5, 0));
     }
 
     void wiresAlongPins()

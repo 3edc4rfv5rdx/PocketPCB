@@ -119,7 +119,7 @@ private:
 };
 
 // The properties of the pins chosen in a symbol editor: number, name, the
-// side the wire comes from, length and place, and whether they change
+// side the wire comes from, type (PinType), length and place, and whether they change
 // places with each other (Symbol::swappablePins). With several chosen, a field
 // shows what they all have, or stays empty saying they differ, and what is
 // set there goes to them all as one step; the number is set one pin at a
@@ -151,6 +151,7 @@ private:
     QLineEdit *m_number = nullptr;
     QLineEdit *m_name = nullptr;
     QComboBox *m_side = nullptr;
+    QComboBox *m_type = nullptr;
     QLineEdit *m_length = nullptr;
     QLineEdit *m_x = nullptr;
     QLineEdit *m_y = nullptr;

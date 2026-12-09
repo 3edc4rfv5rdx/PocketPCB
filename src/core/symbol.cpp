@@ -24,6 +24,7 @@ const char KEY_NAME[] = "name";
 const char KEY_AT[] = "at";
 const char KEY_SIDE[] = "side";
 const char KEY_LENGTH[] = "length";
+const char KEY_TYPE[] = "type";
 
 // In the order of PinSide.
 const QStringList &sideNames()
@@ -31,6 +32,18 @@ const QStringList &sideNames()
     static const QStringList names = {
         QStringLiteral("left"), QStringLiteral("right"), QStringLiteral("up"),
         QStringLiteral("down"),
+    };
+    return names;
+}
+
+// In the order of PinType.
+const QStringList &typeNames()
+{
+    static const QStringList names = {
+        QStringLiteral("passive"),       QStringLiteral("input"),
+        QStringLiteral("output"),        QStringLiteral("bidirectional"),
+        QStringLiteral("openCollector"), QStringLiteral("powerInput"),
+        QStringLiteral("powerOutput"),   QStringLiteral("unused"),
     };
     return names;
 }
@@ -43,6 +56,8 @@ QJsonObject pinToJson(const Pin &pin)
     object.insert(QLatin1String(KEY_AT), pointToJson(pin.at));
     object.insert(QLatin1String(KEY_SIDE), sideNames().at(int(pin.side)));
     object.insert(QLatin1String(KEY_LENGTH), mmToJson(pin.length));
+    if (pin.type != PinType::Passive)
+        object.insert(QLatin1String(KEY_TYPE), typeNames().at(int(pin.type)));
     return object;
 }
 
@@ -58,6 +73,9 @@ Pin pinFromJson(const QJsonObject &object, const QString &where, JsonReader &rea
     // Optional: the default length when absent.
     if (object.contains(QLatin1String(KEY_LENGTH)))
         pin.length = reader.nonNegativeMm(object, KEY_LENGTH, where);
+    // Optional: passive when absent.
+    if (object.contains(QLatin1String(KEY_TYPE)))
+        pin.type = PinType(reader.choice(object, KEY_TYPE, where, typeNames()));
 
     if (reader.ok() && (pin.at.x % PIN_GRID != 0 || pin.at.y % PIN_GRID != 0))
         reader.fail(JsonReader::pathOf(where, KEY_AT), JsonReader::tr("the pin is not on the pin grid"));
@@ -69,7 +87,16 @@ Pin pinFromJson(const QJsonObject &object, const QString &where, JsonReader &rea
 bool operator==(const Pin &a, const Pin &b)
 {
     return a.number == b.number && a.name == b.name && a.at == b.at && a.side == b.side
-           && a.length == b.length;
+           && a.length == b.length && a.type == b.type;
+}
+
+PinType pinType(const Symbol &symbol, const QString &number)
+{
+    for (const Pin &pin : symbol.pins) {
+        if (pin.number == number)
+            return pin.type;
+    }
+    return PinType::Passive;
 }
 
 bool operator==(const Symbol &a, const Symbol &b)

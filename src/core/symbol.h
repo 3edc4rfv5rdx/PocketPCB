@@ -15,6 +15,25 @@ constexpr Coord DEFAULT_PIN_LENGTH = PIN_GRID;
 // The side of the symbol a wire comes from.
 enum class PinSide { Left, Right, Up, Down };
 
+// What a pin does in the circuit, for ERC. A pin whose role depends on the
+// circuit (a resistor's, a transistor's, a connector's) is passive, and ERC
+// asks nothing of it but to be connected.
+enum class PinType {
+    Passive,
+    Input,
+    Output,
+    // Both ways, a tri-state output included: never in conflict.
+    Bidirectional,
+    // Open collector or drain: several may share a net, an output may not.
+    OpenCollector,
+    // A supply pin of a chip: wants a power symbol or a power output.
+    PowerInput,
+    // A regulator's output: one per net, as an output.
+    PowerOutput,
+    // Not connected inside: needs no wire and no no-connect mark.
+    Unused,
+};
+
 struct Pin
 {
     // Connects the pin to the pad with the same number; unique in a symbol.
@@ -26,6 +45,7 @@ struct Pin
     PinSide side = PinSide::Left;
     // Length of the pin's line, drawn from 'at' towards the symbol body.
     Coord length = DEFAULT_PIN_LENGTH;
+    PinType type = PinType::Passive;
 };
 
 bool operator==(const Pin &a, const Pin &b);
@@ -69,6 +89,9 @@ struct Symbol
         return localizedName(name, languages, fallback);
     }
 };
+
+// The type of the pin 'number' of 'symbol'; passive when it has none.
+PinType pinType(const Symbol &symbol, const QString &number);
 
 bool operator==(const Symbol &a, const Symbol &b);
 inline bool operator!=(const Symbol &a, const Symbol &b) { return !(a == b); }

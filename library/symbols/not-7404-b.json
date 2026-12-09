@@ -7,8 +7,8 @@
     {"kind": "circle", "center": [5.58, 0], "radius": 0.5}
   ],
   "pins": [
-    {"number": "3", "at": [-10.16, 0], "side": "left", "length": 5.08},
-    {"number": "4", "at": [10.16, 0], "side": "right", "length": 4.08}
+    {"number": "3", "at": [-10.16, 0], "side": "left", "length": 5.08, "type": "input"},
+    {"number": "4", "at": [10.16, 0], "side": "right", "length": 4.08, "type": "output"}
   ],
   "refAt": [7.62, -7.62],
   "valueAt": [7.62, 7.62],

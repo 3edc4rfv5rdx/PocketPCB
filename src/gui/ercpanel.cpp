@@ -109,6 +109,17 @@ QString ErcPanel::problemText(const ErcProblem &problem)
         return tr("Net name %1 has no pins left").arg(problem.subject);
     case ErcKind::NameOfAnotherNet:
         return tr("Name %1 belongs to another net").arg(problem.subject);
+    case ErcKind::JoinedOutputs:
+        return tr("Outputs joined together") + QStringLiteral(": ") + problem.subject;
+    case ErcKind::PowerPinOnOutput:
+        return tr("Supply pin joined to an output") + QStringLiteral(": ") + problem.subject;
+    case ErcKind::UnpoweredPowerPin:
+        return tr("No power symbol or power output on supply pin") + QStringLiteral(": ")
+               + problem.subject;
+    case ErcKind::UndrivenInputs:
+        return tr("Nothing drives input") + QStringLiteral(": ") + problem.subject;
+    case ErcKind::ConnectedUnusedPin:
+        return tr("Not connected pin %1 is wired").arg(problem.subject);
     }
     return QString();
 }

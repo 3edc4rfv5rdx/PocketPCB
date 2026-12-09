@@ -216,6 +216,7 @@ private slots:
         other = symbol; other.pins[0].at.y += PIN_GRID;   QVERIFY(other != symbol);
         other = symbol; other.pins[0].side = PinSide::Left; QVERIFY(other != symbol);
         other = symbol; other.pins[0].length += 1;        QVERIFY(other != symbol);
+        other = symbol; other.pins[0].type = PinType::Input; QVERIFY(other != symbol);
         other = symbol; other.refAt.x += 1;               QVERIFY(other != symbol);
         other = symbol; other.valueAt.y += 1;             QVERIFY(other != symbol);
         other = symbol; other.showPinNumbers = true;      QVERIFY(other != symbol);
@@ -292,6 +293,31 @@ private slots:
         const Symbol back = symbolFromJson(parse(text), QString(), reader);
         QVERIFY2(reader.ok(), qPrintable(reader.error()));
         QVERIFY(back == supply);
+    }
+
+    // Every pin type is written and read back; a passive pin writes no
+    // key, a pin without one is passive, an unknown name is refused.
+    void pinTypeRoundTrips()
+    {
+        const QJsonObject plain = symbolToJson(fullSymbol());
+        QVERIFY(!plain.value(QStringLiteral("pins")).toArray().at(0).toObject().contains(
+            QStringLiteral("type")));
+        for (int t = 0; t <= int(PinType::Unused); ++t) {
+            Symbol typed = fullSymbol();
+            typed.pins[0].type = PinType(t);
+            JsonReader reader;
+            const QByteArray text = QJsonDocument(symbolToJson(typed)).toJson();
+            const Symbol back = symbolFromJson(parse(text), QString(), reader);
+            QVERIFY2(reader.ok(), qPrintable(reader.error()));
+            QVERIFY(back == typed);
+            QCOMPARE(pinType(back, QStringLiteral("A1")), PinType(t));
+            QCOMPARE(pinType(back, QStringLiteral("2")), PinType::Passive);
+        }
+        QCOMPARE(pinType(fullSymbol(), QStringLiteral("99")), PinType::Passive);
+        const QString error = errorAfter([](QJsonObject &o) {
+            setInList(o, "pins", 0, "type", QStringLiteral("sink"));
+        });
+        QVERIFY2(error.startsWith(QStringLiteral("symbol.pins[0].type: ")), qPrintable(error));
     }
 
     void emptySymbolIsAllowed()

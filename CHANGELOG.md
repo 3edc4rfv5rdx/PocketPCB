@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Pins have types, and ERC finds joined outputs, supply pins without power and inputs driven by nothing
 - F: Settings shows Check for updates at start only in an AppImage, where the program updates itself
 - E: The user guide shows the version of the program, set when it is built
 - E: The Windows build finds the C++ runtime of any Visual Studio version

@@ -26,6 +26,13 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     m_side->setObjectName(QStringLiteral("pinSide"));
     // In the order of PinSide: the side of the symbol the wire comes from.
     m_side->addItems({tr("Left"), tr("Right"), tr("Top"), tr("Bottom")});
+    m_type = new QComboBox(this);
+    m_type->setObjectName(QStringLiteral("pinType"));
+    // In the order of PinType.
+    m_type->addItems({tr("Passive"), tr("Input"), tr("Output"), tr("Bidirectional"),
+                      tr("Open collector"), tr("Power input"), tr("Power output"),
+                      tr("Not connected")});
+    m_type->setToolTip(tr("What the pin does in the circuit, for ERC"));
     m_length = panelLineEdit(this, "pinLength");
     m_x = panelLineEdit(this, "pinX");
     m_y = panelLineEdit(this, "pinY");
@@ -42,6 +49,7 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     form->addRow(tr("Number") + QLatin1Char(':'), m_number);
     form->addRow(tr("Name") + QLatin1Char(':'), m_name);
     form->addRow(tr("Side") + QLatin1Char(':'), m_side);
+    form->addRow(tr("Type") + QLatin1Char(':'), m_type);
     form->addRow(tr("Length") + unit, m_length);
     form->addRow(QStringLiteral("X") + unit, m_x);
     form->addRow(QStringLiteral("Y") + unit, m_y);
@@ -72,6 +80,11 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
         if (index < 0)
             return;
         commit([index](Pin &pin) { pin.side = PinSide(index); });
+    });
+    connect(m_type, &QComboBox::activated, this, [this](int index) {
+        if (index < 0)
+            return;
+        commit([index](Pin &pin) { pin.type = PinType(index); });
     });
     for (QLineEdit *edit : {m_length, m_x, m_y})
         connect(edit, &QLineEdit::editingFinished, this, [this, edit] { commitMm(edit); });
@@ -127,6 +140,7 @@ void PinPanel::refresh(bool force)
     m_name->setEnabled(!none);
     showSame(m_name, pins, [](const Pin &pin) { return pin.name; }, text, force);
     showSameChoice(m_side, pins, [](const Pin &pin) { return pin.side; });
+    showSameChoice(m_type, pins, [](const Pin &pin) { return pin.type; });
     showSame(m_length, pins, [](const Pin &pin) { return pin.length; }, mmText, force);
     m_x->setEnabled(!none);
     m_y->setEnabled(!none);

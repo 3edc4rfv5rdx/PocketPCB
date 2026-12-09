@@ -765,6 +765,26 @@
         <source>Whole project</source>
         <translation>Увесь проєкт</translation>
     </message>
+    <message>
+        <source>Outputs joined together</source>
+        <translation>Виходи з&apos;єднані разом</translation>
+    </message>
+    <message>
+        <source>Supply pin joined to an output</source>
+        <translation>Вивід живлення з&apos;єднаний з виходом</translation>
+    </message>
+    <message>
+        <source>No power symbol or power output on supply pin</source>
+        <translation>Немає символу живлення або виходу живлення на виводі живлення</translation>
+    </message>
+    <message>
+        <source>Nothing drives input</source>
+        <translation>Вхід нічим не керується</translation>
+    </message>
+    <message>
+        <source>Not connected pin %1 is wired</source>
+        <translation>Непід&apos;єднуваний вивід %1 з&apos;єднаний</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::LibraryPanel</name>
@@ -3677,6 +3697,46 @@
     <message>
         <source>Changes places with</source>
         <translation>Міняється місцями з</translation>
+    </message>
+    <message>
+        <source>Passive</source>
+        <translation>Пасивний</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Вхід</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Вихід</translation>
+    </message>
+    <message>
+        <source>Bidirectional</source>
+        <translation>Двонапрямлений</translation>
+    </message>
+    <message>
+        <source>Open collector</source>
+        <translation>Відкритий колектор</translation>
+    </message>
+    <message>
+        <source>Power input</source>
+        <translation>Вхід живлення</translation>
+    </message>
+    <message>
+        <source>Power output</source>
+        <translation>Вихід живлення</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Не під&apos;єднаний</translation>
+    </message>
+    <message>
+        <source>What the pin does in the circuit, for ERC</source>
+        <translation>Що вивід робить у схемі, для ERC</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
     </message>
 </context>
 <context>

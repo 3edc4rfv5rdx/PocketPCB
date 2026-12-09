@@ -10,14 +10,14 @@
     {"kind": "circle", "center": [-5.58, 5.08], "radius": 0.5}
   ],
   "pins": [
-    {"number": "2", "name": "-A", "at": [-10.16, -10.16], "side": "left", "length": 4.08},
-    {"number": "3", "name": "+A", "at": [-10.16, -5.08], "side": "left", "length": 5.08},
-    {"number": "1", "name": "OUTA", "at": [10.16, -7.62], "side": "right", "length": 5.08},
-    {"number": "6", "name": "-B", "at": [-10.16, 5.08], "side": "left", "length": 4.08},
-    {"number": "5", "name": "+B", "at": [-10.16, 10.16], "side": "left", "length": 5.08},
-    {"number": "7", "name": "OUTB", "at": [10.16, 7.62], "side": "right", "length": 5.08},
-    {"number": "8", "name": "V+", "at": [0, -17.78], "side": "up", "length": 5.08},
-    {"number": "4", "name": "V-", "at": [0, 17.78], "side": "down", "length": 5.08}
+    {"number": "2", "name": "-A", "at": [-10.16, -10.16], "side": "left", "length": 4.08, "type": "input"},
+    {"number": "3", "name": "+A", "at": [-10.16, -5.08], "side": "left", "length": 5.08, "type": "input"},
+    {"number": "1", "name": "OUTA", "at": [10.16, -7.62], "side": "right", "length": 5.08, "type": "output"},
+    {"number": "6", "name": "-B", "at": [-10.16, 5.08], "side": "left", "length": 4.08, "type": "input"},
+    {"number": "5", "name": "+B", "at": [-10.16, 10.16], "side": "left", "length": 5.08, "type": "input"},
+    {"number": "7", "name": "OUTB", "at": [10.16, 7.62], "side": "right", "length": 5.08, "type": "output"},
+    {"number": "8", "name": "V+", "at": [0, -17.78], "side": "up", "length": 5.08, "type": "powerInput"},
+    {"number": "4", "name": "V-", "at": [0, 17.78], "side": "down", "length": 5.08, "type": "powerInput"}
   ],
   "refAt": [7.62, -15.24],
   "valueAt": [7.62, 15.24],

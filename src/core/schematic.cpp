@@ -443,6 +443,7 @@ Symbol componentSymbol(const Component &component, const Symbol &symbol)
         const Pin &from = symbol.pins.at(component.pinOrder.at(i));
         shown.pins[i].number = from.number;
         shown.pins[i].name = from.name;
+        shown.pins[i].type = from.type;
     }
     return shown;
 }

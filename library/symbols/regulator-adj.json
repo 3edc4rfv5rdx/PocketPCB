@@ -6,7 +6,7 @@
   ],
   "pins": [
     {"number": "IN", "name": "IN", "at": [-12.7, 0], "side": "left", "length": 5.08},
-    {"number": "OUT", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08},
+    {"number": "OUT", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08, "type": "powerOutput"},
     {"number": "ADJ", "name": "ADJ", "at": [0, 10.16], "side": "down", "length": 5.08}
   ],
   "refAt": [0, -7.62],

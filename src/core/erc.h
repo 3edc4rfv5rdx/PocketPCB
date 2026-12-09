@@ -77,6 +77,23 @@ enum class ErcKind {
     // A label or a power symbol giving a net a name that the table of nets
     // gives another net.
     NameOfAnotherNet,
+    // The checks by the types of pins (PinType), on a net with two or more
+    // pins or a name: marked at its first pin of those named in the
+    // subject ("DD1.3, DD2.6"), about that pin's component.
+    // Two outputs or power outputs, or one and an open collector.
+    JoinedOutputs,
+    // A power input (a chip's supply pin) and an output: about both.
+    PowerPinOnOutput,
+    // Power inputs with no power symbol and no power output on their net,
+    // unless it is said of PowerPinOnOutput: about the power inputs.
+    UnpoweredPowerPin,
+    // Inputs on a net of only inputs and unused pins, with no power
+    // symbol: about the inputs.
+    UndrivenInputs,
+    // An unused pin (PinType::Unused) joined to another pin or a name; one
+    // problem for each, about the pin. One joined to nothing is no
+    // UnconnectedPin.
+    ConnectedUnusedPin,
 };
 
 struct ErcProblem

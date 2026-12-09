@@ -7,11 +7,11 @@
     {"kind": "circle", "center": [-8.12, -5.08], "radius": 0.5}
   ],
   "pins": [
-    {"number": "2", "name": "-IN", "at": [-12.7, -5.08], "side": "left", "length": 4.08},
-    {"number": "1", "name": "+IN", "at": [-12.7, 0], "side": "left", "length": 5.08},
-    {"number": "4", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08},
-    {"number": "5", "name": "+VS", "at": [5.08, -15.24], "side": "up", "length": 5.08},
-    {"number": "3", "name": "-VS", "at": [0, 15.24], "side": "down", "length": 5.08}
+    {"number": "2", "name": "-IN", "at": [-12.7, -5.08], "side": "left", "length": 4.08, "type": "input"},
+    {"number": "1", "name": "+IN", "at": [-12.7, 0], "side": "left", "length": 5.08, "type": "input"},
+    {"number": "4", "name": "OUT", "at": [12.7, 0], "side": "right", "length": 5.08, "type": "output"},
+    {"number": "5", "name": "+VS", "at": [5.08, -15.24], "side": "up", "length": 5.08, "type": "powerInput"},
+    {"number": "3", "name": "-VS", "at": [0, 15.24], "side": "down", "length": 5.08, "type": "powerInput"}
   ],
   "refAt": [10.16, -12.7],
   "valueAt": [10.16, 12.7],

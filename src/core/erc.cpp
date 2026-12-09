@@ -157,6 +157,37 @@ void checkComponents(const Sheet &sheet, int index, const Library &library,
     }
 }
 
+// The ids of the power symbols.
+QSet<ObjectId> powerSymbolIds(const Schematic &schematic)
+{
+    QSet<ObjectId> ids;
+    for (const Sheet &sheet : schematic.sheets) {
+        for (const PowerSymbol &power : sheet.powerSymbols)
+            ids.insert(power.id);
+    }
+    return ids;
+}
+
+// The type of the pin 'number' of the component 'component', drawn with
+// 'symbols' (by component); passive when its symbol is missing.
+PinType typeOf(const QHash<ObjectId, const Symbol *> &symbols, const ObjectId &component,
+               const QString &number)
+{
+    const Symbol *symbol = symbols.value(component, nullptr);
+    return symbol == nullptr ? PinType::Passive : pinType(*symbol, number);
+}
+
+// The symbols of the components of 'sheet', by component.
+void addSymbols(const Sheet &sheet, const Library &library,
+                QHash<ObjectId, const Symbol *> &symbols)
+{
+    for (const Component &component : sheet.components) {
+        const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
+        if (symbol != nullptr)
+            symbols.insert(component.id, symbol);
+    }
+}
+
 // Pins joined to nothing, and no-connect marks where they do not belong.
 void checkPins(const Sheet &sheet, int index, const Library &library, const QList<Net> &all,
                const QHash<QString, int> &netOfPin, const QSet<ObjectId> &givers,
@@ -165,6 +196,8 @@ void checkPins(const Sheet &sheet, int index, const Library &library, const QLis
     QHash<ObjectId, QString> designators;
     for (const Component &component : sheet.components)
         designators.insert(component.id, component.designator);
+    QHash<ObjectId, const Symbol *> symbols;
+    addSymbols(sheet, library, symbols);
     QList<ErcProblem> marks;
     for (const SheetPin &pin : sheetPins(sheet, library)) {
         // A power symbol's point has no number.
@@ -176,7 +209,9 @@ void checkPins(const Sheet &sheet, int index, const Library &library, const QLis
         const auto mark = std::find_if(sheet.noConnects.cbegin(), sheet.noConnects.cend(),
                                        [&pin](const NoConnect &m) { return m.at == pin.at; });
         const QString name = designators.value(pin.owner) + QLatin1Char('.') + pin.number;
-        if (!joined && mark == sheet.noConnects.cend())
+        // An unused pin wants nothing; one joined is ConnectedUnusedPin.
+        const bool unused = typeOf(symbols, pin.owner, pin.number) == PinType::Unused;
+        if (!joined && mark == sheet.noConnects.cend() && !unused)
             problems.append(problem(ErcKind::UnconnectedPin, index, pin.at, pin.owner, name));
         else if (joined && mark != sheet.noConnects.cend())
             marks.append(problem(ErcKind::MisplacedNoConnect, index, mark->at, mark->id, name));
@@ -594,6 +629,71 @@ void checkNames(const Schematic &schematic, const QList<Net> &all, QList<ErcProb
     }
 }
 
+// The checks by the types of pins of the nets 'all': see JoinedOutputs and
+// the kinds after it.
+void checkPinTypes(const Schematic &schematic, const Library &library, const QList<Net> &all,
+                   const QSet<ObjectId> &givers, QList<ErcProblem> &problems)
+{
+    struct Place
+    {
+        int sheet = -1;
+        Point at;
+    };
+    QHash<QString, Place> placeOf;
+    QHash<ObjectId, const Symbol *> symbols;
+    for (int s = 0; s < schematic.sheets.size(); ++s) {
+        const Sheet &sheet = schematic.sheets.at(s);
+        addSymbols(sheet, library, symbols);
+        for (const SheetPin &pin : sheetPins(sheet, library)) {
+            if (!pin.number.isEmpty())
+                placeOf.insert(pinKey(pin.owner, pin.number), Place{s, pin.at});
+        }
+    }
+    const QSet<ObjectId> powers = powerSymbolIds(schematic);
+    // A problem about 'pins', marked at the first of them.
+    const auto report = [&](ErcKind kind, const QList<NetPin> &pins) {
+        const NetPin &first = pins.first();
+        const Place place = placeOf.value(pinKey(first.component, first.number));
+        problems.append(problem(kind, place.sheet, place.at, first.component, pinsText(pins)));
+    };
+
+    for (const Net &net : all) {
+        // A pin joined to nothing is UnconnectedPin's.
+        if (net.pins.size() < 2 && !hasNameGiver(net, givers))
+            continue;
+        // The pins of the net of the types 'types', in its order.
+        const auto pinsOf = [&](std::initializer_list<PinType> types) {
+            QList<NetPin> found;
+            for (const NetPin &pin : net.pins) {
+                const PinType type = typeOf(symbols, pin.component, pin.number);
+                if (std::find(types.begin(), types.end(), type) != types.end())
+                    found.append(pin);
+            }
+            return found;
+        };
+        const QList<NetPin> outputs = pinsOf({PinType::Output, PinType::PowerOutput});
+        const QList<NetPin> plainOutputs = pinsOf({PinType::Output});
+        const QList<NetPin> collectors = pinsOf({PinType::OpenCollector});
+        const QList<NetPin> supplies = pinsOf({PinType::PowerInput});
+        const QList<NetPin> inputs = pinsOf({PinType::Input});
+        const QList<NetPin> unused = pinsOf({PinType::Unused});
+        const bool powerSymbol = hasNameGiver(net, powers);
+
+        if (outputs.size() >= 2 || (!outputs.isEmpty() && !collectors.isEmpty()))
+            report(ErcKind::JoinedOutputs, pinsOf({PinType::Output, PinType::PowerOutput,
+                                                   PinType::OpenCollector}));
+        if (!supplies.isEmpty() && !plainOutputs.isEmpty())
+            report(ErcKind::PowerPinOnOutput, pinsOf({PinType::PowerInput, PinType::Output}));
+        else if (!supplies.isEmpty() && !powerSymbol
+                 && pinsOf({PinType::PowerOutput}).isEmpty())
+            report(ErcKind::UnpoweredPowerPin, supplies);
+        if (!inputs.isEmpty() && inputs.size() + unused.size() == net.pins.size() && !powerSymbol)
+            report(ErcKind::UndrivenInputs, inputs);
+        for (const NetPin &pin : unused)
+            report(ErcKind::ConnectedUnusedPin, {pin});
+    }
+}
+
 void checkTableNames(const Project &project, const QList<Net> &all, QList<ErcProblem> &problems)
 {
     for (const NetByPins &byPins : project.netsByPins) {
@@ -627,6 +727,8 @@ bool ercIsError(ErcKind kind)
     case ErcKind::ShortedComponent:
     case ErcKind::TwoNames:
     case ErcKind::NameOfAnotherNet:
+    case ErcKind::JoinedOutputs:
+    case ErcKind::PowerPinOnOutput:
         return true;
     case ErcKind::EmptyValue:
     case ErcKind::MissingUnit:
@@ -638,6 +740,9 @@ bool ercIsError(ErcKind kind)
     case ErcKind::WireAlongPin:
     case ErcKind::WireLoop:
     case ErcKind::LostTableName:
+    case ErcKind::UnpoweredPowerPin:
+    case ErcKind::UndrivenInputs:
+    case ErcKind::ConnectedUnusedPin:
         break;
     }
     return false;
@@ -671,6 +776,7 @@ QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &libr
     }
     checkUnits(schematic, library, project.designatorStyle, problems);
     checkNames(schematic, all, problems);
+    checkPinTypes(schematic, library, all, givers, problems);
     checkTableNames(project, all, problems);
 
     // Sheet by sheet, the project's own last; kind by kind on each.
