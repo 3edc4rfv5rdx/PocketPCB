@@ -692,6 +692,7 @@ void LibraryEditor::closeEvent(QCloseEvent *event)
             return;
         }
     }
+    AppSettings::setLibraryEditorGeometry(saveGeometry());
     QMainWindow::closeEvent(event);
 }
 

@@ -3126,8 +3126,10 @@ LibraryEditor *MainWindow::showLibraryEditor()
 {
     if (m_libraryEditor.isNull()) {
         m_libraryEditor = new LibraryEditor(this);
-        // In the middle of this window, not where the window manager likes.
-        m_libraryEditor->move(frameGeometry().center() - m_libraryEditor->rect().center());
+        // Where it was closed last; the first time in the middle of this
+        // window, not where the window manager likes.
+        if (!m_libraryEditor->restoreGeometry(AppSettings::libraryEditorGeometry()))
+            m_libraryEditor->move(frameGeometry().center() - m_libraryEditor->rect().center());
         connect(m_libraryEditor, &LibraryEditor::saved, this, &MainWindow::loadLibrary);
         // The pads are checked with the clearance of the project open.
         const auto clearance = [this] {

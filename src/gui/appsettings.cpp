@@ -71,6 +71,7 @@ const char INSTALLED_LIBRARY_FOLDER[] = "../share/pocketpcb/library";
 const char INSTALLED_HELP_FILE[] = "../share/pocketpcb/help/help.html";
 const char KEY_WINDOW_GEOMETRY[] = "window/geometry";
 const char KEY_WINDOW_STATE[] = "window/state";
+const char KEY_LIBRARY_EDITOR_GEOMETRY[] = "window/libraryEditorGeometry";
 
 const char GRID_LINES[] = "lines";
 const char GRID_DOTS[] = "dots";
@@ -629,6 +630,16 @@ QByteArray AppSettings::windowState()
 void AppSettings::setWindowState(const QByteArray &state)
 {
     writeValue(KEY_WINDOW_STATE, state);
+}
+
+QByteArray AppSettings::libraryEditorGeometry()
+{
+    return readValue(KEY_LIBRARY_EDITOR_GEOMETRY, QByteArray()).toByteArray();
+}
+
+void AppSettings::setLibraryEditorGeometry(const QByteArray &geometry)
+{
+    writeValue(KEY_LIBRARY_EDITOR_GEOMETRY, geometry);
 }
 
 } // namespace ppcb

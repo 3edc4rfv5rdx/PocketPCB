@@ -177,6 +177,11 @@ public:
 
     static QByteArray windowState();
     static void setWindowState(const QByteArray &state);
+
+    // Where the library editor window was last closed, as saveGeometry()
+    // gives it; empty before.
+    static QByteArray libraryEditorGeometry();
+    static void setLibraryEditorGeometry(const QByteArray &geometry);
 };
 
 } // namespace ppcb
