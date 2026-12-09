@@ -43,6 +43,14 @@
         <translation>прорезь</translation>
     </message>
     <message>
+        <source>copper area</source>
+        <translation>полигон</translation>
+    </message>
+    <message>
+        <source>copper area of %1</source>
+        <translation>полигон %1</translation>
+    </message>
+    <message>
         <source>mounting hole of %1</source>
         <translation>монтажное отверстие %1</translation>
     </message>
@@ -97,6 +105,10 @@
     <message>
         <source>Slot not inside the board</source>
         <translation>Прорезь не внутри платы</translation>
+    </message>
+    <message>
+        <source>%1 overlaps %2</source>
+        <translation>%1 перекрывает %2</translation>
     </message>
     <message>
         <source>Errors</source>

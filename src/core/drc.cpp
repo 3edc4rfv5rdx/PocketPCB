@@ -75,6 +75,7 @@ public:
         checkUnrouted();
         checkKeepOuts();
         checkSlots();
+        checkAreas();
         std::stable_sort(m_problems.begin(), m_problems.end(),
                          [](const DrcProblem &a, const DrcProblem &b) {
                              if (a.error != b.error)
@@ -492,6 +493,39 @@ private:
             if (out) {
                 if (DrcProblem *problem = add(DrcKind::SlotOutside, CheckLevel::Error, toNm(*out)))
                     problem->items = items;
+            }
+        }
+    }
+
+    // Copper areas of other nets, or of no net, overlapping on a side with
+    // copper.
+    void checkAreas()
+    {
+        const QList<Zone> &zones = m_board.zones;
+        const auto item = [](const Zone &zone) {
+            return DrcItem{DrcItem::Kind::Area, zone.id, QString(), zone.net};
+        };
+        for (int i = 0; i < zones.size(); ++i) {
+            const Zone &a = zones.at(i);
+            if (a.kind != ZoneKind::Copper || !copperOn(m_board.copper, zoneSide(a)))
+                continue;
+            for (int j = i + 1; j < zones.size(); ++j) {
+                const Zone &b = zones.at(j);
+                if (b.kind != ZoneKind::Copper || zoneSide(b) != zoneSide(a)
+                    || (!a.net.isEmpty() && a.net == b.net))
+                    continue;
+                QPainterPath first;
+                first.addPolygon(toPolygon(a.points));
+                first.closeSubpath();
+                QPainterPath second;
+                second.addPolygon(toPolygon(b.points));
+                second.closeSubpath();
+                const QPainterPath both = first.intersected(second);
+                if (both.isEmpty())
+                    continue;
+                if (DrcProblem *problem = add(DrcKind::AreasOverlap, CheckLevel::Error,
+                                              toNm(both.boundingRect().center())))
+                    problem->items = {item(a), item(b)};
             }
         }
     }

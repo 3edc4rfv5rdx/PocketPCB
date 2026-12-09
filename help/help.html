@@ -549,6 +549,8 @@ choice.</p>
     from holes. Pads of its own net stand in a gap and are joined by thermal reliefs, a spoke each way as wide as
     a track of the net, so that they solder easily; its tracks and vias are in it solid. Pieces that reach no copper
     of its net are left out; an area of no net, or one none of whose pieces reaches its net yet, keeps them all.</li>
+  <li>Of two areas of different nets that overlap, the one drawn later keeps the clearance off the fill of the
+    other; DRC tells of the overlap as an error. Areas of one net overlapping join.</li>
   <li>A click on its edge chooses it; its corners and edges are dragged as the outline's, also while the outline is
     locked. A frame or <kbd>Ctrl+A</kbd> chooses areas with the rest, to move them together.</li>
   <li>Its menu, by a right click on its edge or inside it: <b>Copper area net</b>, <b>Copper area layer</b> (on a board of two sides), Lock, Delete.</li>
@@ -757,8 +759,8 @@ choice.</p>
   <li>The <b>DRC</b> panel (its button on the strip, or View) checks the board after every change, while it is
     open and the board is shown (a project just opened waits for a change or <b>Check</b>), against the
     project's rules: shorts, clearances between copper of different nets and to holes, copper near the board
-    edge, narrow annular rings and tracks, drills not in the set, parts off the board and unrouted
-    connections. Errors come first, in red, then warnings, in orange. A line too long for the panel shows
+    edge, narrow annular rings and tracks, drills not in the set, parts off the board, overlapping copper
+    areas and unrouted connections. Errors come first, in red, then warnings, in orange. A line too long for the panel shows
     whole when the mouse rests on it.</li>
   <li>While it is open the problems are ringed on the board, red for errors and orange for warnings; a problem
     chosen shows its place with what it is about chosen. <b>Check</b> checks again and shows the board.</li>

@@ -76,6 +76,39 @@ private slots:
         QVERIFY(copper.contains(QPointF(10, 5)));
     }
 
+    // Of two areas of other nets that overlap, the one drawn later keeps
+    // the clearance off the fill of the other; of one net, they join.
+    void laterAreaGivesWay()
+    {
+        Design design = boardWithArea(QStringLiteral("A"));
+        design.board.zones[0].points = {Point{-5 * MM, -5 * MM}, Point{12 * MM, -5 * MM},
+                                        Point{12 * MM, 25 * MM}, Point{-5 * MM, 25 * MM}};
+        Zone later = design.board.zones.at(0);
+        later.id = newObjectId();
+        later.net = QStringLiteral("B");
+        later.points = {Point{8 * MM, -5 * MM}, Point{25 * MM, -5 * MM}, Point{25 * MM, 25 * MM},
+                        Point{8 * MM, 25 * MM}};
+        design.board.zones.append(later);
+        QList<ZoneFill> fills = zoneFills(design);
+        QCOMPARE(fills.size(), 2);
+        QVERIFY(fills.at(0).copper.contains(QPointF(10, 10)));
+        QVERIFY(!fills.at(1).copper.contains(QPointF(10, 10)));
+        QVERIFY(!fills.at(1).copper.contains(QPointF(12.4, 10)));
+        QVERIFY(fills.at(1).copper.contains(QPointF(12.6, 10)));
+        QVERIFY(fills.at(0).copper.intersected(fills.at(1).copper).isEmpty());
+
+        // Areas of no net are each of their own.
+        design.board.zones[0].net.clear();
+        design.board.zones[1].net.clear();
+        fills = zoneFills(design);
+        QVERIFY(!fills.at(1).copper.contains(QPointF(10, 10)));
+
+        design.board.zones[1].net = QStringLiteral("A");
+        design.board.zones[0].net = QStringLiteral("A");
+        fills = zoneFills(design);
+        QVERIFY(fills.at(1).copper.contains(QPointF(10, 10)));
+    }
+
     // Of an area cut in two by a track of another net, only the piece its
     // own net reaches stays.
     void islandsAreLeftOut()

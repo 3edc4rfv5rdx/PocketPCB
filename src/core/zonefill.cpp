@@ -102,7 +102,7 @@ public:
             if (zone.kind != ZoneKind::Copper || zone.points.size() < 3
                 || !copperOn(m_board.copper, zoneSide(zone)))
                 continue;
-            ZoneFill fill{zone.id, zoneSide(zone), zone.net, QPainterPath(), filled(zone)};
+            ZoneFill fill{zone.id, zoneSide(zone), zone.net, QPainterPath(), filled(zone, result)};
             fill.copper.setFillRule(Qt::OddEvenFill);
             for (const FillPiece &piece : std::as_const(fill.pieces))
                 fill.copper.addPath(piece.path());
@@ -119,7 +119,9 @@ private:
         return netClass != nullptr ? netClass->clearance : m_rules.clearance;
     }
 
-    QList<FillPiece> filled(const Zone &zone) const
+    // The fill of 'zone', clear of the fills 'earlier' of the areas before
+    // it.
+    QList<FillPiece> filled(const Zone &zone, const QList<ZoneFill> &earlier) const
     {
         const BoardSide side = zoneSide(zone);
         QPainterPath area;
@@ -200,7 +202,22 @@ private:
         gaps.setFillRule(Qt::WindingFill);
         spokes.setFillRule(Qt::WindingFill);
 
-        const QPainterPath room = area.subtracted(others);
+        QPainterPath room = area.subtracted(others);
+        // The fills of the areas drawn before it of other nets, or of no net,
+        // on its side, grown by the gap: of two areas that overlap, the one
+        // drawn later gives way.
+        for (const ZoneFill &before : earlier) {
+            if (before.side != side || (netted && before.net == zone.net))
+                continue;
+            const Zone *other = findById(m_board.zones, before.zone);
+            const double gap = std::max(gapTo(before.net),
+                                        other != nullptr ? nmToMm(other->clearance) : 0.0);
+            QPainterPathStroker stroker;
+            stroker.setWidth(2 * gap);
+            stroker.setJoinStyle(Qt::RoundJoin);
+            stroker.setCapStyle(Qt::RoundCap);
+            room = room.subtracted(before.copper.united(stroker.createStroke(before.copper)));
+        }
         QPainterPath copper = room.subtracted(gaps);
         if (!spokes.isEmpty())
             copper = copper.united(room.intersected(spokes));

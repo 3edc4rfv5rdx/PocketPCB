@@ -15,7 +15,9 @@ namespace ppcb {
 // own clearance and that of their nets' classes. The pads of parts and of
 // wire links on its net stand in a gap as wide, joined to it across the
 // gap by thermal reliefs: a spoke each way, as wide as a track of its net;
-// its tracks, vias and the rings of holes are in it solid. Of what is left
+// its tracks, vias and the rings of holes are in it solid. Of two areas of
+// other nets (or of no net) that overlap, the one later in the list keeps
+// off the fill of the other by the same gap. Of what is left
 // only the pieces that reach copper of its net are kept; an area of no net,
 // or one no piece of which reaches its net yet, keeps all of them.
 

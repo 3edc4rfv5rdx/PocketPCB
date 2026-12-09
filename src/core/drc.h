@@ -44,15 +44,19 @@ enum class DrcKind {
     // A slot not wholly inside the outline: crossing or touching it, or
     // off the board; always an error.
     SlotOutside,
+    // Two copper areas of other nets, or of no net, overlapping on a side
+    // both are on; always an error. The fill of the later one keeps off the
+    // other's, so the board shorts nothing, but neither fills as drawn.
+    AreasOverlap,
 };
 
 // Copper or a hole a problem is about.
 struct DrcItem
 {
-    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole, Part, KeepOut, Slot };
+    enum class Kind { Pad, Track, Via, LinkPad, HolePad, Hole, Part, KeepOut, Slot, Area };
     Kind kind = Kind::Track;
-    // The track, via, wire link, mounting hole, keep-out area, slot, or for a pad
-    // or a part, placement.
+    // The track, via, wire link, mounting hole, keep-out area, slot, copper
+    // area, or for a pad or a part, placement.
     ObjectId id;
     // The pad's designator and number ("R1.2"), a wire link's or a part's
     // designator, else empty.
@@ -68,7 +72,8 @@ struct DrcProblem
     // Where to look on the board: between the two items, at the narrow
     // place, the hole, the middle of a connection.
     Point at;
-    // What it is about: two items for Short and Clearance, one for most,
+    // What it is about: two items for Short, Clearance and AreasOverlap,
+    // one for most,
     // none for DrillNotInSet and Unrouted.
     QList<DrcItem> items;
     // What there is and what the rules ask for, in nanometres: the gap and

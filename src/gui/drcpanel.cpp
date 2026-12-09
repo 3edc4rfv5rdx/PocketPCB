@@ -88,6 +88,8 @@ QString DrcPanel::itemText(const DrcItem &item)
         return tr("keep-out area");
     case DrcItem::Kind::Slot:
         return tr("slot");
+    case DrcItem::Kind::Area:
+        return item.net.isEmpty() ? tr("copper area") : tr("copper area of %1").arg(item.net);
     }
     return QString();
 }
@@ -126,6 +128,8 @@ QString DrcPanel::problemText(const DrcProblem &problem)
         return tr("Slot narrower than a mill") + measured;
     case DrcKind::SlotOutside:
         return tr("Slot not inside the board");
+    case DrcKind::AreasOverlap:
+        return capitalized(tr("%1 overlaps %2").arg(first, second));
     }
     return QString();
 }

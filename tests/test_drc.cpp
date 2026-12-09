@@ -308,6 +308,36 @@ private slots:
         }
     }
 
+    // Copper areas of two nets that overlap on one side are an error about
+    // both; of one net, or on two sides, they are not.
+    void overlappingAreasOfTwoNetsAreAnError()
+    {
+        Design d = design();
+        Zone first;
+        first.id = ObjectId{8};
+        first.net = QStringLiteral("A");
+        first.points = {mm(5, 5), mm(20, 5), mm(20, 20), mm(5, 20)};
+        Zone second = first;
+        second.id = ObjectId{9};
+        second.net = QStringLiteral("B");
+        second.points = {mm(15, 5), mm(30, 5), mm(30, 20), mm(15, 20)};
+        d.board.zones = {first, second};
+        const QList<DrcProblem> found = drcProblems(d);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().kind, DrcKind::AreasOverlap);
+        QVERIFY(found.first().error);
+        QCOMPARE(found.first().items.size(), 2);
+        QCOMPARE(found.first().items.at(0).id, ObjectId{8});
+        QCOMPARE(found.first().items.at(1).id, ObjectId{9});
+        QCOMPARE(found.first().at, mm(17.5, 12.5));
+
+        d.board.zones[1].net = QStringLiteral("A");
+        QVERIFY(drcProblems(d).isEmpty());
+        d.board.zones[1].net = QStringLiteral("B");
+        d.board.zones[1].sides = CopperSides::Bottom;
+        QVERIFY(drcProblems(d).isEmpty());
+    }
+
     // A slot is the board's edge too: copper keeps the edge clearance off
     // it and is off the board inside it; a slot narrower than a mill, or
     // not wholly inside the outline, is told.
