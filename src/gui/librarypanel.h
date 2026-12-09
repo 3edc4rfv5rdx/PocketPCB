@@ -58,6 +58,9 @@ public:
     // other is not shown; false at first, the footprint below the middle
     // and the symbol above it.
     void setAlone(bool alone);
+    // A footprint shown alone drawn flat above the middle and in three
+    // dimensions below it; false at first.
+    void setSolid(bool solid);
 
     // Dragging the drawing drags the part shown.
     PartDragGesture drag;
@@ -72,6 +75,7 @@ private:
     const Symbol *m_symbol = nullptr;
     const Footprint *m_footprint = nullptr;
     bool m_alone = false;
+    bool m_solid = false;
 };
 
 // The parts of the library to choose from: a search field, the parts of the

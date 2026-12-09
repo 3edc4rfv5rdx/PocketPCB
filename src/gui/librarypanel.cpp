@@ -1,6 +1,7 @@
 #include "librarypanel.h"
 
 #include "format.h"
+#include "isometric.h"
 #include "language.h"
 #include "paint.h"
 #include "sheetedit.h"
@@ -251,6 +252,12 @@ void PartPreview::setAlone(bool alone)
     update();
 }
 
+void PartPreview::setSolid(bool solid)
+{
+    m_solid = solid;
+    update();
+}
+
 void PartDragGesture::press(const QMouseEvent *event)
 {
     m_pressed = event->button() == Qt::LeftButton;
@@ -324,9 +331,13 @@ void PartPreview::paintEvent(QPaintEvent *event)
     }
     if (m_footprint != nullptr) {
         const Footprint &footprint = *m_footprint;
-        paintFitted(painter, m_alone && m_symbol == nullptr ? whole : bottom,
+        const bool alone = m_alone && m_symbol == nullptr;
+        const bool solid = alone && m_solid;
+        paintFitted(painter, alone && !solid ? whole : solid ? top : bottom,
                     footprintBounds(footprint),
                     [&footprint](QPainter &p) { paintFootprint(p, footprint); });
+        if (solid)
+            paintIsometric(painter, footprintFaces(footprint), bottom);
     }
 }
 

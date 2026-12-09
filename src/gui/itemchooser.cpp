@@ -159,10 +159,12 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
         switch (kind) {
         case LibraryKind::Symbol:
             preview->setAlone(true);
+            preview->setSolid(false);
             preview->setContent(from.findSymbol(name), nullptr);
             break;
         case LibraryKind::Footprint:
             preview->setAlone(true);
+            preview->setSolid(true);
             preview->setContent(nullptr, from.findFootprint(name));
             break;
         case LibraryKind::Part: {
@@ -171,6 +173,7 @@ QString ItemChooser::choose(QWidget *parent, const QString &title, const Library
                                              ? from.findFootprint(part->footprints.first())
                                              : nullptr;
             preview->setAlone(false);
+            preview->setSolid(false);
             preview->setContent(from.findSymbolOfPart(name), footprint);
             break;
         }
