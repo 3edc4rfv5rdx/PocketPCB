@@ -116,20 +116,20 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     , m_editor(editor)
 {
     m_heading = panelHeading(this);
-    m_number = panelLineEdit(this, "padNumber");
+    m_number = panelNumberEdit(this, "padNumber");
     m_shape = new QComboBox(this);
     m_shape->setObjectName(QStringLiteral("padShape"));
     // In the order of PadShape.
     m_shape->addItems({tr("Round"), tr("Rectangle"), tr("Oval")});
-    m_width = panelLineEdit(this, "padWidth");
-    m_height = panelLineEdit(this, "padHeight");
-    m_hole = panelLineEdit(this, "padHole");
+    m_width = panelNumberEdit(this, "padWidth");
+    m_height = panelNumberEdit(this, "padHeight");
+    m_hole = panelNumberEdit(this, "padHole");
     m_layers = new QComboBox(this);
     m_layers->setObjectName(QStringLiteral("padLayers"));
     // In the order of PadLayers.
     m_layers->addItems({tr("Both sides"), tr("Side of the part"), tr("Other side")});
-    m_x = panelLineEdit(this, "padX");
-    m_y = panelLineEdit(this, "padY");
+    m_x = panelNumberEdit(this, "padX");
+    m_y = panelNumberEdit(this, "padY");
 
     QFormLayout *form = new QFormLayout;
     const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
@@ -141,6 +141,7 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     form->addRow(tr("Copper") + QLatin1Char(':'), m_layers);
     form->addRow(QStringLiteral("X") + unit, m_x);
     form->addRow(QStringLiteral("Y") + unit, m_y);
+    wrapFormLabels(form);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(m_heading);
     layout->addLayout(form);
@@ -368,16 +369,17 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
                 [this, bodies = preset.bodies] { commit(bodies, 0); });
     }
     m_presets->setMenu(presets);
-    m_sizeX = panelLineEdit(this, "bodySizeX");
-    m_sizeY = panelLineEdit(this, "bodySizeY");
-    m_sizeX->setPlaceholderText(tr("by the silkscreen"));
-    m_sizeY->setPlaceholderText(tr("by the silkscreen"));
-    m_height = panelLineEdit(this, "bodyHeight");
-    m_raised = panelLineEdit(this, "bodyRaised");
-    m_lift = panelLineEdit(this, "bodyLift");
-    m_offsetX = panelLineEdit(this, "bodyOffsetX");
-    m_offsetY = panelLineEdit(this, "bodyOffsetY");
-    m_topSize = panelLineEdit(this, "bodyTopSize");
+    m_sizeX = panelNumberEdit(this, "bodySizeX");
+    m_sizeY = panelNumberEdit(this, "bodySizeY");
+    // Too long for a field of a number: told when the mouse is over it.
+    m_sizeX->setToolTip(tr("by the silkscreen"));
+    m_sizeY->setToolTip(tr("by the silkscreen"));
+    m_height = panelNumberEdit(this, "bodyHeight");
+    m_raised = panelNumberEdit(this, "bodyRaised");
+    m_lift = panelNumberEdit(this, "bodyLift");
+    m_offsetX = panelNumberEdit(this, "bodyOffsetX");
+    m_offsetY = panelNumberEdit(this, "bodyOffsetY");
+    m_topSize = panelNumberEdit(this, "bodyTopSize");
     m_across = new QCheckBox(tr("Along the shorter side"), this);
     m_across->setObjectName(QStringLiteral("bodyAcross"));
     m_across->setToolTip(tr("A disc on its edge, as the thick end of a resistor"));
@@ -413,10 +415,12 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     sizeRow->addWidget(m_sizeX);
     sizeRow->addWidget(new QLabel(QStringLiteral("×"), this));
     sizeRow->addWidget(m_sizeY);
+    sizeRow->addStretch();
     QHBoxLayout *offsetRow = new QHBoxLayout;
     offsetRow->addWidget(m_offsetX);
     offsetRow->addWidget(new QLabel(QStringLiteral(","), this));
     offsetRow->addWidget(m_offsetY);
+    offsetRow->addStretch();
     QFormLayout *form = new QFormLayout;
     const QString unit = QStringLiteral(", ") + mmUnit() + QLatin1Char(':');
     form->addRow(tr("Whole body above the board") + unit, m_lift);
@@ -429,6 +433,7 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     form->addRow(tr("Top width") + unit, m_topSize);
     form->addRow(QString(), m_across);
     form->addRow(tr("Colour") + QLatin1Char(':'), m_color);
+    wrapFormLabels(form);
     m_preview = new BodyPreview(editor, this);
     m_preview->setObjectName(QStringLiteral("bodyPreview"));
     QVBoxLayout *layout = new QVBoxLayout(this);

@@ -6,9 +6,21 @@
 #include <QFormLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QStyle>
+#include <QStyleOptionFrame>
 #include <QVBoxLayout>
 
 namespace ppcb {
+
+namespace {
+
+// The widest number a field of a panel is made for.
+const char WIDEST_NUMBER[] = "-000.000";
+// The room a line field leaves on each side of its text, in pixels, as
+// QLineEdit's own size hint has it.
+const int LINE_EDIT_TEXT_MARGIN = 2;
+
+} // namespace
 
 SplitterSide::SplitterSide(int width, QWidget *parent)
     : QWidget(parent)
@@ -36,6 +48,31 @@ QLineEdit *panelLineEdit(QWidget *panel, const char *name)
     edit->setObjectName(QLatin1String(name));
     edit->installEventFilter(panel);
     return edit;
+}
+
+QLineEdit *panelNumberEdit(QWidget *panel, const char *name)
+{
+    QLineEdit *edit = panelLineEdit(panel, name);
+    // The text of the widest number a panel shows, and the frame round it.
+    QStyleOptionFrame option;
+    option.initFrom(edit);
+    option.lineWidth = edit->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &option, edit);
+    const QSize text(edit->fontMetrics().horizontalAdvance(QLatin1String(WIDEST_NUMBER))
+                         + 2 * LINE_EDIT_TEXT_MARGIN,
+                     edit->fontMetrics().height());
+    edit->setFixedWidth(
+        edit->style()->sizeFromContents(QStyle::CT_LineEdit, &option, text, edit).width());
+    return edit;
+}
+
+void wrapFormLabels(QFormLayout *form)
+{
+    for (int row = 0; row < form->rowCount(); ++row) {
+        if (QLayoutItem *item = form->itemAt(row, QFormLayout::LabelRole)) {
+            if (QLabel *label = qobject_cast<QLabel *>(item->widget()))
+                label->setWordWrap(true);
+        }
+    }
 }
 
 QList<int> inOrder(const QSet<int> &chosen)
@@ -73,14 +110,14 @@ GraphicPanel::GraphicPanel(ItemEditor *editor, QWidget *parent)
     , m_editor(editor)
 {
     m_heading = panelHeading(this);
-    m_width = panelLineEdit(this, "drawingWidth");
+    m_width = panelNumberEdit(this, "drawingWidth");
     m_dashed = new QCheckBox(tr("Dashed"), this);
     m_dashed->setObjectName(QStringLiteral("drawingDashed"));
-    m_diameter = panelLineEdit(this, "drawingDiameter");
+    m_diameter = panelNumberEdit(this, "drawingDiameter");
     m_filled = new QCheckBox(tr("Filled"), this);
     m_filled->setObjectName(QStringLiteral("drawingFilled"));
     m_text = panelLineEdit(this, "drawingText");
-    m_height = panelLineEdit(this, "drawingHeight");
+    m_height = panelNumberEdit(this, "drawingHeight");
     m_align = new QComboBox(this);
     m_align->setObjectName(QStringLiteral("drawingAlign"));
     // In the order of TextAlign.
@@ -95,6 +132,7 @@ GraphicPanel::GraphicPanel(ItemEditor *editor, QWidget *parent)
     form->addRow(tr("Text") + QLatin1Char(':'), m_text);
     form->addRow(tr("Letters") + unit, m_height);
     form->addRow(tr("Alignment") + QLatin1Char(':'), m_align);
+    wrapFormLabels(form);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(m_heading);
     layout->addLayout(form);

@@ -4,6 +4,7 @@
 #include "propertiespanel.h"
 
 #include <QComboBox>
+#include <QFormLayout>
 #include <QLineEdit>
 
 #include <algorithm>
@@ -72,6 +73,10 @@ bool panelFieldEscape(QObject *watched, QEvent *event, const std::function<void(
 QLabel *panelHeading(QWidget *parent);
 // A line field of 'panel', which watches its keys (panelFieldEscape()).
 QLineEdit *panelLineEdit(QWidget *panel, const char *name);
+// The same for a number, as wide as one of a few digits and not wider.
+QLineEdit *panelNumberEdit(QWidget *panel, const char *name);
+// The labels of 'form' break into lines when the panel is narrow.
+void wrapFormLabels(QFormLayout *form);
 // The indices of 'chosen' in order.
 QList<int> inOrder(const QSet<int> &chosen);
 // A length as a field shows it, in millimetres without the unit.

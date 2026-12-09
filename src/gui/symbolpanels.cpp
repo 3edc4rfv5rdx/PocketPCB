@@ -20,7 +20,7 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     , m_editor(editor)
 {
     m_heading = panelHeading(this);
-    m_number = panelLineEdit(this, "pinNumber");
+    m_number = panelNumberEdit(this, "pinNumber");
     m_name = panelLineEdit(this, "pinName");
     m_side = new QComboBox(this);
     m_side->setObjectName(QStringLiteral("pinSide"));
@@ -33,9 +33,9 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
                       tr("Open collector"), tr("Power input"), tr("Power output"),
                       tr("Not connected")});
     m_type->setToolTip(tr("What the pin does in the circuit, for ERC"));
-    m_length = panelLineEdit(this, "pinLength");
-    m_x = panelLineEdit(this, "pinX");
-    m_y = panelLineEdit(this, "pinY");
+    m_length = panelNumberEdit(this, "pinLength");
+    m_x = panelNumberEdit(this, "pinX");
+    m_y = panelNumberEdit(this, "pinY");
     m_swap = new QCheckBox(tr("Interchangeable"), this);
     m_swap->setObjectName(QStringLiteral("pinSwap"));
     // Shows the pins partly in groups; a click goes on from there.
@@ -55,6 +55,7 @@ PinPanel::PinPanel(SymbolEditor *editor, QWidget *parent)
     form->addRow(QStringLiteral("Y") + unit, m_y);
     form->addRow(QString(), m_swap);
     form->addRow(QString(), m_swapsWith);
+    wrapFormLabels(form);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(m_heading);
     layout->addLayout(form);
@@ -255,6 +256,7 @@ SymbolPanel::SymbolPanel(SymbolEditor *editor, QWidget *parent)
     form->addRow(tr("Power net") + QLatin1Char(':'), m_power);
     form->addRow(QString(), m_hidePower);
     form->addRow(NameField::title() + QLatin1Char(':'), m_powerName);
+    wrapFormLabels(form);
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(heading);
     layout->addLayout(form);

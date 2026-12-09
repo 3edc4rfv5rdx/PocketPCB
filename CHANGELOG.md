@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Number fields of the symbol and footprint panels are a few digits wide and long labels break into lines
 - F: The side panels of the symbol, footprint and part editors start narrow and keep the width the user drags them to
 - F: The library editor window opens where it was closed last
 - F: Open… in the library editor can list one imported library alone
