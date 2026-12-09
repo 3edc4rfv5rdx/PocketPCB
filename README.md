@@ -4,6 +4,19 @@ A small, simple editor for schematics and single- or double-sided printed circui
 
 Written in C++ with Qt 6. Linux first; the code is kept portable. Text is drawn in a built-in stroke font, Newstroke from KiCad, the same on any computer. The interface is in English, Ukrainian and Russian, following the system or chosen in Settings > Language (taken at the next start).
 
+![Schematic](screenshots/schematic.png)
+![Board](screenshots/board.png)
+![3D view](screenshots/3d.png)
+
+<p>
+<img src="screenshots/library-editor.png" alt="Library editor" width="49%">
+<img src="screenshots/rules.png" alt="Project rules" width="49%">
+</p>
+
+## Download
+
+Ready builds are on the [releases page](https://github.com/3edc4rfv5rdx/PocketPCB/releases): an AppImage for Linux and a zip for Windows (unpack it and run `bin/pocketpcb.exe`). The Windows build is not signed, so on its first start SmartScreen warns of an unknown publisher: More info > Run anyway.
+
 ## Status
 
 Early development. What works now (the user guide, Help > User guide or [`help/help.html`](help/help.html), tells how):
