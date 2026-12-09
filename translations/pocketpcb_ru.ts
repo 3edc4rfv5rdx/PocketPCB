@@ -2072,6 +2072,22 @@
         <source>The board has no outline</source>
         <translation>У платы нет контура</translation>
     </message>
+    <message>
+        <source>DRC errors</source>
+        <translation>Ошибки DRC</translation>
+    </message>
+    <message>
+        <source>Parts off the board, left out of the files</source>
+        <translation>Детали за пределами платы, не попадут в файлы</translation>
+    </message>
+    <message>
+        <source>Connections not routed</source>
+        <translation>Не разведённые соединения</translation>
+    </message>
+    <message>
+        <source>Write the files all the same</source>
+        <translation>Всё равно записать файлы</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::PrintDialog</name>

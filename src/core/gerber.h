@@ -71,7 +71,7 @@ QByteArray excellonFile(const QList<DrillHole> &holes, bool plated);
 // (.GTL, .GBL) and solder mask (.GTS, .GBS) of each side with copper, the
 // silkscreen (.GTO, .GBO) of each side with something on it, the outline
 // (.GKO), and the drill files (-PTH.DRL, -NPTH.DRL) when there are such
-// holes.
+// holes. Parts wholly off the board (placementsOffBoard()) are left out.
 QList<OutputFile> gerberFiles(const Design &design, const QString &baseName);
 
 } // namespace ppcb

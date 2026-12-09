@@ -1,6 +1,8 @@
 #include "gerberexport.h"
 
+#include "alerts.h"
 #include "document.h"
+#include "drc.h"
 #include "format.h"
 #include "gerber.h"
 #include "jsonio.h"
@@ -14,6 +16,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QLineEdit>
+#include <QMessageBox>
 
 namespace ppcb {
 
@@ -46,6 +49,47 @@ QString gerberExportProblem(const Design &design)
     if (design.board.outline.isEmpty())
         return QCoreApplication::translate("ppcb::GerberExport", "The board has no outline");
     return QString();
+}
+
+QString gerberExportDoubts(const Design &design)
+{
+    int errors = 0;
+    int off = 0;
+    int unrouted = 0;
+    for (const DrcProblem &problem : drcProblems(design)) {
+        if (problem.error)
+            ++errors;
+        else if (problem.kind == DrcKind::OffBoard)
+            ++off;
+        else if (problem.kind == DrcKind::Unrouted)
+            ++unrouted;
+    }
+    QStringList lines;
+    const auto add = [&lines](const char *text, int count) {
+        if (count > 0)
+            lines.append(QCoreApplication::translate("ppcb::GerberExport", text)
+                         + QStringLiteral(": ") + QString::number(count));
+    };
+    add(QT_TRANSLATE_NOOP("ppcb::GerberExport", "DRC errors"), errors);
+    add(QT_TRANSLATE_NOOP("ppcb::GerberExport", "Parts off the board, left out of the files"),
+        off);
+    add(QT_TRANSLATE_NOOP("ppcb::GerberExport", "Connections not routed"), unrouted);
+    return lines.join(QLatin1Char('\n'));
+}
+
+bool askGerberDoubts(QWidget *parent, const QString &doubts)
+{
+    if (doubts.isEmpty() || !Alerts::boxesShown())
+        return true;
+    QMessageBox box(QMessageBox::Question, exportGerberTitle(),
+                    doubts + QStringLiteral("\n\n")
+                        + QCoreApplication::translate("ppcb::GerberExport",
+                                                      "Write the files all the same")
+                        + QLatin1Char('?'),
+                    QMessageBox::Yes | QMessageBox::No, parent);
+    box.setObjectName(QStringLiteral("gerberDoubtsBox"));
+    box.setDefaultButton(QMessageBox::No);
+    return box.exec() == QMessageBox::Yes;
 }
 
 bool askGerberRevision(QWidget *parent, QString &revision)

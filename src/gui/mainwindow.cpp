@@ -1991,6 +1991,8 @@ void MainWindow::exportGerberFiles()
     }
     QString message = gerberExportProblem(m_document->design());
     if (message.isEmpty()) {
+        if (!askGerberDoubts(this, gerberExportDoubts(m_document->design())))
+            return;
         QString revision = m_document->design().project.titleBlock.revision;
         if (!askGerberRevision(this, revision))
             return;

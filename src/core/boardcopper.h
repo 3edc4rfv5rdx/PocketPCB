@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QMap>
+#include <QSet>
 
 namespace ppcb {
 
@@ -35,6 +36,11 @@ struct CopperPad
 // footprint 'library' has), vias, wire links (where the board has copper),
 // mounting holes with a ring on that side.
 QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSide side);
+
+// The placements of 'board' wholly off it: those whose footprint has pads
+// and none of them on the board (boardEdgePath()); none while it has no
+// outline. DRC tells of them, and the files for the factory leave them out.
+QSet<ObjectId> placementsOffBoard(const Board &board, const Library &library);
 
 // A hole drilled through the board.
 struct DrillHole

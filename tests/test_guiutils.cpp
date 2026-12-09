@@ -2,6 +2,8 @@
 #include "format.h"
 #include "gerberexport.h"
 #include "language.h"
+#include "objectid.h"
+#include "project.h"
 
 #include <QDir>
 #include <QFile>
@@ -69,6 +71,50 @@ private slots:
                  QStringLiteral("amp-20261125-gerber.zip"));
         QCOMPARE(gerberArchiveName(QStringLiteral("amp"), QStringLiteral(" 1.2/b "), day),
                  QStringLiteral("amp-rev1.2_b-20261125-gerber.zip"));
+    }
+
+    // Before the files go to the factory: DRC's errors, the parts off the
+    // board and the connections still to lay are counted; a clean board
+    // has nothing to tell.
+    void gerberExportDoubtsAreCounted()
+    {
+        Design design;
+        for (const auto &[x, y] : {std::pair{0, 0}, std::pair{20, 0}, std::pair{20, 10},
+                                   std::pair{0, 10}}) {
+            OutlineCorner corner;
+            corner.at = Point{mmToNm(x), mmToNm(y)};
+            design.board.outline.append(corner);
+        }
+        QVERIFY(gerberExportDoubts(design).isEmpty());
+
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = mmToNm(1.6);
+        pad.hole = mmToNm(0.8);
+        Footprint footprint;
+        footprint.pads = {pad};
+        design.library.footprints.insert(QStringLiteral("one"), footprint);
+        Placement placement;
+        placement.id = newObjectId();
+        placement.footprint = QStringLiteral("one");
+        placement.designator = QStringLiteral("U1");
+        placement.at = Point{mmToNm(40), mmToNm(5)};
+        design.board.placements = {placement};
+        // Two tracks of two nets across each other: one short.
+        Track a;
+        a.id = newObjectId();
+        a.net = QStringLiteral("A");
+        a.width = mmToNm(0.5);
+        a.from = Point{mmToNm(2), mmToNm(5)};
+        a.to = Point{mmToNm(18), mmToNm(5)};
+        Track b = a;
+        b.id = newObjectId();
+        b.net = QStringLiteral("B");
+        b.from = Point{mmToNm(10), mmToNm(2)};
+        b.to = Point{mmToNm(10), mmToNm(8)};
+        design.board.tracks = {a, b};
+        QCOMPARE(gerberExportDoubts(design),
+                 QStringLiteral("DRC errors: 1\nParts off the board, left out of the files: 1"));
     }
 
     void formatShort()

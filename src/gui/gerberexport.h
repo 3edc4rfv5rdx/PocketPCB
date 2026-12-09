@@ -23,6 +23,17 @@ QString gerberArchiveName(const QString &project, const QString &revision, const
 // when nothing does.
 QString gerberExportProblem(const Design &design);
 
+// What DRC finds that the factory would make as it is: the count of its
+// errors, of the parts off the board (left out of the files) and of the
+// connections still to lay, a line each for those that are not none;
+// empty when the board is clean of them.
+QString gerberExportDoubts(const Design &design);
+
+// Tells 'doubts' (gerberExportDoubts()) and asks whether to make the files
+// all the same, No chosen first. True when there are none to tell, or the
+// boxes are off (tests).
+bool askGerberDoubts(QWidget *parent, const QString &doubts);
+
 // Asks which revision the files are made for, starting with 'revision';
 // 'revision' is what was typed, trimmed. False when cancelled.
 bool askGerberRevision(QWidget *parent, QString &revision);

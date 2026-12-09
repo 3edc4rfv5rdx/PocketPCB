@@ -63,6 +63,7 @@ public:
     {
         m_edge = boardEdgePath(m_board);
         m_edgeLines = boardEdgeLines(m_board);
+        m_off = placementsOffBoard(m_board, design.library);
     }
 
     QList<DrcProblem> problems()
@@ -117,11 +118,7 @@ private:
             const Footprint *footprint = m_design.library.findFootprint(placement.footprint);
             if (footprint == nullptr || footprint->pads.isEmpty())
                 continue;
-            const bool off = std::none_of(
-                footprint->pads.cbegin(), footprint->pads.cend(), [&](const Pad &pad) {
-                    return onBoard(toMm(placedPadPoint(placement, pad.at)));
-                });
-            if (off && !m_edge.isEmpty()) {
+            if (m_off.contains(placement.id)) {
                 if (DrcProblem *problem =
                         add(DrcKind::OffBoard, CheckLevel::Warning, placement.at))
                     problem->name = placement.designator;
@@ -537,6 +534,8 @@ private:
     // The edge of the board (boardEdgePath()) and its lines.
     QPainterPath m_edge;
     QList<QPolygonF> m_edgeLines;
+    // The placements wholly off the board (placementsOffBoard()).
+    QSet<ObjectId> m_off;
     QList<Shape> m_shapes;
     // The pads with holes of the placements on the board.
     QList<QPair<Placement, Pad>> m_padHoles;

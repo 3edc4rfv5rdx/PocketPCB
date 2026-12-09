@@ -1,7 +1,12 @@
 #include "boardcopper.h"
 
+#include "paint.h"
 #include "project.h"
 #include "ratsnest.h"
+
+#include <QPainterPath>
+
+#include <algorithm>
 
 namespace ppcb {
 
@@ -65,6 +70,26 @@ QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSid
                               hole.drill, hole.net));
     }
     return pads;
+}
+
+QSet<ObjectId> placementsOffBoard(const Board &board, const Library &library)
+{
+    QSet<ObjectId> off;
+    const QPainterPath edge = boardEdgePath(board);
+    if (edge.isEmpty())
+        return off;
+    for (const Placement &placement : board.placements) {
+        const Footprint *footprint = library.findFootprint(placement.footprint);
+        if (footprint == nullptr || footprint->pads.isEmpty())
+            continue;
+        const bool onBoard =
+            std::any_of(footprint->pads.cbegin(), footprint->pads.cend(), [&](const Pad &pad) {
+                return edge.contains(toMm(placedPadPoint(placement, pad.at)));
+            });
+        if (!onBoard)
+            off.insert(placement.id);
+    }
+    return off;
 }
 
 QList<DrillHole> drillHoles(const Board &board, const Library &library, const Rules &rules)

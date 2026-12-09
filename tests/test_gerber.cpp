@@ -175,6 +175,50 @@ private slots:
         QVERIFY(mask.contains(QStringLiteral("X18000000Y-8000000D03*")));
     }
 
+    // A part wholly off the board is beside it, not of it: its copper and
+    // its holes stay out of the files.
+    void partsOffTheBoardAreLeftOut()
+    {
+        Design design = smallDesign();
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = mmToNm(1.6);
+        pad.hole = mmToNm(0.8);
+        Footprint footprint;
+        footprint.pads = {pad};
+        design.library.footprints.insert(QStringLiteral("one"), footprint);
+        Placement placement;
+        placement.id = newObjectId();
+        placement.footprint = QStringLiteral("one");
+        placement.designator = QStringLiteral("U1");
+        placement.at = Point{mmToNm(10), mmToNm(8)};
+        design.board.placements = {placement};
+        const auto top = [&design]() {
+            for (const OutputFile &file : gerberFiles(design, QStringLiteral("amp"))) {
+                if (file.name == QStringLiteral("amp.GTL"))
+                    return lines(file.data);
+            }
+            return QStringList();
+        };
+        QVERIFY(top().contains(QStringLiteral("X10000000Y-8000000D03*")));
+        QCOMPARE(placementsOffBoard(design.board, design.library), QSet<ObjectId>());
+
+        design.board.placements[0].at = Point{mmToNm(40), mmToNm(8)};
+        QCOMPARE(placementsOffBoard(design.board, design.library),
+                 QSet<ObjectId>{placement.id});
+        QVERIFY(!top().contains(QStringLiteral("X40000000Y-8000000D03*")));
+        // Every file as of the board without it.
+        Design without = design;
+        without.board.placements.clear();
+        const QList<OutputFile> files = gerberFiles(design, QStringLiteral("amp"));
+        const QList<OutputFile> expected = gerberFiles(without, QStringLiteral("amp"));
+        QCOMPARE(files.size(), expected.size());
+        for (int i = 0; i < files.size(); ++i) {
+            QCOMPARE(files.at(i).name, expected.at(i).name);
+            QCOMPARE(files.at(i).data, expected.at(i).data);
+        }
+    }
+
     // A slot is milled: its outline goes into the profile after the board's.
     void slotGoesIntoTheProfile()
     {

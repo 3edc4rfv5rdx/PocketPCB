@@ -443,14 +443,19 @@ QByteArray excellonFile(const QList<DrillHole> &holes, bool plated)
 
 QList<OutputFile> gerberFiles(const Design &design, const QString &baseName)
 {
-    const Board &board = design.board;
-    const Library &library = design.library;
-    const Rules &rules = design.project.rules;
+    // The parts beside the board are not of it.
+    Design made = design;
+    const QSet<ObjectId> off = placementsOffBoard(design.board, design.library);
+    made.board.placements.removeIf(
+        [&off](const Placement &placement) { return off.contains(placement.id); });
+    const Board &board = made.board;
+    const Library &library = made.library;
+    const Rules &rules = made.project.rules;
     QList<OutputFile> files;
     const auto file = [&files, &baseName](const QString &ending, const QByteArray &data) {
         files.append(OutputFile{baseName + ending, data});
     };
-    const QList<ZoneFill> fills = zoneFills(design);
+    const QList<ZoneFill> fills = zoneFills(made);
     int layer = 1;
     for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
         if (!copperOn(board.copper, side))
