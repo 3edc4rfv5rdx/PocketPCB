@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The built-in standing diode has its cathode band on top
 - F: Open… in the library editor shows a footprint in three dimensions too
 - F: The built-in TO-220 BCE stands 5 mm above the board
 - F: The Body panel raises the whole body, all its pieces together
