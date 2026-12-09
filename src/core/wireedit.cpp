@@ -86,11 +86,25 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     const Point aAt = aHeld ? slidAlongWires(sheet.wires, {wire}, a, na) : na;
     const Point bAt = bHeld ? slidAlongWires(sheet.wires, {wire}, b, nb) : nb;
 
+    // A segment next to the moved one, laid again from 'from' to 'to': round
+    // the corner its own way when that is clear (isClear()), else the least
+    // bad way there (laidBetween()), so that it does not run through a pin
+    // and join it. The pins the wire lies on are its own already.
+    Obstacles others = obstacles.without(wire);
+    others.pins.removeIf([&p](const auto &pin) { return isOnWire(p, pin.first); });
+    const auto relaid = [&others](const Point &from, const Point &to, bool upright) {
+        const QList<Point> own = QList<Point>{from} + wireRoute(from, to, upright, false);
+        const Badness ownBadness = badness(own, others);
+        if (own.size() < 2 || isClear(ownBadness))
+            return own;
+        const QList<Point> laid = laidBetween(from, to, upright, others);
+        return badness(laid, others) < ownBadness ? laid : own;
+    };
     QList<Point> points;
     if (index > 0) {
         // The segment before goes on its own way to the moved one.
         points = p.mid(0, index);
-        points += wireRoute(p.at(index - 1), na, p.at(index - 1).x == a.x, false);
+        points += relaid(p.at(index - 1), na, p.at(index - 1).x == a.x).mid(1);
     } else if (aAt != na) {
         points = laidBetween(aAt, na, d.x == 0, obstacles.without(wire));
     }
@@ -99,7 +113,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     points.append(nb);
     if (index + 2 < n) {
         // The segment after comes into its next point its own way.
-        points += wireRoute(nb, p.at(index + 2), p.at(index + 2).x != b.x, false);
+        points += relaid(nb, p.at(index + 2), p.at(index + 2).x != b.x).mid(1);
         points += p.mid(index + 3);
     } else if (bAt != nb) {
         points += laidBetween(nb, bAt, d.x == 0, obstacles.without(wire)).mid(1);
@@ -200,6 +214,41 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
 
 namespace {
 
+// Where a wire of its own from 'pin' joins the wire 'wire' of 'sheet',
+// whose net (joinedWires()) is 'net': the point of it nearest the pin, of
+// those on half the pin grid along it, that no wire of another net passes
+// through or ends at, which the end of the new wire would join too; the
+// nearest point of it (nearestOnWire()) when every one is.
+Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net, const Point &pin)
+{
+    const auto foreign = [&](const Point &point) {
+        return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+            return !net.contains(other.id) && other.points.size() >= 2 && isOnWire(other, point);
+        });
+    };
+    const Point nearest = nearestOnWire(wire, pin);
+    if (!foreign(nearest))
+        return nearest;
+    const Coord step = PIN_GRID / 2;
+    std::optional<Point> best;
+    qint64 bestDistance = 0;
+    for (int i = 1; i < wire.points.size(); ++i) {
+        const Point a = wire.points.at(i - 1);
+        const Point b = wire.points.at(i);
+        const Point heading{sign(b.x - a.x), sign(b.y - a.y)};
+        const Coord length = qMax(std::llabs(b.x - a.x), std::llabs(b.y - a.y));
+        for (Coord t = 0; t <= length; t += step) {
+            const Point point{a.x + heading.x * t, a.y + heading.y * t};
+            const qint64 distance = std::llabs(point.x - pin.x) + std::llabs(point.y - pin.y);
+            if ((!best || distance < bestDistance) && !foreign(point)) {
+                best = point;
+                bestDistance = distance;
+            }
+        }
+    }
+    return best.value_or(nearest);
+}
+
 // 'after', where wires of 'before' have been laid again by dragging, with a
 // wire of its own for each pin one of them passed through, at a corner or
 // along a segment, that it no longer reaches and that no wire joined to it
@@ -226,7 +275,7 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
                                             });
             if (joined)
                 continue;
-            const Point to = nearestOnWire(moved, pin);
+            const Point to = stubEnd(result, moved, net, pin);
             Wire stub;
             stub.id = newObjectId();
             stub.points = laidBetween(pin, to, pin.x == to.x, around.without(moved.id));

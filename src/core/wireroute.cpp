@@ -88,13 +88,15 @@ bool crossesInside(const Point &a, const Point &b, const QRectF &rect)
            && clip(-dy, double(a.y) - rect.top()) && clip(dy, rect.bottom() - double(a.y));
 }
 
+} // namespace
+
+namespace wiring {
+
 // How bad a wire is: the times it passes through the end of a pin it does
 // not end on, which would join it to that pin, then the times it goes
 // through a component's body, then the times it runs along a pin or another
 // wire, then its number of points, then its length. Less is better, in that
 // order.
-using Badness = std::tuple<int, int, int, int, qint64>;
-
 // True when a wire as bad as 'badness' joins nothing it should not, goes
 // through no body and runs along no pin or wire.
 bool isClear(const Badness &badness)
@@ -133,6 +135,10 @@ Badness badness(const QList<Point> &points, const Obstacles &obstacles)
     return std::make_tuple(joins, bodies, pins, int(points.size()), length);
 }
 
+} // namespace wiring
+
+namespace {
+
 // The least bad of 'candidates' (one or more); the earliest of equals.
 QList<Point> bestWire(const QList<QList<Point>> &candidates, const Obstacles &obstacles)
 {
@@ -157,10 +163,19 @@ Coord onHalfGrid(Coord value)
     return Coord(std::llround(double(value) / BEND_GRID)) * BEND_GRID;
 }
 
+// How far aside a way between two points on one line steps to go round
+// what lies on that line, in steps of BEND_GRID.
+const int ASIDE_STEPS = 2;
+
 // The ways from 'from' to 'to', each starting with 'from' and straightened:
 // with one bend, upright first when 'upright', then the other way; then with
 // two bends halfway, upright, level, upright, and level, upright, level.
-QList<QList<Point>> routesBetween(const Point &from, const Point &to, bool upright)
+// With 'aside', for two points on one level or upright line, which all
+// those lay straight along it, also the ways that step aside from it, one
+// and two steps of BEND_GRID either way, and come back: round a pin lying
+// on the line.
+QList<QList<Point>> routesBetween(const Point &from, const Point &to, bool upright,
+                                  bool aside = false)
 {
     QList<QList<Point>> result;
     for (const bool swapped : {upright, !upright})
@@ -169,6 +184,15 @@ QList<QList<Point>> routesBetween(const Point &from, const Point &to, bool uprig
     result.append(straightened({from, Point{from.x, midY}, Point{to.x, midY}, to}));
     const Coord midX = onHalfGrid((from.x + to.x) / 2);
     result.append(straightened({from, Point{midX, from.y}, Point{midX, to.y}, to}));
+    if (aside && from != to && (from.x == to.x || from.y == to.y)) {
+        const Point across = from.y == to.y ? Point{0, BEND_GRID} : Point{BEND_GRID, 0};
+        for (int steps = 1; steps <= ASIDE_STEPS; ++steps) {
+            for (const int side : {1, -1}) {
+                const Point off{across.x * steps * side, across.y * steps * side};
+                result.append(straightened({from, from + off, to + off, to}));
+            }
+        }
+    }
     return result;
 }
 
@@ -857,8 +881,8 @@ QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<
     return bestWire(unkept, obstacles);
 }
 
-// A wire from 'from' to 'to', the least bad of routesBetween(); on the
-// grid, gridLaid() when it finds a way.
+// A wire from 'from' to 'to', the least bad of routesBetween() with the
+// ways aside; on the grid, gridLaid() when it finds a way.
 QList<Point> laidBetween(const Point &from, const Point &to, bool upright,
                          const Obstacles &obstacles)
 {
@@ -867,7 +891,7 @@ QList<Point> laidBetween(const Point &from, const Point &to, bool upright,
         if (!laid.isEmpty())
             return laid;
     }
-    return bestWire(routesBetween(from, to, upright), obstacles);
+    return bestWire(routesBetween(from, to, upright, true), obstacles);
 }
 
 // A new wire to 'to' from 'from' or from the wires of 'wires' that pass

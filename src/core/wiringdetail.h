@@ -8,6 +8,8 @@
 
 #include <QRectF>
 
+#include <tuple>
+
 namespace ppcb::wiring {
 
 // wiregeometry.cpp
@@ -58,6 +60,12 @@ struct Obstacles
 };
 
 Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing);
+// How bad a wire is, less is better (see badness() in wireroute.cpp), and
+// whether it is clear: it joins no pin it should not, goes through no body
+// and runs along no pin or wire.
+using Badness = std::tuple<int, int, int, int, qint64>;
+Badness badness(const QList<Point> &points, const Obstacles &obstacles);
+bool isClear(const Badness &badness);
 QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<Point> &kept,
                    bool rejoin, const Obstacles &obstacles, QList<Point> *branch = nullptr,
                    bool exact = false);

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Dragging a wire segment no longer lays wires through pins or onto wires of other nets
 - I: The wiring fuzz test also catches pins of two nets joined by a drag the user did not make
 - E: Gerber export writes only the zip archive, so no loose files of an earlier export are left beside it
 - E: Compare versions counts the units of a part as the bill of materials does, so two parts of one designator are two

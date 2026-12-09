@@ -328,6 +328,71 @@ private slots:
         QCOMPARE(made.value(WireRouting::Grid), 0);
     }
 
+    // Cases the edits above found, in half pin steps, a segment dragged under
+    // both ways of laying wires: the segment beside it, laid again, runs
+    // through the other pin of a part; a wire between two points on one line
+    // runs through a pin on that line; the wire to a pin a wire left ends
+    // where that wire crosses another net. None joins another net.
+    void draggedSegmentsJoinNoOtherNet()
+    {
+        const Library library = twoPinLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QStringLiteral("two");
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        struct Case
+        {
+            Sheet sheet;
+            int wire = 0;
+            int segment = 0;
+            Point delta;
+        };
+        QList<Case> cases;
+        Case beside;
+        beside.sheet.components = {part(48, 36, 0), part(12, 48, 0)};
+        beside.sheet.wires = {wire({at(52, 36), at(40, 48), at(16, 48)})};
+        beside.segment = 1;
+        beside.delta = at(8, -4);
+        cases.append(beside);
+        Case inLine;
+        inLine.sheet.components = {part(12, 24, 0), part(12, 12, 0), part(24, 12, 0)};
+        inLine.sheet.wires = {wire({at(16, 24), at(16, 12)})};
+        inLine.delta = at(6, 6);
+        cases.append(inLine);
+        Case crossing;
+        crossing.sheet.components = {part(60, 60, 0), part(48, 48, 90), part(0, 24, 0)};
+        crossing.sheet.wires = {
+            wire({at(2, 26), at(4, 24), at(4, 44), at(48, 44)}),
+            wire({at(8, 8), at(-4, 8), at(-4, 24), at(24, 52), at(48, 52)})};
+        crossing.delta = at(-4, 8);
+        cases.append(crossing);
+        for (const Case &item : std::as_const(cases)) {
+            const auto netsBefore = pinNets(item.sheet, library);
+            const Wire &dragged = item.sheet.wires.at(item.wire);
+            QVERIFY(!segmentPutOnSomething(item.sheet, library, dragged, item.segment, item.delta));
+            for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+                const Sheet after = withSegmentMoved(item.sheet, library, dragged.id, item.segment,
+                                                     item.delta, routing);
+                const auto netsAfter = pinNets(after, library);
+                QVERIFY(keepsTheShapeRules(after));
+                QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
+                QCOMPARE(newJoins(netsBefore, netsAfter), 0);
+            }
+        }
+    }
+
     // A pin put on a wire of another net joins it, and that is the user's
     // join; a wire laid through a pin of another net is a join no one made.
     void newJoinsAreToldFromTheUsers()
