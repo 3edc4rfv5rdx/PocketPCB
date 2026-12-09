@@ -4,6 +4,7 @@
 #include "footprint.h"
 #include "project.h"
 #include "zipfile.h"
+#include "zonefill.h"
 
 #include <QMap>
 #include <QPointF>
@@ -61,6 +62,14 @@ private:
 
 // "X12700000Y-5080000": a point in the files' units (nanometres, Y up).
 QString gerberPoint(const QPointF &at);
+
+// The copper of the fills of 'fills' on 'side', their union, as contours
+// by how deep each lies in the others: the outer edges of the copper
+// first, then the holes in them, then the islands in those holes, and so
+// on. Written in that order, dark, clear, dark..., a clear contour takes
+// away only what lies inside it and comes after it, never copper of a fill
+// written before.
+QList<QList<QPolygonF>> fillLayers(const QList<ZoneFill> &fills, BoardSide side);
 
 // The Excellon file of 'holes', in millimetres with a decimal point: the
 // plated ones or the others ('plated'), through the board. Its header is

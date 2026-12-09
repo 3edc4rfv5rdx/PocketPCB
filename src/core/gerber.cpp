@@ -232,21 +232,17 @@ QByteArray copperFile(const Board &board, const Library &library, const QList<Zo
                       BoardSide side, int layer)
 {
     GerberWriter writer(QStringLiteral("Copper,L%1,%2").arg(layer).arg(sideFunction(side)));
-    // The fills first: each piece a region, its holes cleared out of it
-    // before the next; the tracks and pads go over them.
-    for (const ZoneFill &fill : fills) {
-        if (fill.side != side)
-            continue;
-        for (const FillPiece &piece : fill.pieces) {
-            writer.region(piece.outer);
-            if (piece.holes.isEmpty())
-                continue;
-            writer.polarity(false);
-            for (const QPolygonF &hole : piece.holes)
-                writer.region(hole);
-            writer.polarity(true);
-        }
+    // The fills first, layer by layer (fillLayers()); the tracks and pads
+    // go over them.
+    const QList<QList<QPolygonF>> layers = fillLayers(fills, side);
+    for (int depth = 0; depth < layers.size(); ++depth) {
+        if (depth > 0)
+            writer.polarity(depth % 2 == 0);
+        for (const QPolygonF &contour : layers.at(depth))
+            writer.region(contour);
     }
+    if (layers.size() > 1)
+        writer.polarity(true);
     for (const Track &track : board.tracks) {
         if (track.side == side)
             writer.line(toMm(track.from), toMm(track.to), nmToMm(track.width));
@@ -404,6 +400,35 @@ QString gerberPoint(const QPointF &at)
     return QStringLiteral("X%1Y%2")
         .arg(qRound64(at.x() * NM_PER_MM_F))
         .arg(-qRound64(at.y() * NM_PER_MM_F));
+}
+
+QList<QList<QPolygonF>> fillLayers(const QList<ZoneFill> &fills, BoardSide side)
+{
+    QPainterPath copper;
+    for (const ZoneFill &fill : fills) {
+        if (fill.side == side)
+            copper = copper.united(fill.copper);
+    }
+    // The contours of a union neither cross nor touch one another, so one
+    // corner of a contour is inside a contour round it or wholly out.
+    const QList<QPolygonF> contours = copper.toSubpathPolygons();
+    QList<QList<QPolygonF>> layers;
+    for (int i = 0; i < contours.size(); ++i) {
+        const QPolygonF &contour = contours.at(i);
+        if (contour.size() < 3)
+            continue;
+        const QPointF corner = contour.first();
+        int depth = 0;
+        for (int j = 0; j < contours.size(); ++j) {
+            if (j != i && contours.at(j).boundingRect().contains(corner)
+                && contours.at(j).containsPoint(corner, Qt::OddEvenFill))
+                ++depth;
+        }
+        if (layers.size() <= depth)
+            layers.resize(depth + 1);
+        layers[depth].append(contour);
+    }
+    return layers;
 }
 
 QByteArray excellonFile(const QList<DrillHole> &holes, bool plated)

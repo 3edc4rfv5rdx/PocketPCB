@@ -219,6 +219,41 @@ private slots:
         }
     }
 
+    // An island of a fill in a hole of another piece, the island first, is
+    // written after the hole is cleared; a fill of the net over a hole of
+    // another keeps its copper there: the copper is the union of the fills.
+    void fillIslandsComeAfterTheHolesRoundThem()
+    {
+        const auto square = [](double from, double to) {
+            return QPolygonF{QPointF(from, from), QPointF(to, from), QPointF(to, to),
+                             QPointF(from, to), QPointF(from, from)};
+        };
+        ZoneFill fill;
+        fill.side = BoardSide::Top;
+        fill.copper.setFillRule(Qt::OddEvenFill);
+        fill.copper.addPolygon(square(8, 12));
+        fill.copper.addPolygon(square(0, 20));
+        fill.copper.addPolygon(square(5, 15));
+        QList<QList<QPolygonF>> layers = fillLayers({fill}, BoardSide::Top);
+        QCOMPARE(layers.size(), 3);
+        QCOMPARE(layers.at(0).size(), 1);
+        QCOMPARE(layers.at(1).size(), 1);
+        QCOMPARE(layers.at(2).size(), 1);
+        QCOMPARE(layers.at(0).first().boundingRect(), QRectF(0, 0, 20, 20));
+        QCOMPARE(layers.at(1).first().boundingRect(), QRectF(5, 5, 10, 10));
+        QCOMPARE(layers.at(2).first().boundingRect(), QRectF(8, 8, 4, 4));
+        QVERIFY(fillLayers({fill}, BoardSide::Bottom).isEmpty());
+
+        // A second fill over the hole: no hole is left.
+        ZoneFill over;
+        over.side = BoardSide::Top;
+        over.copper.addPolygon(square(4, 16));
+        layers = fillLayers({fill, over}, BoardSide::Top);
+        QCOMPARE(layers.size(), 1);
+        QCOMPARE(layers.first().size(), 1);
+        QCOMPARE(layers.first().first().boundingRect(), QRectF(0, 0, 20, 20));
+    }
+
     // A slot is milled: its outline goes into the profile after the board's.
     void slotGoesIntoTheProfile()
     {
