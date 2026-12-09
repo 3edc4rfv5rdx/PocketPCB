@@ -91,14 +91,6 @@ public:
     }
 
 private:
-    // The clearance the class of 'net' asks for; the rules' one without
-    // classes.
-    Coord netClearance(const QString &net) const
-    {
-        const NetClass *netClass = m_classes.of(net);
-        return netClass != nullptr ? netClass->clearance : m_rules.clearance;
-    }
-
     // A problem added at 'level': none when the check is off.
     DrcProblem *add(DrcKind kind, CheckLevel level, const Point &at)
     {
@@ -217,7 +209,7 @@ private:
                 const double gap = nearest.length() - a.copper.radius - b.copper.radius;
                 const Coord clearance =
                     hole ? m_rules.clearance
-                         : std::max(netClearance(a.item.net), netClearance(b.item.net));
+                         : m_classes.clearanceBetween(a.item.net, b.item.net);
                 const Point at = toNm((nearest.p1() + nearest.p2()) / 2);
                 DrcProblem *problem = nullptr;
                 if (!hole && gap <= 0)

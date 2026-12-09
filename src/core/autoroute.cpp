@@ -1078,9 +1078,11 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
             others.insert(track.id);
     }
     QSet<ObjectId> inTheWay = shortingTracks(with, working, others);
-    const NetClass *netClass = trackClass(working, line.net);
-    const double clearance =
-        nmToMm(netClass != nullptr ? netClass->clearance : working.project.rules.clearance);
+    // The clearance between the way, of the line's net, and copper of 'net'.
+    const TrackClasses classes(working);
+    const auto clearance = [&classes, &line](const QString &net) {
+        return nmToMm(classes.clearanceBetween(line.net, net));
+    };
     for (const Via &via : current.vias) {
         if (!laid.contains(via.id) || via.net == line.net)
             continue;
@@ -1089,7 +1091,7 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
                 continue;
             const QPointF at = toMm(via.at);
             if (QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), at), at).length()
-                < nmToMm(track.width) / 2 + nmToMm(via.size) / 2 + clearance)
+                < nmToMm(track.width) / 2 + nmToMm(via.size) / 2 + clearance(via.net))
                 inTheWay.insert(via.id);
         }
     }
@@ -1098,7 +1100,7 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
             const QPointF at = toMm(via.at);
             if (others.contains(track.id)
                 && QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), at), at).length()
-                       < nmToMm(track.width) / 2 + nmToMm(via.size) / 2 + clearance)
+                       < nmToMm(track.width) / 2 + nmToMm(via.size) / 2 + clearance(track.net))
                 inTheWay.insert(track.id);
         }
     }

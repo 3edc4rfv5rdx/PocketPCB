@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Spreading tracks, dragging parts and the autorouter keep the larger clearance of the two nets' classes, as DRC asks
 - E: With only the drills of the set, DRC measures rings and holes as they are drilled
 - E: Of two copper areas of different nets that overlap, the later one keeps clear of the other, and DRC tells of the overlap
 - E: DRC, the autorouter and moving tracks keep clear of the corners of rectangular pads

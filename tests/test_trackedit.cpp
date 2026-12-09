@@ -532,6 +532,41 @@ private slots:
         QVERIFY(shortingTracks(design.board, design, {track.id}).isEmpty());
     }
 
+    // Copper of two nets keeps the larger clearance of their classes: a
+    // signal track 0.3 mm from a ground track is too near when the power
+    // class asks 0.4 mm, though its own asks 0.2 mm.
+    void twoNetsKeepTheLargerClearance()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.clearance = netClass.name == design.project.powerClass ? 400000 : 200000;
+        PowerSymbol ground;
+        ground.id = newObjectId();
+        ground.name = QStringLiteral("GND");
+        design.schematic.sheets = {Sheet()};
+        design.schematic.sheets[0].powerSymbols = {ground};
+        const TrackClasses classes(design);
+        QCOMPARE(classes.clearance(QStringLiteral("SIG")), Coord(200000));
+        QCOMPARE(classes.clearance(QStringLiteral("GND")), Coord(400000));
+        QCOMPARE(classes.clearanceBetween(QStringLiteral("SIG"), QStringLiteral("GND")),
+                 Coord(400000));
+
+        const auto track = [](const QString &net, Coord y) {
+            Track result;
+            result.id = newObjectId();
+            result.net = net;
+            result.width = MM / 2;
+            result.from = Point{0, y};
+            result.to = Point{10 * MM, y};
+            return result;
+        };
+        const Track signal = track(QStringLiteral("SIG"), 0);
+        design.board.tracks = {signal, track(QStringLiteral("GND"), 800000)};
+        QCOMPARE(shortingTracks(design.board, design, {signal.id}), QSet<ObjectId>{signal.id});
+        design.board.tracks[1] = track(QStringLiteral("GND"), 900000);
+        QVERIFY(shortingTracks(design.board, design, {signal.id}).isEmpty());
+    }
+
     void tracksAreSpreadToTheMiddleOfTheirRoom()
     {
         // From pad 1 down to (-5, 10), right to (5, 10), down to (5, 20);

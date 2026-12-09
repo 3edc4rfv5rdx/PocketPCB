@@ -750,9 +750,10 @@ QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QS
     for (const Track &track : board.tracks) {
         if (!ids.contains(track.id))
             continue;
-        const NetClass *netClass = classes.of(track.net);
-        const double clearance =
-            nmToMm(netClass != nullptr ? netClass->clearance : design.project.rules.clearance);
+        // The clearance between it and copper of 'net'.
+        const auto clearance = [&classes, &track](const QString &net) {
+            return nmToMm(classes.clearanceBetween(track.net, net));
+        };
         const double half = nmToMm(track.width) / 2;
         const QPointF a = toMm(track.from);
         const QPointF b = toMm(track.to);
@@ -762,20 +763,21 @@ QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QS
             shorts = shorts
                      || (other.side == track.side && other.net != track.net
                          && piecesApart(a, b, toMm(other.from), toMm(other.to))
-                                < half + nmToMm(other.width) / 2 + clearance);
+                                < half + nmToMm(other.width) / 2 + clearance(other.net));
         }
         for (const Via &via : board.vias) {
             shorts = shorts
                      || (via.net != track.net
                          && QLineF(nearestOnPiece(a, b, toMm(via.at)), toMm(via.at)).length()
-                                < half + nmToMm(via.size) / 2 + clearance);
+                                < half + nmToMm(via.size) / 2 + clearance(via.net));
         }
         // The pads it ends on are its own, whatever their nets.
         for (const PadPoint &pad : pads) {
             shorts = shorts
                      || (pad.on(track.side) && pad.net != track.net && pad.at != track.from
                          && pad.at != track.to
-                         && copperApart(CopperShape::line(a, b, half), pad.copper) < clearance);
+                         && copperApart(CopperShape::line(a, b, half), pad.copper)
+                                < clearance(pad.net));
         }
         if (shorts)
             shorting.insert(track.id);
@@ -1382,6 +1384,17 @@ const NetClass *TrackClasses::of(const QString &net) const
             return &netClass;
     }
     return project.netClasses.isEmpty() ? nullptr : &project.netClasses.first();
+}
+
+Coord TrackClasses::clearance(const QString &net) const
+{
+    const NetClass *netClass = of(net);
+    return netClass != nullptr ? netClass->clearance : m_design.project.rules.clearance;
+}
+
+Coord TrackClasses::clearanceBetween(const QString &a, const QString &b) const
+{
+    return std::max(clearance(a), clearance(b));
 }
 
 } // namespace ppcb

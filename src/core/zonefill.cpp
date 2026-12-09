@@ -113,12 +113,6 @@ public:
     }
 
 private:
-    Coord netClearance(const QString &net) const
-    {
-        const NetClass *netClass = m_classes.of(net);
-        return netClass != nullptr ? netClass->clearance : m_rules.clearance;
-    }
-
     // The fill of 'zone', clear of the fills 'earlier' of the areas before
     // it.
     QList<FillPiece> filled(const Zone &zone, const QList<ZoneFill> &earlier) const
@@ -145,9 +139,9 @@ private:
         const auto ours = [&zone, netted](const QString &net) {
             return netted && net == zone.net;
         };
-        const Coord own = std::max(zone.clearance, netClearance(zone.net));
+        const Coord own = std::max(zone.clearance, m_classes.clearance(zone.net));
         const auto gapTo = [this, own](const QString &net) {
-            return nmToMm(std::max(own, netClearance(net)));
+            return nmToMm(std::max(own, m_classes.clearance(net)));
         };
         const NetClass *netClass = m_classes.of(zone.net);
         const double spoke =

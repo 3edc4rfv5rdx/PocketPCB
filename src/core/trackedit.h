@@ -235,6 +235,12 @@ class TrackClasses
 public:
     explicit TrackClasses(const Design &design);
     const NetClass *of(const QString &net) const;
+    // The clearance copper of 'net' keeps: its class's, the rules' for a
+    // project without classes.
+    Coord clearance(const QString &net) const;
+    // The clearance between copper of 'a' and of 'b': the larger of theirs.
+    // Every check that keeps copper of two nets apart asks this.
+    Coord clearanceBetween(const QString &a, const QString &b) const;
 
 private:
     const Design &m_design;
