@@ -951,7 +951,8 @@ void ItemEditorOf<Item>::press(const QPointF &at, bool adding, bool free)
     m_dragTerminal = -1;
     m_dragHandle = -1;
     // An end of a chosen terminal, then a corner of a drawing, then an end
-    // of a terminal not chosen, then a handle of the item, is dragged alone.
+    // of a terminal not chosen, then a handle of the item not on a terminal,
+    // is dragged alone.
     const double cornerReach = m_canvas->pixelsToMm(CanvasView::END_PIXELS);
     if (!adding) {
         if (const int terminal = terminalEndNear(at, cornerReach, true); terminal >= 0) {
@@ -969,7 +970,9 @@ void ItemEditorOf<Item>::press(const QPointF &at, bool adding, bool free)
             dragTerminalEnd(terminal);
             return;
         }
-        const QList<Point> handles = itemHandles();
+        // A terminal under the mouse takes the press from a handle on it.
+        const QList<Point> handles =
+            terminalAt(at, reach) < 0 ? itemHandles() : QList<Point>();
         for (int i = int(handles.size()) - 1; i >= 0; --i) {
             if (QLineF(toMm(handles.at(i)), at).length() <= cornerReach) {
                 dragHandle(i);

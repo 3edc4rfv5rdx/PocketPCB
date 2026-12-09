@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: In the footprint editor a pad under the mouse is dragged before the square of a body piece on it
 - F: The built-in standing diode has its cathode band on top
 - F: Open… in the library editor shows a footprint in three dimensions too
 - F: The built-in TO-220 BCE stands 5 mm above the board
