@@ -1,4 +1,4 @@
-#include "boardprintdialog.h"
+#include "printdialog.h"
 #include "document.h"
 #include "objectid.h"
 #include "paint.h"
@@ -9,7 +9,9 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QPushButton>
 #include <QRegularExpression>
+#include <QToolButton>
 #include <QtTest>
 
 using namespace ppcb;
@@ -38,7 +40,7 @@ QColor at(const QImage &image, double xMm, double yMm)
 
 } // namespace
 
-class TestBoardPrintDialog : public QObject
+class TestPrintDialog : public QObject
 {
     Q_OBJECT
 
@@ -163,7 +165,9 @@ private slots:
         for (const Point &corner : {Point{0, 0}, Point{mmToNm(40), 0},
                                     Point{mmToNm(40), mmToNm(20)}, Point{0, mmToNm(20)}})
             design.board.outline.append(OutlineCorner{corner, 0});
-        BoardPrintDialog dialog(design);
+        Document document;
+        document.change(QStringLiteral("Outline"), design);
+        PrintDialog dialog(document, PrintSubject::Board, -1, BoardView(), QString(), false);
         auto *preview = dialog.findChild<QLabel *>(QStringLiteral("printPreview"));
         QVERIFY(preview != nullptr);
         const QImage plain = preview->pixmap().toImage();
@@ -176,8 +180,59 @@ private slots:
         // The middle of the board is black in the negative.
         QCOMPARE(negative.pixelColor(negative.width() / 2, negative.height() / 2),
                  QColor(Qt::black));
+        QCOMPARE(dialog.choice().subject, PrintSubject::Board);
+    }
+
+    // On the schematic it starts on the sheet shown, all of them when none
+    // is; the picture is the page of the sheet, and goes through them.
+    void schematicStartsOnTheSheetShown()
+    {
+        Document document;
+        Design design = document.design();
+        Sheet tall;
+        tall.id = newObjectId();
+        tall.portrait = true;
+        design.schematic.sheets.append(tall);
+        document.change(QStringLiteral("Sheet"), design);
+
+        PrintDialog second(document, PrintSubject::Schematic, 1, BoardView(), QString(), false);
+        PrintChoice choice = second.choice();
+        QCOMPARE(choice.subject, PrintSubject::Schematic);
+        QCOMPARE(choice.fromSheet, 1);
+        QCOMPARE(choice.toSheet, 1);
+        const QImage upright =
+            second.findChild<QLabel *>(QStringLiteral("printPreview"))->pixmap().toImage();
+        QVERIFY(upright.height() > upright.width());
+
+        PrintDialog all(document, PrintSubject::Schematic, -1, BoardView(), QString(), false);
+        choice = all.choice();
+        QCOMPARE(choice.fromSheet, 0);
+        QCOMPARE(choice.toSheet, 1);
+        auto *preview = all.findChild<QLabel *>(QStringLiteral("printPreview"));
+        // The first sheet lies.
+        QVERIFY(preview->pixmap().toImage().width() > preview->pixmap().toImage().height());
+        all.findChild<QToolButton *>(QStringLiteral("printNextPage"))->click();
+        QVERIFY(preview->pixmap().toImage().height() > preview->pixmap().toImage().width());
+        // The board's choices are off for the schematic.
+        QVERIFY(!all.findChild<QCheckBox *>(QStringLiteral("printMirrored"))->isEnabled());
+    }
+
+    // The board in three dimensions and the bill of materials are in the
+    // list too, and start it when asked.
+    void boardIn3dAndBomAreChoices()
+    {
+        Document document;
+        PrintDialog board3d(document, PrintSubject::Board3d, -1, BoardView(), QString(), false);
+        QCOMPARE(board3d.choice().subject, PrintSubject::Board3d);
+        PrintDialog bom(document, PrintSubject::Bom, -1, BoardView(),
+                        QStringLiteral("<h3>BOM</h3>"), true);
+        QCOMPARE(bom.choice().subject, PrintSubject::Bom);
+        const QImage page =
+            bom.findChild<QLabel *>(QStringLiteral("printPreview"))->pixmap().toImage();
+        QVERIFY(page.height() > page.width());
+        QVERIFY(bom.findChild<QPushButton *>(QStringLiteral("printToPdf"))->isDefault());
     }
 };
 
-QTEST_MAIN(TestBoardPrintDialog)
-#include "test_boardprintdialog.moc"
+QTEST_MAIN(TestPrintDialog)
+#include "test_printdialog.moc"

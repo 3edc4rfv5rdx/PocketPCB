@@ -36,7 +36,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Autoplacer: moves the parts beside the board, or those chosen, onto it.
 - Autorouter, also for one-sided boards with wire links; narrows a track where it does not pass.
 - 3D view of the board, turned freely with the mouse, either side.
-- Printing: schematic to printer or PDF, board 1:1 for toner transfer.
+- Printing: one window with a page preview for schematic sheets, board layers 1:1 for toner transfer, the board in 3D and the BOM, to printer or PDF.
 - Gerber and Excellon export with a zip for the factory.
 - Updates itself from the newest GitHub release (AppImage).
 - Reference of part markings: resistor and inductor colour bands, SMD resistor, capacitor and inductor codes.

@@ -6,7 +6,7 @@
 #include "autoroute.h"
 #include "board3dview.h"
 #include "boardeditor.h"
-#include "boardprintdialog.h"
+#include "printdialog.h"
 #include "bompanel.h"
 #include "canvasview.h"
 #include "designviewitem.h"
@@ -575,18 +575,16 @@ void MainWindow::createMenus()
     QAction *printAction = fileMenu->addAction(printSchematicTitle() + QStringLiteral("…"));
     printAction->setObjectName(QStringLiteral("actionPrintSchematic"));
     printAction->setShortcut(QKeySequence::Print);
-    connect(printAction, &QAction::triggered, this, [this] {
-        alert(printSchematic(this, *m_document, m_sheetEditor->sheet()));
-    });
+    connect(printAction, &QAction::triggered, this,
+            [this] { printProjectAs(PrintSubject::Schematic, false); });
     QAction *pdfAction = fileMenu->addAction(exportSchematicPdfTitle());
     pdfAction->setObjectName(QStringLiteral("actionExportSchematicPdf"));
-    connect(pdfAction, &QAction::triggered, this, [this] {
-        alert(exportSchematicPdf(this, *m_document, m_sheetEditor->sheet()));
-    });
+    connect(pdfAction, &QAction::triggered, this,
+            [this] { printProjectAs(PrintSubject::Schematic, true); });
     QAction *boardPrintAction = fileMenu->addAction(printBoardTitle() + QStringLiteral("…"));
     boardPrintAction->setObjectName(QStringLiteral("actionPrintBoard"));
     connect(boardPrintAction, &QAction::triggered, this, [this] {
-        alert(printBoard(this, *m_document));
+        printProjectAs(m_board3dShown ? PrintSubject::Board3d : PrintSubject::Board, false);
     });
     QAction *gerberAction = fileMenu->addAction(exportGerberTitle());
     gerberAction->setObjectName(QStringLiteral("actionExportGerber"));
@@ -2346,8 +2344,8 @@ void MainWindow::createToolBar()
         bar->widgetForAction(put("actionSaveProject", ToolIcon::Save)));
     // On red while something is not saved.
     updateSaveButton();
-    // Print and PDF act on the page shown: the schematic's commands, or on
-    // the board the dialog of its print (see updateTools()).
+    // Print and PDF act on the page shown: the print dialog opens on it
+    // (see updateTools()), PDF its button Enter presses.
     struct PageTool
     {
         const char *name;
@@ -2362,11 +2360,13 @@ void MainWindow::createToolBar()
         QAction *tool = new QAction(this);
         tool->setObjectName(QLatin1String(page.name));
         tool->setIcon(toolIcon(page.icon, color));
-        const QString schematicName = QLatin1String(page.schematic);
-        connect(tool, &QAction::triggered, this, [this, schematicName] {
-            const QString target = m_boardEditor->isActive() ? QStringLiteral("actionPrintBoard")
-                                                             : schematicName;
-            findChild<QAction *>(target)->trigger();
+        const bool pdf = page.icon == ToolIcon::Pdf;
+        connect(tool, &QAction::triggered, this, [this, pdf] {
+            const bool board = m_designItem->page() == m_designItem->boardPage();
+            printProjectAs(m_board3dShown ? PrintSubject::Board3d
+                           : board        ? PrintSubject::Board
+                                          : PrintSubject::Schematic,
+                           pdf);
         });
         bar->addAction(tool);
     }
@@ -3874,6 +3874,12 @@ void MainWindow::updateLibraryPanel()
 {
     const Design &design = m_document->design();
     m_libraryPanel->setLibraries(m_library, design.library);
+}
+
+void MainWindow::printProjectAs(PrintSubject subject, bool pdf)
+{
+    alert(printProject(this, *m_document, subject, m_sheetEditor->sheet(), m_board3d->view(),
+                       m_bomPanel->html(), pdf));
 }
 
 void MainWindow::openLibraryFolder()

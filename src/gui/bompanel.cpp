@@ -12,6 +12,8 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QPagedPaintDevice>
+#include <QPainter>
 #include <QPdfWriter>
 #include <QPushButton>
 #include <QSaveFile>
@@ -31,6 +33,10 @@ const char PDF_EXTENSION[] = "pdf";
 const char UTF8_MARK[] = "\xEF\xBB\xBF";
 // The margins of a PDF page, in millimetres.
 const double PDF_MARGIN_MM = 15;
+// The dots in an inch of the screen a text document is laid out for, and
+// the millimetres in an inch: the units of the picture of a page.
+const double SCREEN_DPI = 96;
+const double MM_PER_INCH = 25.4;
 
 // The value of a row, shown with the rated power after it when it is not
 // the common one; edited without it.
@@ -281,11 +287,8 @@ void BomPanel::exportCsv()
     writeOutput(QLatin1String(CSV_EXTENSION), QByteArray(UTF8_MARK) + csvOf(rows).toUtf8());
 }
 
-void BomPanel::exportPdf()
+QString BomPanel::html() const
 {
-    const QString path = outputFile(QLatin1String(PDF_EXTENSION));
-    if (path.isEmpty())
-        return;
     const QList<QStringList> rows = table();
     QString html = QStringLiteral("<h3>") + bomTitle().toHtmlEscaped() + QStringLiteral(": ")
                    + QFileInfo(m_document->projectPath()).completeBaseName().toHtmlEscaped()
@@ -307,20 +310,69 @@ void BomPanel::exportPdf()
     html += QStringLiteral("</table>");
     if (!powerNote().isEmpty())
         html += QStringLiteral("<p>") + powerNote().toHtmlEscaped() + QStringLiteral("</p>");
+    return html;
+}
 
-    QPdfWriter writer(path);
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageMargins(QMarginsF(PDF_MARGIN_MM, PDF_MARGIN_MM, PDF_MARGIN_MM, PDF_MARGIN_MM),
+void BomPanel::printHtml(QPagedPaintDevice &device, const QString &html)
+{
+    device.setPageMargins(QMarginsF(PDF_MARGIN_MM, PDF_MARGIN_MM, PDF_MARGIN_MM, PDF_MARGIN_MM),
                           QPageLayout::Millimeter);
-    writer.setTitle(bomTitle());
     QTextDocument text;
     text.setHtml(html);
-    text.print(&writer);
-    if (!QFileInfo(path).isFile()) {
-        tell(Alert::error(cannotWriteMessage(path)));
-        return;
-    }
-    tell(Alert::info(writtenMessage(path)));
+    text.print(&device);
+}
+
+int BomPanel::previewPages(const QString &html, const QSizeF &page)
+{
+    QTextDocument text;
+    text.setHtml(html);
+    text.setPageSize(previewPageSize(page));
+    return text.pageCount();
+}
+
+void BomPanel::paintPreviewPage(QPainter &painter, const QString &html, const QSizeF &page,
+                                int index, double dotsPerMm)
+{
+    QTextDocument text;
+    text.setHtml(html);
+    const QSizeF size = previewPageSize(page);
+    text.setPageSize(size);
+    // The document's units are pixels of the screen: so many in a millimetre.
+    const double unitsPerMm = size.width() / (page.width() - 2 * PDF_MARGIN_MM);
+    painter.save();
+    painter.scale(dotsPerMm / unitsPerMm, dotsPerMm / unitsPerMm);
+    painter.translate(PDF_MARGIN_MM * unitsPerMm,
+                      PDF_MARGIN_MM * unitsPerMm - index * size.height());
+    text.drawContents(&painter, QRectF(QPointF(0, index * size.height()), size));
+    painter.restore();
+}
+
+QSizeF BomPanel::previewPageSize(const QSizeF &page)
+{
+    const double unitsPerMm = SCREEN_DPI / MM_PER_INCH;
+    return QSizeF((page.width() - 2 * PDF_MARGIN_MM) * unitsPerMm,
+                  (page.height() - 2 * PDF_MARGIN_MM) * unitsPerMm);
+}
+
+Alert BomPanel::writePdf(const Document &document, const QString &html)
+{
+    QString problem;
+    const QString path = projectOutputFile(document, QLatin1String(FILE_SUFFIX),
+                                           QLatin1String(PDF_EXTENSION), problem);
+    if (path.isEmpty())
+        return Alert::error(problem);
+    QPdfWriter writer(path);
+    writer.setPageSize(QPageSize(QPageSize::A4));
+    writer.setTitle(bomTitle());
+    printHtml(writer, html);
+    if (!QFileInfo(path).isFile())
+        return Alert::error(cannotWriteMessage(path));
+    return Alert::info(writtenMessage(path));
+}
+
+void BomPanel::exportPdf()
+{
+    tell(writePdf(*m_document, html()));
 }
 
 void BomPanel::tell(const Alert &alert)

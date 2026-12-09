@@ -4,9 +4,12 @@
 
 #include "bom.h"
 
+#include <QSizeF>
 #include <QWidget>
 
 class QLabel;
+class QPagedPaintDevice;
+class QPainter;
 class QTableWidget;
 class QTableWidgetItem;
 
@@ -32,6 +35,23 @@ public:
 
     // The name of the panel and of its tab.
     static QString bomTitle();
+
+    // The table as the panel shows it, with a heading over it and the note
+    // under it, in HTML: what its PDF and the print of the project hold.
+    QString html() const;
+    // Prints 'html' (html()) on 'device', in pages of its paper, within the
+    // margins of the PDF.
+    static void printHtml(QPagedPaintDevice &device, const QString &html);
+    // How many pages 'html' takes on paper 'page' (mm) as the picture of a
+    // page lays it out, and page 'index' of it painted onto a page of a
+    // device with 'dotsPerMm' dots in a millimetre and its origin at the
+    // paper's corner. Close to the print, but laid out for the screen.
+    static int previewPages(const QString &html, const QSizeF &page);
+    static void paintPreviewPage(QPainter &painter, const QString &html, const QSizeF &page,
+                                 int index, double dotsPerMm);
+    // Writes 'html' into "<project>-bom.pdf" in the output folder of
+    // 'document', on A4. What to tell the user.
+    static Alert writePdf(const Document &document, const QString &html);
 
 signals:
     // The designators of a row were double clicked: these components.
@@ -60,6 +80,9 @@ private:
     void exportText();
     void exportCsv();
     void exportPdf();
+    // The size of the text of a page of paper 'page' (mm) as the picture of
+    // a page lays it out, in the text document's units.
+    static QSizeF previewPageSize(const QSizeF &page);
     // The file "<project>-bom.<extension>" in the output folder, which is
     // made; empty, with a word below the table, for a project not saved
     // yet or a folder that cannot be made.

@@ -33,6 +33,7 @@ class Board3dView;
 struct Shortened;
 class BoardEditor;
 class BomPanel;
+enum class PrintSubject;
 class DrcPanel;
 class DifferencesPanel;
 class VersionsPanel;
@@ -398,6 +399,9 @@ private:
     // QStatusBar::showMessage(), which would hide the saved mark.
     void showStatus(const QString &text);
 
+    // The print dialog (printProject()) opened on 'subject', the sheet shown
+    // and the 3D view as it is; 'pdf' for Export to PDF on Enter.
+    void printProjectAs(PrintSubject subject, bool pdf);
     void openLibraryFolder();
     // Shows the loaded libraries and the open project's in the panel.
     void updateLibraryPanel();

@@ -125,8 +125,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li>The menus open from the button at the left of the strip, or with <kbd>F10</kbd>.
     Help &gt; User guide (<kbd>F1</kbd>) opens this page, in the language of the interface where there is one (a
     translation may lag behind), Help &gt; About names the version.</li>
-  <li>The strip of tools, left to right: the menu, Recent projects, Project properties, Save, Print and PDF (of
-    the schematic, or on the board Print board); Undo and Redo; Zoom in, Zoom out, Fit the page, Fit the drawing, Actual size, and a grid button
+  <li>The strip of tools, left to right: the menu, Recent projects, Project properties, Save, Print and PDF (the print
+    window opened on the page shown); Undo and Redo; Zoom in, Zoom out, Fit the page, Fit the drawing, Actual size, and a grid button
     that makes the grid brighter while held; in the middle
     Lock and the tools of the page shown (the one on stands pressed); on the right the panels: Library,
     Properties, Nets, ERC, DRC, BOM, Versions (Ver). Each tip names its key.</li>
@@ -433,11 +433,15 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
 
 <h3 id="print">Printing</h3>
 <ul>
-  <li>File &gt; Print schematic (<kbd>Ctrl+P</kbd>) prints the sheet shown, all sheets or a range, black on white,
-    each fitted to the paper.</li>
-  <li>File &gt; Export schematic to PDF writes the sheet shown or all of them at 1:1 into the <i>out</i>
-    folder.</li>
-  <li>The board prints 1:1 for making it at home: see <a href="#boardprint">Printing the board</a>.</li>
+  <li>One window prints everything (File &gt; Print schematic, <kbd>Ctrl+P</kbd>, Export schematic to PDF, Print
+    board, Print and PDF on the strip): its list chooses a sheet, all sheets, a layer of the board, the board in
+    3D or the BOM, and a picture beside it shows the page as it will come out; ◀ ▶ under it go through all the
+    sheets or the pages of the BOM. It opens on the page shown.</li>
+  <li><b>Print</b> asks the printer; <b>Export to PDF</b> writes the file into the <i>out</i> folder.</li>
+  <li>Sheets print black on white, each fitted to the paper; in the PDF each sheet is 1:1 on its own paper.</li>
+  <li>The board in 3D prints in colour as the 3D view turns it, as large as fits the page (A4 lying in the
+    PDF). The BOM prints its table on A4.</li>
+  <li>A layer of the board prints 1:1 for making it at home: see <a href="#boardprint">Printing the board</a>.</li>
 </ul>
 
 <h2 id="board">Board</h2>
@@ -763,15 +767,15 @@ choice.</p>
 
 <h3 id="boardprint">Printing the board</h3>
 <ul>
-  <li>File &gt; <b>Print board</b> (<kbd>Ctrl+P</kbd> while the board is shown, or Print and PDF on the strip)
-    prints a layer 1:1 for toner transfer or photoresist: the copper of a side, or its silkscreen. A picture
+  <li>The print window (File &gt; <b>Print board</b>, <kbd>Ctrl+P</kbd> while the board is shown, or Print and
+    PDF on the strip) prints a layer 1:1 for toner transfer or photoresist: the copper of a side, or its silkscreen. A picture
     beside the choices shows one copy as it will be printed.</li>
   <li><b>Mirrored</b> is on for the top and off for the bottom at first. <b>Negative for photoresist</b> prints the
     copper white on black. <b>Centre holes</b> leave a small hole in each pad, 0.5 mm at first, for the
     drill; a hole without a pad gets a circle at its edge and a cross over its middle.</li>
   <li><b>Registration marks</b> are crosses outside the board, to put the prints of the two sides over each
     other. Several <b>copies</b> fill the page and go on to the next.</li>
-  <li><b>Print</b> asks the printer; <b>Export board to PDF</b> writes the layer into the <i>out</i> folder.
+  <li><b>Print</b> asks the printer; <b>Export to PDF</b> writes the layer into the <i>out</i> folder.
     Each page has a 100 mm ruler: measure it to check that the printer keeps the scale. Under it, for the
     copper, the drill table says how many holes of each diameter there are.</li>
   <li>The layer is printed solid black, in grayscale. In the printer's own settings turn toner saving off

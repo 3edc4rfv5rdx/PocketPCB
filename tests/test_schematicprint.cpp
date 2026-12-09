@@ -33,7 +33,7 @@ private slots:
         QVERIFY2(document.saveAs(project, error), qPrintable(error));
 
         const QString pdf = DesignFiles::outputPath(project) + QStringLiteral("/amp-schematic.pdf");
-        const Alert written = exportSchematicPdf(nullptr, document, -1);
+        const Alert written = writeSchematicPdf(document, 0, 1);
         QCOMPARE(written.level, AlertLevel::Info);
         QCOMPARE(written.text, writtenMessage(pdf));
         QFile file(pdf);
@@ -82,7 +82,7 @@ private slots:
     void pdfNeedsASavedProject()
     {
         Document document;
-        const Alert message = exportSchematicPdf(nullptr, document, -1);
+        const Alert message = writeSchematicPdf(document, 0, 0);
         QCOMPARE(message.level, AlertLevel::Error);
         QVERIFY(!message.text.isEmpty());
         QVERIFY(!message.text.startsWith(writtenMessage(QString()).trimmed()));

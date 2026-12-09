@@ -2049,18 +2049,6 @@
         <source>Export schematic to PDF</source>
         <translation>Сохранить схему в PDF</translation>
     </message>
-    <message>
-        <source>Which sheets to export</source>
-        <translation>Какие листы сохранить</translation>
-    </message>
-    <message>
-        <source>Current sheet</source>
-        <translation>Текущий лист</translation>
-    </message>
-    <message>
-        <source>All sheets</source>
-        <translation>Все листы</translation>
-    </message>
 </context>
 <context>
     <name>ppcb::GerberExport</name>
@@ -2074,7 +2062,7 @@
     </message>
 </context>
 <context>
-    <name>ppcb::BoardPrintDialog</name>
+    <name>ppcb::PrintDialog</name>
     <message>
         <source>Drills</source>
         <translation>Свёрла</translation>
@@ -2138,6 +2126,30 @@
     <message>
         <source>Registration marks</source>
         <translation>Метки совмещения</translation>
+    </message>
+    <message>
+        <source>Schematic, all sheets</source>
+        <translation>Схема, все листы</translation>
+    </message>
+    <message>
+        <source>Schematic, sheet %1</source>
+        <translation>Схема, лист %1</translation>
+    </message>
+    <message>
+        <source>Board in 3D</source>
+        <translation>Плата в 3D</translation>
+    </message>
+    <message>
+        <source>Export to PDF</source>
+        <translation>Экспорт в PDF</translation>
+    </message>
+    <message>
+        <source>Sheet %1 of %2</source>
+        <translation>Лист %1 из %2</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Страница %1 из %2</translation>
     </message>
 </context>
 <context>
