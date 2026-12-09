@@ -81,13 +81,18 @@ QString Updater::checkAtStartTitle()
     return tr("Check for updates at start");
 }
 
+bool Updater::replacesItself()
+{
+    return !runningAppImage().isEmpty();
+}
+
 void Updater::check(bool manual)
 {
     // A second check while one is on would end in two offers of one build.
     if (m_busy)
         return;
     // Unasked, only when it is wanted and there is an AppImage to replace.
-    if (!manual && (!AppSettings::checkUpdates() || runningAppImage().isEmpty()))
+    if (!manual && (!AppSettings::checkUpdates() || !replacesItself()))
         return;
     m_busy = true;
     const QUrl manifestUrl = updateManifestUrl();
@@ -142,7 +147,7 @@ void Updater::offer(const UpdateInfo &info)
         AppSettings::setUpdateOffers(offers);
     } else if (box.clickedButton() == update) {
         // Nothing here to replace: the build is on its release's page.
-        if (runningAppImage().isEmpty())
+        if (!replacesItself())
             QDesktopServices::openUrl(latestReleaseUrl());
         else
             download(info);

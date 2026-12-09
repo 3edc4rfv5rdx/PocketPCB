@@ -1080,11 +1080,14 @@ void MainWindow::createMenus()
     connect(warningsAction, &QAction::triggered, this,
             [] { AppSettings::setHiddenWarnings(QStringList()); });
 
-    QAction *updatesAction = settingsMenu->addAction(Updater::checkAtStartTitle());
-    updatesAction->setObjectName(QStringLiteral("actionCheckUpdatesAtStart"));
-    updatesAction->setCheckable(true);
-    updatesAction->setChecked(AppSettings::checkUpdates());
-    connect(updatesAction, &QAction::toggled, this, &AppSettings::setCheckUpdates);
+    // Unasked checks are made only where the program can replace itself.
+    if (Updater::replacesItself()) {
+        QAction *updatesAction = settingsMenu->addAction(Updater::checkAtStartTitle());
+        updatesAction->setObjectName(QStringLiteral("actionCheckUpdatesAtStart"));
+        updatesAction->setCheckable(true);
+        updatesAction->setChecked(AppSettings::checkUpdates());
+        connect(updatesAction, &QAction::toggled, this, &AppSettings::setCheckUpdates);
+    }
 
     QMenu *helpMenu = m_mainMenu->addMenu(tr("&Help"));
     helpMenu->setObjectName(QStringLiteral("menuHelp"));

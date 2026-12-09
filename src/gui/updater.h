@@ -43,6 +43,10 @@ public:
     // updates at start.
     static QString checkNowTitle();
     static QString checkAtStartTitle();
+    // Run as an AppImage, the program downloads a new build in its place;
+    // otherwise an update is only its release page and nothing is checked
+    // unasked.
+    static bool replacesItself();
 
 signals:
     // The new build is in place at 'program' and the user wants it run:
