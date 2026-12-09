@@ -24,5 +24,23 @@
   ],
   "refAt": [1.27, -2.27],
   "valueAt": [1.27, 20.05],
-  "bodies": [{"shape": "box", "height": 2.5, "color": "#272727"}]
+  "bodies": [
+    {"shape": "box", "height": 2.5, "color": "#272727"},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -8.89]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -8.89]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -6.35]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -6.35]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -3.81]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -3.81]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -1.27]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -1.27]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 1.27]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 1.27]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 3.81]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 3.81]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 6.35]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 6.35]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 8.89]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 8.89]}
+  ]
 }
