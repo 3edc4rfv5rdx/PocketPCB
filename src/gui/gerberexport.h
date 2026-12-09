@@ -38,9 +38,9 @@ bool askGerberDoubts(QWidget *parent, const QString &doubts);
 // 'revision' is what was typed, trimmed. False when cancelled.
 bool askGerberRevision(QWidget *parent, QString &revision);
 
-// Writes the board's Gerber and drill files (gerberFiles()) into the
-// "gerber" folder of the project's output folder, and all of them into an
-// archive beside it (gerberArchiveName(), today). False when they could not
+// Writes the board's Gerber and drill files (gerberFiles()) into one
+// archive in the project's output folder (gerberArchiveName(), today), and
+// nowhere else: no folder of loose files to outlive the board they were of. False when they could not
 // be written; 'message' says what to tell the user either way.
 bool exportGerber(const Document &document, QString &message);
 

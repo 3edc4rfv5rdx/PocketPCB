@@ -22,8 +22,6 @@ namespace ppcb {
 
 namespace {
 
-const char GERBER_FOLDER[] = "gerber";
-
 // Writes 'data' into 'path' whole, or leaves what was there.
 bool writeFile(const QString &path, const QByteArray &data)
 {
@@ -123,21 +121,8 @@ bool exportGerber(const Document &document, QString &message)
     if (anyOutput.isEmpty())
         return false;
     const QDir output = QFileInfo(anyOutput).dir();
-    const QString folder = output.filePath(QLatin1String(GERBER_FOLDER));
-    if (!QDir().mkpath(folder)) {
-        message = cannotWriteMessage(folder);
-        return false;
-    }
-
     const QString name = projectName(document.projectPath());
     const QList<OutputFile> files = gerberFiles(design, name);
-    for (const OutputFile &file : files) {
-        const QString path = QDir(folder).filePath(file.name);
-        if (!writeFile(path, file.data)) {
-            message = cannotWriteMessage(path);
-            return false;
-        }
-    }
     const QDateTime now = QDateTime::currentDateTime();
     const QString archive = output.filePath(
         gerberArchiveName(name, design.project.titleBlock.revision, now.date()));
