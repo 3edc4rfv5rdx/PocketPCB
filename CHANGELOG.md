@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A drag that would join two nets marks the point with a red ring, and the status bar names the nets joined
 - F: Wires laid on the grid bend a clear gap off part bodies where they can
 - F: Wires laid on the grid bend on the pin grid, using half of it only where there is no room
 - E: A wire between two pins of a mirrored part stays as it was instead of losing a pin

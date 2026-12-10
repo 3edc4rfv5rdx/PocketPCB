@@ -35,6 +35,10 @@ const double SELECTED_LINE_WIDTH = 0.8;
 const int LIT_NET_ALPHA = 110;
 // The radius of the dot on a pin of the net lit, in millimetres.
 const double LIT_PIN_RADIUS = 0.6;
+// The ring round a point where a drag would join two nets, millimetres, and
+// the width of its line.
+const double JOIN_MARK_RADIUS = 1.5;
+const double JOIN_MARK_WIDTH = 0.4;
 // A corner of the board outline is marked by a square this many pixels
 // across, at any zoom.
 const double CORNER_MARK_PIXELS = 7.0;
@@ -671,6 +675,11 @@ void DesignViewItem::paintSelection(QPainter &painter, const Sheet &sheet) const
         painter.setBrush(fill);
         painter.drawRect(rubber);
     }
+    // Where the drag would join two nets: a red ring, not to be missed.
+    painter.setPen(QPen(paintcolor::netsJoined(), JOIN_MARK_WIDTH));
+    painter.setBrush(Qt::NoBrush);
+    for (const Point &mark : editor->joinMarks())
+        painter.drawEllipse(toMm(mark), JOIN_MARK_RADIUS, JOIN_MARK_RADIUS);
     painter.restore();
 }
 

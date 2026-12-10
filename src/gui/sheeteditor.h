@@ -218,6 +218,9 @@ public:
     const Net *litNet() const;
     // The rectangle being drawn to choose with; empty when there is none.
     QRectF rubberBand() const { return m_rubberBanding ? m_rubberBand : QRectF(); }
+    // Where the drag under way would join two nets, marked so that it is
+    // not done by mistake; none when nothing is dragged.
+    QList<Point> joinMarks() const;
 
     // The left mouse button. 'adding' is Ctrl held: the selection grows or
     // shrinks instead of being replaced. 'net' is Shift held: a wire taken
@@ -439,6 +442,15 @@ private:
     // Tells that an edit was not done: the wires could not follow it
     // without changing which pins are joined (see wiring.h).
     void tellWiresRefused();
+    // Where 'after', the sheet shown edited, joins nets of the schematic
+    // that were apart (netsJoined()).
+    QList<NetsJoined> joinsMade(const Sheet &after) const;
+    // What to tell of 'joins', made on the sheet shown as it is: the nets
+    // joined, by name, and where; empty for none. Read before the edit is
+    // applied, while the nets are still apart.
+    QString joinsText(const QList<NetsJoined> &joins) const;
+    // The preview of the drag under way (updateDrag()).
+    void previewDrag();
     // The same for a change of the components or power symbols 'ids', named
     // after them as they were.
     void applyToComponents(Action action, const QSet<ObjectId> &ids, const Sheet &edited);
@@ -505,6 +517,8 @@ private:
     Point m_dragDelta;
     // The preview is the sheet as it was: the wires could not follow.
     bool m_dragRefused = false;
+    // Where the preview joins nets that were apart (joinsMade()).
+    QList<NetsJoined> m_dragJoins;
 
     bool m_rubberBanding = false;
     QRectF m_rubberBand;

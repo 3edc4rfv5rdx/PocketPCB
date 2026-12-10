@@ -1,10 +1,12 @@
 // The check that a drag of wires or objects joins on the sheet what the
 // user meant, and nothing else: which pins, power symbols and labels are
-// one net after it, against what the user's own edit makes of them.
+// one net after it, against what the user's own edit makes of them; and
+// where an edit joins nets that were apart (netsJoined()).
 
 #include "wiringdetail.h"
 
 #include <QHash>
+#include <QSet>
 
 #include <algorithm>
 #include <numeric>
@@ -17,8 +19,9 @@ namespace {
 
 // A thing of a net on a sheet: a pin, a power symbol or a label, by a key
 // that stays the same across an edit; 'name' joins those of one name, as
-// nets() joins them; 'owner' is the object it is of; 'bodyEnd' the other
-// end of a pin's line, 'at' for a label (pinJoinsWire()).
+// nets() joins them; 'owner' is the object it is of, 'number' the number of
+// a component's pin; 'bodyEnd' the other end of a pin's line, 'at' for a
+// label (pinJoinsWire()).
 struct NetThing
 {
     QString key;
@@ -26,6 +29,7 @@ struct NetThing
     QString name;
     ObjectId owner;
     Point bodyEnd;
+    QString number;
 };
 
 QList<NetThing> netThings(const Sheet &sheet, const Library &library)
@@ -37,21 +41,20 @@ QList<NetThing> netThings(const Sheet &sheet, const Library &library)
     for (const SheetPin &pin : sheetPins(sheet, library)) {
         things.append({QString::number(pin.owner.value) + QLatin1Char('.') + pin.number, pin.at,
                        pin.number.isEmpty() ? powerNames.value(pin.owner) : QString(),
-                       pin.owner, pin.bodyEnd});
+                       pin.owner, pin.bodyEnd, pin.number});
     }
     for (const Label &label : sheet.labels)
         things.append({QStringLiteral("label.") + QString::number(label.id.value), label.at,
-                       label.text, label.id, label.at});
+                       label.text, label.id, label.at, QString()});
     return things;
 }
 
-// The net of each thing of 'meant.sheet' (netThings()), by its key, as one
-// number per net: joined as nets() joins them, apart from what MeantNets
-// keeps apart, and with its links.
-QHash<QString, int> netsByThing(const MeantNets &meant, const Library &library)
+// The net of each of 'things', the netThings() of 'meant.sheet', and then
+// of each wire of the sheet, as one number per net: joined as nets() joins
+// them, apart from what MeantNets keeps apart, and with its links.
+QList<int> nodeNets(const MeantNets &meant, const QList<NetThing> &things)
 {
     const Sheet &sheet = meant.sheet;
-    const QList<NetThing> things = netThings(sheet, library);
     const int wireBase = int(things.size());
     const int linkBase = wireBase + int(sheet.wires.size());
     QList<int> parent(linkBase + meant.links.size());
@@ -137,9 +140,21 @@ QHash<QString, int> netsByThing(const MeantNets &meant, const Library &library)
         joinAt(meant.links.at(l).left, linkBase + l, [&](int other) { return !isMoved(other); });
         joinAt(meant.links.at(l).went, linkBase + l, isMoved);
     }
+    QList<int> nets;
+    for (int i = 0; i < linkBase; ++i)
+        nets.append(root(i));
+    return nets;
+}
+
+// The net of each thing of 'meant.sheet' (netThings()), by its key: see
+// nodeNets().
+QHash<QString, int> netsByThing(const MeantNets &meant, const Library &library)
+{
+    const QList<NetThing> things = netThings(meant.sheet, library);
+    const QList<int> roots = nodeNets(meant, things);
     QHash<QString, int> nets;
     for (int i = 0; i < things.size(); ++i)
-        nets.insert(things.at(i).key, root(i));
+        nets.insert(things.at(i).key, roots.at(i));
     return nets;
 }
 
@@ -209,5 +224,65 @@ Sheet checkedEdit(const Sheet &sheet, const Sheet &result, const MeantNets &mean
 }
 
 } // namespace wiring
+
+QList<NetsJoined> netsJoined(const Sheet &before, const Sheet &after, const Library &library)
+{
+    // The net of 'before' of each thing, by its key, and of each wire.
+    const QList<NetThing> thingsBefore = netThings(before, library);
+    const QList<int> rootsBefore = nodeNets({before, {}, {}}, thingsBefore);
+    QHash<QString, int> thingNet;
+    for (int i = 0; i < thingsBefore.size(); ++i)
+        thingNet.insert(thingsBefore.at(i).key, rootsBefore.at(i));
+    QHash<ObjectId, int> wireNet;
+    for (int w = 0; w < before.wires.size(); ++w)
+        wireNet.insert(before.wires.at(w).id, rootsBefore.at(thingsBefore.size() + w));
+
+    const QList<NetThing> things = netThings(after, library);
+    QList<NetsJoined> found;
+    // Each point by its key(), with the pair of nets as one number.
+    QSet<std::pair<quint64, qint64>> seen;
+    // 'a' and 'b' at 'point', each with its net of 'before', or -1.
+    const auto touch = [&](const Point &point, const NetMember &a, int netA, const NetMember &b,
+                           int netB) {
+        if (netA < 0 || netB < 0 || netA == netB)
+            return;
+        const std::pair<quint64, qint64> pair{
+            key(point), (qint64(qMin(netA, netB)) << 32) | qint64(qMax(netA, netB))};
+        if (seen.contains(pair))
+            return;
+        seen.insert(pair);
+        found.append({point, a, b});
+    };
+    const auto memberOf = [](const NetThing &thing) {
+        return NetMember{thing.owner, thing.number};
+    };
+    const auto netOfWire = [&wireNet](const Wire &wire) { return wireNet.value(wire.id, -1); };
+    for (int i = 0; i < things.size(); ++i) {
+        const NetThing &thing = things.at(i);
+        const int net = thingNet.value(thing.key, -1);
+        for (int j = i + 1; j < things.size(); ++j) {
+            if (things.at(j).at == thing.at)
+                touch(thing.at, memberOf(thing), net, memberOf(things.at(j)),
+                      thingNet.value(things.at(j).key, -1));
+        }
+        for (const Wire &wire : after.wires) {
+            if (pinJoinsWire(thing.at, thing.bodyEnd, wire.points))
+                touch(thing.at, memberOf(thing), net, NetMember{wire.id, QString()},
+                      netOfWire(wire));
+        }
+    }
+    for (const Wire &wire : after.wires) {
+        if (wire.points.isEmpty())
+            continue;
+        for (const Point &end : {wire.points.first(), wire.points.last()}) {
+            for (const Wire &other : after.wires) {
+                if (other.id != wire.id && isOnWire(other, end))
+                    touch(end, NetMember{wire.id, QString()}, netOfWire(wire),
+                          NetMember{other.id, QString()}, netOfWire(other));
+            }
+        }
+    }
+    return found;
+}
 
 } // namespace ppcb

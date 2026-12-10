@@ -140,6 +140,31 @@ QList<Point> busJunctions(const Sheet &sheet);
 // is not counted.
 QList<Point> junctions(const Sheet &sheet, const Library &library);
 
+// What a net is drawn with on a sheet: a component's pin ('id' the
+// component, 'number' its pin), a power symbol, a label or a wire ('number'
+// empty).
+struct NetMember
+{
+    ObjectId id;
+    QString number;
+};
+
+// A point where an edit of a sheet joins two nets the sheet held apart
+// before it: 'a' of one touches 'b' of the other there.
+struct NetsJoined
+{
+    Point at;
+    NetMember a;
+    NetMember b;
+};
+
+// Where 'after', the sheet 'before' edited, joins nets 'before' held apart:
+// a pin, a power symbol or a label on another one or on a wire, or a wire's
+// end on a wire, joined as nets() joins them, each of a different net of
+// 'before'. What 'before' did not have is left out. Once for each point and
+// pair of nets.
+QList<NetsJoined> netsJoined(const Sheet &before, const Sheet &after, const Library &library);
+
 // Two or more wires crossing at 'point' without a dot: passing through it,
 // none ending there, no pin on it. Joining them there cuts one of them in
 // two at it, so it gets a dot; 'sheet' as it is when they cannot be joined.

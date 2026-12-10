@@ -28,7 +28,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Library editor: footprints in tabs, pads, rows and DIP, silkscreen, REF and VALUE places, pad clearance, body for 3D of several pieces (boxes, cylinders, cones, domes) dragged with the mouse, origin, Save as, copy and paste between tabs, recent items.
 - Symbol editor: pins on the 2.54 mm grid, drawings, pin numbers, names and types, power symbols, ready-made ESKD pieces and chips.
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
-- Schematic: sheets, parts and their units, wires that follow what is moved, buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts, renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.
+- Schematic: sheets, parts and their units, wires that follow what is moved (a red ring where a drag would join two nets), buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts, renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.
 - Panels: Library, Properties, Nets, ERC (also by pin types: joined outputs, unpowered supply pins), DRC, BOM (saved as TXT, CSV or PDF), Versions, Differences.
 - Board: outline, copper areas, keep-out areas, milled slots, gate and input swapping, parts on either side, holes and texts (copied too), tracks (dragged, spread, stubs deleted), vias, wire links (also by hand), ratsnest, measuring, lock; wire pads and connector contacts labelled with where their wire goes.
 - Canvas: zoom to a frame with Ctrl and the right button; full screen (F11).

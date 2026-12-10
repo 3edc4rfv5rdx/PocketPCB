@@ -21,6 +21,18 @@ namespace ppcb {
 
 namespace {
 
+// The net of 'nets' that 'member' of the sheet 'sheet' is on, or null: a
+// pin joined to nothing is on none.
+const Net *netOfMember(const QList<Net> &nets, int sheet, const NetMember &member)
+{
+    for (const Net &net : nets) {
+        if (member.number.isEmpty() ? net.objects.value(sheet).contains(member.id)
+                                    : netHasPin(net, member.id, member.number))
+            return &net;
+    }
+    return nullptr;
+}
+
 // How many components a step's name lists before it stops.
 const int NAMED_COMPONENTS = 3;
 
@@ -842,9 +854,13 @@ void SheetEditor::release(const QPointF &at, bool detached)
     if (m_dragging) {
         const Sheet moved = m_preview;
         m_dragging = false;
+        const QString joined = joinsText(m_dragJoins);
+        m_dragJoins.clear();
         apply(actionName(Action::Move), moved);
         if (m_dragRefused)
             tellWiresRefused();
+        else if (!joined.isEmpty())
+            emit message(joined);
         // The wire's segments are counted anew: none stays chosen.
         dropSegment();
     } else if (m_rubberBanding) {
@@ -937,6 +953,12 @@ void SheetEditor::transformDragged(Sheet (*transform)(const Sheet &, const QSet<
 
 void SheetEditor::updateDrag()
 {
+    previewDrag();
+    m_dragJoins = joinsMade(m_preview);
+}
+
+void SheetEditor::previewDrag()
+{
     m_dragRefused = false;
     if (hasText()) {
         m_preview = withTextMoved(m_dragStart, m_chosenText, m_dragDelta);
@@ -997,12 +1019,16 @@ void SheetEditor::rotateSelection()
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
     bool refused = false;
-    apply(actionName(Action::Rotate),
-          withWiresFollowing(*sheet, rotatedObjects(*sheet, m_selection, selectionCenter(*sheet)),
-                             movableIds(*sheet, m_selection), m_document->design().library,
-                             m_wireRouting, &refused));
+    const Sheet rotated =
+        withWiresFollowing(*sheet, rotatedObjects(*sheet, m_selection, selectionCenter(*sheet)),
+                           movableIds(*sheet, m_selection), m_document->design().library,
+                           m_wireRouting, &refused);
+    const QString joined = joinsText(joinsMade(rotated));
+    apply(actionName(Action::Rotate), rotated);
     if (refused)
         tellWiresRefused();
+    else if (!joined.isEmpty())
+        emit message(joined);
 }
 
 void SheetEditor::mirrorSelection()
@@ -1032,17 +1058,72 @@ void SheetEditor::transformSelection(
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
     bool refused = false;
-    apply(actionName(action),
-          withWiresFollowing(*sheet, transform(*sheet, m_selection, selectionCenter(*sheet)),
-                             movableIds(*sheet, m_selection), m_document->design().library,
-                             m_wireRouting, &refused));
+    const Sheet transformed =
+        withWiresFollowing(*sheet, transform(*sheet, m_selection, selectionCenter(*sheet)),
+                           movableIds(*sheet, m_selection), m_document->design().library,
+                           m_wireRouting, &refused);
+    const QString joined = joinsText(joinsMade(transformed));
+    apply(actionName(action), transformed);
     if (refused)
         tellWiresRefused();
+    else if (!joined.isEmpty())
+        emit message(joined);
 }
 
 void SheetEditor::tellWiresRefused()
 {
     emit message(tr("The wires cannot follow without changing which pins are joined"));
+}
+
+QList<Point> SheetEditor::joinMarks() const
+{
+    QList<Point> marks;
+    if (!m_dragging)
+        return marks;
+    for (const NetsJoined &join : m_dragJoins)
+        marks.append(join.at);
+    return marks;
+}
+
+QList<NetsJoined> SheetEditor::joinsMade(const Sheet &after) const
+{
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return {};
+    QList<NetsJoined> joins;
+    for (const NetsJoined &join : netsJoined(*sheet, after, m_document->design().library)) {
+        const Net *a = netOfMember(nets(), m_sheet, join.a);
+        const Net *b = netOfMember(nets(), m_sheet, join.b);
+        if (a != nullptr && b != nullptr && a != b)
+            joins.append(join);
+    }
+    return joins;
+}
+
+QString SheetEditor::joinsText(const QList<NetsJoined> &joins) const
+{
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return QString();
+    const auto netName = [&](const NetMember &member) {
+        const Net *net = netOfMember(nets(), m_sheet, member);
+        return net == nullptr ? QString() : net->name;
+    };
+    // A pin there by its designator and number, else the point.
+    const auto place = [&](const NetsJoined &join) {
+        for (const NetMember &member : {join.a, join.b}) {
+            if (member.number.isEmpty())
+                continue;
+            if (const Component *component = findById(sheet->components, member.id))
+                return component->designator + QLatin1Char('.') + member.number;
+        }
+        return formatPosition(join.at.x, join.at.y);
+    };
+    QStringList told;
+    for (const NetsJoined &join : joins)
+        told.append(tr("Nets %1 and %2 joined at %3")
+                        .arg(netName(join.a), netName(join.b), place(join)));
+    return told.join(QStringLiteral("; "));
 }
 
 void SheetEditor::flashLocked(const Sheet &sheet)

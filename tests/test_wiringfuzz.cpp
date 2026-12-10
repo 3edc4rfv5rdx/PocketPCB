@@ -1260,6 +1260,41 @@ private slots:
         }
     }
 
+    // A part moved so that its free pin lands on a wire of another net:
+    // netsJoined() finds that one point, naming the pin and the wire; moved
+    // clear of it, nothing.
+    void netsJoinedAreFound()
+    {
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        part.rotation = 90;
+        Wire own;
+        own.id = newObjectId();
+        own.points = {Point{0, -2 * G}, Point{0, -6 * G}};
+        Wire other;
+        other.id = newObjectId();
+        other.points = {Point{-4 * G, 3 * G}, Point{4 * G, 3 * G}};
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.wires = {own, other};
+        const Sheet onto = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{0, G}),
+                                              {part.id}, library, WireRouting::Grid);
+        const QList<NetsJoined> joins = netsJoined(sheet, onto, library);
+        QCOMPARE(int(joins.size()), 1);
+        QCOMPARE(joins.first().at, (Point{0, 3 * G}));
+        const QList<NetMember> members = {joins.first().a, joins.first().b};
+        QVERIFY(std::any_of(members.cbegin(), members.cend(), [&](const NetMember &m) {
+            return m.id == part.id && m.number == QStringLiteral("2");
+        }));
+        QVERIFY(std::any_of(members.cbegin(), members.cend(),
+                            [&](const NetMember &m) { return m.id == other.id; }));
+        const Sheet clear = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{G, 0}),
+                                               {part.id}, library, WireRouting::Grid);
+        QVERIFY(netsJoined(sheet, clear, library).isEmpty());
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

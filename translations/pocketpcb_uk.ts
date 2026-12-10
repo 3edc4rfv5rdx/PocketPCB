@@ -1466,6 +1466,10 @@
         <translation>Дроти не можна перекласти, не змінивши з’єднання виводів</translation>
     </message>
     <message>
+        <source>Nets %1 and %2 joined at %3</source>
+        <translation>Кола %1 і %2 з’єднано в %3</translation>
+    </message>
+    <message>
         <source>Move</source>
         <translation>Перемістити</translation>
     </message>

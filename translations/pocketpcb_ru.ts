@@ -1466,6 +1466,10 @@
         <translation>Провода нельзя переложить, не изменив соединения выводов</translation>
     </message>
     <message>
+        <source>Nets %1 and %2 joined at %3</source>
+        <translation>Цепи %1 и %2 соединены в %3</translation>
+    </message>
+    <message>
         <source>Move</source>
         <translation>Переместить</translation>
     </message>
