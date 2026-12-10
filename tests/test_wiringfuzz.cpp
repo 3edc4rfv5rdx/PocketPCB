@@ -1,5 +1,6 @@
 #include "sheetedit.h"
 #include "wiring.h"
+#include "wiringdetail.h"
 
 #include <QRandomGenerator>
 #include <QtTest>
@@ -124,7 +125,8 @@ bool isPlain(const Sheet &sheet, const Library &library)
 }
 
 // The net of each pin, by its owner and number, joined as nets() joins
-// them: pins on one point, a pin anywhere on a wire, a wire end on a wire.
+// them: pins on one point, a pin anywhere on a wire, a wire end on a wire,
+// and the pins and wires at a label's point.
 QHash<QPair<quint64, QString>, int> pinNets(const Sheet &sheet, const Library &library)
 {
     const QList<SheetPin> pins = sheetPins(sheet, library);
@@ -154,6 +156,22 @@ QHash<QPair<quint64, QString>, int> pinNets(const Sheet &sheet, const Library &l
             if (v != w && !wire.points.isEmpty()
                 && (isOnWire(other, wire.points.first()) || isOnWire(other, wire.points.last())))
                 join(wireBase + w, wireBase + v);
+        }
+    }
+    // A label joins whatever lies at its point, as nets() has it: two wires
+    // crossing there too.
+    for (const Label &label : sheet.labels) {
+        int first = -1;
+        for (int w = 0; w < sheet.wires.size(); ++w) {
+            if (!isOnWire(sheet.wires.at(w), label.at))
+                continue;
+            if (first >= 0)
+                join(wireBase + w, first);
+            first = wireBase + w;
+        }
+        for (int i = 0; i < pins.size() && first >= 0; ++i) {
+            if (pins.at(i).at == label.at)
+                join(i, first);
         }
     }
     QHash<QPair<quint64, QString>, int> nets;
@@ -213,12 +231,22 @@ int newJoins(const QHash<QPair<quint64, QString>, int> &before,
 
 // True when the line 'points', put where it is by the user, joins a pin or
 // a wire of 'sheet' not among 'ids' (nor the line 'except'): passes
-// through the pin, has an end on the wire, or the wire an end on it.
+// through the pin, has an end on the wire, the wire an end on it, or it
+// passes a label lying on the wire.
 bool lineOnSomething(const Sheet &sheet, const Library &library, const QList<Point> &points,
                      const QSet<ObjectId> &ids, const ObjectId &except = ObjectId())
 {
     for (const SheetPin &pin : sheetPins(sheet, library)) {
         if (!ids.contains(pin.owner) && isOnWire(points, pin.at))
+            return true;
+    }
+    // A label lying on a wire joins what else lies on its point.
+    for (const Label &label : sheet.labels) {
+        if (!ids.contains(label.id) && isOnWire(points, label.at)
+            && std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+                   return !ids.contains(other.id) && other.id != except
+                          && isOnWire(other, label.at);
+               }))
             return true;
     }
     for (const Wire &other : sheet.wires) {
@@ -232,8 +260,9 @@ bool lineOnSomething(const Sheet &sheet, const Library &library, const QList<Poi
 }
 
 // True when a pin or the end of a wire of 'sheet', not among 'ids', lies on
-// the wire 'wire' away from its ends: moving the wire whole takes it off
-// them, as the user moved it.
+// the wire 'wire' away from its ends, or a label on it lies on something
+// else too: moving the wire whole takes it off them, the label with it, as
+// the user moved it.
 bool passesOver(const Sheet &sheet, const Library &library, const Wire &wire,
                 const QSet<ObjectId> &ids)
 {
@@ -241,6 +270,10 @@ bool passesOver(const Sheet &sheet, const Library &library, const Wire &wire,
         return point != wire.points.first() && point != wire.points.last()
                && isOnWire(wire, point);
     };
+    for (const Label &label : sheet.labels) {
+        if (isOnWire(wire, label.at) && lineOnSomething(sheet, library, {label.at}, ids, wire.id))
+            return true;
+    }
     for (const SheetPin &pin : sheetPins(sheet, library)) {
         if (!ids.contains(pin.owner) && inside(pin.at))
             return true;
@@ -253,10 +286,18 @@ bool passesOver(const Sheet &sheet, const Library &library, const Wire &wire,
 
 // True when one of the objects 'ids', as it is in 'edited', lies where it
 // joins something of 'before' not among them: a pin on a pin or a wire, a
-// wire as lineOnSomething() says. Joins made there are the user's.
+// wire as lineOnSomething() says, a label a moved wire carries
+// (withMarksCarried()) on a pin or a wire. Joins made there are the user's.
 bool putOnSomething(const Sheet &before, const Sheet &edited, const Library &library,
                     const QSet<ObjectId> &ids)
 {
+    const Sheet carried = wiring::withMarksCarried(before, edited, ids, library);
+    for (const Label &label : carried.labels) {
+        const Label *was = findById(before.labels, label.id);
+        if (was != nullptr && was->at != label.at
+            && lineOnSomething(before, library, {label.at}, ids))
+            return true;
+    }
     for (const SheetPin &pin : sheetPins(edited, library)) {
         if (ids.contains(pin.owner) && lineOnSomething(before, library, {pin.at}, ids))
             return true;
