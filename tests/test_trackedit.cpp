@@ -585,6 +585,22 @@ private slots:
             return t.from == mm(7, 0) || t.to == mm(7, 0);
         }));
         QVERIFY(shortingTracks(cornered, design, changedTracks(design.board, cornered)).isEmpty());
+
+        // A branch from (5, -3) ending on the middle of the piece: the piece
+        // goes up while the branch can still meet it, then is held back
+        // (ADD/tofix7.md finding 6).
+        Track branch = own;
+        branch.id = newObjectId();
+        branch.from = mm(5, -3);
+        branch.to = mm(5, 0);
+        design.board = Board();
+        design.board.tracks = {own, branch};
+        const Board branched = withTrackPieceMovedClear(design, own.id, mm(0, -5), MM, &held);
+        QVERIFY(held == TrackHold::Blocked);
+        QCOMPARE(findById(branched.tracks, own.id)->from, mm(0, -2));
+        QVERIFY(std::any_of(branched.tracks.cbegin(), branched.tracks.cend(), [](const Track &t) {
+            return t.from == mm(5, -3) && t.to == mm(5, -2);
+        }));
     }
 
     void tracksAreDraggedByPiecesAndCorners()
