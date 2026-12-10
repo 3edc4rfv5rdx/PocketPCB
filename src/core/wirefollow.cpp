@@ -906,6 +906,7 @@ Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectI
     Sheet followed = WiresFollowing(from, to, moved, library, routing).result();
     followed = wiresAsBuses(followed, after, buses, movedBuses);
     followed = withBusEntriesKept(before, followed);
+    followed = withPinsKept(before, followed, library, routing, moved);
     return withMarksCarried(before, followed, moved, library);
 }
 

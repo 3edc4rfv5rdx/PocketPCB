@@ -686,8 +686,14 @@ private slots:
             line.id = newObjectId();
             line.points = {at(18, 18), at(54, 18), at(54, 42)};
             bus.buses = {line};
-            QVERIFY(keepsNets(bus, withBusSegmentMoved(bus, library, line.id, 0, at(0, 6),
-                                                       routing)));
+            // The wire laid again keeps the pins it passed: the drag is done,
+            // not refused.
+            bool refused = true;
+            const Sheet busMoved =
+                withBusSegmentMoved(bus, library, line.id, 0, at(0, 6), routing, &refused);
+            QVERIFY(!refused);
+            QVERIFY(!(busMoved == bus));
+            QVERIFY(keepsNets(bus, busMoved));
 
             Sheet two;
             two.components = {part("four", 36, 12, 90), part("two", 0, 60, 90),

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Dragging a bus or moving parts keeps the pins the re-laid wires passed through
 - E: A wire end laid along another wire it ends on is cut back, so no doubled piece with two junction dots is left
 - E: A drag whose wires would join or part pins on their own falls back to plain wires, or is refused with a message
 - E: Dragging a wire segment no longer cuts the wire off a joint and breaks its net

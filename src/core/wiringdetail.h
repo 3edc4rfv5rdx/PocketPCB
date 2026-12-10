@@ -81,6 +81,14 @@ QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacle
 Point slidAlongWires(const QList<Wire> &wires, const QSet<ObjectId> &skip, const Point &point,
                      const Point &to);
 
+// wireedit.cpp
+// 'after', where wires of 'before' have been laid again by an edit, with a
+// wire of its own for each pin a wire passed through and no longer reaches,
+// nor any wire joined to it: the pins and wires of 'moved' left out, which
+// the user moved.
+Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
+                   WireRouting routing, const QSet<ObjectId> &moved = {});
+
 // wireguard.cpp
 // A point an edit took along: the things not moved at 'left', where it
 // was, are one net with the moved ones at 'went', where it is.

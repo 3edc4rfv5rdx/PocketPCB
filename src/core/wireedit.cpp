@@ -253,19 +253,23 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     return result;
 }
 
-namespace {
+namespace wiring {
 
 // Where a wire of its own from 'pin' joins the wire 'wire' of 'sheet',
 // whose net (joinedWires()) is 'net': the point of it nearest the pin, of
 // those on half the pin grid along it, that no wire of another net passes
-// through or ends at, which the end of the new wire would join too; the
-// nearest point of it (nearestOnWire()) when every one is.
-Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net, const Point &pin)
+// through or ends at, which the end of the new wire would join too, and no
+// bus (the new wire would enter it); the nearest point of it
+// (nearestOnWire()) when every one is.
+static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net,
+                     const Point &pin)
 {
     const auto foreign = [&](const Point &point) {
-        return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
-            return !net.contains(other.id) && other.points.size() >= 2 && isOnWire(other, point);
-        });
+        return isOnBus(sheet, point)
+               || std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+                      return !net.contains(other.id) && other.points.size() >= 2
+                             && isOnWire(other, point);
+                  });
     };
     const Point nearest = nearestOnWire(wire, pin);
     if (!foreign(nearest))
@@ -296,14 +300,19 @@ Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net, c
 // does: to the nearest point of the wire. A wire that ended on the pin may
 // leave it: that is the drag.
 Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
-                   WireRouting routing)
+                   WireRouting routing, const QSet<ObjectId> &moved)
 {
     Sheet result = after;
     Obstacles around = obstaclesOf(result, library, routing);
-    const QList<Point> pins = pinPoints(before, library);
+    QList<Point> pins;
+    for (const SheetPin &pin : sheetPins(before, library)) {
+        if (!moved.contains(pin.owner))
+            pins.append(pin.at);
+    }
     for (const Wire &was : before.wires) {
         const Wire *now = findById(after.wires, was.id);
-        if (was.points.size() < 2 || now == nullptr || now->points == was.points)
+        if (was.points.size() < 2 || now == nullptr || now->points == was.points
+            || moved.contains(was.id))
             continue;
         const Wire moved = *now;
         for (const Point &pin : pins) {
@@ -329,7 +338,7 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
     return result;
 }
 
-} // namespace
+} // namespace wiring
 
 Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &bus, bool last,
                    const Point &to, WireRouting routing, bool *refused)
@@ -337,7 +346,8 @@ Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &b
     // Its branches, and the bus it branches off, are laid as wires are.
     const QList<ObjectId> buses = busGroups(sheet, {bus});
     const Sheet laid = wireEndAt(busesAsWires(sheet, buses), library, bus, last, to, routing);
-    const Sheet result = withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {}));
+    const Sheet result = withPinsKept(
+        sheet, withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {})), library, routing);
     return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),
                        {sheet, {}, {}}, {}, library, refused);
 }
@@ -348,7 +358,8 @@ Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const Obje
     const QList<ObjectId> buses = busGroups(sheet, {bus});
     const Sheet laid =
         segmentMoved(busesAsWires(sheet, buses), library, bus, index, delta, routing);
-    const Sheet result = withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {}));
+    const Sheet result = withPinsKept(
+        sheet, withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {})), library, routing);
     return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),
                        {sheet, {}, {}}, {}, library, refused);
 }
