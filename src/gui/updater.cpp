@@ -3,7 +3,6 @@
 #include "appsettings.h"
 #include "version.h"
 
-#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -169,17 +168,15 @@ QString Updater::newAppImagePath(const UpdateInfo &info)
 
 void Updater::download(const UpdateInfo &info)
 {
-    const QString running = runningAppImage();
     const QString partPath = newAppImagePath(info) + QLatin1String(PART_SUFFIX);
     auto part = std::make_shared<QFile>(partPath);
     if (!part->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        message(tr("Cannot write next to %1").arg(running) + QStringLiteral(": ")
-                    + part->errorString(),
-                true);
+        message(cannotWriteText(part->errorString()), true);
         return;
     }
     m_busy = true;
-    auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    // Why writing the download failed; empty while it has not.
+    auto writeError = std::make_shared<QString>();
     auto *progress = new QProgressDialog(tr("Downloading") + QStringLiteral("…"), tr("Cancel"),
                                          0, int(std::max<qint64>(info.size / 1024, 0)),
                                          m_window);
@@ -189,10 +186,14 @@ void Updater::download(const UpdateInfo &info)
     progress->setAutoReset(false);
     progress->setValue(0);
     QNetworkReply *reply = m_network->get(request(info.url));
-    connect(reply, &QNetworkReply::readyRead, this, [reply, part, hash] {
+    // A write that fails stops the download: what is on disk is no longer
+    // what came.
+    connect(reply, &QNetworkReply::readyRead, this, [reply, part, writeError] {
         const QByteArray data = reply->readAll();
-        hash->addData(data);
-        part->write(data);
+        if (writeError->isEmpty() && part->write(data) != data.size()) {
+            *writeError = part->errorString();
+            reply->abort();
+        }
     });
     connect(reply, &QNetworkReply::downloadProgress, progress,
             [progress](qint64 received, qint64 total) {
@@ -201,14 +202,23 @@ void Updater::download(const UpdateInfo &info)
                 progress->setValue(int(received / 1024));
             });
     connect(progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, part, hash, progress, info] {
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, part, writeError, progress, info] {
         reply->deleteLater();
         progress->deleteLater();
         const QByteArray rest = reply->readAll();
-        hash->addData(rest);
-        part->write(rest);
+        if (writeError->isEmpty() && part->write(rest) != rest.size())
+            *writeError = part->errorString();
+        // The buffer goes to disk here: a write refused now is caught too.
+        if (writeError->isEmpty() && !part->flush())
+            *writeError = part->errorString();
         part->close();
         m_busy = false;
+        if (!writeError->isEmpty()) {
+            part->remove();
+            message(cannotWriteText(*writeError), true);
+            return;
+        }
         const bool stopped = reply->error() == QNetworkReply::OperationCanceledError;
         if (reply->error() != QNetworkReply::NoError) {
             part->remove();
@@ -217,7 +227,8 @@ void Updater::download(const UpdateInfo &info)
                         true);
             return;
         }
-        if (hash->result().toHex() != info.sha256) {
+        // Read back from the disk: the file put in place is the one checked.
+        if (!isUpdateFile(part->fileName(), info)) {
             part->remove();
             message(tr("Download was corrupted"), true);
             return;
@@ -236,7 +247,7 @@ void Updater::install(const QString &part, const UpdateInfo &info)
     QFile::remove(target);
     if (!QFile::rename(part, target)) {
         QFile::remove(part);
-        message(tr("Cannot write next to %1").arg(runningAppImage()), true);
+        message(cannotWriteText(QString()), true);
         return;
     }
     QMessageBox box(QMessageBox::Question, tr("Update available"),
@@ -249,6 +260,12 @@ void Updater::install(const QString &part, const UpdateInfo &info)
     box.exec();
     if (box.clickedButton() == restart)
         emit restartAsked(target);
+}
+
+QString Updater::cannotWriteText(const QString &reason)
+{
+    const QString text = tr("Cannot write next to %1").arg(runningAppImage());
+    return reason.isEmpty() ? text : text + QStringLiteral(": ") + reason;
 }
 
 void Updater::message(const QString &text, bool error)

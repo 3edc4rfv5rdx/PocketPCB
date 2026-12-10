@@ -63,6 +63,9 @@ private:
     // Where the AppImage of 'info' goes: beside the one running, under its
     // name in the release.
     static QString newAppImagePath(const UpdateInfo &info);
+    // That nothing could be written beside the AppImage running, and why
+    // when 'reason' is given.
+    static QString cannotWriteText(const QString &reason);
     void message(const QString &text, bool error);
     // Writes that 'info' was shown and answered, now.
     static void markOffered(const UpdateInfo &info);

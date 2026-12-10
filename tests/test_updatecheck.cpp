@@ -1,5 +1,8 @@
 #include "updatecheck.h"
 
+#include <QCryptographicHash>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QtTest>
 
 using namespace ppcb;
@@ -60,6 +63,37 @@ private slots:
         QVERIFY(!parseUpdateManifest(QByteArray("{\"app\": \"pocketpcb\", \"version\": \"1.0.1\", "
                                                 "\"url\": \"a.AppImage\", \"sha256\": \"ab\"}"),
                                      updateManifestUrl()));
+    }
+
+    void aDownloadIsCheckedAsItLiesOnDisk()
+    {
+        QTemporaryDir folder;
+        QVERIFY(folder.isValid());
+        const QByteArray content("an AppImage of some build");
+        UpdateInfo info;
+        info.sha256 = QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex();
+        info.size = content.size();
+        const QString path = folder.filePath(QStringLiteral("p.AppImage"));
+        const auto write = [&path](const QByteArray &bytes) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate)
+                   && file.write(bytes) == bytes.size();
+        };
+        QVERIFY(write(content));
+        QVERIFY(isUpdateFile(path, info));
+        // Written short, as on a full disk: the bytes that came still match
+        // the manifest, the file does not.
+        QVERIFY(write(content.left(content.size() - 1)));
+        QVERIFY(!isUpdateFile(path, info));
+        info.size = 0;
+        QVERIFY(!isUpdateFile(path, info));
+        // The right bytes under a wrong size.
+        QVERIFY(write(content));
+        info.size = content.size() + 1;
+        QVERIFY(!isUpdateFile(path, info));
+        // No file at all.
+        info.size = 0;
+        QVERIFY(!isUpdateFile(folder.filePath(QStringLiteral("none")), info));
     }
 
     void versionsCompareNumberByNumber()

@@ -38,6 +38,11 @@ struct UpdateInfo
 // is not one, or one of another program.
 std::optional<UpdateInfo> parseUpdateManifest(const QByteArray &json, const QUrl &manifestUrl);
 
+// Whether the file at 'path', as it lies on disk, is the build 'info'
+// names: its SHA-256, and its size when the manifest gives one. False for a
+// file that cannot be read.
+bool isUpdateFile(const QString &path, const UpdateInfo &info);
+
 // Negative, zero or positive as version 'a' ("0.19.452") is older than,
 // the same as or newer than 'b', number by number; a missing number is 0.
 int compareVersions(const QString &a, const QString &b);

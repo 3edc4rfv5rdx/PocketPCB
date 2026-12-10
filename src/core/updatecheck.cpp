@@ -1,5 +1,7 @@
 #include "updatecheck.h"
 
+#include <QCryptographicHash>
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStringList>
@@ -48,6 +50,17 @@ std::optional<UpdateInfo> parseUpdateManifest(const QByteArray &json, const QUrl
     if (info.url.scheme() != QLatin1String("https") && info.url.scheme() != QLatin1String("http"))
         return std::nullopt;
     return info;
+}
+
+bool isUpdateFile(const QString &path, const UpdateInfo &info)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    if (info.size > 0 && file.size() != info.size)
+        return false;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return hash.addData(&file) && hash.result().toHex() == info.sha256;
 }
 
 int compareVersions(const QString &a, const QString &b)
