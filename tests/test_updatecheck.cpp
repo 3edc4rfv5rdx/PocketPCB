@@ -96,6 +96,24 @@ private slots:
         QVERIFY(!isUpdateFile(folder.filePath(QStringLiteral("none")), info));
     }
 
+    void aCheckTellsUnreachableFromNoManifest()
+    {
+        const QByteArray good = manifest(QStringLiteral("pocketpcb"), QStringLiteral("1.0.1"),
+                                         QStringLiteral("a.AppImage"));
+        // No HTTP status: the network failed.
+        QCOMPARE(updateAnswer(false, false, QByteArray(), updateManifestUrl()).status,
+                 UpdateAnswer::Status::Unreachable);
+        // Reached, but the newest release has no manifest yet (404).
+        QCOMPARE(updateAnswer(true, false, QByteArray("Not Found"), updateManifestUrl()).status,
+                 UpdateAnswer::Status::NoManifest);
+        // Reached, and what came is no manifest of this program.
+        QCOMPARE(updateAnswer(true, true, QByteArray("<html>"), updateManifestUrl()).status,
+                 UpdateAnswer::Status::NoManifest);
+        const UpdateAnswer found = updateAnswer(true, true, good, updateManifestUrl());
+        QCOMPARE(found.status, UpdateAnswer::Status::Found);
+        QCOMPARE(found.info->version, QStringLiteral("1.0.1"));
+    }
+
     void versionsCompareNumberByNumber()
     {
         QVERIFY(compareVersions(QStringLiteral("0.19.452"), QStringLiteral("0.20.453")) < 0);

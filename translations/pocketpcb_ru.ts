@@ -4008,6 +4008,10 @@
         <translation>Сервер обновлений недоступен</translation>
     </message>
     <message>
+        <source>No update information in the newest release</source>
+        <translation>В последнем выпуске нет сведений об обновлении</translation>
+    </message>
+    <message>
         <source>You are on the latest version</source>
         <translation>Установлена последняя версия</translation>
     </message>

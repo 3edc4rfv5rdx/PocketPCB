@@ -38,6 +38,26 @@ struct UpdateInfo
 // is not one, or one of another program.
 std::optional<UpdateInfo> parseUpdateManifest(const QByteArray &json, const QUrl &manifestUrl);
 
+// What a check found.
+struct UpdateAnswer
+{
+    enum class Status {
+        // The server never answered.
+        Unreachable,
+        // It answered without a manifest of this program: the newest
+        // release has none yet, or the answer is not one.
+        NoManifest,
+        Found,
+    };
+    Status status = Status::Unreachable;
+    // Set when Found.
+    std::optional<UpdateInfo> info;
+};
+
+// The answer to a check: 'answered' when the server gave an HTTP status,
+// 'ok' when that status was a success, 'body' what it sent.
+UpdateAnswer updateAnswer(bool answered, bool ok, const QByteArray &body, const QUrl &manifestUrl);
+
 // Whether the file at 'path', as it lies on disk, is the build 'info'
 // names: its SHA-256, and its size when the manifest gives one. False for a
 // file that cannot be read.

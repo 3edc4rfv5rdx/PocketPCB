@@ -6,7 +6,6 @@
 #include <QPointer>
 
 #include <functional>
-#include <optional>
 
 class QNetworkAccessManager;
 class QTimer;
@@ -92,7 +91,7 @@ private:
     void runWhenIdle();
     void check(bool manual);
     // Tells what a check found, offering the build when there is one.
-    void answerCheck(const std::optional<UpdateInfo> &info, bool manual);
+    void answerCheck(const UpdateAnswer &answer, bool manual);
     void offer(const UpdateInfo &info);
     // Fetches the build of 'info', unless it is beside the AppImage running
     // already.

@@ -52,6 +52,16 @@ std::optional<UpdateInfo> parseUpdateManifest(const QByteArray &json, const QUrl
     return info;
 }
 
+UpdateAnswer updateAnswer(bool answered, bool ok, const QByteArray &body, const QUrl &manifestUrl)
+{
+    UpdateAnswer answer;
+    if (!answered)
+        return answer;
+    answer.info = ok ? parseUpdateManifest(body, manifestUrl) : std::nullopt;
+    answer.status = answer.info ? UpdateAnswer::Status::Found : UpdateAnswer::Status::NoManifest;
+    return answer;
+}
+
 bool isUpdateFile(const QString &path, const UpdateInfo &info)
 {
     QFile file(path);

@@ -156,35 +156,41 @@ void Updater::check(bool manual)
     QNetworkReply *reply = m_network->get(request(manifestUrl));
     connect(reply, &QNetworkReply::finished, this, [this, reply, manifestUrl, manual] {
         reply->deleteLater();
-        const std::optional<UpdateInfo> info =
-            reply->error() == QNetworkReply::NoError
-                ? parseUpdateManifest(reply->readAll(), manifestUrl)
-                : std::nullopt;
+        // An HTTP status, any, means the server was reached.
+        const UpdateAnswer answer = updateAnswer(
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid(),
+            reply->error() == QNetworkReply::NoError, reply->readAll(), manifestUrl);
         // Whatever it found is told once the program is free for it.
-        whenIdle([this, info, manual] { answerCheck(info, manual); });
+        whenIdle([this, answer, manual] { answerCheck(answer, manual); });
     });
 }
 
-void Updater::answerCheck(const std::optional<UpdateInfo> &info, bool manual)
+void Updater::answerCheck(const UpdateAnswer &answer, bool manual)
 {
     m_busy = false;
-    if (!info) {
+    if (answer.status == UpdateAnswer::Status::Unreachable) {
         if (manual)
             message(tr("Update server unreachable"), true);
         return;
     }
+    if (answer.status == UpdateAnswer::Status::NoManifest) {
+        if (manual)
+            message(tr("No update information in the newest release"), false);
+        return;
+    }
+    const UpdateInfo &info = *answer.info;
     const QString current = QLatin1String(appVersion());
-    if (compareVersions(info->version, current) <= 0) {
+    if (compareVersions(info.version, current) <= 0) {
         if (manual)
             message(tr("You are on the latest version") + QStringLiteral(" (") + current
                         + QLatin1Char(')'),
                     false);
         return;
     }
-    if (!manual && !updateDue(*info, current, AppSettings::updateOffers(),
+    if (!manual && !updateDue(info, current, AppSettings::updateOffers(),
                               QDateTime::currentMSecsSinceEpoch()))
         return;
-    offer(*info);
+    offer(info);
 }
 
 void Updater::offer(const UpdateInfo &info)
