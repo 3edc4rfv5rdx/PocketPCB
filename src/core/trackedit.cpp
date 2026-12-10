@@ -662,14 +662,59 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         }
         return moved.value_or(end);
     };
+    // True when the way 'd' goes is one of the board's: level, upright or
+    // at 45 degrees.
+    const auto atBoardAngle = [](const Point &d) {
+        return d.x == 0 || d.y == 0 || std::abs(d.x) == std::abs(d.y);
+    };
     Board result = after;
-    for (Track &track : result.tracks) {
-        if (carried.contains(track.id))
+    QList<Track> tracks;
+    for (Track track : std::as_const(result.tracks)) {
+        if (carried.contains(track.id)) {
+            tracks.append(track);
             continue;
-        track.from = followed(track, track.from);
-        track.to = followed(track, track.to);
+        }
+        const Point from = followed(track, track.from);
+        const Point to = followed(track, track.to);
+        const bool fromMoved = from != track.from;
+        const bool toMoved = to != track.to;
+        // Moved whole or not at all, both ends gone their own ways, or drawn
+        // at an angle of its own: it stretches.
+        if (fromMoved == toMoved || !atBoardAngle(track.to - track.from)) {
+            track.from = from;
+            track.to = to;
+            tracks.append(track);
+            continue;
+        }
+        // Laid again from its far end at the board's angles: of the two
+        // ways, the one going on as the track went, else the one leaving
+        // the pad straight.
+        const Point far = fromMoved ? track.to : track.from;
+        const Point near = fromMoved ? from : to;
+        const Point went = (fromMoved ? track.from : track.to) - far;
+        QList<Point> way = trackCorners(far, near, true);
+        const QList<Point> straightFirst = trackCorners(far, near, false);
+        const auto goesOn = [&went](const QList<Point> &points) {
+            const Point leg = points.at(1) - points.first();
+            return sign(leg.x) == sign(went.x) && sign(leg.y) == sign(went.y);
+        };
+        if (way.size() >= 2 && straightFirst.size() >= 2 && !goesOn(way)
+            && goesOn(straightFirst))
+            way = straightFirst;
+        if (way.size() < 2)
+            continue;
+        // The piece from the far end keeps the track; the next is new.
+        for (int i = 1; i < way.size(); ++i) {
+            Track piece = track;
+            if (i > 1)
+                piece.id = newObjectId();
+            piece.from = fromMoved ? way.at(i) : way.at(i - 1);
+            piece.to = fromMoved ? way.at(i - 1) : way.at(i);
+            tracks.append(piece);
+        }
     }
-    result.tracks.removeIf([](const Track &track) { return track.from == track.to; });
+    tracks.removeIf([](const Track &track) { return track.from == track.to; });
+    result.tracks = tracks;
     return result;
 }
 
@@ -787,11 +832,12 @@ QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QS
 
 Board withoutShortingStretches(const Board &before, const Board &after, const Design &design)
 {
-    // The tracks whose shape changed: not new, nor moved whole.
+    // The tracks whose shape changed, and those laid new: not those moved
+    // whole.
     QSet<ObjectId> stretched;
     for (const Track &track : after.tracks) {
         const Track *was = findById(before.tracks, track.id);
-        if (was != nullptr && track.to - track.from != was->to - was->from)
+        if (was == nullptr || track.to - track.from != was->to - was->from)
             stretched.insert(track.id);
     }
     const QList<PadPoint> pads = padPoints(after, design.library);

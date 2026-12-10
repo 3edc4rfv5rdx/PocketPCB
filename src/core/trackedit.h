@@ -142,10 +142,14 @@ Board withoutTracks(const Board &board, const QSet<ObjectId> &ids);
 Board withoutAnyTracks(const Board &board);
 // 'after', a change of 'before' that moved or turned parts or holes, with
 // the ends of its tracks that lay on the middle of a pad of their net and
-// side in 'before' moved to where that pad is now: the last piece of a
-// track stretches after its part. A pad left where it was holds the ends on
-// it; a piece shrunk to nothing goes. The tracks 'carried', moved whole
-// with the parts, stay as they are in 'after'.
+// side in 'before' moved to where that pad is now. A piece one end of which
+// goes is laid again from its other end at the board's angles
+// (trackCorners()), when it was at one: the way that goes on as it went,
+// else the one leaving the pad straight; its new corner starts a new piece
+// like it. A piece at an angle of its own, or both of whose ends go,
+// stretches; one moved whole stays whole. A pad left where it was holds the
+// ends on it; a piece shrunk to nothing goes. The tracks 'carried', moved
+// whole with the parts, stay as they are in 'after'.
 Board withTracksFollowingPads(const Board &before, const Board &after, const Library &library,
                               const QSet<ObjectId> &carried = {});
 // 'after', a change of 'before' that gave the placements 'ids' other
@@ -165,8 +169,9 @@ Board withPartsFlipped(const Board &board, const Library &library, const QSet<Ob
 // (trackRun()) of the tracks whose shape the change altered where they now
 // cross copper of another net on their side, or come nearer to it than the
 // clearance of their net's class: those connections go back to the
-// ratsnest instead of shorting. Tracks moved whole, or not there before,
-// are left alone. The classes and the footprints come from 'design'.
+// ratsnest instead of shorting. The tracks laid new by the change are
+// checked too; those moved whole are left alone. The classes and the
+// footprints come from 'design'.
 Board withoutShortingStretches(const Board &before, const Board &after, const Design &design);
 // Of the tracks 'ids' of 'board', those that cross copper of another net on
 // their side, or come nearer to it than the clearance of their net's class;

@@ -5,6 +5,9 @@
 
 #include <QtTest>
 
+#include <algorithm>
+#include <cstdlib>
+
 using namespace ppcb;
 
 namespace {
@@ -300,19 +303,33 @@ private slots:
         board.tracks = {onThrough, onFront};
         const QSet<ObjectId> part{board.placements.at(0).id};
 
-        // Moved: the ends on the pads go with them, the others stay.
+        // Moved across: the ends on the pads go with them, the others stay,
+        // each track laid again from its far end, upright on as it went,
+        // then at 45 degrees to the pad, the corner a new piece after it.
         const Board moved = withTracksFollowingPads(
             board, withPlacementsMoved(board, part, mm(2, 0)), library());
-        QCOMPARE(moved.tracks.at(0).from, mm(-3, 0));
+        QCOMPARE(moved.tracks.size(), 4);
+        QCOMPARE(moved.tracks.at(0).id, onThrough.id);
+        QCOMPARE(moved.tracks.at(0).from, mm(-5, 2));
         QCOMPARE(moved.tracks.at(0).to, mm(-5, 10));
-        QCOMPARE(moved.tracks.at(1).from, mm(5, 10));
-        QCOMPARE(moved.tracks.at(1).to, mm(7, 0));
+        QCOMPARE(moved.tracks.at(1).from, mm(-3, 0));
+        QCOMPARE(moved.tracks.at(1).to, mm(-5, 2));
+        QCOMPARE(moved.tracks.at(1).side, onThrough.side);
+        QCOMPARE(moved.tracks.at(1).net, onThrough.net);
+        QVERIFY(moved.tracks.at(1).id != onThrough.id);
+        QCOMPARE(moved.tracks.at(2).from, mm(5, 10));
+        QCOMPARE(moved.tracks.at(2).to, mm(5, 2));
+        QCOMPARE(moved.tracks.at(3).from, mm(5, 2));
+        QCOMPARE(moved.tracks.at(3).to, mm(7, 0));
 
-        // Turned about the part's point: the end goes where pad 1 is now.
+        // Turned about the part's point: a track ends where pad 1 is now.
         const Board rotated = withPlacementsRotated(board, part, Point());
         const Board turned = withTracksFollowingPads(board, rotated, library());
-        QCOMPARE(turned.tracks.at(0).from, placedPadPoint(rotated.placements.at(0), mm(-5, 0)));
-        QVERIFY(turned.tracks.at(0).from != mm(-5, 0));
+        const Point padNow = placedPadPoint(rotated.placements.at(0), mm(-5, 0));
+        QVERIFY(padNow != mm(-5, 0));
+        QVERIFY(std::any_of(turned.tracks.cbegin(), turned.tracks.cend(), [&](const Track &t) {
+            return t.net == onThrough.net && (t.from == padNow || t.to == padNow);
+        }));
 
         // A track of another net, or on a side the pad lacks, stays.
         Board others = board;
@@ -345,7 +362,54 @@ private slots:
             library(), carried);
         QCOMPARE(along.tracks.at(0).from, mm(-3, 0));
         QCOMPARE(along.tracks.at(0).to, mm(-3, 10));
-        QCOMPARE(along.tracks.at(1).to, mm(7, 0));
+        QCOMPARE(along.tracks.last().to, mm(7, 0));
+    }
+
+    // A level track from pad 2 at (5, 0) to a via at (15, 0) (ADD/tofix7.md
+    // finding 3): the part moved 1 across, the track is laid again at the
+    // board's angles; drawn at an angle of its own it stretches; the part
+    // moved along it, it stays one piece.
+    void followingTracksKeepTheAnglesOfTheBoard()
+    {
+        Board board = boardWithPart();
+        Track level;
+        level.id = newObjectId();
+        level.net = QStringLiteral("B");
+        level.from = mm(5, 0);
+        level.to = mm(15, 0);
+        board.tracks = {level};
+        const QSet<ObjectId> part{board.placements.at(0).id};
+        const auto movedBy = [&](const Board &from, const Point &delta) {
+            return withTracksFollowingPads(from, withPlacementsMoved(from, part, delta),
+                                           library());
+        };
+        const auto atBoardAngle = [](const Track &t) {
+            const Point d = t.to - t.from;
+            return d.x == 0 || d.y == 0 || std::abs(d.x) == std::abs(d.y);
+        };
+
+        // Across: level on from the via as it went, then 45 degrees.
+        const Board across = movedBy(board, mm(0, 1));
+        QCOMPARE(across.tracks.size(), 2);
+        QVERIFY(atBoardAngle(across.tracks.at(0)) && atBoardAngle(across.tracks.at(1)));
+        QCOMPARE(across.tracks.at(0).id, level.id);
+        QCOMPARE(across.tracks.at(0).to, mm(15, 0));
+        QCOMPARE(across.tracks.at(1).from, mm(5, 1));
+        QCOMPARE(across.tracks.at(0).from, across.tracks.at(1).to);
+
+        // At 30 degrees or so: it just stretches.
+        Board slanted = board;
+        slanted.tracks[0].to = mm(15, 6);
+        const Board stretched = movedBy(slanted, mm(0, 1));
+        QCOMPARE(stretched.tracks.size(), 1);
+        QCOMPARE(stretched.tracks.at(0).from, mm(5, 1));
+        QCOMPARE(stretched.tracks.at(0).to, mm(15, 6));
+
+        // Along it: one piece, shorter.
+        const Board along = movedBy(board, mm(2, 0));
+        QCOMPARE(along.tracks.size(), 1);
+        QCOMPARE(along.tracks.at(0).from, mm(7, 0));
+        QCOMPARE(along.tracks.at(0).to, mm(15, 0));
     }
 
     void stretchedTracksDoNotShort()
@@ -383,6 +447,13 @@ private slots:
         // A track moved whole is left alone.
         Board shifted = withTracksMoved(board, {own.id}, mm(-5, 0));
         QCOMPARE(withoutShortingStretches(board, shifted, design).tracks.size(), 2);
+
+        // Moved a little to the left and down: the piece kept from the far
+        // end stays clear, but the new one at 45 degrees comes across the
+        // track of net C; the run goes (ADD/tofix7.md finding 3).
+        const Board corner = moved(mm(-6, 3));
+        QCOMPARE(corner.tracks.size(), 1);
+        QCOMPARE(corner.tracks.first().id, foreign.id);
     }
 
     void tracksAreDraggedByPiecesAndCorners()
