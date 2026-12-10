@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Check for updates no longer calls the server unreachable when the newest release has no update information
 - E: Restart into a new build that cannot start keeps the program open and says so
 - E: Restart into a new build from a version copy opens the project and closes every window
 - E: Update no longer downloads again a build already beside the running AppImage
