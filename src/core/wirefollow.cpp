@@ -949,7 +949,9 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
 {
     // What the user did: the moved objects where he put them, every other
     // wire where it was, each point that went joined to where it was.
-    const MeantNets meant{after, moved, movedPoints(before, after, moved, library)};
+    // The labels on the moved wires go with them.
+    const MeantNets meant{withMarksCarried(before, after, moved, library), moved,
+                          movedPoints(before, after, moved, library)};
     // The plain way: a new wire from each point that went, where something
     // not moved is left there, to where it went.
     const auto plain = [&]() {

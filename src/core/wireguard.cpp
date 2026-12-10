@@ -143,11 +143,16 @@ bool joinsAs(const Sheet &result, const MeantNets &meant, const Library &library
     const QHash<QString, int> want = netsByThing(meant, library);
     // The two must split the things they share into the same nets: each net
     // of one is one net of the other, both ways.
+    QSet<QString> free;
+    for (const NetThing &thing : netThings(meant.sheet, library)) {
+        if (meant.either.contains(thing.at))
+            free.insert(thing.key);
+    }
     QHash<int, int> gotToWant;
     QHash<int, int> wantToGot;
     for (auto it = got.cbegin(); it != got.cend(); ++it) {
         const auto other = want.constFind(it.key());
-        if (other == want.constEnd())
+        if (other == want.constEnd() || free.contains(it.key()))
             continue;
         if (gotToWant.value(it.value(), *other) != *other
             || wantToGot.value(*other, it.value()) != it.value())

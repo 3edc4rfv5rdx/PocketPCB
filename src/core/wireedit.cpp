@@ -409,7 +409,8 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
     };
     // The dragged wire is what moved: its end, now at 'off', is joined to
     // what lies at 'to'.
-    return checkedEdit(sheet, result, {expected, {wire}, {{to, off}}}, plain, library, refused);
+    return checkedEdit(sheet, result, {expected, {wire}, {{to, off}}, {end}}, plain, library,
+                       refused);
 }
 
 Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectId &wire,

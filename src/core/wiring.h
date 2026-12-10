@@ -249,7 +249,8 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
 // A pin it passed through and no longer reaches is kept joined as in
 // withSegmentMoved(). 'sheet' as it is when it has no such wire. The nets
 // the user's edit makes: those of 'sheet' with the end taken off what it
-// lay on and joined to what lies at 'to'.
+// lay on and joined to what lies at 'to'; what it lay on may also stay
+// joined, when the wire still passes it.
 Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &wire, bool last,
                     const Point &to, WireRouting routing = WireRouting::Hand,
                     bool *refused = nullptr);

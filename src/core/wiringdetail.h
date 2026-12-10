@@ -103,11 +103,15 @@ using Links = QList<Link>;
 // the 'left' point of a link (what lies there now came from elsewhere), nor
 // any wire not moved that lies on such a point (the edit lays it again),
 // and with each of 'links' joined.
+// The pins, power symbols and labels at a point of 'either' may be of
+// either net: the user took the wire's end off them, and the wire may still
+// pass them.
 struct MeantNets
 {
     Sheet sheet;
     QSet<ObjectId> moved;
     Links links;
+    QList<Point> either = {};
 };
 // True when 'result' makes of the pins, power symbols and labels the nets
 // 'meant' makes of them: those of the two that both have.
