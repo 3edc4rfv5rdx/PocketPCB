@@ -174,7 +174,10 @@ Board withPartsFlipped(const Board &board, const Library &library, const QSet<Ob
 // cross copper of another net on their side, or come nearer to it than the
 // clearance of their net's class: those connections go back to the
 // ratsnest instead of shorting. The tracks laid new by the change are
-// checked too; those moved whole are left alone. The classes and the
+// checked too; those moved whole are left alone. A shorting piece in a
+// bend of two changed pieces, one straight and one at 45 degrees, first
+// has the bend turned the other way round (trackCorners()), kept when that
+// shorts nothing. The classes and the
 // footprints come from 'design'.
 Board withoutShortingStretches(const Board &before, const Board &after, const Design &design);
 // Of the tracks 'ids' of 'board', those that cross copper of another net on

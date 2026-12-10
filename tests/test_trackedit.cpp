@@ -486,6 +486,53 @@ private slots:
         QCOMPARE(corner.tracks.first().id, foreign.id);
     }
 
+    // A level track of net B from pad 2 at (5, 0) to (15, 0), the part
+    // moved 4 down: laid again level to (9, 0), then at 45 degrees to the
+    // pad. A track of net C across that slant: the bend turns the other way
+    // round, at 45 degrees from (15, 0) then level, and the track stays
+    // (ADD/tofix7.md finding 4). One across both ways: the run goes.
+    void shortingBendsTurnTheOtherWay()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        Board board = boardWithPart();
+        Track level;
+        level.id = newObjectId();
+        level.net = QStringLiteral("B");
+        level.width = MM / 2;
+        level.from = mm(5, 0);
+        level.to = mm(15, 0);
+        Track foreign = level;
+        foreign.id = newObjectId();
+        foreign.net = QStringLiteral("C");
+        foreign.from = mm(6, 2);
+        foreign.to = mm(8, 2);
+        board.tracks = {level, foreign};
+        const QSet<ObjectId> part{board.placements.at(0).id};
+        const auto moved = [&](const Board &from) {
+            const Board after = withTracksFollowingPads(
+                from, withPlacementsMoved(from, part, mm(0, 4)), design.library);
+            return withoutShortingStretches(from, after, design);
+        };
+
+        const Board turned = moved(board);
+        QCOMPARE(turned.tracks.size(), 3);
+        const Track *kept = findById(turned.tracks, level.id);
+        QVERIFY(kept != nullptr);
+        QCOMPARE(kept->from, mm(11, 4));
+        QCOMPARE(kept->to, mm(15, 0));
+        QVERIFY(std::any_of(turned.tracks.cbegin(), turned.tracks.cend(), [&](const Track &t) {
+            return t.net == level.net && t.from == mm(5, 4) && t.to == mm(11, 4);
+        }));
+
+        Board blocked = board;
+        blocked.tracks[1].from = Point{7 * MM, 3 * MM / 2};
+        blocked.tracks[1].to = mm(7, 5);
+        const Board gone = moved(blocked);
+        QCOMPARE(gone.tracks.size(), 1);
+        QCOMPARE(gone.tracks.first().id, foreign.id);
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

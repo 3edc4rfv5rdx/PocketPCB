@@ -640,6 +640,46 @@ Board withoutAnyTracks(const Board &board)
     return result;
 }
 
+namespace {
+
+// True when the way 'd' goes is one of the board's: level, upright or at 45
+// degrees.
+bool atBoardAngle(const Point &d)
+{
+    return d.x == 0 || d.y == 0 || std::abs(d.x) == std::abs(d.y);
+}
+
+// True when the tracks of 'net' on 'side' of 'board' meet at 'point' only in
+// a bend: two track ends, no pad of 'pads' nor via there, and no track going
+// on through it.
+bool isBareBend(const Board &board, const QList<NetPad> &pads, const Point &point,
+                BoardSide side, const QString &net)
+{
+    const QList<Track> &all = board.tracks;
+    const auto ends = std::count_if(all.cbegin(), all.cend(), [&](const Track &t) {
+        return t.net == net && t.side == side && t.from != t.to
+               && (t.from == point || t.to == point);
+    });
+    if (ends != 2)
+        return false;
+    const bool onPad = std::any_of(pads.cbegin(), pads.cend(), [&](const NetPad &pad) {
+        return pad.at == point && (side == BoardSide::Top ? pad.top : pad.bottom);
+    });
+    const bool through = std::any_of(all.cbegin(), all.cend(), [&](const Track &t) {
+        const Point d = t.to - t.from;
+        const Point p = point - t.from;
+        return t.side == side && point != t.from && point != t.to
+               && qint64(d.x) * p.y == qint64(d.y) * p.x
+               && qMin(t.from.x, t.to.x) <= point.x && point.x <= qMax(t.from.x, t.to.x)
+               && qMin(t.from.y, t.to.y) <= point.y && point.y <= qMax(t.from.y, t.to.y);
+    });
+    const bool onVia = std::any_of(board.vias.cbegin(), board.vias.cend(),
+                                   [&point](const Via &via) { return via.at == point; });
+    return !onPad && !through && !onVia;
+}
+
+} // namespace
+
 Board withTracksFollowingPads(const Board &before, const Board &after, const Library &library,
                               const QSet<ObjectId> &carried)
 {
@@ -662,45 +702,12 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         }
         return moved.value_or(end);
     };
-    // True when the way 'd' goes is one of the board's: level, upright or
-    // at 45 degrees.
-    const auto atBoardAngle = [](const Point &d) {
-        return d.x == 0 || d.y == 0 || std::abs(d.x) == std::abs(d.y);
-    };
     // True when the first piece of 'points' goes the way 'went' does.
     const auto goesOn = [](const QList<Point> &points, const Point &went) {
         const Point leg = points.at(1) - points.first();
         return sign(leg.x) == sign(went.x) && sign(leg.y) == sign(went.y);
     };
     const QList<Track> &all = after.tracks;
-    // True when a track ending at 'point' on 'side' is held there by more
-    // than a bend: a pad or a via, a third track end, or a track going on
-    // through it.
-    const auto holds = [&](const Point &point, BoardSide side, int ends) {
-        if (ends != 2)
-            return true;
-        const bool onPad = std::any_of(now.cbegin(), now.cend(), [&](const NetPad &pad) {
-            return pad.at == point && (side == BoardSide::Top ? pad.top : pad.bottom);
-        });
-        const bool through = std::any_of(all.cbegin(), all.cend(), [&](const Track &t) {
-            const Point d = t.to - t.from;
-            const Point p = point - t.from;
-            return t.side == side && point != t.from && point != t.to
-                   && qint64(d.x) * p.y == qint64(d.y) * p.x
-                   && qMin(t.from.x, t.to.x) <= point.x && point.x <= qMax(t.from.x, t.to.x)
-                   && qMin(t.from.y, t.to.y) <= point.y && point.y <= qMax(t.from.y, t.to.y);
-        });
-        return onPad || through
-               || std::any_of(after.vias.cbegin(), after.vias.cend(),
-                              [&point](const Via &via) { return via.at == point; });
-    };
-    // The number of ends of the tracks of 'net' and 'side' at 'point'.
-    const auto endsAt = [&all](const Point &point, const QString &net, BoardSide side) {
-        return int(std::count_if(all.cbegin(), all.cend(), [&](const Track &t) {
-            return t.net == net && t.side == side && t.from != t.to
-                   && (t.from == point || t.to == point);
-        }));
-    };
     // Each track's pieces, by its index in 'all'; those laid again with the
     // one before them leave that one none.
     QHash<int, QList<Track>> pieces;
@@ -739,7 +746,7 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         // The piece before it, when its far end is a bend held by nothing
         // else and that piece is at the board's angles and stays.
         int before = -1;
-        if (!holds(far, track.side, endsAt(far, track.net, track.side))) {
+        if (isBareBend(after, now, far, track.side, track.net)) {
             for (int b = 0; b < all.size(); ++b) {
                 const Track &other = all.at(b);
                 if (b != t && other.net == track.net && other.side == track.side
@@ -939,13 +946,65 @@ Board withoutShortingStretches(const Board &before, const Board &after, const De
         if (was == nullptr || track.to - track.from != was->to - was->from)
             stretched.insert(track.id);
     }
-    const QList<PadPoint> pads = padPoints(after, design.library);
-    QSet<ObjectId> gone;
-    for (const ObjectId &id : shortingTracks(after, design, stretched)) {
-        if (!gone.contains(id))
-            gone.unite(runOf(after, pads, id));
+    // A shorting piece in a bend of two pieces both changed, one straight
+    // and one at 45 degrees, has the bend turned the other way round
+    // (trackCorners()) when that shorts nothing.
+    Board result = after;
+    const QList<NetPad> netPadList = netPads(after, design.library);
+    // In the order of the tracks, so that the same board gives the same
+    // result.
+    const QSet<ObjectId> shorting = shortingTracks(after, design, stretched);
+    for (const Track &each : after.tracks) {
+        const ObjectId id = each.id;
+        if (!shorting.contains(id))
+            continue;
+        const Track *track = findById(result.tracks, id);
+        if (track == nullptr || shortingTracks(result, design, {id}).isEmpty())
+            continue;
+        for (const Point &bend : {track->from, track->to}) {
+            if (!isBareBend(result, netPadList, bend, track->side, track->net))
+                continue;
+            const auto other = std::find_if(
+                result.tracks.cbegin(), result.tracks.cend(), [&](const Track &t) {
+                    return t.id != id && t.net == track->net && t.side == track->side
+                           && (t.from == bend || t.to == bend);
+                });
+            if (other == result.tracks.cend() || !stretched.contains(other->id))
+                continue;
+            const Point a = track->to - track->from;
+            const Point b = other->to - other->from;
+            const bool straightA = a.x == 0 || a.y == 0;
+            const bool straightB = b.x == 0 || b.y == 0;
+            if (!atBoardAngle(a) || !atBoardAngle(b) || straightA == straightB)
+                continue;
+            const Point start = track->from == bend ? track->to : track->from;
+            const Point end = other->from == bend ? other->to : other->from;
+            // The way with the other corner: diagonal first when the piece
+            // from 'start' is straight now.
+            const QList<Point> way = trackCorners(start, end, straightA);
+            if (way.size() != 3 || way.at(1) == bend)
+                continue;
+            Board trial = result;
+            for (Track &t : trial.tracks) {
+                if (t.id == id) {
+                    (t.from == start ? t.to : t.from) = way.at(1);
+                } else if (t.id == other->id) {
+                    (t.from == end ? t.to : t.from) = way.at(1);
+                }
+            }
+            if (shortingTracks(trial, design, {id, other->id}).isEmpty()) {
+                result = trial;
+                break;
+            }
+        }
     }
-    return withoutTracks(after, gone);
+    const QList<PadPoint> pads = padPoints(result, design.library);
+    QSet<ObjectId> gone;
+    for (const ObjectId &id : shortingTracks(result, design, stretched)) {
+        if (!gone.contains(id))
+            gone.unite(runOf(result, pads, id));
+    }
+    return withoutTracks(result, gone);
 }
 
 namespace {

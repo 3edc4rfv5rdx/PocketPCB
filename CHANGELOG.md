@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A track bend that would short after a moved part turns the other way round before its run is taken back to the ratsnest
 - F: A board track following a moved part no longer lies doubled back over its own previous piece
 - F: Moving a part again moves the last bend of its track instead of adding another
 - E: A board track following a moved part is laid again level or upright and at 45 degrees instead of stretching askew
