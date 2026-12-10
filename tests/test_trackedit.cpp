@@ -677,6 +677,26 @@ private slots:
         QCOMPARE(findById(unhooked.tracks, hookSlant.id)->to, mm(0, 8));
         QCOMPARE(findById(unhooked.tracks, hookLevel.id)->from, mm(0, 8));
 
+        // A piece at 45 degrees from (0, 4) to (-3, 7) between an upright
+        // one above and a level one beside it, whose lines meet at (0, 7):
+        // moved by 1 it gets shorter; moved past (0, 7) it would turn round
+        // between them, so it is not moved.
+        Board corner;
+        Track cornerUp = hookUp;
+        cornerUp.from = mm(0, 0);
+        cornerUp.to = mm(0, 4);
+        Track cornerSlant = hookSlant;
+        cornerSlant.from = mm(0, 4);
+        cornerSlant.to = mm(-3, 7);
+        Track cornerLevel = hookLevel;
+        cornerLevel.from = mm(-3, 7);
+        cornerLevel.to = mm(-10, 7);
+        corner.tracks = {cornerUp, cornerSlant, cornerLevel};
+        const Board shorter = withTrackPieceMoved(corner, library(), cornerSlant.id, mm(1, 1), MM);
+        QCOMPARE(findById(shorter.tracks, cornerSlant.id)->from, mm(0, 6));
+        QCOMPARE(findById(shorter.tracks, cornerSlant.id)->to, mm(-1, 7));
+        QCOMPARE(withTrackPieceMoved(corner, library(), cornerSlant.id, mm(2, 2), MM), corner);
+
         // The first piece moved sideways: its end on the pad gets a piece
         // to it.
         const Board shifted = withTrackPieceMoved(board, library(), down, mm(-2, 0), MM);

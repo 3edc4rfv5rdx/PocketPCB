@@ -1281,6 +1281,10 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
         joiner.to = movedEnd;
         added.append(joiner);
     }
+    // Moved past where the pieces on either side meet, it would shrink to
+    // nothing or turn round between them: not moved.
+    if (dot(moved.to - moved.from, way) <= 0)
+        return board;
     // A piece ending on it between its ends keeps its way too, made longer
     // or shorter to meet it again; when it cannot (it runs along the piece,
     // would shrink to nothing or turn back, or would miss the piece moved),

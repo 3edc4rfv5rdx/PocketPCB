@@ -202,7 +202,9 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
 // made longer or shorter along its way to meet it; when it cannot, it is
 // laid again to it at the board's angles, with the piece before it as
 // withTracksFollowingPads() does; an end on a pad, a via or a fork gets a
-// new piece to it; a free end just moves. A
+// new piece to it; a free end just moves. Moved past where the pieces on
+// either side meet, so that it would shrink to nothing or turn round, the
+// board stays as it is. A
 // piece ending on it between its ends is made longer or shorter along its
 // way to meet it again; when one cannot, the board stays as it is.
 Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
