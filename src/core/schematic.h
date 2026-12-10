@@ -6,6 +6,8 @@
 
 #include <QList>
 
+#include <optional>
+
 namespace ppcb {
 
 // A part placed on a sheet. The part, its symbol and its footprint are
@@ -145,6 +147,13 @@ struct SheetGraphic
     // bottom to top (90, 270), its lines ('\n' between them) going down or
     // right. Other kinds keep 0. Not written when 0.
     int rotation = 0;
+    // A text only: drawn in a frame. Not written when false.
+    bool framed = false;
+    // A text only: the point a leader line from it points to, ending in an
+    // arrow there, as a note on a point of the circuit. It goes with that
+    // point when what is there moves (see withMarksCarried()). Not written
+    // when there is none.
+    std::optional<Point> leader;
 };
 
 enum class PaperSize { A4, A3 };

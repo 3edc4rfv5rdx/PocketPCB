@@ -122,6 +122,8 @@ Sheet transformed(const Sheet &sheet, const QSet<ObjectId> &chosen, const Transf
         transform.graphic(graphic);
         if (graphic.kind == GraphicKind::Text)
             item.rotation = transform.textRotation(item.rotation);
+        if (item.leader)
+            *item.leader = transform.point(*item.leader);
     }
     return result;
 }
@@ -399,6 +401,40 @@ Sheet withSheetTextsHeight(const Sheet &sheet, const QSet<ObjectId> &ids, Coord 
     for (SheetGraphic &item : result.graphics) {
         if (item.graphic.kind == GraphicKind::Text && ids.contains(item.id))
             item.graphic.height = height;
+    }
+    return result;
+}
+
+Sheet withSheetTextsFramed(const Sheet &sheet, const QSet<ObjectId> &ids, bool framed)
+{
+    Sheet result = sheet;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.graphic.kind == GraphicKind::Text && ids.contains(item.id))
+            item.framed = framed;
+    }
+    return result;
+}
+
+Sheet withSheetTextsLeader(const Sheet &sheet, const QSet<ObjectId> &ids, bool leader)
+{
+    Sheet result = sheet;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.graphic.kind != GraphicKind::Text || !ids.contains(item.id))
+            continue;
+        if (!leader)
+            item.leader.reset();
+        else if (!item.leader)
+            item.leader = item.graphic.a + Point{-2 * PIN_GRID, 2 * PIN_GRID};
+    }
+    return result;
+}
+
+Sheet withLeaderAt(const Sheet &sheet, const ObjectId &id, const Point &to)
+{
+    Sheet result = sheet;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.id == id && item.graphic.kind == GraphicKind::Text)
+            item.leader = to;
     }
     return result;
 }

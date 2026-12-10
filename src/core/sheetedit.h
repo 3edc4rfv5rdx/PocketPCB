@@ -102,6 +102,14 @@ QSet<ObjectId> sheetTextsOf(const Sheet &sheet, const QSet<ObjectId> &ids);
 Sheet withSheetText(const Sheet &sheet, const ObjectId &id, const QString &text);
 // The texts 'ids' of letter height 'height'.
 Sheet withSheetTextsHeight(const Sheet &sheet, const QSet<ObjectId> &ids, Coord height);
+// The texts 'ids' in a frame, or with none.
+Sheet withSheetTextsFramed(const Sheet &sheet, const QSet<ObjectId> &ids, bool framed);
+// The texts 'ids' with a leader, or with none. One given a leader points
+// two pin steps left of and below where it begins, to be dragged from
+// there to the point it is about; one that has one keeps it.
+Sheet withSheetTextsLeader(const Sheet &sheet, const QSet<ObjectId> &ids, bool leader);
+// The leader of the text 'id' pointing to 'to'.
+Sheet withLeaderAt(const Sheet &sheet, const ObjectId &id, const Point &to);
 
 // Properties of components. Each returns 'sheet' with the components of
 // 'ids' changed; the other objects stay as they are.

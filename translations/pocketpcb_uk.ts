@@ -1625,6 +1625,14 @@
         <source>Letter height</source>
         <translation>Висота літер</translation>
     </message>
+    <message>
+        <source>Frame</source>
+        <translation>Рамка</translation>
+    </message>
+    <message>
+        <source>Leader</source>
+        <translation>Виноска</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SheetTabs</name>

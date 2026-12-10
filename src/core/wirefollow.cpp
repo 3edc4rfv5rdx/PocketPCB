@@ -766,6 +766,48 @@ std::optional<Point> pinMovedFrom(const QList<SheetPin> &pinsBefore,
     return std::nullopt;
 }
 
+// Where a mark left at 'at', a point of 'before', goes in 'after' with what
+// it lies on: on a pin, the same pin of the same owner, where it is now; on
+// a wire, as far along the same segment as it was, when the wire kept its
+// shape, else where it was if the wire is still there, or the nearest
+// point of the wire. Nothing when it lies on neither, or when it stays
+// where it is; 'wireGone' is set when its wire is gone.
+std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
+                                 const QList<SheetPin> &pinsBefore,
+                                 const QList<SheetPin> &pinsAfter, const Point &at,
+                                 bool &wireGone)
+{
+    wireGone = false;
+    if (std::any_of(pinsBefore.cbegin(), pinsBefore.cend(),
+                    [&at](const SheetPin &p) { return p.at == at; }))
+        return pinMovedFrom(pinsBefore, pinsAfter, at);
+    for (const Wire &wire : before.wires) {
+        if (wire.points.size() < 2 || !isOnWire(wire, at))
+            continue;
+        const Wire *now = findById(after.wires, wire.id);
+        if (now == nullptr || now->points.size() < 2) {
+            wireGone = true;
+            return std::nullopt;
+        }
+        if (now->points.size() == wire.points.size()) {
+            int segment = 1;
+            while (!isOnSegment(wire.points.at(segment - 1), wire.points.at(segment), at))
+                ++segment;
+            const Point &from = wire.points.at(segment - 1);
+            const Point &a = now->points.at(segment - 1);
+            const Point &b = now->points.at(segment);
+            const Coord along = qMax(std::llabs(at.x - from.x), std::llabs(at.y - from.y));
+            const Coord length = qMax(std::llabs(b.x - a.x), std::llabs(b.y - a.y));
+            const Coord reach = qMin(along, length);
+            return a + Point{sign(b.x - a.x) * reach, sign(b.y - a.y) * reach};
+        }
+        if (!isOnWire(*now, at))
+            return nearestOnWire(*now, at);
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 namespace wiring {
@@ -773,7 +815,8 @@ namespace wiring {
 // 'after', where the labels and the no-connect marks that lay on a pin of
 // 'before', and the labels that lay on a wire, and are not among 'moved',
 // have gone with it: see withWiresFollowing(). A label whose wire is gone,
-// lying on nothing left, is gone too.
+// lying on nothing left, is gone too. The leader of a text that pointed to
+// a pin or a wire points to that point still, wherever the text went.
 Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                        const Library &library)
 {
@@ -805,46 +848,31 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
         const Label *was = findById(before.labels, label.id);
         if (was == nullptr || was->at != label.at)
             continue;
-        const Point at = label.at;
-
-        // On a pin: the same pin of the same owner, where it is now.
-        if (std::any_of(pinsBefore.cbegin(), pinsBefore.cend(),
-                        [&at](const SheetPin &p) { return p.at == at; })) {
-            if (const std::optional<Point> now = pinMovedFrom(pinsBefore, pinsAfter, at))
-                label.at = *now;
-            continue;
-        }
-
-        // On a wire: as far along the same segment as it was, when the wire
-        // kept its shape; else where it was if the wire is still there, or
-        // the nearest point of the wire.
-        for (const Wire &wire : before.wires) {
-            if (wire.points.size() < 2 || !isOnWire(wire, at))
-                continue;
-            const Wire *now = findById(after.wires, wire.id);
-            if (now == nullptr || now->points.size() < 2) {
-                if (!liesOnSomething(at))
-                    gone.insert(label.id);
-                break;
-            }
-            if (now->points.size() == wire.points.size()) {
-                int segment = 1;
-                while (!isOnSegment(wire.points.at(segment - 1), wire.points.at(segment), at))
-                    ++segment;
-                const Point &from = wire.points.at(segment - 1);
-                const Point &a = now->points.at(segment - 1);
-                const Point &b = now->points.at(segment);
-                const Coord along = qMax(std::llabs(at.x - from.x), std::llabs(at.y - from.y));
-                const Coord length = qMax(std::llabs(b.x - a.x), std::llabs(b.y - a.y));
-                const Coord reach = qMin(along, length);
-                label.at = a + Point{sign(b.x - a.x) * reach, sign(b.y - a.y) * reach};
-            } else if (!isOnWire(*now, at)) {
-                label.at = nearestOnWire(*now, at);
-            }
-            break;
-        }
+        bool wireGone = false;
+        if (const std::optional<Point> now =
+                carriedMark(before, after, pinsBefore, pinsAfter, label.at, wireGone))
+            label.at = *now;
+        else if (wireGone && !liesOnSomething(label.at))
+            gone.insert(label.id);
     }
     result.labels.removeIf([&gone](const Label &label) { return gone.contains(label.id); });
+    // A leader stays on the pin or the wire it pointed to.
+    for (SheetGraphic &item : result.graphics) {
+        const SheetGraphic *was = findById(before.graphics, item.id);
+        if (!item.leader || was == nullptr || !was->leader)
+            continue;
+        const Point at = *was->leader;
+        const bool onSomething =
+            std::any_of(pinsBefore.cbegin(), pinsBefore.cend(),
+                        [&at](const SheetPin &pin) { return pin.at == at; })
+            || std::any_of(before.wires.cbegin(), before.wires.cend(), [&at](const Wire &w) {
+                   return w.points.size() >= 2 && isOnWire(w, at);
+               });
+        if (!onSomething)
+            continue;
+        bool wireGone = false;
+        item.leader = carriedMark(before, after, pinsBefore, pinsAfter, at, wireGone).value_or(at);
+    }
     return result;
 }
 

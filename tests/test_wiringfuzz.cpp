@@ -1295,6 +1295,33 @@ private slots:
         QVERIFY(netsJoined(sheet, clear, library).isEmpty());
     }
 
+    // A text whose leader points to a pin: moved alone, its leader stays
+    // on the pin; the part moved, the leader goes with the pin. Pointing to
+    // nothing, the leader goes with the text.
+    void leadersStayOnTheirPoint()
+    {
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        SheetGraphic note = newSheetText(Point{5 * G, -5 * G}, QStringLiteral("-8.5V"), G);
+        note.leader = Point{2 * G, 0};
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.graphics = {note};
+        const auto leaderAfter = [&](const Sheet &from, const ObjectId &id, const Point &delta) {
+            const Sheet moved = withWiresFollowing(from, movedObjects(from, {id}, delta), {id},
+                                                   library, WireRouting::Grid);
+            return moved.graphics.first().leader;
+        };
+        QCOMPARE(leaderAfter(sheet, note.id, Point{G, -G}), std::optional<Point>(Point{2 * G, 0}));
+        QCOMPARE(leaderAfter(sheet, part.id, Point{0, 2 * G}),
+                 std::optional<Point>(Point{2 * G, 2 * G}));
+        Sheet free = sheet;
+        free.graphics.first().leader = Point{8 * G, 0};
+        QCOMPARE(leaderAfter(free, note.id, Point{G, -G}), std::optional<Point>(Point{9 * G, -G}));
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

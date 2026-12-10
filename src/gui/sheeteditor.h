@@ -83,6 +83,8 @@ public:
         Text,
         EditText,
         TextHeight,
+        TextFrame,
+        TextLeader,
     };
     static QString actionName(Action action);
     // The name of a line style, as the menu of the line tool offers it.
@@ -325,6 +327,10 @@ public:
     // The texts chosen get letter height 'height', as one step, and the
     // next texts are put down with it.
     void setTextHeight(Coord height);
+    // The texts chosen get a frame, or a leader (withSheetTextsLeader()),
+    // or lose it, as one step.
+    void setTextsFramed(bool framed);
+    void setTextsLeader(bool leader);
 
     void selectAll();
     void rotateSelection();
@@ -504,6 +510,9 @@ private:
     // The press took a joint of a wire (jointWire()), which a drag slides
     // along the wire through it. Set by every press.
     std::optional<Point> m_joint;
+    // The press took the end of the leader of this text, which a drag moves
+    // alone. Set by every press.
+    ObjectId m_leaderText;
     // The text chosen alone by a click on it, which a drag moves: of a
     // component or of a label. It counts only while 'm_selection' is empty
     // (hasText()).

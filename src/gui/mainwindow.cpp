@@ -3809,6 +3809,25 @@ void MainWindow::fillTextMenu(QMenu *menu)
                     }
                 });
     }
+    // A frame and a leader, for the texts chosen: checked when all have it.
+    if (chosen.isEmpty())
+        return;
+    menu->addSeparator();
+    const auto allHave = [&chosen](const std::function<bool(const SheetGraphic &)> &has) {
+        return std::all_of(chosen.cbegin(), chosen.cend(), has);
+    };
+    QAction *frame = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextFrame));
+    frame->setCheckable(true);
+    const bool framed = allHave([](const SheetGraphic &item) { return item.framed; });
+    frame->setChecked(framed);
+    connect(frame, &QAction::triggered, this,
+            [this, framed] { m_sheetEditor->setTextsFramed(!framed); });
+    QAction *leader = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextLeader));
+    leader->setCheckable(true);
+    const bool led = allHave([](const SheetGraphic &item) { return item.leader.has_value(); });
+    leader->setChecked(led);
+    connect(leader, &QAction::triggered, this,
+            [this, led] { m_sheetEditor->setTextsLeader(!led); });
 }
 
 void MainWindow::fillPowerMenu(QMenu *menu)

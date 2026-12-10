@@ -189,9 +189,29 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
     m_pressAdding = adding;
     m_endLine = ObjectId();
     m_joint.reset();
+    m_leaderText = ObjectId();
     m_chosenText = TextHit();
     m_narrowTo = ObjectId();
     dropSegment();
+    // A leader, its arrow included, taken anywhere along it: the text is
+    // chosen, and a drag moves the leader's end. Its very tip lies on what
+    // else may be dragged there: it takes the leader only of a text chosen.
+    if (!adding) {
+        const double reach = m_canvas->pixelsToMm(CanvasView::HIT_PIXELS);
+        for (const SheetGraphic &item : currentSheet()->graphics) {
+            const QLineF leader = sheetTextLeader(item);
+            if (leader.isNull() || distanceToSegment(at, leader.p1(), leader.p2()) > reach)
+                continue;
+            if (m_selection.contains(item.id) || QLineF(at, leader.p2()).length() > reach) {
+                m_leaderText = item.id;
+                m_selection = {item.id};
+                m_pressOnSelection = true;
+                m_dragAnchor = *item.leader;
+                emit changed();
+                return;
+            }
+        }
+    }
     const QList<SheetObjectShape> found = shapes();
     ObjectId hit = objectAt(found, at, m_canvas->pixelsToMm(CanvasView::HIT_PIXELS));
     // The name of a bus lies off its line, which alone finds the bus, or
@@ -342,7 +362,8 @@ QLineF SheetEditor::textGuide() const
 
 bool SheetEditor::dragsWhole() const
 {
-    return m_endLine.isNull() && !m_joint && !hasText() && !hasSegment();
+    return m_endLine.isNull() && !m_joint && m_leaderText.isNull() && !hasText()
+           && !hasSegment();
 }
 
 QSet<ObjectId> SheetEditor::chosenIds() const
@@ -810,8 +831,8 @@ void SheetEditor::move(const QPointF &at, bool detached)
             return;
         if (m_pressOnSelection) {
             // Nothing chosen may move: said once, nothing dragged.
-            if (!hasText() && !hasSegment() && m_endLine.isNull() && !m_joint
-                && hasLockable(*sheet, m_selection) && movableIds(*sheet, m_selection).isEmpty()) {
+            if (dragsWhole() && hasLockable(*sheet, m_selection)
+                && movableIds(*sheet, m_selection).isEmpty()) {
                 m_pressed = false;
                 flashLocked(*sheet);
                 emit message(partLockedMessage());
@@ -819,7 +840,7 @@ void SheetEditor::move(const QPointF &at, bool detached)
             }
             // The locked ones chosen stay behind, unless only a text, a
             // piece of wire or a joint is dragged.
-            if (!hasText() && !hasSegment() && m_endLine.isNull() && !m_joint)
+            if (dragsWhole())
                 flashLocked(*sheet);
             m_dragging = true;
             m_dragStart = *sheet;
@@ -960,6 +981,10 @@ void SheetEditor::updateDrag()
 void SheetEditor::previewDrag()
 {
     m_dragRefused = false;
+    if (!m_leaderText.isNull()) {
+        m_preview = withLeaderAt(m_dragStart, m_leaderText, m_dragAnchor + m_dragDelta);
+        return;
+    }
     if (hasText()) {
         m_preview = withTextMoved(m_dragStart, m_chosenText, m_dragDelta);
         return;
@@ -1770,6 +1795,20 @@ void SheetEditor::setTextHeight(Coord height)
     emit changed();
 }
 
+void SheetEditor::setTextsFramed(bool framed)
+{
+    if (const Sheet *sheet = currentSheet())
+        apply(actionName(Action::TextFrame), withSheetTextsFramed(*sheet, m_selection, framed));
+    emit changed();
+}
+
+void SheetEditor::setTextsLeader(bool leader)
+{
+    if (const Sheet *sheet = currentSheet())
+        apply(actionName(Action::TextLeader), withSheetTextsLeader(*sheet, m_selection, leader));
+    emit changed();
+}
+
 void SheetEditor::editChosenDrawings(Action action,
                                      const std::function<void(SheetGraphic &)> &edit)
 {
@@ -2026,6 +2065,10 @@ QString SheetEditor::actionName(Action action)
         return tr("Edit text");
     case Action::TextHeight:
         return tr("Letter height");
+    case Action::TextFrame:
+        return tr("Frame");
+    case Action::TextLeader:
+        return tr("Leader");
     }
     return QString();
 }

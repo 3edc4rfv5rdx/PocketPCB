@@ -92,6 +92,18 @@ Schematic fullSchematic()
     frame.style = LineStyle::DashDot;
     first.graphics.append(frame);
 
+    // A note in a frame, its leader pointing to the no-connect mark's point.
+    SheetGraphic note;
+    note.id = id(0x19);
+    note.graphic.kind = GraphicKind::Text;
+    note.graphic.a = Point{2 * PIN_GRID, -2 * PIN_GRID};
+    note.graphic.text = QStringLiteral("-8.5V");
+    note.graphic.height = 1270000;
+    note.graphic.align = TextAlign::Left;
+    note.framed = true;
+    note.leader = Point{-PIN_GRID, PIN_GRID};
+    first.graphics.append(note);
+
     schematic.sheets.append(first);
 
     Sheet second;
@@ -230,6 +242,8 @@ private slots:
         CHANGED(other.sheets[0].graphics[0].id = id(1));
         CHANGED(other.sheets[0].graphics[0].graphic.width += 1);
         CHANGED(other.sheets[0].graphics[0].style = LineStyle::Double);
+        CHANGED(other.sheets[0].graphics[1].framed = false);
+        CHANGED(other.sheets[0].graphics[1].leader.reset());
 #undef CHANGED
     }
 
@@ -483,7 +497,7 @@ private slots:
         QString error;
         const Schematic back = readBack(schematicToJson(schematic), error);
         QVERIFY2(error.isEmpty(), qPrintable(error));
-        QCOMPARE(back.sheets.at(0).graphics.at(1).rotation, 270);
+        QCOMPARE(back.sheets.at(0).graphics.last().rotation, 270);
         QVERIFY(back == schematic);
         // A line is not turned, whatever its file says.
         const Schematic line = readBack(withChange("graphics", "rotation", 90), error);

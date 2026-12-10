@@ -52,6 +52,8 @@ const char KEY_NAME_OFFSET[] = "nameOffset";
 const char KEY_NAMES_AT[] = "namesAt";
 const char KEY_SYMBOL[] = "symbol";
 const char KEY_STYLE[] = "style";
+const char KEY_FRAMED[] = "framed";
+const char KEY_LEADER[] = "leader";
 
 // A wire or a bus.
 const int MIN_CHAIN_POINTS = 2;
@@ -323,6 +325,10 @@ QJsonObject sheetGraphicToJson(const SheetGraphic &item)
         object.insert(QLatin1String(KEY_STYLE), lineStyleNames().at(int(item.style)));
     if (item.rotation != 0)
         object.insert(QLatin1String(KEY_ROTATION), item.rotation);
+    if (item.framed)
+        object.insert(QLatin1String(KEY_FRAMED), true);
+    if (item.leader)
+        object.insert(QLatin1String(KEY_LEADER), pointToJson(*item.leader));
     return object;
 }
 
@@ -341,6 +347,13 @@ SheetGraphic sheetGraphicFromJson(const QJsonObject &object, const QString &wher
     // Optional: not turned when absent; only a text is turned.
     if (item.graphic.kind == GraphicKind::Text && object.contains(QLatin1String(KEY_ROTATION)))
         item.rotation = context.reader.rightAngle(object, KEY_ROTATION, where);
+    // Optional, a text's only: no frame and no leader when absent.
+    if (item.graphic.kind == GraphicKind::Text) {
+        if (object.contains(QLatin1String(KEY_FRAMED)))
+            item.framed = context.reader.boolean(object, KEY_FRAMED, where);
+        if (object.contains(QLatin1String(KEY_LEADER)))
+            item.leader = context.reader.point(object, KEY_LEADER, where);
+    }
     return item;
 }
 
@@ -479,7 +492,7 @@ bool operator==(const NoConnect &a, const NoConnect &b)
 bool operator==(const SheetGraphic &a, const SheetGraphic &b)
 {
     return a.id == b.id && a.graphic == b.graphic && a.style == b.style
-           && a.rotation == b.rotation;
+           && a.rotation == b.rotation && a.framed == b.framed && a.leader == b.leader;
 }
 
 bool operator==(const Sheet &a, const Sheet &b)

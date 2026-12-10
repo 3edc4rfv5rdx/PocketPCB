@@ -61,6 +61,12 @@ const double DASH_DOT_GAP = 1.0;
 const double DASH_DOT_DOT = 0.3;
 // A double line: its two lines this far apart, centre to centre.
 const double DOUBLE_LINE_GAP = 0.8;
+// The frame of a text of a sheet: this far off the text, with lines this
+// wide; the leader drawn as wide, its arrow this long and this wide.
+const double TEXT_FRAME_MARGIN = 0.6;
+const double TEXT_FRAME_WIDTH = 0.2;
+const double LEADER_ARROW_LENGTH = 2.0;
+const double LEADER_ARROW_WIDTH = 0.7;
 // QPainter measures angles in sixteenths of a degree.
 const int QT_ANGLE_UNITS = 16;
 
@@ -402,6 +408,24 @@ void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor
         painter.setTransform(sheetGraphicTransform(item), true);
         paintGraphic(painter, sheetGraphicDrawn(item), color);
         painter.restore();
+        painter.setPen(linePen(color, TEXT_FRAME_WIDTH));
+        painter.setBrush(Qt::NoBrush);
+        if (item.framed)
+            painter.drawRect(sheetTextFrame(item));
+        const QLineF leader = sheetTextLeader(item);
+        if (!leader.isNull()) {
+            // The arrow, its tip on the point, as long as the leader at most.
+            const double length = qMin(LEADER_ARROW_LENGTH, leader.length());
+            const QLineF back = QLineF(leader.p2(), leader.p1()).unitVector();
+            const QPointF along = (back.p2() - back.p1()) * length;
+            const QPointF across =
+                QPointF(-along.y(), along.x()) * (LEADER_ARROW_WIDTH / 2 / length);
+            const QPointF base = leader.p2() + along;
+            painter.drawLine(leader.p1(), base);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color);
+            painter.drawPolygon(QPolygonF({leader.p2(), base + across, base - across}));
+        }
         return;
     }
     const double width = lineWidth(item.graphic, 0);
@@ -438,8 +462,11 @@ void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor
 // The bounds of a drawing of a sheet, both lines of a double line in them.
 QRectF sheetGraphicBounds(const SheetGraphic &item)
 {
-    if (item.graphic.kind == GraphicKind::Text)
+    if (item.graphic.kind == GraphicKind::Text) {
+        if (item.framed)
+            return sheetTextFrame(item);
         return sheetGraphicTransform(item).mapRect(graphicBounds(sheetGraphicDrawn(item)));
+    }
     const QRectF bounds = graphicBounds(item.graphic);
     if (item.style != LineStyle::Double || item.graphic.kind != GraphicKind::Line)
         return bounds;
@@ -1455,6 +1482,26 @@ Graphic sheetGraphicDrawn(const SheetGraphic &item)
 QRectF sheetGraphicRect(const SheetGraphic &item)
 {
     return sheetGraphicBounds(item);
+}
+
+QRectF sheetTextFrame(const SheetGraphic &item)
+{
+    const QRectF text = sheetGraphicTransform(item).mapRect(graphicBounds(sheetGraphicDrawn(item)));
+    return text.adjusted(-TEXT_FRAME_MARGIN, -TEXT_FRAME_MARGIN, TEXT_FRAME_MARGIN,
+                         TEXT_FRAME_MARGIN);
+}
+
+QLineF sheetTextLeader(const SheetGraphic &item)
+{
+    if (item.graphic.kind != GraphicKind::Text || !item.leader)
+        return QLineF();
+    const QRectF frame = sheetTextFrame(item);
+    const QPointF to = toMm(*item.leader);
+    if (frame.contains(to))
+        return QLineF();
+    const QPointF from(qBound(frame.left(), to.x(), frame.right()),
+                       qBound(frame.top(), to.y(), frame.bottom()));
+    return QLineF(from, to);
 }
 
 QRectF placeholderRect(const Point &at, ComponentText text)

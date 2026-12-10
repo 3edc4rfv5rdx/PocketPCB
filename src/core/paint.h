@@ -160,6 +160,13 @@ QRectF boardGraphicRect(const BoardGraphic &item);
 QTransform sheetGraphicTransform(const SheetGraphic &item);
 Graphic sheetGraphicDrawn(const SheetGraphic &item);
 QRectF sheetGraphicRect(const SheetGraphic &item);
+// The frame of a text of a sheet, in millimetres: the text's rectangle with
+// a margin round it. A framed text is found and chosen by it.
+QRectF sheetTextFrame(const SheetGraphic &item);
+// The leader of a text of a sheet (SheetGraphic::leader), in millimetres:
+// from the nearest point of its frame, drawn or not, to the point it points
+// to. Null when it has none, or when that point lies inside the frame.
+QLineF sheetTextLeader(const SheetGraphic &item);
 
 void paintSymbol(QPainter &painter, const Symbol &symbol);
 void paintFootprint(QPainter &painter, const Footprint &footprint);
