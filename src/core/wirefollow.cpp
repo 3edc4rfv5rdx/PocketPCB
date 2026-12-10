@@ -749,7 +749,8 @@ namespace wiring {
 
 // 'after', where the labels and the no-connect marks that lay on a pin of
 // 'before', and the labels that lay on a wire, and are not among 'moved',
-// have gone with it: see withWiresFollowing().
+// have gone with it: see withWiresFollowing(). A label whose wire is gone,
+// lying on nothing left, is gone too.
 Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                        const Library &library)
 {
@@ -763,6 +764,17 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
         if (const std::optional<Point> now = pinMovedFrom(pinsBefore, pinsAfter, mark.at))
             mark.at = *now;
     }
+    // The labels whose wire is gone and whose point lies on nothing left:
+    // they go with the wire.
+    QSet<ObjectId> gone;
+    const auto liesOnSomething = [&](const Point &point) {
+        return isOnBus(after, point)
+               || std::any_of(pinsAfter.cbegin(), pinsAfter.cend(),
+                              [&point](const SheetPin &pin) { return pin.at == point; })
+               || std::any_of(after.wires.cbegin(), after.wires.cend(), [&point](const Wire &w) {
+                      return w.points.size() >= 2 && isOnWire(w, point);
+                  });
+    };
     for (Label &label : result.labels) {
         if (moved.contains(label.id))
             continue;
@@ -787,8 +799,11 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
             if (wire.points.size() < 2 || !isOnWire(wire, at))
                 continue;
             const Wire *now = findById(after.wires, wire.id);
-            if (now == nullptr || now->points.size() < 2)
+            if (now == nullptr || now->points.size() < 2) {
+                if (!liesOnSomething(at))
+                    gone.insert(label.id);
                 break;
+            }
             if (now->points.size() == wire.points.size()) {
                 int segment = 1;
                 while (!isOnSegment(wire.points.at(segment - 1), wire.points.at(segment), at))
@@ -806,6 +821,7 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
             break;
         }
     }
+    result.labels.removeIf([&gone](const Label &label) { return gone.contains(label.id); });
     return result;
 }
 

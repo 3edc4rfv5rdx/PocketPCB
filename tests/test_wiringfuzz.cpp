@@ -1086,6 +1086,58 @@ private slots:
         }
     }
 
+    // A label on a wire a drag removes (ADD/tofix8.md finding 8), in half
+    // pin steps: a wire end dragged onto its other end, a bus segment
+    // dragged onto the pin its entering wire came from. The label goes with
+    // the wire, lying on nothing; a label on a wire laid again follows it.
+    void labelsGoWithTheirWire()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            return component;
+        };
+        const auto label = [&](Coord x, Coord y) {
+            Label result;
+            result.id = newObjectId();
+            result.text = QStringLiteral("N0");
+            result.at = at(x, y);
+            return result;
+        };
+        Sheet end;
+        end.components = {part("two", 0, 0)};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(-4, 0), at(-4, -4)};
+        end.wires = {wire};
+        end.labels = {label(-4, -3)};
+        Sheet bus = end;
+        bus.components = {part("two", 24, 48)};
+        bus.wires.first().points = {at(20, 48), at(20, 54)};
+        bus.labels = {label(20, 51)};
+        Bus line;
+        line.id = newObjectId();
+        line.points = {at(18, 54), at(42, 54), at(42, 78)};
+        bus.buses = {line};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            const Sheet shrunk = withWireEndAt(end, library, wire.id, true, at(-4, 0), routing);
+            QVERIFY(shrunk.wires.isEmpty());
+            QCOMPARE(labelsOff(shrunk, library), 0);
+            const Sheet dragged = withBusSegmentMoved(bus, library, line.id, 0, at(0, -6), routing);
+            QVERIFY(dragged.wires.isEmpty());
+            QCOMPARE(labelsOff(dragged, library), 0);
+            // Laid again, not removed: the label stays on it.
+            const Sheet longer = withWireEndAt(end, library, wire.id, true, at(-4, -8), routing);
+            QCOMPARE(int(longer.labels.size()), 1);
+            QVERIFY(isOnWire(longer.wires.first(), longer.labels.first().at));
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

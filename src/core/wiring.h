@@ -231,7 +231,9 @@ enum class WireRouting { Hand, Grid };
 // A label or a no-connect mark not among 'moved' that lay on a pin goes with
 // the pin; a label that lay on a wire stays as far along the same segment as
 // it was while the wire keeps its number of corners, else where it was while
-// still on the wire, else at the nearest point of the wire.
+// still on the wire, else at the nearest point of the wire; a label whose
+// wire is removed, and that lies on no wire, pin or bus after, is removed
+// with it.
 // The nets the user's edit makes: those of 'after' with each pin, power
 // symbol and wire end of 'moved' joined to where it was; a moved wire
 // leaves what lay on its middle, a moved label what it lay on.

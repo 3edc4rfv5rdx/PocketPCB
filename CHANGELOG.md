@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A label whose wire a drag removes goes with it instead of staying on nothing
 - E: A wire moved with a part and led back to its held end no longer drops a pin or stays as a point
 - E: A wire that moved parts would shift whole onto a pin or wire of another net is laid again instead
 - E: Dragging a bus no longer lays one of its entering wires onto another
