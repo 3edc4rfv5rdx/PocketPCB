@@ -26,15 +26,15 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Project properties: title block, designator style, copper sides, net classes, rules.
 - Library: built-in parts with ESKD symbols, your own and the project's copy; Update parts from library; delete from your own; export it to a dated zip; import someone's zip as a separate read-only library.
 - Library editor: footprints in tabs, pads, rows and DIP, silkscreen, REF and VALUE places, pad clearance, body for 3D of several pieces (boxes, cylinders, cones, domes) dragged with the mouse, origin, Save as, copy and paste between tabs, recent items.
-- Symbol editor: pins on the 2.54 mm grid, drawings, pin numbers, names and types, power symbols, ready-made ESKD pieces and chips.
+- Symbol editor: pins on the 2.54 mm grid, drawings, pin numbers, names and types, interchangeable pins, power symbols, ready-made ESKD pieces and chips.
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
-- Schematic: sheets, parts and their units, wires that follow what is moved (a red ring where a drag would join two nets), buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts (framed, with a leader to a point), renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.
+- Schematic: sheets, parts and their units (turned, mirrored either way), gate swapping, Show on board for parts chosen, wires that follow what is moved (a red ring where a drag would join two nets), buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts (framed, with a leader to a point), renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.
 - Panels: Library, Properties, Nets, ERC (also by pin types: joined outputs, unpowered supply pins), DRC, BOM (saved as TXT, CSV or PDF), Versions, Differences.
 - Board: outline, copper areas, keep-out areas, milled slots, gate and input swapping, parts on either side, holes and texts (copied too), tracks (dragged, spread, stubs deleted), vias, wire links (also by hand), ratsnest, measuring, lock; wire pads and connector contacts labelled with where their wire goes.
 - Canvas: zoom to a frame with Ctrl and the right button; full screen (F11).
 - Update board from schematic (F8).
-- Autoplacer: moves the parts beside the board, or those chosen, onto it.
-- Autorouter, also for one-sided boards with wire links; narrows a track where it does not pass.
+- Autoplacer: moves the parts beside the board, or those chosen, onto it, following the schematic's layout if asked.
+- Autorouter, also for one-sided boards with wire links (offered on two-sided ones too); can keep to the bottom side; narrows a track where it does not pass and shows those places.
 - 3D view of the board, turned freely with the mouse, either side.
 - Printing: one window with a page preview for schematic sheets, board layers 1:1 for toner transfer, the board in 3D and the BOM, to printer or PDF.
 - Gerber and Excellon export with a zip for the factory.
