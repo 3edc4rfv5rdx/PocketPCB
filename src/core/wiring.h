@@ -111,7 +111,9 @@ Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
 // stays on the wire, as on any wire passing it. The wire first in
 // the list keeps its id and place; corners going on straight are dropped
 // (simplifiedWire()). So a line between forks and buses is one wire however
-// it was drawn.
+// it was drawn. First an end piece of a wire running along another wire
+// it ends on is cut off up to where it leaves it, and a wire lying wholly
+// on others is dropped: the piece only doubled the other wire.
 Sheet withWiresMerged(const Sheet &sheet);
 
 // Buses joined to each other as wires are: where an end of one lies on

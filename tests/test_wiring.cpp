@@ -1156,6 +1156,25 @@ private slots:
         QCOMPARE(one.wires.at(0).points, QList<Point>({mm(0, 0), mm(15, 0)}));
     }
 
+    // A wire ending on another and running along it for a piece, as a
+    // segment dragged onto the line of a wire leaves it: the doubled piece
+    // is cut off, and the two are then one wire. A wire lying wholly on
+    // another is dropped.
+    void aWireEndRunningAlongAnotherIsCut()
+    {
+        Sheet doubled;
+        doubled.wires = {wire({mm(0, 0), mm(15, 0)}), wire({mm(13, 0), mm(20, 0), mm(20, 5)})};
+        const Sheet one = withWiresMerged(doubled);
+        QCOMPARE(int(one.wires.size()), 1);
+        QCOMPARE(one.wires.at(0).points, QList<Point>({mm(0, 0), mm(20, 0), mm(20, 5)}));
+
+        Sheet inside;
+        inside.wires = {wire({mm(0, 0), mm(10, 0)}), wire({mm(2, 0), mm(5, 0)})};
+        const Sheet kept = withWiresMerged(inside);
+        QCOMPARE(int(kept.wires.size()), 1);
+        QCOMPARE(kept.wires.at(0).points, QList<Point>({mm(0, 0), mm(10, 0)}));
+    }
+
     // A wire that passes (5, 0) and later turns there, crossed there by
     // another: joining them cuts the first at its pass, and its part after
     // the cut keeps the corner it turns at there.

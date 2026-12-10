@@ -445,10 +445,72 @@ Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
     return result;
 }
 
+// How far from 'from' toward 'to' the segments of 'along' cover the line
+// between the two without a gap: 'from' when they do not, 'to' at most.
+static Point coveredUntil(const QList<Point> &along, const Point &from, const Point &to)
+{
+    const Point way = to - from;
+    const qint64 length = dot(way, way);
+    Point reach = from;
+    bool grew = true;
+    while (grew && reach != to) {
+        grew = false;
+        for (int s = 0; s + 1 < along.size(); ++s) {
+            const Point &p = along.at(s);
+            const Point &q = along.at(s + 1);
+            if (p == q || cross(q - p, way) != 0 || !isOnSegment(p, q, reach))
+                continue;
+            const Point far = dot(q - p, way) > 0 ? q : p;
+            if (dot(far - from, way) <= dot(reach - from, way))
+                continue;
+            reach = dot(far - from, way) >= length ? to : far;
+            grew = true;
+        }
+    }
+    return reach;
+}
+
+// 'wires' with each end piece of a wire that runs along another wire it
+// ends on cut off, up to where it leaves that wire, and a wire lying
+// wholly on others gone: the two are one net, and the piece only doubles
+// the other wire, with a junction dot at each end of it.
+static void cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet)
+{
+    for (int i = 0; i < wires.size(); ++i) {
+        for (const bool last : {false, true}) {
+            QList<Point> points = wires.at(i).points;
+            if (last)
+                std::reverse(points.begin(), points.end());
+            bool cut = false;
+            while (points.size() >= 2 && !isOnBus(sheet, points.first())) {
+                Point reach = points.first();
+                for (int j = 0; j < wires.size() && reach == points.first(); ++j) {
+                    if (j != i && isOnWire(wires.at(j), points.first()))
+                        reach = coveredUntil(wires.at(j).points, points.first(), points.at(1));
+                }
+                if (reach == points.first())
+                    break;
+                if (reach == points.at(1))
+                    points.removeFirst();
+                else
+                    points.first() = reach;
+                cut = true;
+            }
+            if (!cut)
+                continue;
+            if (last)
+                std::reverse(points.begin(), points.end());
+            wires[i].points = points;
+        }
+    }
+    wires.removeIf([](const Wire &wire) { return wire.points.size() < 2; });
+}
+
 Sheet withWiresMerged(const Sheet &sheet)
 {
     Sheet result = sheet;
     QList<Wire> &wires = result.wires;
+    cutDoubledEnds(wires, result);
     // Whether wire 'i' may be joined at its end 'at' (its first point when
     // not 'last') to another one: the index of that one, or -1.
     const auto partnerAt = [&](int i, const Point &at) {

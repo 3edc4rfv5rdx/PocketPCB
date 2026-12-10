@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A wire end laid along another wire it ends on is cut back, so no doubled piece with two junction dots is left
 - E: A drag whose wires would join or part pins on their own falls back to plain wires, or is refused with a message
 - E: Dragging a wire segment no longer cuts the wire off a joint and breaks its net
 - I: The wiring fuzz test also drags wire ends, joints, buses, mirrored parts and several parts at once, with labels and four-pin parts
