@@ -208,8 +208,12 @@ void Updater::offer(const UpdateInfo &info)
     box.setEscapeButton(later);
     box.exec();
     m_busy = false;
-    // Answered whichever way: not put up again for a while.
+    // Answered whichever way: not put up again for a while, and checked
+    // again when that while is over, not only at the next regular check.
     markOffered(info);
+    QTimer::singleShot(int(offerHeldFor(AppSettings::updateOffers(),
+                                        QDateTime::currentMSecsSinceEpoch())),
+                       Qt::PreciseTimer, this, [this] { check(false); });
     if (box.clickedButton() == cancel) {
         UpdateOffers offers = AppSettings::updateOffers();
         offers.declined = info.version;

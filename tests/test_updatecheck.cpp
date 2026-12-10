@@ -143,6 +143,14 @@ private slots:
         // A clock moved back does not hold it off.
         offers.lastOfferedAt = now + hour;
         QVERIFY(updateDue(newer, QStringLiteral("0.19.452"), offers, now));
+        // The hold ends when the check made for its end says it does.
+        offers.lastOfferedAt = now;
+        const qint64 held = offerHeldFor(offers, now);
+        QCOMPARE(held, UPDATE_OFFER_INTERVAL_HOURS * hour);
+        QVERIFY(!updateDue(newer, QStringLiteral("0.19.452"), offers, now + held - 1));
+        QVERIFY(updateDue(newer, QStringLiteral("0.19.452"), offers, now + held));
+        QCOMPARE(offerHeldFor(offers, now + held), qint64(0));
+        QCOMPARE(offerHeldFor(offers, now - hour), qint64(0));
     }
 };
 

@@ -81,6 +81,11 @@ struct UpdateOffers
 // How long a build answered with Later is not put up again.
 constexpr int UPDATE_OFFER_INTERVAL_HOURS = 6;
 
+// How long from 'now' a build last offered at 'offers.lastOfferedAt' is
+// still held back, in milliseconds; 0 once it may be offered again, and
+// for a clock moved back.
+qint64 offerHeldFor(const UpdateOffers &offers, qint64 now);
+
 // Whether the start-up check offers 'info' to a program of version
 // 'current' at 'now' (ms since the epoch): it is newer, not put aside, and
 // not shown within UPDATE_OFFER_INTERVAL_HOURS. A clock moved back makes

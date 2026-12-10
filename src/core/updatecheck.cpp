@@ -86,6 +86,13 @@ int compareVersions(const QString &a, const QString &b)
     return 0;
 }
 
+qint64 offerHeldFor(const UpdateOffers &offers, qint64 now)
+{
+    const qint64 hold = UPDATE_OFFER_INTERVAL_HOURS * MS_PER_HOUR;
+    const qint64 age = now - offers.lastOfferedAt;
+    return age >= 0 && age < hold ? hold - age : 0;
+}
+
 bool updateDue(const UpdateInfo &info, const QString &current, const UpdateOffers &offers,
                qint64 now)
 {
@@ -93,11 +100,8 @@ bool updateDue(const UpdateInfo &info, const QString &current, const UpdateOffer
         return false;
     if (info.version == offers.declined)
         return false;
-    if (info.version == offers.lastOffered) {
-        const qint64 age = now - offers.lastOfferedAt;
-        if (age >= 0 && age < UPDATE_OFFER_INTERVAL_HOURS * MS_PER_HOUR)
-            return false;
-    }
+    if (info.version == offers.lastOffered && offerHeldFor(offers, now) > 0)
+        return false;
     return true;
 }
 
