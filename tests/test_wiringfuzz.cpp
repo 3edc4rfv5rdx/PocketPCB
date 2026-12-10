@@ -867,6 +867,74 @@ private slots:
         }
     }
 
+    // A wire a drag leaves no length or cuts short on the grid
+    // (ADD/tofix8.md finding 4), in half pin steps: a segment dragged so
+    // that a wire passing three pins is laid onto its net and gone; a part
+    // moved or mirrored, so that the rest of a wire cut at its pin, whose
+    // end lay on another wire, goes. What the gone wire held on to is joined
+    // again: the drag is done, not refused or done the plain way, and no
+    // join is lost.
+    void wiresGoneKeepWhatTheyJoined()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [&](const QList<QPair<int, int>> &points) {
+            Wire result;
+            result.id = newObjectId();
+            for (const auto &[x, y] : points)
+                result.points.append(at(x, y));
+            return result;
+        };
+        const auto keepsNets = [&](const Sheet &before, const Sheet &after) {
+            const auto netsBefore = pinNets(before, library);
+            const auto netsAfter = pinNets(after, library);
+            return lostJoins(netsBefore, netsAfter) == 0 && newJoins(netsBefore, netsAfter) == 0;
+        };
+
+        Sheet segment;
+        segment.components = {part("four", 12, 36, 0), part("two", 36, 0, 90)};
+        segment.wires = {wire({{8, 38}, {8, 4}, {36, 4}}), wire({{36, 4}, {34, 6}, {34, 28}}),
+                         wire({{36, 4}, {36, 38}, {16, 38}, {16, 16}, {36, -4}, {34, -4}, {34, 6}})};
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {at(30, 6), at(42, 6), at(42, 30)};
+        segment.buses = {bus};
+        bool refused = true;
+        const Wire &dragged = segment.wires.at(1);
+        const Sheet segmentAfter = withSegmentMoved(segment, library, dragged.id, 1, at(-8, 0),
+                                                    WireRouting::Grid, &refused);
+        QVERIFY(!refused);
+        QVERIFY(keepsNets(segment, segmentAfter));
+        // Not the plain way, which keeps the dragged segment where it was.
+        const Wire *draggedAfter = findById(segmentAfter.wires, dragged.id);
+        QVERIFY(draggedAfter != nullptr);
+        QVERIFY(!isOnWire(*draggedAfter, at(34, 18)));
+
+        Sheet cut;
+        cut.components = {part("four", 60, 12, 90), part("two", 12, 0, 0), part("two", 0, 36, 0)};
+        cut.wires = {wire({{-4, 36}, {-4, 18}, {10, 4}}),
+                     wire({{62, 8}, {58, 8}, {58, 0}, {16, 0}, {16, 12}, {2, 12}}),
+                     wire({{58, 16}, {8, 16}, {8, 0}})};
+        const QSet<ObjectId> one = {cut.components.at(1).id};
+        for (const Sheet &edited : {movedObjects(cut, one, at(-8, 2)),
+                                    mirroredObjects(cut, one, cut.components.at(1).at)}) {
+            refused = true;
+            const Sheet after =
+                withWiresFollowing(cut, edited, one, library, WireRouting::Grid, &refused);
+            QVERIFY(!refused);
+            QVERIFY(keepsNets(cut, after));
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

@@ -5,6 +5,7 @@
 #include <QHash>
 
 #include <algorithm>
+#include <cstdlib>
 #include <optional>
 
 namespace ppcb {
@@ -298,13 +299,17 @@ static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> 
     return best.value_or(nearest);
 }
 
-// 'after', where wires of 'before' have been laid again by dragging, with a
-// wire of its own for each pin one of them passed through, at a corner or
-// along a segment, that it no longer reaches and that no wire joined to it
-// does: to the nearest point of the wire. A wire that ended on the pin may
-// leave it: that is the drag.
+// 'after', where wires of 'before' have been laid again by an edit, with
+// what each of them held on to, and that nothing joins to what is left of
+// its net any more, joined again by a wire of its own to the nearest point
+// of that: a pin it passed through, at a corner or along a segment, the end
+// of another wire lying on it, and another wire its own end lay on, but at
+// a point of 'parted'. A wire that ended on a pin may leave it: that is the
+// drag. What is left of the net of a wire gone is the wires it was joined
+// to; when nothing of it is left, the wire is kept as it was.
 Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
-                   WireRouting routing, const QSet<ObjectId> &moved)
+                   WireRouting routing, const QSet<ObjectId> &moved,
+                   const QList<Point> &parted)
 {
     Sheet result = after;
     Obstacles around = obstaclesOf(result, library, routing);
@@ -313,29 +318,84 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
         if (!moved.contains(pin.owner))
             pins.append(pin.at);
     }
+    const auto distance = [](const Point &a, const Point &b) {
+        return std::llabs(a.x - b.x) + std::llabs(a.y - b.y);
+    };
+    // The wires of 'result' through 'point', and those joined to them.
+    const auto netAt = [&result](const Point &point) {
+        QSet<ObjectId> net;
+        for (const Wire &wire : result.wires) {
+            if (wire.points.size() >= 2 && !net.contains(wire.id) && isOnWire(wire, point))
+                net.unite(joinedWires(result, wire.id));
+        }
+        return net;
+    };
     for (const Wire &was : before.wires) {
         const Wire *now = findById(after.wires, was.id);
-        if (was.points.size() < 2 || now == nullptr || now->points == was.points
-            || moved.contains(was.id))
+        if (was.points.size() < 2 || moved.contains(was.id)
+            || (now != nullptr && now->points == was.points))
             continue;
-        const Wire moved = *now;
+        // What it held on to, as the points to join again.
+        QList<Point> anchors;
         for (const Point &pin : pins) {
-            if (!passesThrough(was, pin) || isOnWire(moved, pin))
+            if (passesThrough(was, pin))
+                anchors.append(pin);
+        }
+        for (const Wire &other : before.wires) {
+            if (other.id == was.id || other.points.size() < 2 || moved.contains(other.id)
+                || findById(result.wires, other.id) == nullptr)
                 continue;
-            const QSet<ObjectId> net = joinedWires(result, moved.id);
-            const bool joined = std::any_of(result.wires.cbegin(), result.wires.cend(),
-                                            [&](const Wire &w) {
-                                                return net.contains(w.id) && isOnWire(w, pin);
-                                            });
-            if (joined)
+            for (const Point &end : {other.points.first(), other.points.last()}) {
+                if (isOnWire(was, end))
+                    anchors.append(end);
+            }
+            for (const Point &end : {was.points.first(), was.points.last()}) {
+                if (isOnWire(other, end) && !parted.contains(end))
+                    anchors.append(end);
+            }
+        }
+        // What is left of its net.
+        QSet<ObjectId> net;
+        if (now != nullptr) {
+            net = joinedWires(result, now->id);
+        } else {
+            for (const ObjectId &id : joinedWires(before, was.id)) {
+                if (id != was.id && !net.contains(id) && findById(result.wires, id) != nullptr)
+                    net.unite(joinedWires(result, id));
+            }
+        }
+        if (now == nullptr && net.isEmpty()) {
+            if (!anchors.isEmpty())
+                result.wires.append(was);
+            continue;
+        }
+        for (const Point &anchor : anchors) {
+            const QSet<ObjectId> there = netAt(anchor);
+            if (there.intersects(net))
                 continue;
-            const Point to = stubEnd(result, moved, net, pin);
+            // The nearest point of the net, from any of its wires.
+            std::optional<Point> to;
+            ObjectId onto;
+            for (const Wire &wire : result.wires) {
+                if (!net.contains(wire.id) || wire.points.size() < 2)
+                    continue;
+                const Point end = stubEnd(result, wire, net, anchor);
+                if (!to || distance(end, anchor) < distance(*to, anchor)) {
+                    to = end;
+                    onto = wire.id;
+                }
+            }
+            if (!to)
+                continue;
             Wire stub;
             stub.id = newObjectId();
-            stub.points = laidBetween(pin, to, pin.x == to.x, around.laying(result, moved.id));
+            stub.points =
+                laidBetween(anchor, *to, anchor.x == to->x, around.laying(result, onto));
             if (stub.points.size() >= 2) {
                 around.add(stub);
                 result.wires.append(stub);
+                net.unite(there);
+                net.insert(stub.id);
             }
         }
     }
@@ -371,12 +431,14 @@ Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const Obje
 Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &wire, bool last,
                     const Point &to, WireRouting routing, bool *refused)
 {
-    const Sheet laid =
-        withPinsKept(sheet, wireEndAt(sheet, library, wire, last, to, routing), library, routing);
-    const Sheet result = withMarksCarried(sheet, laid, QSet<ObjectId>(), library);
     const Wire *dragged = findById(sheet.wires, wire);
     if (dragged == nullptr || dragged->points.size() < 2)
-        return checkedEdit(sheet, result, {sheet, {}, {}}, {}, library, refused);
+        return checkedEdit(sheet, sheet, {sheet, {}, {}}, {}, library, refused);
+    // The end the user takes off what it lay on.
+    const QList<Point> takenOff = {last ? dragged->points.last() : dragged->points.first()};
+    const Sheet laid = withPinsKept(sheet, wireEndAt(sheet, library, wire, last, to, routing),
+                                    library, routing, {}, takenOff);
+    const Sheet result = withMarksCarried(sheet, laid, QSet<ObjectId>(), library);
     // What the user did: the end taken off what it lay on, a nanometre back
     // along the wire, and joined to what lies at 'to'.
     QList<Point> points = dragged->points;
@@ -409,7 +471,8 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
                 each.points = led;
         }
         laidPlain.wires.removeIf([](const Wire &w) { return w.points.size() < 2; });
-        return withMarksCarried(sheet, withPinsKept(sheet, laidPlain, library, routing),
+        return withMarksCarried(sheet,
+                                withPinsKept(sheet, laidPlain, library, routing, {}, takenOff),
                                 QSet<ObjectId>(), library);
     };
     // The dragged wire is what moved: its end, now at 'off', is joined to
@@ -508,7 +571,7 @@ Sheet withJointMoved(const Sheet &sheet, const Library &library, const Point &fr
     Sheet result = sheet;
     for (const auto &[id, last] : ending)
         result = wireEndAt(result, library, id, last, target, routing, true);
-    result = withPinsKept(sheet, result, library, routing);
+    result = withPinsKept(sheet, result, library, routing, {}, {from});
     return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),
                        {sheet, {}, {}}, {}, library, refused);
 }

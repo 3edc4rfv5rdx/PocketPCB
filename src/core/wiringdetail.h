@@ -107,12 +107,13 @@ Point slidAlongWires(const QList<Wire> &wires, const QSet<ObjectId> &skip, const
                      const Point &to);
 
 // wireedit.cpp
-// 'after', where wires of 'before' have been laid again by an edit, with a
-// wire of its own for each pin a wire passed through and no longer reaches,
-// nor any wire joined to it: the pins and wires of 'moved' left out, which
-// the user moved.
+// 'after', where wires of 'before' have been laid again by an edit, with
+// what each held on to joined again to what is left of its net (see
+// wireedit.cpp): the pins and wires of 'moved' left out, which the user
+// moved, and the wire ends at 'parted', which the user took off.
 Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
-                   WireRouting routing, const QSet<ObjectId> &moved = {});
+                   WireRouting routing, const QSet<ObjectId> &moved = {},
+                   const QList<Point> &parted = {});
 
 // wireguard.cpp
 // A point an edit took along: the things not moved at 'left', where it

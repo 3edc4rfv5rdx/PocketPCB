@@ -223,6 +223,8 @@ enum class WireRouting { Hand, Grid };
 // stay for this.
 // A wire that entered a bus at 45 degrees and still ends on one enters it
 // at 45 degrees again where it comes to it (see withBusEntry()).
+// What a wire laid again, or a part of one cut at a pin and gone, held on to
+// is kept joined as in withSegmentMoved().
 // A label or a no-connect mark not among 'moved' that lay on a pin goes with
 // the pin; a label that lay on a wire stays as far along the same segment as
 // it was while the wire keeps its number of corners, else where it was while
@@ -264,10 +266,13 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
 // a wire or a bus stays, and a bend leads to it. The ends of other wires on the segment
 // go along with it; those on a segment next to it that shrinks away from
 // them go to the corner it leaves them for; labels on the wire go with it as
-// in withWiresFollowing(). A pin the wire, or a wire going with it, passed
-// through, at a corner or along a segment, that it no longer reaches and
-// that no wire joined to it does, gets a wire of its own to the nearest
-// point of it. 'sheet' as it is
+// in withWiresFollowing(). What the wire, or a wire going with it, held on
+// to and that nothing joins to what is left of its net any more gets a wire
+// of its own to the nearest point of that: a pin it passed through, at a
+// corner or along a segment, the end of another wire on it, another wire
+// its end lay on. Of a wire laid onto its net and gone, what is left of its
+// net is the wires it was joined to; when nothing is, it stays as it was.
+// 'sheet' as it is
 // when it has no such segment or the move is nothing. The nets the user's
 // edit makes: those of 'sheet' with the segment also where it went,
 // joined there to what it lies on and at its ends to where they were.
