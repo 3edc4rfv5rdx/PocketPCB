@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Restart into a new build that cannot start keeps the program open and says so
 - E: Restart into a new build from a version copy opens the project and closes every window
 - E: Update no longer downloads again a build already beside the running AppImage
 - E: An update offer no longer comes up in the middle of autorouting, placing or a drag
