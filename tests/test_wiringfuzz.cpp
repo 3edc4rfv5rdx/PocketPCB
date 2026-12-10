@@ -647,6 +647,69 @@ private slots:
         }
     }
 
+    // Cases where the wires were laid so as to lose or make joins
+    // (ADD/tofix8.md findings 1, 6 and 10), in half pin steps: a bus segment
+    // dragged, its entering wire laid again off the pins it passed; two
+    // parts moved, the wire between them shifted onto a pin left in place;
+    // a part mirrored, a wire between two of its pins cut short. Whatever the
+    // check does, the plain way or giving the sheet back, no join is lost
+    // and none is made.
+    void checkedEditsKeepTheNets()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        const auto keepsNets = [&](const Sheet &before, const Sheet &after) {
+            const auto netsBefore = pinNets(before, library);
+            const auto netsAfter = pinNets(after, library);
+            return lostJoins(netsBefore, netsAfter) == 0 && newJoins(netsBefore, netsAfter) == 0;
+        };
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            Sheet bus;
+            bus.components = {part("four", 60, 24, 0), part("two", 48, 0, 90)};
+            bus.wires = {wire({at(64, 26), at(64, -4), at(44, -4), at(44, 18)})};
+            Bus line;
+            line.id = newObjectId();
+            line.points = {at(18, 18), at(54, 18), at(54, 42)};
+            bus.buses = {line};
+            QVERIFY(keepsNets(bus, withBusSegmentMoved(bus, library, line.id, 0, at(0, 6),
+                                                       routing)));
+
+            Sheet two;
+            two.components = {part("four", 36, 12, 90), part("two", 0, 60, 90),
+                              part("two", 36, 60, 90), part("two", 12, 24, 0)};
+            two.wires = {wire({at(0, 56), at(0, 8), at(34, 8)})};
+            const QSet<ObjectId> both = {two.components.at(0).id, two.components.at(1).id};
+            QVERIFY(keepsNets(two, withWiresFollowing(two, movedObjects(two, both, at(8, -6)),
+                                                      both, library, routing)));
+
+            Sheet mirror;
+            mirror.components = {part("four", 36, 24, 0), part("four", 60, 48, 90)};
+            mirror.wires = {wire({at(58, 44), at(62, 44)}),
+                            wire({at(40, 22), at(60, 22), at(60, 44)})};
+            const QSet<ObjectId> one = {mirror.components.at(1).id};
+            QVERIFY(keepsNets(mirror,
+                              withWiresFollowing(mirror,
+                                                 mirroredObjects(mirror, one,
+                                                                 mirror.components.at(1).at),
+                                                 one, library, routing)));
+        }
+    }
+
     // A pin put on a wire of another net joins it, and that is the user's
     // join; a wire laid through a pin of another net is a join no one made.
     void newJoinsAreToldFromTheUsers()

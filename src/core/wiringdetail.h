@@ -8,6 +8,8 @@
 
 #include <QRectF>
 
+#include <functional>
+
 #include <tuple>
 
 namespace ppcb::wiring {
@@ -78,6 +80,39 @@ QList<Point> jointsOn(const Sheet &sheet, const Wire &wire, const QList<ObjectId
 QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacles &obstacles);
 Point slidAlongWires(const QList<Wire> &wires, const QSet<ObjectId> &skip, const Point &point,
                      const Point &to);
+
+// wireguard.cpp
+// A point an edit took along: the things not moved at 'left', where it
+// was, are one net with the moved ones at 'went', where it is.
+struct Link
+{
+    Point left;
+    Point went;
+};
+using Links = QList<Link>;
+// The nets an edit should make: those of 'sheet', where the pins, power
+// symbols, labels and wires of 'moved' join nothing that was not moved at
+// the 'left' point of a link (what lies there now came from elsewhere), nor
+// any wire not moved that lies on such a point (the edit lays it again),
+// and with each of 'links' joined.
+struct MeantNets
+{
+    Sheet sheet;
+    QSet<ObjectId> moved;
+    Links links;
+};
+// True when 'result' makes of the pins, power symbols and labels the nets
+// 'meant' makes of them: those of the two that both have.
+bool joinsAs(const Sheet &result, const MeantNets &meant, const Library &library);
+// True when a pin, a wire or a label of 'sheet' lies at 'point'.
+bool joinsSomethingAt(const Sheet &sheet, const Library &library, const Point &point);
+// A wire of a new id along 'points'.
+Wire newWire(const QList<Point> &points);
+// 'result', an edit of 'sheet', when it makes the nets 'meant' makes
+// (joinsAs()); else what 'plain', when given, makes, when that does; else
+// 'sheet', with 'refused', when given, set. 'refused' is cleared otherwise.
+Sheet checkedEdit(const Sheet &sheet, const Sheet &result, const MeantNets &meant,
+                  const std::function<Sheet()> &plain, const Library &library, bool *refused);
 
 // wirefollow.cpp
 Sheet withBusEntriesKept(const Sheet &before, const Sheet &after);

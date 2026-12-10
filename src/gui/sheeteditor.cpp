@@ -843,6 +843,8 @@ void SheetEditor::release(const QPointF &at, bool detached)
         const Sheet moved = m_preview;
         m_dragging = false;
         apply(actionName(Action::Move), moved);
+        if (m_dragRefused)
+            tellWiresRefused();
         // The wire's segments are counted anew: none stays chosen.
         dropSegment();
     } else if (m_rubberBanding) {
@@ -935,6 +937,7 @@ void SheetEditor::transformDragged(Sheet (*transform)(const Sheet &, const QSet<
 
 void SheetEditor::updateDrag()
 {
+    m_dragRefused = false;
     if (hasText()) {
         m_preview = withTextMoved(m_dragStart, m_chosenText, m_dragDelta);
         return;
@@ -945,7 +948,7 @@ void SheetEditor::updateDrag()
     };
     if (m_joint) {
         m_preview = withJointMoved(m_dragStart, library, *m_joint, *m_joint + m_dragDelta,
-                                   m_wireRouting);
+                                   m_wireRouting, &m_dragRefused);
         return;
     }
     if (!m_endLine.isNull()) {
@@ -954,18 +957,19 @@ void SheetEditor::updateDrag()
             const Point to = (m_endIsLast ? line.last() : line.first()) + m_dragDelta;
             m_preview = isBus(m_endLine)
                             ? withBusEndAt(m_dragStart, library, m_endLine, m_endIsLast, to,
-                                           m_wireRouting)
+                                           m_wireRouting, &m_dragRefused)
                             : withWireEndAt(m_dragStart, library, m_endLine, m_endIsLast, to,
-                                            m_wireRouting);
+                                            m_wireRouting, &m_dragRefused);
         }
         return;
     }
     if (hasSegment()) {
         m_preview = isBus(m_segmentLine)
                         ? withBusSegmentMoved(m_dragStart, library, m_segmentLine,
-                                              m_dragSegment, m_dragDelta, m_wireRouting)
+                                              m_dragSegment, m_dragDelta, m_wireRouting,
+                                              &m_dragRefused)
                         : withSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
-                                           m_dragDelta, m_wireRouting);
+                                           m_dragDelta, m_wireRouting, &m_dragRefused);
         return;
     }
     const Sheet moved = movedObjects(m_dragBase, m_selection, m_dragDelta);
@@ -973,7 +977,8 @@ void SheetEditor::updateDrag()
     m_preview = m_dragDetached
                     ? moved
                     : withWiresFollowing(m_dragStart, withLinesFollowing(m_dragStart, moved, movable),
-                                         movable, m_document->design().library, m_wireRouting);
+                                         movable, m_document->design().library, m_wireRouting,
+                                         &m_dragRefused);
 }
 
 void SheetEditor::rotateSelection()
@@ -991,10 +996,13 @@ void SheetEditor::rotateSelection()
     const Sheet *sheet = currentSheet();
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
+    bool refused = false;
     apply(actionName(Action::Rotate),
           withWiresFollowing(*sheet, rotatedObjects(*sheet, m_selection, selectionCenter(*sheet)),
                              movableIds(*sheet, m_selection), m_document->design().library,
-                             m_wireRouting));
+                             m_wireRouting, &refused));
+    if (refused)
+        tellWiresRefused();
 }
 
 void SheetEditor::mirrorSelection()
@@ -1023,10 +1031,18 @@ void SheetEditor::transformSelection(
     const Sheet *sheet = currentSheet();
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
+    bool refused = false;
     apply(actionName(action),
           withWiresFollowing(*sheet, transform(*sheet, m_selection, selectionCenter(*sheet)),
                              movableIds(*sheet, m_selection), m_document->design().library,
-                             m_wireRouting));
+                             m_wireRouting, &refused));
+    if (refused)
+        tellWiresRefused();
+}
+
+void SheetEditor::tellWiresRefused()
+{
+    emit message(tr("The wires cannot follow without changing which pins are joined"));
 }
 
 void SheetEditor::flashLocked(const Sheet &sheet)

@@ -171,6 +171,15 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // the wire is off that grid or no way is found.
 enum class WireRouting { Hand, Grid };
 
+// The drags below (withWiresFollowing() to withJointMoved()) are checked
+// before their result is given: it must make of the pins, power symbols and
+// labels the nets the user's own edit makes of them (see each), nothing
+// joined or parted by how the program laid the wires. A result that fails
+// is replaced by a plain one, where the program can make one: the wires
+// left as they were and a new wire from each point that went to where it
+// went. When that fails too, or there is none, the sheet is given back as
+// it was and 'refused', when given, is set: the edit is not done.
+
 // 'after', where the objects 'moved' of 'before' have been moved, turned or
 // mirrored, with the other wires kept on them. A wire end that lay on a pin
 // of a moved component or on a moved wire goes where that point went: the
@@ -216,6 +225,9 @@ enum class WireRouting { Hand, Grid };
 // the pin; a label that lay on a wire stays as far along the same segment as
 // it was while the wire keeps its number of corners, else where it was while
 // still on the wire, else at the nearest point of the wire.
+// The nets the user's edit makes: those of 'after' with each pin, power
+// symbol and wire end of 'moved' joined to where it was; a moved wire
+// leaves what lay on its middle, a moved label what it lay on.
 // The ways above are those of WireRouting::Hand. On the grid a wire end
 // that goes is led on from the point of the wire, after the last one that
 // another wire is joined to, where that costs least, and a wire laid anew
@@ -225,16 +237,20 @@ enum class WireRouting { Hand, Grid };
 // that is cheaper than going on round. An end going where other wires
 // already lead may end on the nearest point of them instead.
 Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
-                         const Library &library, WireRouting routing = WireRouting::Hand);
+                         const Library &library, WireRouting routing = WireRouting::Hand,
+                         bool *refused = nullptr);
 
 // 'sheet' with one end of the wire 'wire' taken to 'to': the last end when
 // 'last', else the first. The wire is led there the way withWiresFollowing()
 // leads a wire end, keeping the other wires joined to it; it is removed when
 // left with no length; labels on it go with it as in withWiresFollowing().
 // A pin it passed through and no longer reaches is kept joined as in
-// withSegmentMoved(). 'sheet' as it is when it has no such wire.
+// withSegmentMoved(). 'sheet' as it is when it has no such wire. The nets
+// the user's edit makes: those of 'sheet' with the end taken off what it
+// lay on and joined to what lies at 'to'.
 Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &wire, bool last,
-                    const Point &to, WireRouting routing = WireRouting::Hand);
+                    const Point &to, WireRouting routing = WireRouting::Hand,
+                    bool *refused = nullptr);
 
 // 'sheet' with the segment 'index' (from point 'index' to the next) of the
 // wire 'wire' moved by 'delta', across itself only when it is level or
@@ -249,20 +265,26 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
 // through, at a corner or along a segment, that it no longer reaches and
 // that no wire joined to it does, gets a wire of its own to the nearest
 // point of it. 'sheet' as it is
-// when it has no such segment or the move is nothing.
+// when it has no such segment or the move is nothing. The nets the user's
+// edit makes: those of 'sheet' with the segment also where it went,
+// joined there to what it lies on and at its ends to where they were.
 Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectId &wire,
-                       int index, const Point &delta, WireRouting routing = WireRouting::Hand);
+                       int index, const Point &delta, WireRouting routing = WireRouting::Hand,
+                       bool *refused = nullptr);
 
 // withWireEndAt() and withSegmentMoved() for the bus 'bus': it is laid the
 // way a wire is, and the wires that enter it go with it as the wires on a
 // wire do, entering it at 45 degrees again. Its branches, and the bus it
 // branches off (joinedBuses()), are laid as wires joined to it are. A whole
 // bus moved in withWiresFollowing() takes the wires that enter it and its
-// branches along the same way.
+// branches along the same way. A bus joins nothing: the nets the user's
+// edit makes are those of 'sheet', and there is no plain result.
 Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &bus, bool last,
-                   const Point &to, WireRouting routing = WireRouting::Hand);
+                   const Point &to, WireRouting routing = WireRouting::Hand,
+                   bool *refused = nullptr);
 Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const ObjectId &bus,
-                          int index, const Point &delta, WireRouting routing = WireRouting::Hand);
+                          int index, const Point &delta, WireRouting routing = WireRouting::Hand,
+                          bool *refused = nullptr);
 
 // A joint of 'sheet' at 'point': the one wire passing through it, with the
 // end of one other wire or more there. Its id; null when no wire or more
@@ -273,8 +295,10 @@ ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &poin
 // through it to the point of that wire nearest 'to', on whatever segment:
 // that wire stays as it is, and each wire ending at the joint has that end
 // led there as withWireEndAt() leads it, keeping the pins it passed through. 'sheet' as it is when 'from' is no
-// joint or the point is 'from'.
+// joint or the point is 'from'. The joint stays on its net: the nets the
+// user's edit makes are those of 'sheet', and there is no plain result.
 Sheet withJointMoved(const Sheet &sheet, const Library &library, const Point &from,
-                     const Point &to, WireRouting routing = WireRouting::Hand);
+                     const Point &to, WireRouting routing = WireRouting::Hand,
+                     bool *refused = nullptr);
 
 } // namespace ppcb

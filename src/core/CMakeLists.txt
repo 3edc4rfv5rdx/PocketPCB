@@ -51,7 +51,7 @@ add_library(pocketpcb_core STATIC
     symbol.h symbol.cpp
     symboledit.h symboledit.cpp
     symbolpieces.h symbolpieces.cpp
-    wiring.h wiringdetail.h wiregeometry.cpp wireroute.cpp wirefollow.cpp wireedit.cpp
+    wiring.h wiringdetail.h wiregeometry.cpp wireroute.cpp wirefollow.cpp wireedit.cpp wireguard.cpp
     zipfile.h zipfile.cpp
     zonefill.h zonefill.cpp
 )

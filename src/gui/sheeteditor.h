@@ -436,6 +436,9 @@ private:
     // The locked objects chosen, which a move, a turn or a delete leaves,
     // shown red for a moment.
     void flashLocked(const Sheet &sheet);
+    // Tells that an edit was not done: the wires could not follow it
+    // without changing which pins are joined (see wiring.h).
+    void tellWiresRefused();
     // The same for a change of the components or power symbols 'ids', named
     // after them as they were.
     void applyToComponents(Action action, const QSet<ObjectId> &ids, const Sheet &edited);
@@ -500,6 +503,8 @@ private:
     bool m_dragDetached = false;
     Sheet m_preview;
     Point m_dragDelta;
+    // The preview is the sheet as it was: the wires could not follow.
+    bool m_dragRefused = false;
 
     bool m_rubberBanding = false;
     QRectF m_rubberBand;

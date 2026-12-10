@@ -886,8 +886,11 @@ Sheet wiresAsBuses(const Sheet &edited, const Sheet &original, const QList<Objec
 
 } // namespace wiring
 
-Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
-                         const Library &library, WireRouting routing)
+namespace {
+
+// withWiresFollowing() without the check.
+Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                     const Library &library, WireRouting routing)
 {
     // A moved bus takes the wires that enter it and its branches along, as
     // a moved wire does the wires on it; it goes itself just as it was
@@ -904,6 +907,72 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
     followed = wiresAsBuses(followed, after, buses, movedBuses);
     followed = withBusEntriesKept(before, followed);
     return withMarksCarried(before, followed, moved, library);
+}
+
+// Where the points of 'before' that the objects 'moved' took along went in
+// 'after': the pins and power symbols of the moved ones, by owner and
+// number, and the two ends of each moved wire.
+Links movedPoints(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                  const Library &library)
+{
+    Links links;
+    QHash<QPair<quint64, QString>, Point> pinsNow;
+    for (const SheetPin &pin : sheetPins(after, library)) {
+        if (moved.contains(pin.owner))
+            pinsNow.insert(qMakePair(pin.owner.value, pin.number), pin.at);
+    }
+    for (const SheetPin &pin : sheetPins(before, library)) {
+        const auto now = pinsNow.constFind(qMakePair(pin.owner.value, pin.number));
+        if (now != pinsNow.constEnd() && *now != pin.at)
+            links.append({pin.at, *now});
+    }
+    for (const Wire &was : before.wires) {
+        const Wire *now = findById(after.wires, was.id);
+        if (!moved.contains(was.id) || now == nullptr || was.points.isEmpty()
+            || now->points.isEmpty())
+            continue;
+        for (const bool last : {false, true}) {
+            const Point from = last ? was.points.last() : was.points.first();
+            const Point to = last ? now->points.last() : now->points.first();
+            if (from != to)
+                links.append({from, to});
+        }
+    }
+    return links;
+}
+
+} // namespace
+
+Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                         const Library &library, WireRouting routing, bool *refused)
+{
+    // What the user did: the moved objects where he put them, every other
+    // wire where it was, each point that went joined to where it was.
+    const MeantNets meant{after, moved, movedPoints(before, after, moved, library)};
+    // The plain way: a new wire from each point that went, where something
+    // not moved is left there, to where it went.
+    const auto plain = [&]() {
+        Sheet staying = after;
+        staying.components.removeIf([&](const Component &c) { return moved.contains(c.id); });
+        staying.powerSymbols.removeIf([&](const PowerSymbol &p) { return moved.contains(p.id); });
+        staying.wires.removeIf([&](const Wire &w) { return moved.contains(w.id); });
+        staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
+        Sheet result = after;
+        Obstacles obstacles = obstaclesOf(result, library, routing);
+        for (const Link &link : meant.links) {
+            if (!joinsSomethingAt(staying, library, link.left))
+                continue;
+            const Wire wire = newWire(
+                laidBetween(link.left, link.went, link.left.x == link.went.x, obstacles));
+            if (wire.points.size() >= 2) {
+                obstacles.add(wire);
+                result.wires.append(wire);
+            }
+        }
+        return withMarksCarried(before, result, moved, library);
+    };
+    return checkedEdit(before, wiresFollowing(before, after, moved, library, routing), meant,
+                       plain, library, refused);
 }
 
 } // namespace ppcb

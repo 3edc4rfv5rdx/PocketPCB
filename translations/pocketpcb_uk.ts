@@ -1462,6 +1462,10 @@
 <context>
     <name>ppcb::SheetEditor</name>
     <message>
+        <source>The wires cannot follow without changing which pins are joined</source>
+        <translation>Дроти не можна перекласти, не змінивши з’єднання виводів</translation>
+    </message>
+    <message>
         <source>Move</source>
         <translation>Перемістити</translation>
     </message>
