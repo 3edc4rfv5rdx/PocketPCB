@@ -44,6 +44,10 @@ struct Obstacles
     // The wires of the net of the wire being laid (laying()): it may pass
     // their ends, which it joins already.
     QSet<ObjectId> own;
+    // The wires that are buses laid as wires for the time of an edit
+    // (busesAsWires()): they join nothing, so the wires on one are not of
+    // one net through it.
+    QSet<ObjectId> busLines;
     // The segments of the buses, which only a wire laid on the grid keeps
     // off.
     QList<QPair<Point, Point>> buses;
@@ -62,7 +66,7 @@ struct Obstacles
 
     // What the wire 'id' of 'sheet' keeps off when it is laid again: the
     // same without it (without()), the wires joined to it in 'sheet' its
-    // own.
+    // own, but not through a bus laid as a wire (busLines).
     Obstacles laying(const Sheet &sheet, const ObjectId &id) const;
 
     // The same without the pins that lie on the wire 'points', laid again:
@@ -86,7 +90,10 @@ struct Obstacles
     }
 };
 
-Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing);
+// The obstacles of 'sheet', with 'busLines' the wires of it that are buses
+// laid as wires (Obstacles::busLines).
+Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing,
+                      const QSet<ObjectId> &busLines = {});
 // How bad a wire is, less is better (see badness() in wireroute.cpp), and
 // whether it is clear: it joins no pin or wire it should not, goes through
 // no body and runs along no pin or wire.

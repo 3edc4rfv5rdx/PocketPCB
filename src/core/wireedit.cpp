@@ -15,7 +15,8 @@ using namespace wiring;
 // withWireEndAt() without the labels; with 'exact' the end goes to 'to'
 // itself, not to a wire already reaching it (gridLedTo()).
 static Sheet wireEndAt(const Sheet &sheet, const Library &library, const ObjectId &wire,
-                       bool last, const Point &to, WireRouting routing, bool exact = false)
+                       bool last, const Point &to, WireRouting routing, bool exact = false,
+                       const QSet<ObjectId> &busLines = {})
 {
     Sheet result = sheet;
     for (int i = 0; i < result.wires.size(); ++i) {
@@ -31,7 +32,7 @@ static Sheet wireEndAt(const Sheet &sheet, const Library &library, const ObjectI
         // The wire dragged keeps its other end where it is; the pins it
         // passes are its own.
         points = ledTo(points, to, kept, false,
-                       obstaclesOf(sheet, library, routing)
+                       obstaclesOf(sheet, library, routing, busLines)
                            .laying(sheet, wire)
                            .withoutPinsOn(dragged.points),
                        nullptr, exact);
@@ -59,7 +60,8 @@ static Point acrossMove(const Point &a, const Point &b, const Point &delta)
 }
 
 static Sheet segmentMoved(const Sheet &sheet, const Library &library, const ObjectId &wire,
-                          int index, const Point &delta, WireRouting routing)
+                          int index, const Point &delta, WireRouting routing,
+                          const QSet<ObjectId> &busLines = {})
 {
     int at = -1;
     for (int i = 0; i < sheet.wires.size(); ++i) {
@@ -79,7 +81,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
         return sheet;
     const Point na = a + d;
     const Point nb = b + d;
-    const Obstacles obstacles = obstaclesOf(sheet, library, routing);
+    const Obstacles obstacles = obstaclesOf(sheet, library, routing, busLines);
     // An end of the wire stays where a pin, another wire or a bus holds it.
     const QList<Point> pins = pinPoints(sheet, library);
     const auto held = [&](const Point &point) {
@@ -213,7 +215,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     // What they keep off: the wire where it is now, not where it was, and
     // of the wires that go with it only those laid already, where they are
     // laid: one still where it was would count as a way already there.
-    Obstacles around = obstaclesOf(result, library, routing);
+    Obstacles around = obstaclesOf(result, library, routing, busLines);
     for (int i = 0; i < result.wires.size(); ++i) {
         const Wire &other = result.wires.at(i);
         if (i != at && other.points.size() >= 2
@@ -409,7 +411,8 @@ Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &b
 {
     // Its branches, and the bus it branches off, are laid as wires are.
     const QList<ObjectId> buses = busGroups(sheet, {bus});
-    const Sheet laid = wireEndAt(busesAsWires(sheet, buses), library, bus, last, to, routing);
+    const Sheet laid = wireEndAt(busesAsWires(sheet, buses), library, bus, last, to, routing,
+                                 false, QSet<ObjectId>(buses.cbegin(), buses.cend()));
     const Sheet result = withPinsKept(
         sheet, withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {})), library, routing);
     return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),
@@ -421,7 +424,8 @@ Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const Obje
 {
     const QList<ObjectId> buses = busGroups(sheet, {bus});
     const Sheet laid =
-        segmentMoved(busesAsWires(sheet, buses), library, bus, index, delta, routing);
+        segmentMoved(busesAsWires(sheet, buses), library, bus, index, delta, routing,
+                     QSet<ObjectId>(buses.cbegin(), buses.cend()));
     const Sheet result = withPinsKept(
         sheet, withBusEntriesKept(sheet, wiresAsBuses(laid, sheet, buses, {})), library, routing);
     return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),

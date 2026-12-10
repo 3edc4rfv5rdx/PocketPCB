@@ -24,10 +24,12 @@ namespace wiring {
 
 // The obstacles of the components of 'sheet' whose symbol 'library' has,
 // for wires laid by 'routing'.
-Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing)
+Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing,
+                      const QSet<ObjectId> &busLines)
 {
     Obstacles obstacles;
     obstacles.routing = routing;
+    obstacles.busLines = busLines;
     for (const SheetPin &pin : sheetPins(sheet, library))
         obstacles.pins.append(qMakePair(pin.at, pin.bodyEnd));
     for (const Component &component : sheet.components) {
@@ -63,7 +65,22 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting ro
 Obstacles Obstacles::laying(const Sheet &sheet, const ObjectId &id) const
 {
     Obstacles result = without(id);
-    result.own = joinedWires(sheet, id);
+    // The wires joined to it, one through another, as joinedWires() finds
+    // them, but going on from no bus laid as a wire.
+    result.own = {id};
+    QList<ObjectId> waiting = {id};
+    while (!waiting.isEmpty()) {
+        const ObjectId from = waiting.takeLast();
+        const Wire *wire = findById(sheet.wires, from);
+        if (wire == nullptr || (from != id && busLines.contains(from)))
+            continue;
+        for (const Wire &other : sheet.wires) {
+            if (!result.own.contains(other.id) && wiresJoined(wire->points, other.points)) {
+                result.own.insert(other.id);
+                waiting.append(other.id);
+            }
+        }
+    }
     return result;
 }
 
@@ -560,10 +577,13 @@ struct WireGroups
 WireGroups wireGroupsOf(const Obstacles &obstacles)
 {
     QList<QList<Point>> wires;
+    // Whether each is a bus laid as a wire, which joins nothing.
+    QList<bool> busLine;
     ObjectId last;
     for (const auto &[owner, segment] : obstacles.wires) {
         if (wires.isEmpty() || owner != last || wires.last().last() != segment.first) {
             wires.append({segment.first});
+            busLine.append(obstacles.busLines.contains(owner));
             last = owner;
         }
         wires.last().append(segment.second);
@@ -593,7 +613,7 @@ WireGroups wireGroupsOf(const Obstacles &obstacles)
     }
     for (int a = 0; a < wires.size(); ++a) {
         for (int b = a + 1; b < wires.size(); ++b) {
-            if (wiresJoined(wires.at(a), wires.at(b)))
+            if (!busLine.at(a) && !busLine.at(b) && wiresJoined(wires.at(a), wires.at(b)))
                 join(a, b);
         }
     }

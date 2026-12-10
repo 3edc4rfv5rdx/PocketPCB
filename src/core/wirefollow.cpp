@@ -200,7 +200,8 @@ class WiresFollowing
 {
 public:
     WiresFollowing(const Sheet &sheetBefore, const Sheet &sheetAfter,
-                   const QSet<ObjectId> &moved, const Library &library, WireRouting routing)
+                   const QSet<ObjectId> &moved, const Library &library, WireRouting routing,
+                   const QSet<ObjectId> &busLines)
         : m_cut(cutAtMovedPins(sheetBefore, sheetAfter, moved, library)),
           m_before(m_cut.first),
           m_after(m_cut.second),
@@ -208,7 +209,8 @@ public:
           m_library(library),
           m_routing(routing),
           m_follower(m_before, m_after, moved, library),
-          m_obstacles(obstaclesOf(m_after, library, routing))
+          m_busLines(busLines),
+          m_obstacles(obstaclesOf(m_after, library, routing, busLines))
     {
         // The wires that have an end to follow are no obstacles where they
         // were: each becomes one again where it is laid.
@@ -248,6 +250,8 @@ private:
     const Library &m_library;
     const WireRouting m_routing;
     const PointFollower m_follower;
+    // The buses laid as wires (Obstacles::busLines).
+    const QSet<ObjectId> m_busLines;
     // What the wires laid again keep off: those laid so far where they are.
     Obstacles m_obstacles;
     // The wires left alone with an end to follow.
@@ -587,7 +591,7 @@ private:
     {
         Sheet laid = m_after;
         laid.wires = wires;
-        const Obstacles now = obstaclesOf(laid, m_library, m_routing);
+        const Obstacles now = obstaclesOf(laid, m_library, m_routing, m_busLines);
         const auto netReaches = [&wires](const Point &from, const Point &to) {
             Sheet joinedBy;
             joinedBy.wires = wires;
@@ -902,7 +906,8 @@ Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectI
     const QList<ObjectId> buses = busGroups(before, movedBuses);
     const Sheet from = busesAsWires(before, buses);
     const Sheet to = busesAsWires(after, buses);
-    Sheet followed = WiresFollowing(from, to, moved, library, routing).result();
+    const QSet<ObjectId> busLines(buses.cbegin(), buses.cend());
+    Sheet followed = WiresFollowing(from, to, moved, library, routing, busLines).result();
     followed = wiresAsBuses(followed, after, buses, movedBuses);
     followed = withBusEntriesKept(before, followed);
     followed = withPinsKept(before, followed, library, routing, moved);

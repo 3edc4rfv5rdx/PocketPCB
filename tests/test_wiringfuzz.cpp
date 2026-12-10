@@ -935,6 +935,63 @@ private slots:
         }
     }
 
+    // Two wires entering one bus (ADD/tofix8.md finding 5), in half pin
+    // steps: the bus dragged, alone or with a part, is laid as a wire for
+    // the time of the drag, but its entries are not of one net through it:
+    // none is laid onto another, each still enters the bus, and the drag is
+    // done, not refused.
+    void busEntriesStayApart()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [&](const QList<QPair<int, int>> &points) {
+            Wire result;
+            result.id = newObjectId();
+            for (const auto &[x, y] : points)
+                result.points.append(at(x, y));
+            return result;
+        };
+        Sheet sheet;
+        sheet.components = {part("two", 48, 36, 90), part("four", 36, 48, 0),
+                            part("two", 48, 0, 0), part("four", 0, 48, 0)};
+        sheet.wires = {wire({{4, 46}, {14, 46}, {14, 18}}), wire({{48, 32}, {12, 32}, {12, 18}})};
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {at(6, 18), at(18, 18)};
+        sheet.buses = {bus};
+        const auto entersTheBus = [&](const Sheet &after) {
+            if (after.buses.size() != 1 || after.wires.size() != 2)
+                return false;
+            return std::all_of(after.wires.cbegin(), after.wires.cend(), [&](const Wire &entry) {
+                return isOnWire(after.buses.first().points, entry.points.last());
+            });
+        };
+        const QSet<ObjectId> both = {bus.id, sheet.components.at(0).id};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            bool refused = true;
+            const Sheet dragged =
+                withBusSegmentMoved(sheet, library, bus.id, 0, at(0, -2), routing, &refused);
+            QVERIFY(!refused);
+            QCOMPARE(newJoins(pinNets(sheet, library), pinNets(dragged, library)), 0);
+            QVERIFY(entersTheBus(dragged));
+            refused = true;
+            const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, both, at(0, -2)),
+                                                   both, library, routing, &refused);
+            QVERIFY(!refused);
+            QCOMPARE(newJoins(pinNets(sheet, library), pinNets(moved, library)), 0);
+            QVERIFY(entersTheBus(moved));
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

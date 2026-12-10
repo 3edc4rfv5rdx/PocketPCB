@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Dragging a bus no longer lays one of its entering wires onto another
 - E: A wire a drag lays onto its net or cuts short no longer drops the pins and wires it joined
 - F: Dragging a wire end treats the pins the wire passes as its own, as dragging a segment does
 - E: A wire laid again by a drag keeps off the ends of wires of other nets, by hand too
