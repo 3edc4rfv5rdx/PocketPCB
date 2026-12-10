@@ -192,7 +192,9 @@ enum class WireRouting { Hand, Grid };
 
 // 'after', where the objects 'moved' of 'before' have been moved, turned or
 // mirrored, with the other wires kept on them. A wire end that lay on a pin
-// of a moved component or on a moved wire goes where that point went: the
+// of a moved component or on a moved wire goes where that point went: a
+// wire whose two ends only changed places, as on two pins of a part
+// mirrored, stays as it is; the
 // whole wire is shifted when both its ends went the same way and it comes
 // onto no pin and no wire it was not on, and the ends of other wires on it
 // go with it, else its last

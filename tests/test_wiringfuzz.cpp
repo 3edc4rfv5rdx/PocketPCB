@@ -1192,6 +1192,44 @@ private slots:
         QCOMPARE(junctions(square, library), QList<Point>({at(-4, 0)}));
     }
 
+    // A part mirrored with a wire between two of its pins, another wire
+    // ending on its middle (ADD/tofix8.md finding 10), in half pin steps:
+    // the two pins only change places, so both wires stay as they were,
+    // neither laid again nor given the plain way; no join is lost.
+    void aWireBetweenSwappedPinsStays()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QStringLiteral("four");
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        Sheet sheet;
+        sheet.components = {part(36, 24, 0), part(60, 48, 90)};
+        sheet.wires = {wire({at(58, 44), at(62, 44)}), wire({at(40, 22), at(60, 22), at(60, 44)})};
+        const QSet<ObjectId> one = {sheet.components.at(1).id};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            bool refused = true;
+            const Sheet after =
+                withWiresFollowing(sheet, mirroredObjects(sheet, one, sheet.components.at(1).at),
+                                   one, library, routing, &refused);
+            QVERIFY(!refused);
+            QCOMPARE(after.wires, sheet.wires);
+            QCOMPARE(lostJoins(pinNets(sheet, library), pinNets(after, library)), 0);
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

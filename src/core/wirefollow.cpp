@@ -526,8 +526,9 @@ private:
         return wires;
     }
 
-    // 'wire', left in place, led after its ends where they go: shifted whole
-    // when both go the same way and nothing that stays lies on it, else led
+    // 'wire', left in place, led after its ends where they go: left as it is
+    // when they only change places, shifted whole when both go the same way
+    // and nothing that stays lies on it, else led
     // on from each end that goes, keeping on it what stays joined to it.
     // 'branchWire' gets a new wire to where an end went when the wire stays
     // short instead. False when the wire is left with no length.
@@ -537,6 +538,10 @@ private:
         const Point last = wire.points.last();
         std::optional<Point> newFirst = m_follower.follow(first);
         std::optional<Point> newLast = m_follower.follow(last);
+        // Its ends only change places, as on two pins of a part mirrored: it
+        // stays as it is, joining the same two points.
+        if (newFirst && newLast && *newFirst == last && *newLast == first)
+            return true;
         // A wire that goes whole has other ends following it: it is not held.
         // A pin left in place on its middle, or what it would come onto,
         // holds it: it is laid again.
