@@ -6,20 +6,24 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
+#include <numeric>
 
 using namespace ppcb;
 
-// Random sheets of two-pin parts and wires, each moved, turned and dragged
-// by a segment at random under both ways of laying wires: every wire keeps
-// the shape rules, pins joined before stay joined, and no pins of two nets
-// are joined but by where the user put what he moved.
+// Random sheets of two- and four-pin parts, wires, a bus with wires entering
+// it and labels on wires, edited at random in every way a drag edits them,
+// under both ways of laying wires: every wire keeps the shape rules, pins
+// joined before stay joined, no pins of two nets are joined but by where
+// the user put what he moved, and every label stays on a wire or a pin.
 
 namespace {
 
 const Coord G = PIN_GRID;
 
-// A part "two" with pins two pin steps left and right of its origin.
-Library twoPinLibrary()
+// A part "two" with pins two pin steps left and right of its origin, and
+// a part "four" with two such pins a pin step above it and two below.
+Library partLibrary()
 {
     Symbol symbol;
     Pin left;
@@ -36,6 +40,16 @@ Library twoPinLibrary()
     Part part;
     part.symbol = QStringLiteral("two");
     library.parts.insert(QStringLiteral("two"), part);
+    Symbol four;
+    for (int i = 0; i < 4; ++i) {
+        Pin pin = i < 2 ? left : right;
+        pin.number = QString::number(i + 1);
+        pin.at = Point{i < 2 ? -2 * G : 2 * G, i % 2 == 0 ? -G : G};
+        four.pins.append(pin);
+    }
+    library.symbols.insert(QStringLiteral("four"), four);
+    part.symbol = QStringLiteral("four");
+    library.parts.insert(QStringLiteral("four"), part);
     return library;
 }
 
@@ -73,18 +87,29 @@ QList<Point> plainWire(const Point &from, const QList<Point> &route)
     return result;
 }
 
-// A sheet worth checking: no two segments along each other, no closed
-// wire, no wire along the line of a pin.
+// A sheet worth checking: no two segments of wires, buses and pins along
+// each other, no closed wire, no pin on a bus.
 bool isPlain(const Sheet &sheet, const Library &library)
 {
     QList<QPair<Point, Point>> segments;
-    for (const Wire &wire : sheet.wires) {
-        if (wire.points.size() < 2 || wire.points.first() == wire.points.last())
+    const auto addLine = [&segments](const QList<Point> &points) {
+        if (points.size() < 2 || points.first() == points.last())
             return false;
-        for (int i = 1; i < wire.points.size(); ++i)
-            segments.append({wire.points.at(i - 1), wire.points.at(i)});
+        for (int i = 1; i < points.size(); ++i)
+            segments.append({points.at(i - 1), points.at(i)});
+        return true;
+    };
+    for (const Wire &wire : sheet.wires) {
+        if (!addLine(wire.points))
+            return false;
+    }
+    for (const Bus &bus : sheet.buses) {
+        if (!addLine(bus.points))
+            return false;
     }
     for (const SheetPin &pin : sheetPins(sheet, library)) {
+        if (isOnBus(sheet, pin.at))
+            return false;
         if (pin.at != pin.bodyEnd)
             segments.append({pin.at, pin.bodyEnd});
     }
@@ -186,55 +211,86 @@ int newJoins(const QHash<QPair<quint64, QString>, int> &before,
     return made;
 }
 
-// True when 'point' lies on a pin of 'sheet' not of 'owner', or on one of
-// its wires: what a moved pin put there joins.
-bool onPinOrWire(const Sheet &sheet, const Library &library, const Point &point,
-                 const ObjectId &owner)
+// True when the line 'points', put where it is by the user, joins a pin or
+// a wire of 'sheet' not among 'ids' (nor the line 'except'): passes
+// through the pin, has an end on the wire, or the wire an end on it.
+bool lineOnSomething(const Sheet &sheet, const Library &library, const QList<Point> &points,
+                     const QSet<ObjectId> &ids, const ObjectId &except = ObjectId())
 {
     for (const SheetPin &pin : sheetPins(sheet, library)) {
-        if (pin.owner != owner && pin.at == point)
-            return true;
-    }
-    return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(),
-                       [&point](const Wire &wire) { return isOnWire(wire, point); });
-}
-
-// True when the component 'owner', as it is in 'edited', has a pin on a pin
-// or a wire of 'before' (onPinOrWire()): joins it makes there are the
-// user's.
-bool pinsPutOnSomething(const Sheet &before, const Sheet &edited, const Library &library,
-                        const ObjectId &owner)
-{
-    for (const SheetPin &pin : sheetPins(edited, library)) {
-        if (pin.owner == owner && onPinOrWire(before, library, pin.at, owner))
-            return true;
-    }
-    return false;
-}
-
-// True when the segment 'index' of 'wire', moved by 'delta' across itself
-// as withSegmentMoved() moves it, comes onto a pin or the end of another
-// wire of 'sheet', or its ends onto another wire: joins it makes there are
-// the user's.
-bool segmentPutOnSomething(const Sheet &sheet, const Library &library, const Wire &wire,
-                           int index, const Point &delta)
-{
-    const Point a = wire.points.at(index);
-    const Point b = wire.points.at(index + 1);
-    const Point across = a.y == b.y ? Point{0, delta.y} : a.x == b.x ? Point{delta.x, 0} : delta;
-    const QList<Point> moved = {a + across, b + across};
-    for (const SheetPin &pin : sheetPins(sheet, library)) {
-        if (isOnWire(moved, pin.at))
+        if (!ids.contains(pin.owner) && isOnWire(points, pin.at))
             return true;
     }
     for (const Wire &other : sheet.wires) {
-        if (other.id == wire.id || other.points.size() < 2)
+        if (ids.contains(other.id) || other.id == except || other.points.size() < 2)
             continue;
-        if (isOnWire(moved, other.points.first()) || isOnWire(moved, other.points.last())
-            || isOnWire(other, moved.first()) || isOnWire(other, moved.last()))
+        if (isOnWire(points, other.points.first()) || isOnWire(points, other.points.last())
+            || isOnWire(other, points.first()) || isOnWire(other, points.last()))
             return true;
     }
     return false;
+}
+
+// True when a pin or the end of a wire of 'sheet', not among 'ids', lies on
+// the wire 'wire' away from its ends: moving the wire whole takes it off
+// them, as the user moved it.
+bool passesOver(const Sheet &sheet, const Library &library, const Wire &wire,
+                const QSet<ObjectId> &ids)
+{
+    const auto inside = [&wire](const Point &point) {
+        return point != wire.points.first() && point != wire.points.last()
+               && isOnWire(wire, point);
+    };
+    for (const SheetPin &pin : sheetPins(sheet, library)) {
+        if (!ids.contains(pin.owner) && inside(pin.at))
+            return true;
+    }
+    return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+        return !ids.contains(other.id) && other.id != wire.id
+               && (inside(other.points.first()) || inside(other.points.last()));
+    });
+}
+
+// True when one of the objects 'ids', as it is in 'edited', lies where it
+// joins something of 'before' not among them: a pin on a pin or a wire, a
+// wire as lineOnSomething() says. Joins made there are the user's.
+bool putOnSomething(const Sheet &before, const Sheet &edited, const Library &library,
+                    const QSet<ObjectId> &ids)
+{
+    for (const SheetPin &pin : sheetPins(edited, library)) {
+        if (ids.contains(pin.owner) && lineOnSomething(before, library, {pin.at}, ids))
+            return true;
+    }
+    for (const Wire &wire : edited.wires) {
+        if (ids.contains(wire.id) && lineOnSomething(before, library, wire.points, ids))
+            return true;
+    }
+    return false;
+}
+
+// True when the segment 'index' of the line 'points' (a wire's or a bus's,
+// 'id'), moved by 'delta' across itself as withSegmentMoved() moves it,
+// comes onto something of 'sheet' (lineOnSomething()): joins it makes there
+// are the user's.
+bool segmentPutOnSomething(const Sheet &sheet, const Library &library,
+                           const QList<Point> &points, const ObjectId &id, int index,
+                           const Point &delta)
+{
+    const Point a = points.at(index);
+    const Point b = points.at(index + 1);
+    const Point across = a.y == b.y ? Point{0, delta.y} : a.x == b.x ? Point{delta.x, 0} : delta;
+    return lineOnSomething(sheet, library, {a + across, b + across}, {}, id);
+}
+
+// The labels of 'sheet' lying on no wire and no pin.
+int labelsOff(const Sheet &sheet, const Library &library)
+{
+    const QList<Point> pins = pinPoints(sheet, library);
+    return int(std::count_if(sheet.labels.cbegin(), sheet.labels.cend(), [&](const Label &label) {
+        return !pins.contains(label.at)
+               && std::none_of(sheet.wires.cbegin(), sheet.wires.cend(),
+                               [&label](const Wire &wire) { return isOnWire(wire, label.at); });
+    }));
 }
 
 } // namespace
@@ -246,23 +302,30 @@ class TestWiringFuzz : public QObject
 private slots:
     void randomEditsKeepJoinsAndShapes()
     {
-        const Library library = twoPinLibrary();
+        const Library library = partLibrary();
         QRandomGenerator random(1);
         const auto between = [&random](int low, int high) {
             return int(random.bounded(low, high + 1));
         };
+        const auto pick = [&between](qsizetype count) { return between(0, int(count) - 1); };
+        const auto step = [&between] {
+            const int x = between(-4, 4);
+            return Point{x * G, between(-4, 4) * G};
+        };
         int sheets = 0;
-        int badShapes = 0;
-        QHash<WireRouting, int> lost;
-        QHash<WireRouting, int> made;
-        for (int run = 0; run < 6000; ++run) {
+        // Each failure by what failed, the edit and the routing.
+        QMap<QString, int> failures;
+        // How often each edit changed the sheet: each must, or it tests nothing.
+        QMap<QString, int> changed;
+        for (int run = 0; run < 8000; ++run) {
             Sheet sheet;
             const int parts = between(2, 5);
             while (sheet.components.size() < parts) {
                 Component component;
                 component.id = newObjectId();
-                component.part = QStringLiteral("two");
-                component.at = Point{between(0, 5) * 6 * G, between(0, 5) * 6 * G};
+                component.part = between(0, 3) == 0 ? QStringLiteral("four") : QStringLiteral("two");
+                const int x = between(0, 5);
+                component.at = Point{x * 6 * G, between(0, 5) * 6 * G};
                 component.rotation = between(0, 1) * 90;
                 const bool taken = std::any_of(
                     sheet.components.cbegin(), sheet.components.cend(),
@@ -271,61 +334,221 @@ private slots:
                     sheet.components.append(component);
             }
             const QList<Point> pins = pinPoints(sheet, library);
+            // A bus between the rows and columns of parts, level and maybe
+            // turning down, with a wire or two from pins entering it.
+            QList<Wire> entries;
+            if (between(0, 2) == 0) {
+                Bus bus;
+                bus.id = newObjectId();
+                bus.name = QStringLiteral("D[0..1]");
+                const int x = between(0, 2);
+                const Point start{x * 6 * G + 3 * G, between(0, 5) * 6 * G + 3 * G};
+                const Point end = start + Point{between(1, 3) * 6 * G, 0};
+                bus.points = {start, end};
+                if (between(0, 1) == 1)
+                    bus.points.append(end + Point{0, between(1, 2) * 6 * G});
+                sheet.buses.append(bus);
+                const int count = between(1, 2);
+                for (int i = 0; i < count; ++i) {
+                    const Point from = pins.at(pick(pins.size()));
+                    const Point to = start + Point{between(0, int((end.x - start.x) / G)) * G, 0};
+                    Wire wire;
+                    wire.id = newObjectId();
+                    wire.points = plainWire(from, wireRoute(from, to, between(0, 1) == 1, false));
+                    if (wire.points.size() >= 2)
+                        entries.append(wire);
+                }
+            }
             const int wires = between(1, 5);
             for (int i = 0; i < wires; ++i) {
-                const Point from = pins.at(between(0, int(pins.size()) - 1));
-                Point to = pins.at(between(0, int(pins.size()) - 1));
+                const Point from = pins.at(pick(pins.size()));
+                Point to = pins.at(pick(pins.size()));
                 if (between(0, 2) == 0 && !sheet.wires.isEmpty())
-                    to = sheet.wires.at(between(0, int(sheet.wires.size()) - 1)).points.first();
-                if (between(0, 3) == 0)
-                    to = Point{between(-2, 18) * G, between(-2, 18) * G};
+                    to = sheet.wires.at(pick(sheet.wires.size())).points.first();
+                if (between(0, 3) == 0) {
+                    const int x = between(-2, 18);
+                    to = Point{x * G, between(-2, 18) * G};
+                }
+                // A point inside a segment of a wire: a joint.
+                if (between(0, 2) == 0 && !sheet.wires.isEmpty()) {
+                    const Wire &on = sheet.wires.at(pick(sheet.wires.size()));
+                    const int index = pick(on.points.size() - 1);
+                    const Point a = on.points.at(index);
+                    const Point along = on.points.at(index + 1) - a;
+                    const int steps = int(qMax(std::llabs(along.x), std::llabs(along.y)) / G);
+                    if (steps >= 2) {
+                        const int k = between(1, steps - 1);
+                        to = a + Point{along.x / steps * k, along.y / steps * k};
+                    }
+                }
                 Wire wire;
                 wire.id = newObjectId();
-                wire.points = plainWire(
-                    from, wireRoute(from, to, between(0, 1) == 1, between(0, 4) == 0));
+                const bool swapped = between(0, 1) == 1;
+                wire.points = plainWire(from, wireRoute(from, to, swapped, between(0, 4) == 0));
                 if (wire.points.size() >= 2)
                     sheet.wires.append(wire);
             }
+            sheet.wires.append(entries);
             sheet = withWiresMerged(sheet);
             if (sheet.wires.isEmpty() || !keepsTheShapeRules(sheet) || !isPlain(sheet, library))
                 continue;
+            // A label or two, each with a name of its own, on a point of a
+            // wire on the half pin grid.
+            const int labels = between(0, 2);
+            for (int i = 0; i < labels; ++i) {
+                const Wire &wire = sheet.wires.at(pick(sheet.wires.size()));
+                const int index = pick(wire.points.size() - 1);
+                const Point a = wire.points.at(index);
+                const Point along = wire.points.at(index + 1) - a;
+                const Coord length = qMax(std::llabs(along.x), std::llabs(along.y));
+                const int steps = int(length / (G / 2));
+                Label label;
+                label.id = newObjectId();
+                label.text = QStringLiteral("N%1").arg(i);
+                const int k = between(0, steps);
+                label.at = steps == 0 ? a
+                                      : a + Point{along.x / steps * k, along.y / steps * k};
+                sheet.labels.append(label);
+            }
             ++sheets;
             const auto netsBefore = pinNets(sheet, library);
-            const Component &part = sheet.components.at(between(0, int(parts) - 1));
+
+            // The edits: what each is called, whether the user put what he
+            // moved where it joins something, and how it is done.
+            struct Edit
+            {
+                QString name;
+                bool usersJoins = false;
+                std::function<Sheet(WireRouting)> done;
+                // The user took off what he moved from where it joined.
+                bool usersParting = false;
+            };
+            QList<Edit> edits;
+            const auto following = [&](const QString &name, const Sheet &transformed,
+                                       const QSet<ObjectId> &ids) {
+                edits.append({name, putOnSomething(sheet, transformed, library, ids),
+                              [&sheet, &library, transformed, ids](WireRouting routing) {
+                                  return withWiresFollowing(sheet, transformed, ids, library,
+                                                            routing);
+                              }});
+            };
+            const Component part = sheet.components.at(pick(sheet.components.size()));
             const QSet<ObjectId> ids = {part.id};
-            const Point delta{between(-4, 4) * G, between(-4, 4) * G};
-            const Wire &dragged = sheet.wires.at(between(0, int(sheet.wires.size()) - 1));
-            const int segment = between(0, int(dragged.points.size()) - 2);
-            const Point segmentDelta{between(-4, 4) * G, between(-4, 4) * G};
-            // Where the user put what he moved: joins made there are his.
-            const Sheet shifted = movedObjects(sheet, ids, delta);
-            const Sheet turned = rotatedObjects(sheet, ids, part.at);
-            const QList<bool> usersJoins = {
-                pinsPutOnSomething(sheet, shifted, library, part.id),
-                pinsPutOnSomething(sheet, turned, library, part.id),
-                segmentPutOnSomething(sheet, library, dragged, segment, segmentDelta)};
+            following(QStringLiteral("move"), movedObjects(sheet, ids, step()), ids);
+            following(QStringLiteral("turn"), rotatedObjects(sheet, ids, part.at), ids);
+            following(QStringLiteral("mirror"), mirroredObjects(sheet, ids, part.at), ids);
+
+            const Component other = sheet.components.at(pick(sheet.components.size()));
+            if (other.id != part.id) {
+                const QSet<ObjectId> both = {part.id, other.id};
+                following(QStringLiteral("two parts"), movedObjects(sheet, both, step()), both);
+            }
+            // A wire with an end on a pin of the part, chosen with it.
+            for (const SheetPin &pin : sheetPins(sheet, library)) {
+                const auto wire = std::find_if(
+                    sheet.wires.cbegin(), sheet.wires.cend(), [&pin](const Wire &candidate) {
+                        return candidate.points.first() == pin.at
+                               || candidate.points.last() == pin.at;
+                    });
+                if (pin.owner == part.id && wire != sheet.wires.cend()) {
+                    const QSet<ObjectId> chosen = {part.id, wire->id};
+                    following(QStringLiteral("part and wire"),
+                              movedObjects(sheet, chosen, step()), chosen);
+                    edits.last().usersParting = passesOver(sheet, library, *wire, chosen);
+                    break;
+                }
+            }
+
+            const Wire dragged = sheet.wires.at(pick(sheet.wires.size()));
+            const int segment = pick(dragged.points.size() - 1);
+            const Point segmentDelta = step();
+            edits.append({QStringLiteral("segment"),
+                          segmentPutOnSomething(sheet, library, dragged.points, dragged.id,
+                                                segment, segmentDelta),
+                          [&](WireRouting routing) {
+                              return withSegmentMoved(sheet, library, dragged.id, segment,
+                                                      segmentDelta, routing);
+                          }});
+
+            const Wire ended = sheet.wires.at(pick(sheet.wires.size()));
+            const bool last = between(0, 1) == 1;
+            const Point endTo = (last ? ended.points.last() : ended.points.first()) + step();
+            const Point endFrom = last ? ended.points.last() : ended.points.first();
+            edits.append({QStringLiteral("wire end"),
+                          lineOnSomething(sheet, library, {endTo}, {}, ended.id),
+                          [&](WireRouting routing) {
+                              return withWireEndAt(sheet, library, ended.id, last, endTo, routing);
+                          },
+                          lineOnSomething(sheet, library, {endFrom}, {}, ended.id)});
+
+            // A joint only slides along the wire it is on: it joins nothing.
+            QList<Point> joints;
+            for (const Wire &wire : std::as_const(sheet.wires)) {
+                for (const Point &end : {wire.points.first(), wire.points.last()}) {
+                    if (!jointWire(sheet, library, end).isNull() && !joints.contains(end))
+                        joints.append(end);
+                }
+            }
+            if (!joints.isEmpty()) {
+                const Point from = joints.at(pick(joints.size()));
+                const Point to = from + step();
+                edits.append({QStringLiteral("joint"), false, [&, from, to](WireRouting routing) {
+                                  return withJointMoved(sheet, library, from, to, routing);
+                              }});
+            }
+
+            if (!sheet.buses.isEmpty()) {
+                const Bus bus = sheet.buses.first();
+                const bool busLast = between(0, 1) == 1;
+                const Point busTo = (busLast ? bus.points.last() : bus.points.first()) + step();
+                edits.append({QStringLiteral("bus end"),
+                              lineOnSomething(sheet, library, {busTo}, {}),
+                              [&, bus, busLast, busTo](WireRouting routing) {
+                                  return withBusEndAt(sheet, library, bus.id, busLast, busTo,
+                                                      routing);
+                              }});
+                const int busSegment = pick(bus.points.size() - 1);
+                const Point busDelta = step();
+                edits.append({QStringLiteral("bus segment"),
+                              segmentPutOnSomething(sheet, library, bus.points, bus.id,
+                                                    busSegment, busDelta),
+                              [&, bus, busSegment, busDelta](WireRouting routing) {
+                                  return withBusSegmentMoved(sheet, library, bus.id, busSegment,
+                                                             busDelta, routing);
+                              }});
+                const QSet<ObjectId> busAndPart = {bus.id, part.id};
+                following(QStringLiteral("bus and part"),
+                          movedObjects(sheet, busAndPart, step()), busAndPart);
+            }
+
             for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-                const QList<Sheet> edited = {
-                    withWiresFollowing(sheet, shifted, ids, library, routing),
-                    withWiresFollowing(sheet, turned, ids, library, routing),
-                    withSegmentMoved(sheet, library, dragged.id, segment, segmentDelta, routing)};
-                for (int e = 0; e < edited.size(); ++e) {
-                    const Sheet &after = edited.at(e);
+                const QString way = routing == WireRouting::Hand ? QStringLiteral("hand")
+                                                                 : QStringLiteral("grid");
+                for (const Edit &edit : std::as_const(edits)) {
+                    const Sheet after = edit.done(routing);
+                    if (!(after == sheet))
+                        ++changed[edit.name];
+                    const QString where = QStringLiteral(" %1 %2").arg(edit.name, way);
                     if (!keepsTheShapeRules(after))
-                        ++badShapes;
+                        ++failures[QStringLiteral("shape") + where];
                     const auto netsAfter = pinNets(after, library);
-                    lost[routing] += lostJoins(netsBefore, netsAfter);
-                    if (!usersJoins.at(e))
-                        made[routing] += newJoins(netsBefore, netsAfter);
+                    if (const int lost = lostJoins(netsBefore, netsAfter); lost && !edit.usersParting)
+                        failures[QStringLiteral("lost") + where] += lost;
+                    if (const int made = newJoins(netsBefore, netsAfter); made && !edit.usersJoins)
+                        failures[QStringLiteral("made") + where] += made;
+                    if (const int off = labelsOff(after, library))
+                        failures[QStringLiteral("label") + where] += off;
                 }
             }
         }
+        QStringList report;
+        for (auto it = failures.cbegin(); it != failures.cend(); ++it)
+            report.append(QStringLiteral("%1: %2").arg(it.key()).arg(it.value()));
+        QVERIFY2(failures.isEmpty(), qPrintable(report.join(QStringLiteral("; "))));
         QVERIFY2(sheets > 1000, qPrintable(QString::number(sheets)));
-        QCOMPARE(badShapes, 0);
-        QCOMPARE(lost.value(WireRouting::Hand), 0);
-        QCOMPARE(lost.value(WireRouting::Grid), 0);
-        QCOMPARE(made.value(WireRouting::Hand), 0);
-        QCOMPARE(made.value(WireRouting::Grid), 0);
+        for (const char *name : {"move", "turn", "mirror", "two parts", "part and wire", "segment",
+                                 "wire end", "joint", "bus end", "bus segment", "bus and part"})
+            QVERIFY2(changed.value(QLatin1String(name)) > 100, name);
     }
 
     // Cases the edits above found, in half pin steps, a segment dragged under
@@ -335,7 +558,7 @@ private slots:
     // where that wire crosses another net. None joins another net.
     void draggedSegmentsJoinNoOtherNet()
     {
-        const Library library = twoPinLibrary();
+        const Library library = partLibrary();
         const Coord u = G / 2;
         const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
         const auto part = [&](Coord x, Coord y, int rotation) {
@@ -381,7 +604,8 @@ private slots:
         for (const Case &item : std::as_const(cases)) {
             const auto netsBefore = pinNets(item.sheet, library);
             const Wire &dragged = item.sheet.wires.at(item.wire);
-            QVERIFY(!segmentPutOnSomething(item.sheet, library, dragged, item.segment, item.delta));
+            QVERIFY(!segmentPutOnSomething(item.sheet, library, dragged.points, dragged.id, item.segment,
+                                           item.delta));
             for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
                 const Sheet after = withSegmentMoved(item.sheet, library, dragged.id, item.segment,
                                                      item.delta, routing);
@@ -397,7 +621,7 @@ private slots:
     // join; a wire laid through a pin of another net is a join no one made.
     void newJoinsAreToldFromTheUsers()
     {
-        const Library library = twoPinLibrary();
+        const Library library = partLibrary();
         Sheet sheet;
         Component left;
         left.id = newObjectId();
@@ -417,10 +641,9 @@ private slots:
         // The right part's left pin, at (10, 0), put on the wire at (2, 4).
         const QSet<ObjectId> ids = {right.id};
         const Sheet put = movedObjects(sheet, ids, Point{-8 * G, 4 * G});
-        QVERIFY(pinsPutOnSomething(sheet, put, library, right.id));
+        QVERIFY(putOnSomething(sheet, put, library, ids));
         QVERIFY(newJoins(netsBefore, pinNets(put, library)) > 0);
-        QVERIFY(!pinsPutOnSomething(sheet, movedObjects(sheet, ids, Point{0, 4 * G}), library,
-                                    right.id));
+        QVERIFY(!putOnSomething(sheet, movedObjects(sheet, ids, Point{0, 4 * G}), library, ids));
 
         // A wire drawn by hand through the right part's left pin: a join
         // nothing the user moved made.
@@ -430,8 +653,8 @@ private slots:
         through.points = {Point{2 * G, 6 * G}, Point{10 * G, 6 * G}, Point{10 * G, -2 * G}};
         shorted.wires.append(through);
         QVERIFY(newJoins(netsBefore, pinNets(shorted, library)) > 0);
-        QVERIFY(segmentPutOnSomething(sheet, library, wire, 0, Point{8 * G, 0}));
-        QVERIFY(!segmentPutOnSomething(sheet, library, wire, 0, Point{4 * G, 0}));
+        QVERIFY(segmentPutOnSomething(sheet, library, wire.points, wire.id, 0, Point{8 * G, 0}));
+        QVERIFY(!segmentPutOnSomething(sheet, library, wire.points, wire.id, 0, Point{4 * G, 0}));
     }
 
     // One case the edits above found, in half pin steps: a wire from the
@@ -443,7 +666,7 @@ private slots:
     // where the two cross, at (10, 10).
     void aWireCutAtAMovedPinStaysJoinedOnTheGrid()
     {
-        const Library library = twoPinLibrary();
+        const Library library = partLibrary();
         const Coord u = G / 2;
         const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
         const auto part = [&](Coord x, Coord y, int rotation) {
