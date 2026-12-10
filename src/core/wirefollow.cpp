@@ -70,7 +70,9 @@ public:
         }
         // A wire left alone whose two ends go the same way goes whole, and
         // so does what lies on it: found one through another. A pin left in
-        // place on its middle holds it.
+        // place on its middle holds it, and so does what it would come onto
+        // (shiftsClear()).
+        m_moving = moved;
         for (bool found = true; found;) {
             found = false;
             for (const Wire &wire : before.wires) {
@@ -79,8 +81,11 @@ public:
                     continue;
                 const std::optional<Point> first = follow(wire.points.first());
                 const std::optional<Point> last = follow(wire.points.last());
-                if (first && last && *first - wire.points.first() == *last - wire.points.last()) {
+                if (first && last && *first - wire.points.first() == *last - wire.points.last()
+                    && shiftsClear(before, wire, *first - wire.points.first(), m_stillPins,
+                                   m_moving)) {
                     m_shifted.append(qMakePair(&wire, *first - wire.points.first()));
+                    m_moving.insert(wire.id);
                     found = true;
                 }
             }
@@ -124,6 +129,13 @@ public:
 
     const QList<MovedPin> &movedPins() const { return m_pins; }
 
+    // True when 'wire', left alone, goes whole.
+    bool isShifted(const Wire &wire) const
+    {
+        return std::any_of(m_shifted.cbegin(), m_shifted.cend(),
+                           [&wire](const auto &other) { return other.first->id == wire.id; });
+    }
+
 private:
     QList<MovedPin> m_pins;
     // The pins of the components that stay: an end on one of them stays too.
@@ -131,6 +143,8 @@ private:
     QList<QPair<const Wire *, const Wire *>> m_wires;
     // The wires left alone that go whole, with the way they go.
     QList<QPair<const Wire *, Point>> m_shifted;
+    // The moved wires and those that go whole.
+    QSet<ObjectId> m_moving;
 
     // Where 'point' goes with what it lies on, even when that is where it is.
     std::optional<Point> goesTo(const Point &point) const
@@ -152,12 +166,6 @@ private:
             }
         }
         return shiftedWith(point);
-    }
-
-    bool isShifted(const Wire &wire) const
-    {
-        return std::any_of(m_shifted.cbegin(), m_shifted.cend(),
-                           [&wire](const auto &other) { return other.first == &wire; });
     }
 };
 
@@ -509,9 +517,9 @@ private:
         std::optional<Point> newFirst = m_follower.follow(first);
         std::optional<Point> newLast = m_follower.follow(last);
         // A wire that goes whole has other ends following it: it is not held.
-        // A pin left in place on its middle holds it: it is laid again.
-        const bool whole = newFirst && newLast && *newFirst - first == *newLast - last
-                           && !passesThroughAny(wire, m_follower.stillPins());
+        // A pin left in place on its middle, or what it would come onto,
+        // holds it: it is laid again.
+        const bool whole = m_follower.isShifted(wire);
         if (!whole && newFirst && onLed(first, wire.points.at(1)))
             newFirst.reset();
         if (!whole && newLast && onLed(last, wire.points.at(wire.points.size() - 2)))

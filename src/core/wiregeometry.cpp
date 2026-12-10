@@ -92,6 +92,29 @@ bool passesThroughAny(const Wire &wire, const QList<Point> &points)
                        [&wire](const Point &point) { return passesThrough(wire, point); });
 }
 
+// True when 'wire' of 'sheet', shifted whole by 'shift', comes onto
+// nothing it was not on: no point of 'pins' it did not pass, no end of a
+// wire of 'sheet' not among 'moving' that was not joined to it, none of its
+// ends on such a wire.
+bool shiftsClear(const Sheet &sheet, const Wire &wire, const Point &shift,
+                 const QList<Point> &pins, const QSet<ObjectId> &moving)
+{
+    QList<Point> to = wire.points;
+    for (Point &point : to)
+        point = point + shift;
+    for (const Point &pin : pins) {
+        if (isOnWire(to, pin) && !isOnWire(wire, pin))
+            return false;
+    }
+    return std::none_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+        if (other.id == wire.id || moving.contains(other.id) || other.points.size() < 2
+            || wiresJoined(wire.points, other.points))
+            return false;
+        return isOnWire(to, other.points.first()) || isOnWire(to, other.points.last())
+               || isOnWire(other, to.first()) || isOnWire(other, to.last());
+    });
+}
+
 // The wire 'index' of 'wires', which passes through 'point', cut in two at
 // it: the first part keeps the wire's id, the second, put after it, gets
 // 'restId'. Both then end at 'point', and so are joined to a pin there.

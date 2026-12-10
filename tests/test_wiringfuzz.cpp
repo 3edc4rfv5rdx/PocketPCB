@@ -992,6 +992,46 @@ private slots:
         }
     }
 
+    // A wire between two parts moved together (ADD/tofix8.md finding 6), in
+    // half pin steps: shifted whole it would pass the pin of a part left in
+    // place, so it is laid again instead; the move is done, not refused and
+    // not the plain way, and no join is made or lost.
+    void aWireShiftedWholeComesOntoNothing()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        Sheet sheet;
+        sheet.components = {part("four", 36, 12, 90), part("two", 0, 60, 90),
+                            part("two", 36, 60, 90), part("two", 12, 24, 0)};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(0, 56), at(0, 8), at(34, 8)};
+        sheet.wires = {wire};
+        const QSet<ObjectId> both = {sheet.components.at(0).id, sheet.components.at(1).id};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            bool refused = true;
+            const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, both, at(8, -6)),
+                                                   both, library, routing, &refused);
+            QVERIFY(!refused);
+            const auto netsBefore = pinNets(sheet, library);
+            const auto netsAfter = pinNets(after, library);
+            QCOMPARE(newJoins(netsBefore, netsAfter), 0);
+            QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
+            // Laid again as one wire, not the plain way, which leaves it and
+            // adds a wire from each pin that went.
+            QCOMPARE(int(after.wires.size()), 1);
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

@@ -197,7 +197,9 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
         return std::nullopt;
     };
     // Shifted whole, a wire takes along the ends on it, which may shift
-    // another whole: until none more does.
+    // another whole: until none more does. One that would come onto
+    // something it was not on is laid again instead (shiftsClear()).
+    QSet<ObjectId> moving = {wire};
     for (bool more = true; more;) {
         more = false;
         for (int i = 0; i < sheet.wires.size(); ++i) {
@@ -206,8 +208,10 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
                 continue;
             const std::optional<Point> first = goesTo(other.points.first(), i);
             const std::optional<Point> last = goesTo(other.points.last(), i);
-            if (first && last && *first - other.points.first() == *last - other.points.last()) {
+            if (first && last && *first - other.points.first() == *last - other.points.last()
+                && shiftsClear(sheet, other, *first - other.points.first(), pins, moving)) {
                 shifted.insert(i, *first - other.points.first());
+                moving.insert(other.id);
                 more = true;
             }
         }
@@ -234,8 +238,8 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
         const std::optional<Point> last = goesTo(lastEnd, i);
         if (!first && !last)
             continue;
-        if (first && last && *first - firstEnd == *last - lastEnd) {
-            const Point shift = *first - firstEnd;
+        if (shifted.contains(i)) {
+            const Point shift = shifted.value(i);
             for (Point &point : other.points)
                 point = point + shift;
             around.add(other);
