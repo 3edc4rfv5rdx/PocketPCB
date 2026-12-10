@@ -833,6 +833,40 @@ private slots:
         QVERIFY(keepsNets(turned, after));
     }
 
+    // A wire passing two pins of its own net, its free end dragged a step
+    // further along (ADD/tofix8.md finding 3), in half pin steps: it keeps
+    // its way through its own pins, not a way through a pin of another part
+    // with wires added back to the pins it left.
+    void aDraggedEndKeepsTheWiresOwnPins()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        Sheet sheet;
+        sheet.components = {part("four", 24, 48, 0), part("four", 24, 60, 0),
+                            part("two", 60, 24, 90), part("two", 36, 36, 0)};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(28, 58), at(28, 28), at(-2, 28)};
+        sheet.wires = {wire};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            bool refused = true;
+            const Sheet after =
+                withWireEndAt(sheet, library, wire.id, true, at(-4, 28), routing, &refused);
+            QVERIFY(!refused);
+            QCOMPARE(int(after.wires.size()), 1);
+            QCOMPARE(after.wires.at(0).points, QList<Point>({at(28, 58), at(28, 28), at(-4, 28)}));
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

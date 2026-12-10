@@ -27,9 +27,13 @@ static Sheet wireEndAt(const Sheet &sheet, const Library &library, const ObjectI
         // The other wires joined to this one, apart from at the end that
         // goes, must stay joined.
         const QList<Point> kept = jointsOn(sheet, dragged, {}, {points.last()});
-        // The wire dragged keeps its other end where it is.
+        // The wire dragged keeps its other end where it is; the pins it
+        // passes are its own.
         points = ledTo(points, to, kept, false,
-                       obstaclesOf(sheet, library, routing).laying(sheet, wire), nullptr, exact);
+                       obstaclesOf(sheet, library, routing)
+                           .laying(sheet, wire)
+                           .withoutPinsOn(dragged.points),
+                       nullptr, exact);
         if (!last)
             std::reverse(points.begin(), points.end());
         if (points.size() < 2)
@@ -101,7 +105,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     Obstacles others = obstacles;
     for (const ObjectId &id : joinedWires(sheet, wire))
         others = others.without(id);
-    others.pins.removeIf([&p](const auto &pin) { return isOnWire(p, pin.first); });
+    others = others.withoutPinsOn(p);
     // A way is taken only when, between the points 'before' and 'after' the
     // wire has on either side of it, it still passes through 'from' when
     // 'keepFrom' and 'to' when 'keepTo': one turning straight back over the
@@ -393,7 +397,8 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
     // The plain way: the wire led from its point before the end to 'to'.
     const auto plain = [&]() {
         Sheet laidPlain = sheet;
-        Obstacles obstacles = obstaclesOf(sheet, library, routing).laying(sheet, wire);
+        const Obstacles obstacles =
+            obstaclesOf(sheet, library, routing).laying(sheet, wire).withoutPinsOn(points);
         QList<Point> led = points.mid(0, points.size() - 1);
         led += laidBetween(before, to, before.x == to.x, obstacles).mid(1);
         if (!last)

@@ -65,6 +65,15 @@ struct Obstacles
     // own.
     Obstacles laying(const Sheet &sheet, const ObjectId &id) const;
 
+    // The same without the pins that lie on the wire 'points', laid again:
+    // it joins them already, and a way through them joins nothing new.
+    Obstacles withoutPinsOn(const QList<Point> &points) const
+    {
+        Obstacles result = *this;
+        result.pins.removeIf([&points](const auto &pin) { return isOnWire(points, pin.first); });
+        return result;
+    }
+
     // Adds the segments of 'wire'.
     void add(const Wire &wire)
     {
