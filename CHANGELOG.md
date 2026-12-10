@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Update no longer downloads again a build already beside the running AppImage
 - E: An update offer no longer comes up in the middle of autorouting, placing or a drag
 - E: A downloaded update that was not written whole is no longer installed
 ## v0.28.612 (2026-12-10)
