@@ -82,10 +82,14 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     const Point na = a + d;
     const Point nb = b + d;
     const Obstacles obstacles = obstaclesOf(sheet, library, routing, busLines);
-    // An end of the wire stays where a pin, another wire or a bus holds it.
-    const QList<Point> pins = pinPoints(sheet, library);
+    // An end of the wire stays where a pin that joins it, another wire or a
+    // bus holds it.
+    const QList<SheetPin> pins = sheetPins(sheet, library);
     const auto held = [&](const Point &point) {
-        if (pins.contains(point) || isOnBus(sheet, point))
+        if (isOnBus(sheet, point)
+            || std::any_of(pins.cbegin(), pins.cend(), [&](const SheetPin &pin) {
+                   return pin.at == point && pinJoinsWire(pin, p);
+               }))
             return true;
         return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
             return other.id != wire && other.points.size() >= 2 && isOnWire(other, point);
@@ -308,9 +312,9 @@ static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> 
 // 'after', where wires of 'before' have been laid again by an edit, with
 // what each of them held on to, and that nothing joins to what is left of
 // its net any more, joined again by a wire of its own to the nearest point
-// of that: a pin it passed through, at a corner or along a segment, the end
-// of another wire lying on it, and another wire its own end lay on, but at
-// a point of 'parted'. A wire that ended on a pin may leave it: that is the
+// of that: a pin it passed through and joined (pinJoinsWire()), at a
+// corner or along a segment, the end of another wire lying on it, and
+// another wire its own end lay on, but at a point of 'parted'. A wire that ended on a pin may leave it: that is the
 // drag. What is left of the net of a wire gone is the wires it was joined
 // to; when nothing of it is left, the wire is kept as it was.
 Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
@@ -319,10 +323,10 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
 {
     Sheet result = after;
     Obstacles around = obstaclesOf(result, library, routing);
-    QList<Point> pins;
+    QList<SheetPin> pins;
     for (const SheetPin &pin : sheetPins(before, library)) {
         if (!moved.contains(pin.owner))
-            pins.append(pin.at);
+            pins.append(pin);
     }
     const auto distance = [](const Point &a, const Point &b) {
         return std::llabs(a.x - b.x) + std::llabs(a.y - b.y);
@@ -343,9 +347,9 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
             continue;
         // What it held on to, as the points to join again.
         QList<Point> anchors;
-        for (const Point &pin : pins) {
-            if (passesThrough(was, pin))
-                anchors.append(pin);
+        for (const SheetPin &pin : pins) {
+            if (passesThrough(was, pin.at) && pinJoinsWire(pin, was.points))
+                anchors.append(pin.at);
         }
         for (const Wire &other : before.wires) {
             if (other.id == was.id || other.points.size() < 2 || moved.contains(other.id)

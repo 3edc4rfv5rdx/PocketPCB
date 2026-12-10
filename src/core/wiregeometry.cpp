@@ -93,17 +93,17 @@ bool passesThroughAny(const Wire &wire, const QList<Point> &points)
 }
 
 // True when 'wire' of 'sheet', shifted whole by 'shift', comes onto
-// nothing it was not on: no point of 'pins' it did not pass, no end of a
-// wire of 'sheet' not among 'moving' that was not joined to it, none of its
-// ends on such a wire.
+// nothing it was not on: joins no pin of 'pins' it did not join, no end of
+// a wire of 'sheet' not among 'moving' that was not joined to it, none of
+// its ends on such a wire.
 bool shiftsClear(const Sheet &sheet, const Wire &wire, const Point &shift,
-                 const QList<Point> &pins, const QSet<ObjectId> &moving)
+                 const QList<SheetPin> &pins, const QSet<ObjectId> &moving)
 {
     QList<Point> to = wire.points;
     for (Point &point : to)
         point = point + shift;
-    for (const Point &pin : pins) {
-        if (isOnWire(to, pin) && !isOnWire(wire, pin))
+    for (const SheetPin &pin : pins) {
+        if (pinJoinsWire(pin, to) && !pinJoinsWire(pin, wire.points))
             return false;
     }
     return std::none_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
@@ -145,15 +145,23 @@ void splitAt(QList<Wire> &wires, int index, const Point &point, const ObjectId &
 }
 
 // 'wires' with the first wire that passes through 'point' without ending
-// there cut in two at it (splitAt()), the second part with a new id.
-void cutAt(QList<Wire> &wires, const Point &point)
+// there cut in two at it (splitAt()), the second part with a new id; with
+// 'bodyEnd', the first such wire that the pin from 'point' to it joins
+// (pinJoinsWire()).
+void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd)
 {
     for (int i = 0; i < wires.size(); ++i) {
-        if (passesThrough(wires.at(i), point)) {
+        if (passesThrough(wires.at(i), point)
+            && pinJoinsWire(point, bodyEnd, wires.at(i).points)) {
             splitAt(wires, i, point, newObjectId());
             return;
         }
     }
+}
+
+void cutAt(QList<Wire> &wires, const Point &point)
+{
+    cutAt(wires, point, point);
 }
 
 } // namespace wiring
@@ -199,6 +207,22 @@ QList<SheetPin> sheetPins(const Sheet &sheet, const Library &library)
                              QString()});
     }
     return pins;
+}
+
+bool pinJoinsWire(const Point &at, const Point &bodyEnd, const QList<Point> &points)
+{
+    if (!isOnWire(points, at))
+        return false;
+    for (int i = 1; i < points.size(); ++i) {
+        if (wiring::overlap(at, bodyEnd, points.at(i - 1), points.at(i)))
+            return false;
+    }
+    return true;
+}
+
+bool pinJoinsWire(const SheetPin &pin, const QList<Point> &points)
+{
+    return pinJoinsWire(pin.at, pin.bodyEnd, points);
 }
 
 QList<Point> pinPoints(const Sheet &sheet, const Library &library)
@@ -338,8 +362,13 @@ WirePiece wirePieceAt(const Sheet &sheet, const Library &library, const ObjectId
     const auto part = [&a, &along, length](const QPointF &point) {
         return QPointF::dotProduct(point - toMm(a), along) / length;
     };
-    // The pins and the ends of other wires inside the segment.
-    QList<Point> stops = pinPoints(sheet, library);
+    // The pins joined to the wire and the ends of other wires inside the
+    // segment.
+    QList<Point> stops;
+    for (const SheetPin &pin : sheetPins(sheet, library)) {
+        if (pinJoinsWire(pin, wire->points))
+            stops.append(pin.at);
+    }
     for (const Wire &other : sheet.wires) {
         if (other.id != line && !other.points.isEmpty())
             stops << other.points.first() << other.points.last();
@@ -633,8 +662,13 @@ QList<Point> junctions(const Sheet &sheet, const Library &library)
         addEnd(wire.points.first());
         addEnd(wire.points.last());
     }
+    // A pin counts where a wire on it joins it: one only running along its
+    // line passes through the part, and makes no dot with it.
     for (const SheetPin &pin : sheetPins(sheet, library)) {
-        if (pin.at != pin.bodyEnd)
+        if (pin.at != pin.bodyEnd
+            && std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&pin](const Wire &wire) {
+                   return wire.points.size() >= 2 && pinJoinsWire(pin, wire.points);
+               }))
             addEnd(pin.at);
     }
 

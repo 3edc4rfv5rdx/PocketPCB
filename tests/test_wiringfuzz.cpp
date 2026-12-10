@@ -1,3 +1,4 @@
+#include "netlist.h"
 #include "sheetedit.h"
 #include "wiring.h"
 #include "wiringdetail.h"
@@ -125,8 +126,9 @@ bool isPlain(const Sheet &sheet, const Library &library)
 }
 
 // The net of each pin, by its owner and number, joined as nets() joins
-// them: pins on one point, a pin anywhere on a wire, a wire end on a wire,
-// and the pins and wires at a label's point.
+// them: pins on one point, a pin anywhere on a wire not running along its
+// line (pinJoinsWire()), a wire end on a wire, and the pins and wires at a
+// label's point.
 QHash<QPair<quint64, QString>, int> pinNets(const Sheet &sheet, const Library &library)
 {
     const QList<SheetPin> pins = sheetPins(sheet, library);
@@ -148,7 +150,7 @@ QHash<QPair<quint64, QString>, int> pinNets(const Sheet &sheet, const Library &l
     for (int w = 0; w < sheet.wires.size(); ++w) {
         const Wire &wire = sheet.wires.at(w);
         for (int i = 0; i < pins.size(); ++i) {
-            if (isOnWire(wire, pins.at(i).at))
+            if (pinJoinsWire(pins.at(i), wire.points))
                 join(wireBase + w, i);
         }
         for (int v = 0; v < sheet.wires.size(); ++v) {
@@ -1035,9 +1037,9 @@ private slots:
     // A part moved with its wire, which is led back to its end held by a
     // pin left in place (ADD/tofix8.md finding 7), in half pin steps: once
     // the moved part's pin lands on the held pin itself, and the wire, come
-    // to one point, is gone; once the wire passes the held pin already, and
-    // it ends after the last pin it holds, the moved part's second pin
-    // still on it. Shapes are kept and no join is lost.
+    // to one point, is gone; once the wire passes the held pin already,
+    // and the moved part's second pin stays joined. Shapes are kept and no
+    // join is lost or made.
     void aWireLedBackKeepsItsPins()
     {
         const Library library = partLibrary();
@@ -1080,9 +1082,8 @@ private slots:
                                        library, routing, &refused);
             QVERIFY(!refused);
             QVERIFY(keepsTheShapeRules(after));
-            QCOMPARE(int(after.wires.size()), 1);
-            QCOMPARE(after.wires.at(0).points, QList<Point>({at(26, 14), at(30, 14)}));
             QCOMPARE(lostJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
+            QCOMPARE(newJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
         }
     }
 
@@ -1136,6 +1137,59 @@ private slots:
             QCOMPARE(int(longer.labels.size()), 1);
             QVERIFY(isOnWire(longer.wires.first(), longer.labels.first().at));
         }
+    }
+
+    // A level part laid on a level wire (ADD/tofix8.md finding 9), in half
+    // pin steps: the wire runs along the lines of both its pins, through the
+    // part, and joins neither; the pins stay on two nets, with no dot, and
+    // moving the part there leaves the wire whole. A wire coming to a pin
+    // square on joins it, with a dot where it goes on through.
+    void aWireAlongAPinDoesNotJoinIt()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        part.at = at(0, 6);
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(-10, 0), at(10, 0)};
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.wires = {wire};
+        const auto apart = [&](const Sheet &on) {
+            Schematic schematic;
+            schematic.sheets = {on};
+            const QList<Net> found = nets(schematic, library);
+            return std::none_of(found.cbegin(), found.cend(), [&](const Net &net) {
+                return netHasPin(net, part.id, QStringLiteral("1"))
+                       && netHasPin(net, part.id, QStringLiteral("2"));
+            });
+        };
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            bool refused = true;
+            const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, at(0, -6)),
+                                                   {part.id}, library, routing, &refused);
+            QVERIFY(!refused);
+            QCOMPARE(int(after.wires.size()), 1);
+            QCOMPARE(after.wires.first().points, wire.points);
+            QVERIFY(apart(after));
+            QVERIFY(junctions(after, library).isEmpty());
+        }
+        // Square on: the upright wire through the first pin joins it.
+        Sheet square = sheet;
+        square.components.first().at = at(0, 0);
+        square.wires.first().points = {at(-4, -6), at(-4, 6)};
+        Schematic schematic;
+        schematic.sheets = {square};
+        const QList<Net> found = nets(schematic, library);
+        QVERIFY(std::any_of(found.cbegin(), found.cend(), [&](const Net &net) {
+            return netHasPin(net, part.id, QStringLiteral("1"))
+                   && net.objects.value(0).contains(wire.id);
+        }));
+        QCOMPARE(junctions(square, library), QList<Point>({at(-4, 0)}));
     }
 
     void newJoinsAreToldFromTheUsers()

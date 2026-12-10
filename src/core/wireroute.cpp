@@ -567,7 +567,7 @@ QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
 // The wires of 'obstacles', from their segments in the order they were
 // added, and for each the group of the wires it is joined to, one through
 // another: two are joined where an end of one lies on the other or both end
-// on the end of one pin.
+// on the end of one pin that joins them (pinJoinsWire()).
 struct WireGroups
 {
     QList<QList<Point>> wires;
@@ -596,14 +596,15 @@ WireGroups wireGroupsOf(const Obstacles &obstacles)
         return i;
     };
     const auto join = [&](int a, int b) { group[root(a)] = root(b); };
-    QSet<quint64> tips;
-    for (const auto &[tip, end] : obstacles.pins)
-        tips.insert(key(tip));
-    // The first wire found ending on each pin.
+    // The first wire found ending on each pin and joined to it.
     QHash<quint64, int> onTip;
     for (int i = 0; i < wires.size(); ++i) {
         for (const Point &end : {wires.at(i).first(), wires.at(i).last()}) {
-            if (!tips.contains(key(end)))
+            if (std::none_of(obstacles.pins.cbegin(), obstacles.pins.cend(),
+                             [&](const auto &pin) {
+                                 return pin.first == end
+                                        && pinJoinsWire(pin.first, pin.second, wires.at(i));
+                             }))
                 continue;
             if (onTip.contains(key(end)))
                 join(i, onTip.value(key(end)));
@@ -715,12 +716,7 @@ bool isPinJoinedOnKeptPart(const QList<Point> &keptPart, const Point &to,
             continue;
         const QList<Point> under =
             isOnWire(keptPart, to) ? keptPart : joinedWireAt(keptPart, to, obstacles);
-        if (under.isEmpty())
-            continue;
-        bool along = false;
-        for (int i = 1; i < under.size(); ++i)
-            along = along || overlap(tip, end, under.at(i - 1), under.at(i));
-        if (!along)
+        if (!under.isEmpty() && pinJoinsWire(tip, end, under))
             return true;
     }
     return false;
@@ -1034,7 +1030,7 @@ QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacle
     // one, so that what lies on the part cut away is not left.
     QList<Point> held = {points.first()};
     for (const auto &[tip, end] : obstacles.pins) {
-        if (isOnWire(points, tip))
+        if (pinJoinsWire(tip, end, points))
             held.append(tip);
     }
     QList<QList<Point>> keeping;

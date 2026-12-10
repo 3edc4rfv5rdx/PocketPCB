@@ -10,8 +10,9 @@ namespace ppcb {
 
 // Wires on a sheet: where they connect and how a new one is laid. A pin
 // whose point lies anywhere on a wire, at an end or on its middle, is
-// connected to it; a wire connects to another only where one of its ends
-// lies on the other, so wires that only cross are not connected.
+// connected to it, unless the wire runs along the pin's own line, through
+// the part (pinJoinsWire()); a wire connects to another only where one of
+// its ends lies on the other, so wires that only cross are not connected.
 
 // Where 'point', given in a symbol's own coordinates, lies on the sheet for
 // a symbol placed at 'at': mirrored first, then turned 'rotation' degrees
@@ -37,6 +38,13 @@ struct SheetPin
 // The pins of 'sheet': of every component in the order of its symbol's
 // pins, then of every power symbol.
 QList<SheetPin> sheetPins(const Sheet &sheet, const Library &library);
+
+// True when a pin is joined to the line 'points' of a wire: its end 'at'
+// lies on the line, and the line shares no length with the pin's own line,
+// from 'at' to 'bodyEnd', along which it would only run through the part.
+// A pin with no line is joined wherever its end lies on the wire.
+bool pinJoinsWire(const Point &at, const Point &bodyEnd, const QList<Point> &points);
+bool pinJoinsWire(const SheetPin &pin, const QList<Point> &points);
 
 // The points of sheetPins().
 QList<Point> pinPoints(const Sheet &sheet, const Library &library);

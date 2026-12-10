@@ -154,8 +154,12 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
 
     for (int s = 0; s < schematic.sheets.size(); ++s) {
         const Sheet &sheet = schematic.sheets.at(s);
-        // The things with a point: pins, power symbols and labels.
+        // The things with a point: pins, power symbols and labels. The
+        // lines of the pins, in the order of sheetPins(), as the other end
+        // of each thing's line: its own point for a label.
         QList<QPair<Point, int>> points;
+        QList<Point> lineEnds;
+        const QList<SheetPin> pins = sheetPins(sheet, library);
         for (const Component &component : sheet.components) {
             const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
             if (symbol == nullptr)
@@ -167,7 +171,9 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
                 node.id = component.id;
                 node.pin = NetPin{component.id, component.designator,
                                   componentPinNumber(component, *symbol, i)};
-                points.append({componentPoint(component, symbol->pins.at(i).at), addNode(node)});
+                const SheetPin &pin = pins.at(points.size());
+                points.append({pin.at, addNode(node)});
+                lineEnds.append(pin.bodyEnd);
             }
         }
         for (const PowerSymbol &power : sheet.powerSymbols) {
@@ -178,6 +184,7 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
             node.name = power.name;
             const int index = addNode(node);
             points.append({power.at, index});
+            lineEnds.append(pins.at(points.size() - 1).bodyEnd);
             joinName(power.name, index);
         }
         for (const Label &label : sheet.labels) {
@@ -188,6 +195,7 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
             node.name = label.text;
             const int index = addNode(node);
             points.append({label.at, index});
+            lineEnds.append(label.at);
             joinName(label.text, index);
         }
         // What stands at one point is joined.
@@ -205,9 +213,9 @@ QList<Net> nets(const Schematic &schematic, const Library &library, const Projec
             node.id = wire.id;
             const int index = addNode(node);
             wireNodes.append(index);
-            for (const auto &[point, other] : points) {
-                if (isOnWire(wire, point))
-                    joins.join(index, other);
+            for (int i = 0; i < points.size(); ++i) {
+                if (pinJoinsWire(points.at(i).first, lineEnds.at(i), wire.points))
+                    joins.join(index, points.at(i).second);
             }
         }
         for (int i = 0; i < sheet.wires.size(); ++i) {

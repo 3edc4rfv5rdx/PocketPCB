@@ -250,7 +250,10 @@ QSet<int> boardNets(const Schematic &schematic, const QList<Net> &all)
 void checkLabelsAndWires(const Sheet &sheet, int index, const Library &library,
                          QList<ErcProblem> &problems)
 {
-    const QList<Point> pins = pinPoints(sheet, library);
+    const QList<SheetPin> allPins = sheetPins(sheet, library);
+    QList<Point> pins;
+    for (const SheetPin &pin : allPins)
+        pins.append(pin.at);
     const auto onAWire = [&sheet](const Point &point, const ObjectId &except) {
         return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &wire) {
             return wire.id != except && isOnWire(wire, point);
@@ -267,8 +270,14 @@ void checkLabelsAndWires(const Sheet &sheet, int index, const Library &library,
         if (wire.points.size() > 1)
             ends.append(wire.points.last());
         for (const Point &end : ends) {
+            // A pin holds it when it joins the wire, not when the wire runs
+            // on along its line (pinJoinsWire()).
+            const bool onPin = std::any_of(
+                allPins.cbegin(), allPins.cend(), [&](const SheetPin &pin) {
+                    return pin.at == end && pinJoinsWire(pin, wire.points);
+                });
             const bool held =
-                pins.contains(end) || onAWire(end, wire.id) || isOnBus(sheet, end)
+                onPin || onAWire(end, wire.id) || isOnBus(sheet, end)
                 || std::any_of(sheet.labels.cbegin(), sheet.labels.cend(),
                                [&end](const Label &label) { return label.at == end; });
             if (!held)

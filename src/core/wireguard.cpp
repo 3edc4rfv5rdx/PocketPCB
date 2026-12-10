@@ -17,13 +17,15 @@ namespace {
 
 // A thing of a net on a sheet: a pin, a power symbol or a label, by a key
 // that stays the same across an edit; 'name' joins those of one name, as
-// nets() joins them; 'owner' is the object it is of.
+// nets() joins them; 'owner' is the object it is of; 'bodyEnd' the other
+// end of a pin's line, 'at' for a label (pinJoinsWire()).
 struct NetThing
 {
     QString key;
     Point at;
     QString name;
     ObjectId owner;
+    Point bodyEnd;
 };
 
 QList<NetThing> netThings(const Sheet &sheet, const Library &library)
@@ -35,11 +37,11 @@ QList<NetThing> netThings(const Sheet &sheet, const Library &library)
     for (const SheetPin &pin : sheetPins(sheet, library)) {
         things.append({QString::number(pin.owner.value) + QLatin1Char('.') + pin.number, pin.at,
                        pin.number.isEmpty() ? powerNames.value(pin.owner) : QString(),
-                       pin.owner});
+                       pin.owner, pin.bodyEnd});
     }
     for (const Label &label : sheet.labels)
         things.append({QStringLiteral("label.") + QString::number(label.id.value), label.at,
-                       label.text, label.id});
+                       label.text, label.id, label.at});
     return things;
 }
 
@@ -80,14 +82,22 @@ QHash<QString, int> netsByThing(const MeantNets &meant, const Library &library)
     const auto isFollowing = [&](int node) {
         return node >= wireBase && following.at(node - wireBase);
     };
+    // False when one of 'a' and 'b' is a wire and the other a thing that
+    // wire does not join (pinJoinsWire()).
+    const auto meet = [&](int a, int b) {
+        if ((a < wireBase) == (b < wireBase) || a >= linkBase || b >= linkBase)
+            return true;
+        const NetThing &thing = things.at(qMin(a, b));
+        return pinJoinsWire(thing.at, thing.bodyEnd, sheet.wires.at(qMax(a, b) - wireBase).points);
+    };
     // Each thing and wire at 'point' joined to 'node' when 'keep' takes it.
     const auto joinAt = [&](const Point &point, int node, const auto &keep) {
         for (int i = 0; i < things.size(); ++i) {
-            if (things.at(i).at == point && keep(i))
+            if (things.at(i).at == point && keep(i) && meet(node, i))
                 join(node, i);
         }
         for (int w = 0; w < sheet.wires.size(); ++w) {
-            if (isOnWire(sheet.wires.at(w), point) && keep(wireBase + w))
+            if (isOnWire(sheet.wires.at(w), point) && keep(wireBase + w) && meet(node, wireBase + w))
                 join(node, wireBase + w);
         }
     };

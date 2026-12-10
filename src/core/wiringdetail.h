@@ -25,9 +25,10 @@ bool overlap(const Point &a, const Point &b, const Point &c, const Point &d);
 bool passesThrough(const Wire &wire, const Point &point);
 bool passesThroughAny(const Wire &wire, const QList<Point> &points);
 bool shiftsClear(const Sheet &sheet, const Wire &wire, const Point &shift,
-                 const QList<Point> &pins, const QSet<ObjectId> &moving);
+                 const QList<SheetPin> &pins, const QSet<ObjectId> &moving);
 void splitAt(QList<Wire> &wires, int index, const Point &point, const ObjectId &restId);
 void cutAt(QList<Wire> &wires, const Point &point);
+void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd);
 int wiresThrough(const QList<Wire> &wires, const Point &point);
 Point nearestOnWire(const Wire &wire, const Point &point);
 
