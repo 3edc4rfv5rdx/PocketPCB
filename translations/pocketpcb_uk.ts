@@ -4040,6 +4040,10 @@
         <translation>Неможливо записати поруч із %1</translation>
     </message>
     <message>
+        <source>Cannot start %1</source>
+        <translation>Не вдається запустити %1</translation>
+    </message>
+    <message>
         <source>Downloading</source>
         <translation>Завантаження</translation>
     </message>

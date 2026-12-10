@@ -1107,15 +1107,36 @@ void MainWindow::createMenus()
 void MainWindow::startUpdateChecks()
 {
     // A new build put in place starts in the place of this program, with
-    // this window's project open, once every window has closed: the copies
-    // of versions go too, and are never what it opens.
+    // this window's project open, once this window has closed; then every
+    // window closes: the copies of versions go too, and are never what it
+    // opens. A build that does not start gives this window back.
     connect(Updater::instance(), &Updater::restartAsked, this, [this](const QString &program) {
         const QString project = m_document->projectPath();
-        if (!close())
+        // Closing the last window would end the program before it is known
+        // whether the new build starts.
+        const bool quitOnLast = QGuiApplication::quitOnLastWindowClosed();
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        const bool closed = close();
+        const bool started =
+            closed
+            && QProcess::startDetached(program, project.isEmpty() ? QStringList()
+                                                                  : QStringList{project});
+        if (started)
+            QApplication::closeAllWindows();
+        QGuiApplication::setQuitOnLastWindowClosed(quitOnLast);
+        if (!closed)
             return;
-        QApplication::closeAllWindows();
-        QProcess::startDetached(program, project.isEmpty() ? QStringList()
-                                                           : QStringList{project});
+        if (!started) {
+            show();
+            alert(Alert::error(Updater::cannotStartText(program)));
+            return;
+        }
+        // A window that would not close (a library editor with unsaved
+        // changes) keeps the program on until it is closed.
+        const QWidgetList windows = QApplication::topLevelWidgets();
+        if (std::none_of(windows.cbegin(), windows.cend(),
+                         [](const QWidget *window) { return window->isVisible(); }))
+            QCoreApplication::quit();
     });
     Updater::instance()->startChecking(this);
 }

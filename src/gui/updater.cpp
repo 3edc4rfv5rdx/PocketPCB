@@ -352,6 +352,11 @@ void Updater::askRestart(const QString &program, const UpdateInfo &info)
         emit restartAsked(program);
 }
 
+QString Updater::cannotStartText(const QString &program)
+{
+    return tr("Cannot start %1").arg(program);
+}
+
 QString Updater::cannotWriteText(const QString &reason)
 {
     const QString text = tr("Cannot write next to %1").arg(runningAppImage());

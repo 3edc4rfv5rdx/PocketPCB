@@ -4040,6 +4040,10 @@
         <translation>Нельзя записать рядом с %1</translation>
     </message>
     <message>
+        <source>Cannot start %1</source>
+        <translation>Не удаётся запустить %1</translation>
+    </message>
+    <message>
         <source>Downloading</source>
         <translation>Загрузка</translation>
     </message>

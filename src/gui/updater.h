@@ -75,6 +75,8 @@ public:
     // otherwise an update is only its release page and nothing is checked
     // unasked.
     static bool replacesItself();
+    // That the new build at 'program' did not start.
+    static QString cannotStartText(const QString &program);
 
 signals:
     // The new build is in place at 'program' and the user wants it run:

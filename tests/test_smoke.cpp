@@ -620,9 +620,27 @@ private slots:
         MainWindow other;
         other.show();
         QVERIFY(QTest::qWaitForWindowExposed(&other));
-        emit Updater::instance()->restartAsked(QStringLiteral("/nonexistent/pocketpcb"));
+        // A program that starts, standing for the new build.
+        emit Updater::instance()->restartAsked(QStringLiteral("true"));
         QVERIFY(!window.isVisible());
         QVERIFY(!other.isVisible());
+    }
+
+    // A new build that does not start gives the project's window back, and
+    // the others stay as they were.
+    void aNewBuildThatDoesNotStartLeavesTheProgramOpen()
+    {
+        MainWindow window;
+        window.show();
+        window.startUpdateChecks();
+        MainWindow other;
+        other.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&other));
+        emit Updater::instance()->restartAsked(QStringLiteral("/nonexistent/pocketpcb"));
+        QVERIFY(window.isVisible());
+        QVERIFY(other.isVisible());
+        QVERIFY(QGuiApplication::quitOnLastWindowClosed());
+        QVERIFY(window.statusText().contains(QStringLiteral("/nonexistent/pocketpcb")));
     }
 
     void aVersionCopyIsShownForReading()
