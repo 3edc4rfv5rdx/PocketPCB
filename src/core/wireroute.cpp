@@ -1015,8 +1015,9 @@ QList<Point> jointsOn(const Sheet &sheet, const Wire &wire, const QList<ObjectId
 }
 
 // The wire 'points' (two or more) with a way from its last point back to
-// 'to' added, the least bad of routesBetween(); on the grid, gridLaid()
-// when it finds a way. Nothing is cut away.
+// 'to' added, the least bad of routesBetween() that keep its first point
+// and the pins on it, when one does; on the grid, gridLaid() when it finds
+// a way.
 QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacles &obstacles)
 {
     const int n = points.size();
@@ -1028,10 +1029,49 @@ QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacle
             return laid;
     }
     const bool vertical = points.at(n - 2).x == points.at(n - 1).x;
-    QList<QList<Point>> candidates;
-    for (const QList<Point> &route : routesBetween(points.last(), to, vertical))
-        candidates.append(straightened(points + route.mid(1)));
-    return bestWire(candidates, obstacles);
+    // A way back over the wire is cut short there (straightened()): one that
+    // keeps the wire's first point and the pins on it is taken when there is
+    // one, so that what lies on the part cut away is not left.
+    QList<Point> held = {points.first()};
+    for (const auto &[tip, end] : obstacles.pins) {
+        if (isOnWire(points, tip))
+            held.append(tip);
+    }
+    QList<QList<Point>> keeping;
+    QList<QList<Point>> cutting;
+    for (const QList<Point> &route : routesBetween(points.last(), to, vertical)) {
+        const QList<Point> candidate = straightened(points + route.mid(1));
+        const bool keeps = std::all_of(held.cbegin(), held.cend(), [&](const Point &point) {
+            return isOnWire(candidate, point);
+        });
+        (keeps ? keeping : cutting).append(candidate);
+    }
+    // When the wire passes 'to' already, it may just end where it leaves the
+    // last of those it holds and 'to'.
+    if (isOnWire(points, to)) {
+        held.append(to);
+        int segment = 0;
+        Point end = points.first();
+        for (int i = 1; i < points.size(); ++i) {
+            for (const Point &point : held) {
+                if (!isOnSegment(points.at(i - 1), points.at(i), point))
+                    continue;
+                const qint64 along = std::llabs(point.x - points.at(i - 1).x)
+                                     + std::llabs(point.y - points.at(i - 1).y);
+                const qint64 endAlong = std::llabs(end.x - points.at(segment).x)
+                                        + std::llabs(end.y - points.at(segment).y);
+                if (i - 1 > segment || along > endAlong) {
+                    segment = i - 1;
+                    end = point;
+                }
+            }
+        }
+        QList<Point> shortened = points.mid(0, segment + 1);
+        if (shortened.last() != end)
+            shortened.append(end);
+        keeping.append(shortened);
+    }
+    return bestWire(keeping.isEmpty() ? cutting : keeping, obstacles);
 }
 
 // Where 'point', lying on wires of 'wires' not among 'skip', gets sliding

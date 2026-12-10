@@ -481,7 +481,11 @@ private:
                 continue;
             }
             if (m_moved.contains(wire.id)) {
-                wires.append(movedLedBack(wire));
+                // Led back onto itself, as when its ends came to one point,
+                // it is no wire.
+                const Wire ledBack = movedLedBack(wire);
+                if (ledBack.points.size() >= 2)
+                    wires.append(ledBack);
                 continue;
             }
             if (m_lineKept.contains(wire.id)) {

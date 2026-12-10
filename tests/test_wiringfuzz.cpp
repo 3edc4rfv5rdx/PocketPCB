@@ -1032,6 +1032,60 @@ private slots:
         }
     }
 
+    // A part moved with its wire, which is led back to its end held by a
+    // pin left in place (ADD/tofix8.md finding 7), in half pin steps: once
+    // the moved part's pin lands on the held pin itself, and the wire, come
+    // to one point, is gone; once the wire passes the held pin already, and
+    // it ends after the last pin it holds, the moved part's second pin
+    // still on it. Shapes are kept and no join is lost.
+    void aWireLedBackKeepsItsPins()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [&](const QList<QPair<int, int>> &points) {
+            Wire result;
+            result.id = newObjectId();
+            for (const auto &[x, y] : points)
+                result.points.append(at(x, y));
+            return result;
+        };
+        Sheet onePoint;
+        onePoint.components = {part("two", 36, 48, 90), part("two", 24, 48, 0)};
+        onePoint.wires = {wire({{36, 52}, {28, 52}, {28, 48}})};
+        Sheet cutShort;
+        cutShort.components = {part("four", 24, 24, 90), part("four", 24, 12, 0)};
+        cutShort.wires = {wire({{22, 20}, {28, 20}, {28, 14}})};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            QSet<ObjectId> chosen = {onePoint.components.at(1).id, onePoint.wires.at(0).id};
+            bool refused = true;
+            Sheet after = withWiresFollowing(onePoint, movedObjects(onePoint, chosen, at(8, 4)),
+                                             chosen, library, routing, &refused);
+            QVERIFY(!refused);
+            QVERIFY(keepsTheShapeRules(after));
+            QVERIFY(after.wires.isEmpty());
+            QCOMPARE(lostJoins(pinNets(onePoint, library), pinNets(after, library)), 0);
+
+            chosen = {cutShort.components.at(0).id, cutShort.wires.at(0).id};
+            refused = true;
+            after = withWiresFollowing(cutShort, movedObjects(cutShort, chosen, at(4, -6)), chosen,
+                                       library, routing, &refused);
+            QVERIFY(!refused);
+            QVERIFY(keepsTheShapeRules(after));
+            QCOMPARE(int(after.wires.size()), 1);
+            QCOMPARE(after.wires.at(0).points, QList<Point>({at(26, 14), at(30, 14)}));
+            QCOMPARE(lostJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

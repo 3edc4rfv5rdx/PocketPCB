@@ -209,7 +209,9 @@ enum class WireRouting { Hand, Grid };
 // goes, as the end of a moved segment does (withSegmentMoved()); an end that
 // lay on a wire laid again slides the same way along where that wire was,
 // and the wire keeps passing through the point it gets to. A bend
-// leads back to where the end is held, the least bad way, and a wire led
+// leads back to where the end is held, the least bad way of those that
+// keep the pins on the wire, or the wire ends after the last of them when
+// it passes there already; one left as a point is removed. A wire led
 // after a pin keeps passing through it. An end on a pin
 // that is moved as well just goes, whatever else lay there.
 // A wire left in place that passes through a pin that goes counts as joined
