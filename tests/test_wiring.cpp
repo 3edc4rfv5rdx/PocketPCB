@@ -4,6 +4,9 @@
 
 #include <QtTest>
 
+#include <cmath>
+#include <cstdlib>
+
 using namespace ppcb;
 
 namespace {
@@ -1754,6 +1757,35 @@ private slots:
         QCOMPARE(points.last(), h(5, -3));
         for (Coord y = -2; y <= 5; ++y)
             QVERIFY(!isOnWire(points, h(5, y)));
+    }
+
+    // An upright part whose body is a little wider than the grid, moved up
+    // one pin step, the wire from its top pin going off level from where the
+    // pin was: the wire goes round the pin's line, and bends a clear gap off
+    // the body, not right at its corner.
+    void gridWiresBendClearOfBodies()
+    {
+        Library library = gridLibrary();
+        Symbol &symbol = library.symbols[QStringLiteral("grid")];
+        symbol.graphics.first().a = Point{-2 * H, -3 * H / 2};
+        symbol.graphics.first().b = Point{2 * H, 3 * H / 2};
+        Sheet sheet;
+        sheet.components = {gridPart(h(0, 0))};
+        sheet.components.first().rotation = 90;
+        sheet.wires = {wire({h(0, -4), h(20, -4)})};
+        const QSet<ObjectId> part = {sheet.components.first().id};
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, part, h(0, -2)), part,
+                                               library, WireRouting::Grid);
+        QCOMPARE(moved.wires.size(), 1);
+        const QList<Point> &points = moved.wires.first().points;
+        QCOMPARE(points.first(), h(0, -6));
+        // The body, turned and moved: x within 1.5 steps, y from -4 to 0.
+        for (const Point &point : points.mid(1)) {
+            const Coord dx = qMax<Coord>(0, std::llabs(point.x) - 3 * H / 2);
+            const Coord dy = qMax<Coord>(0, qMax<Coord>(-4 * H - point.y, point.y));
+            QVERIFY2(std::hypot(double(dx), double(dy)) >= H,
+                     qPrintable(QStringLiteral("%1 %2").arg(point.x).arg(point.y)));
+        }
     }
 
     // A junction at the origin: one wire from the left, one going up, and

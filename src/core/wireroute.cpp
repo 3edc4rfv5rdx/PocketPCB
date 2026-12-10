@@ -270,6 +270,11 @@ constexpr int GRID_CROSSING_COST = 50;
 // where the pin grid has no way, or where it would be much longer.
 constexpr int GRID_HALF_LINE_COST = GRID_STEP_COST;
 
+// A node outside a body but nearer to it than BEND_GRID costs this much
+// more: a wire keeps a clear gap from the parts where it can, and bends
+// farther off them.
+constexpr int GRID_NEAR_BODY_COST = GRID_STEP_COST;
+
 constexpr int GRID_KEPT_GAIN_MAX = GRID_CROSSING_COST - 1;
 
 // A new wire branching off the net costs as much as a bend: of ways as
@@ -481,6 +486,28 @@ QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
             }
         }
     }
+    // The nodes outside a body but nearer to it than BEND_GRID.
+    QSet<qint64> nearBody;
+    for (const QRectF &body : obstacles.bodies) {
+        const QRectF around = body.adjusted(-step, -step, step, step);
+        const int firstColumn =
+            int(qMax<Coord>(0, floorDiv(Coord(std::floor(around.left())) - left, step)));
+        const int lastColumn =
+            int(qMin<Coord>(columns - 1, ceilDiv(Coord(std::ceil(around.right())) - left, step)));
+        const int firstRow =
+            int(qMax<Coord>(0, floorDiv(Coord(std::floor(around.top())) - top, step)));
+        const int lastRow =
+            int(qMin<Coord>(rows - 1, ceilDiv(Coord(std::ceil(around.bottom())) - top, step)));
+        for (int row = firstRow; row <= lastRow; ++row) {
+            for (int column = firstColumn; column <= lastColumn; ++column) {
+                const Point p = pointOf(GridNode{column, row, 0});
+                const double dx = qMax(0.0, qMax(body.left() - p.x, p.x - body.right()));
+                const double dy = qMax(0.0, qMax(body.top() - p.y, p.y - body.bottom()));
+                if (std::hypot(dx, dy) < step && !blocked.contains(indexOf(column, row)))
+                    nearBody.insert(indexOf(column, row));
+            }
+        }
+    }
     for (const auto &[owner, segment] : obstacles.wires) {
         blockNodesOn(segment.first, segment.first, blocked);
         blockNodesOn(segment.second, segment.second, blocked);
@@ -545,6 +572,8 @@ QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
         if (!goalIndexes.contains(index) && (blocked.contains(index) || ownNodes.contains(index)))
             return -1;
         int cost = crossed.contains(index) ? GRID_CROSSING_COST : 0;
+        if (nearBody.contains(index) && !goalIndexes.contains(index))
+            cost += GRID_NEAR_BODY_COST;
         const Point fromPoint = pointOf(from);
         if (from.row == next.row ? (fromPoint.y - to.y) % PIN_GRID != 0
                                  : (fromPoint.x - to.x) % PIN_GRID != 0)
