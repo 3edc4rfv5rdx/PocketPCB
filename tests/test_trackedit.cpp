@@ -533,6 +533,60 @@ private slots:
         QCOMPARE(gone.tracks.first().id, foreign.id);
     }
 
+    // A dragged piece or corner stops at the last grid step clear of
+    // other nets, as the release commits it (ADD/tofix7.md finding 5).
+    void draggedTracksStopClearOfOtherNets()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        // A free level piece of net A, half a millimetre wide, and one of
+        // net C three steps above it: the clearance and the widths leave it
+        // two steps.
+        Track own;
+        own.id = newObjectId();
+        own.net = QStringLiteral("A");
+        own.width = MM / 2;
+        own.from = mm(0, 0);
+        own.to = mm(10, 0);
+        Track foreign = own;
+        foreign.id = newObjectId();
+        foreign.net = QStringLiteral("C");
+        foreign.from = mm(0, -3);
+        foreign.to = mm(10, -3);
+        design.board.tracks = {own, foreign};
+        TrackHold held = TrackHold::None;
+        const Board stopped = withTrackPieceMovedClear(design, own.id, mm(0, -5), MM, &held);
+        QVERIFY(held == TrackHold::Short);
+        QCOMPARE(findById(stopped.tracks, own.id)->from, mm(0, -2));
+        QCOMPARE(findById(stopped.tracks, own.id)->to, mm(10, -2));
+
+        // Nothing in the way: all five steps.
+        design.board.tracks = {own};
+        const Board free = withTrackPieceMovedClear(design, own.id, mm(0, -5), MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(findById(free.tracks, own.id)->from, mm(0, -5));
+
+        // A corner of net X at (12, 0) dragged onto pad 2 of net B at
+        // (5, 0), 2 mm wide: it stops at (7, 0).
+        design.board = boardWithPart();
+        Track level = own;
+        level.net = QStringLiteral("X");
+        level.from = mm(20, 0);
+        level.to = mm(12, 0);
+        Track upright = level;
+        upright.id = newObjectId();
+        upright.from = mm(12, 0);
+        upright.to = mm(12, 8);
+        design.board.tracks = {level, upright};
+        const Board cornered =
+            withTrackCornerMovedClear(design, level.id, true, mm(5, 0), false, MM, &held);
+        QVERIFY(held == TrackHold::Short);
+        QVERIFY(std::any_of(cornered.tracks.cbegin(), cornered.tracks.cend(), [](const Track &t) {
+            return t.from == mm(7, 0) || t.to == mm(7, 0);
+        }));
+        QVERIFY(shortingTracks(cornered, design, changedTracks(design.board, cornered)).isEmpty());
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

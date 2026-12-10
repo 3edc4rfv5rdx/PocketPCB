@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A dragged piece or corner of track stops at the last grid step clear of other nets, and the release keeps what the preview shows
 - F: A track bend that would short after a moved part turns the other way round before its run is taken back to the ratsnest
 - F: A board track following a moved part no longer lies doubled back over its own previous piece
 - F: Moving a part again moves the last bend of its track instead of adding another

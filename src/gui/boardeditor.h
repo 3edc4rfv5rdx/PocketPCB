@@ -605,8 +605,9 @@ private:
     void valueTyped(const QString &text);
     // Places a hole of holeDrill() at 'at', unless one stands there.
     void placeHole(const Point &at);
-    // The board as a drag of placements or of a text to 'at' leaves it.
-    Board draggedBoard(const QPointF &at) const;
+    // The board as a drag of placements or of a text to 'at' leaves it;
+    // 'held' says why a drag of track stopped short of 'at', if it did.
+    Board draggedBoard(const QPointF &at, TrackHold *held = nullptr) const;
     // Drops what is chosen: the outline, the placements, the text.
     void dropChosen();
     // Chooses the outline whole, and nothing else.
@@ -661,8 +662,15 @@ private:
     // its start (0) or its end (1); -1 for the piece.
     ObjectId m_dragTrack;
     int m_dragTrackCorner = -1;
-    // The board with the piece or the corner taken where 'at' puts it.
-    Board trackDragged(const QPointF &at) const;
+    // The board with the piece or the corner taken where 'at' puts it, as
+    // far as it goes clear of other nets (withTrackPieceMovedClear()).
+    Board trackDragged(const QPointF &at, TrackHold *held) const;
+    // What to tell when a track would come too near another net.
+    static QString trackTooNearMessage();
+    // The reasons a drag of track was held back already told since the
+    // press.
+    bool m_trackShortTold = false;
+    bool m_trackBlockedTold = false;
     Point m_dragAnchor;
     ObjectId m_dragTaken;
     std::optional<Board> m_movedBoard;

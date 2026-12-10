@@ -1175,6 +1175,29 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
         library);
 }
 
+namespace {
+
+// The move 'delta' across the piece 'track': a level or upright one by the
+// other coordinate, a slanted one by whole cells of 'gridStep' across it,
+// another as it is.
+Point pieceAcross(const Track &track, const Point &delta, Coord gridStep)
+{
+    const Point way = track.to - track.from;
+    if (way.x == 0)
+        return Point{delta.x, 0};
+    if (way.y == 0)
+        return Point{0, delta.y};
+    if (std::llabs(way.x) == std::llabs(way.y)) {
+        const bool falling = (way.x > 0) == (way.y > 0);
+        const Coord step =
+            snapToGrid(falling ? (delta.x - delta.y) / 2 : (delta.x + delta.y) / 2, gridStep);
+        return falling ? Point{step, -step} : Point{step, step};
+    }
+    return delta;
+}
+
+} // namespace
+
 Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
                           const Point &delta, Coord gridStep)
 {
@@ -1182,20 +1205,8 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     if (found == nullptr)
         return board;
     const Track track = *found;
-    // Across the piece: a level or upright one by the other coordinate, a
-    // slanted one by whole cells across it, another as it is.
     const Point way = track.to - track.from;
-    Point across = delta;
-    if (way.x == 0) {
-        across = Point{delta.x, 0};
-    } else if (way.y == 0) {
-        across = Point{0, delta.y};
-    } else if (std::llabs(way.x) == std::llabs(way.y)) {
-        const bool falling = (way.x > 0) == (way.y > 0);
-        const Coord step =
-            snapToGrid(falling ? (delta.x - delta.y) / 2 : (delta.x + delta.y) / 2, gridStep);
-        across = falling ? Point{step, -step} : Point{step, step};
-    }
+    const Point across = pieceAcross(track, delta, gridStep);
     if (across == Point())
         return board;
     // Each end: the piece going on from it keeps its way, made longer or
@@ -1272,6 +1283,106 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
         }
     }
     return withPiecesMerged(withPiecesReplaced(board, id, {moved}, gone, added), library);
+}
+
+QSet<ObjectId> changedTracks(const Board &before, const Board &after)
+{
+    QSet<ObjectId> changed;
+    for (const Track &track : after.tracks) {
+        const Track *was = findById(before.tracks, track.id);
+        if (was == nullptr || was->from != track.from || was->to != track.to)
+            changed.insert(track.id);
+    }
+    return changed;
+}
+
+namespace {
+
+// The last of the boards 'step' makes for 1 to 'count' that changes the
+// board of 'design' and shorts nothing, up to the first that does not.
+Board lastClearStep(const Design &design, int count, const std::function<Board(int)> &step,
+                    TrackHold *held)
+{
+    Board last = design.board;
+    TrackHold hold = TrackHold::None;
+    for (int k = 1; k <= count; ++k) {
+        const Board next = step(k);
+        if (next == design.board) {
+            hold = TrackHold::Blocked;
+            break;
+        }
+        if (!shortingTracks(next, design, changedTracks(design.board, next)).isEmpty()) {
+            hold = TrackHold::Short;
+            break;
+        }
+        last = next;
+    }
+    if (held != nullptr)
+        *held = hold;
+    return last;
+}
+
+// The number of grid steps 'gridStep' in the longer coordinate of 'd',
+// rounded up.
+int gridSteps(const Point &d, Coord gridStep)
+{
+    const Coord longer = std::max(std::llabs(d.x), std::llabs(d.y));
+    if (gridStep <= 0)
+        return longer > 0 ? 1 : 0;
+    return int((longer + gridStep - 1) / gridStep);
+}
+
+// 'd' * k / 'count' on the grid 'gridStep', the last exactly 'd'.
+Point gridPart(const Point &d, int k, int count, Coord gridStep)
+{
+    if (k >= count || gridStep <= 0)
+        return d;
+    return Point{snapToGrid(Coord(qint64(d.x) * k / count), gridStep),
+                 snapToGrid(Coord(qint64(d.y) * k / count), gridStep)};
+}
+
+} // namespace
+
+Board withTrackPieceMovedClear(const Design &design, const ObjectId &id, const Point &delta,
+                               Coord gridStep, TrackHold *held)
+{
+    const Track *track = findById(design.board.tracks, id);
+    if (held != nullptr)
+        *held = TrackHold::None;
+    if (track == nullptr)
+        return design.board;
+    // The move across the piece, as withTrackPieceMoved() takes it, in
+    // steps of the grid.
+    const Point across = pieceAcross(*track, delta, gridStep);
+    const int count = gridSteps(across, gridStep);
+    return lastClearStep(
+        design, count,
+        [&](int k) {
+            return withTrackPieceMoved(design.board, design.library, id,
+                                       gridPart(across, k, count, gridStep), gridStep);
+        },
+        held);
+}
+
+Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool atTo,
+                                const Point &to, bool anyAngle, Coord gridStep,
+                                TrackHold *held)
+{
+    const Track *track = findById(design.board.tracks, id);
+    if (held != nullptr)
+        *held = TrackHold::None;
+    if (track == nullptr)
+        return design.board;
+    const Point corner = atTo ? track->to : track->from;
+    const Point d = to - corner;
+    const int count = gridSteps(d, gridStep);
+    return lastClearStep(
+        design, count,
+        [&](int k) {
+            return withTrackCornerMoved(design.board, design.library, id, atTo,
+                                        corner + gridPart(d, k, count, gridStep), anyAngle);
+        },
+        held);
 }
 
 namespace {

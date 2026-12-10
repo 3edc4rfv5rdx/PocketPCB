@@ -2495,6 +2495,10 @@
         <translation>Доріжка підійшла б надто близько до іншого кола</translation>
     </message>
     <message>
+        <source>The track cannot go further this way</source>
+        <translation>Доріжка не може пройти далі в цей бік</translation>
+    </message>
+    <message>
         <source>Track width</source>
         <translation>Ширина доріжки</translation>
     </message>

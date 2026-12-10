@@ -2495,6 +2495,10 @@
         <translation>Дорожка подошла бы слишком близко к другой цепи</translation>
     </message>
     <message>
+        <source>The track cannot go further this way</source>
+        <translation>Дорожка не может пройти дальше в эту сторону</translation>
+    </message>
+    <message>
         <source>Track width</source>
         <translation>Ширина дорожки</translation>
     </message>

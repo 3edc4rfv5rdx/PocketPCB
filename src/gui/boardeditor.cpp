@@ -1030,19 +1030,25 @@ void BoardEditor::deleteTrackStubs()
     emit changed();
 }
 
-Board BoardEditor::trackDragged(const QPointF &at) const
+QString BoardEditor::trackTooNearMessage()
+{
+    return tr("The track would come too near another net");
+}
+
+Board BoardEditor::trackDragged(const QPointF &at, TrackHold *held) const
 {
     const Design &design = m_document->design();
     if (m_dragTrackCorner >= 0) {
         // Shift: the two pieces straight to the corner, at any angle.
         const bool anyAngle =
             QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier);
-        return withTrackCornerMoved(design.board, design.library, m_dragTrack,
-                                    m_dragTrackCorner == 1, m_canvas->snapped(at), anyAngle);
+        return withTrackCornerMovedClear(design, m_dragTrack, m_dragTrackCorner == 1,
+                                         m_canvas->snapped(at), anyAngle, m_canvas->gridStep(),
+                                         held);
     }
-    return withTrackPieceMoved(design.board, design.library, m_dragTrack,
-                               m_canvas->snapped(at) - m_canvas->snapped(m_pressAt),
-                               m_canvas->gridStep());
+    return withTrackPieceMovedClear(design, m_dragTrack,
+                                    m_canvas->snapped(at) - m_canvas->snapped(m_pressAt),
+                                    m_canvas->gridStep(), held);
 }
 
 void BoardEditor::spreadTracks()
@@ -1521,7 +1527,7 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
     return true;
 }
 
-Board BoardEditor::draggedBoard(const QPointF &at) const
+Board BoardEditor::draggedBoard(const QPointF &at, TrackHold *held) const
 {
     const Board &board = m_dragBase;
     // What was taken lands on the grid, wherever it stood before.
@@ -1529,7 +1535,7 @@ Board BoardEditor::draggedBoard(const QPointF &at) const
     if (m_dragText)
         return withPlacementTextMoved(board, m_chosenText, delta);
     if (!m_dragTrack.isNull())
-        return trackDragged(at);
+        return trackDragged(at, held);
     Board moved = withPlacementsMoved(board, chosenPlacements(), delta);
     moved = withHolesMoved(moved, chosenHoles(), delta);
     moved = withBoardTextsMoved(moved, chosenTexts(), delta);
@@ -1797,7 +1803,16 @@ void BoardEditor::move(const QPointF &at)
     }
     if (takes) {
         m_lastAt = at;
-        const Board moved = draggedBoard(at);
+        TrackHold held = TrackHold::None;
+        const Board moved = draggedBoard(at, &held);
+        // Why a track stops short of the mouse, each reason once a drag.
+        if (held == TrackHold::Short && !m_trackShortTold) {
+            m_trackShortTold = true;
+            emit message(trackTooNearMessage());
+        } else if (held == TrackHold::Blocked && !m_trackBlockedTold) {
+            m_trackBlockedTold = true;
+            emit message(tr("The track cannot go further this way"));
+        }
         if (!m_movedBoard || *m_movedBoard != moved) {
             m_movedBoard = moved;
             emit changed();
@@ -1842,21 +1857,17 @@ void BoardEditor::release(const QPointF &at)
         return;
     }
     if (m_movedBoard && !m_dragTrack.isNull()) {
-        // A track that would come too near another net is not moved.
+        // What the preview shows, which stopped clear of other nets; the
+        // check guards against the two rules drifting apart.
         const Board moved = *m_movedBoard;
         const Design &design = m_document->design();
-        QSet<ObjectId> changedTracks;
-        for (const Track &track : moved.tracks) {
-            const Track *was = findById(design.board.tracks, track.id);
-            if (was == nullptr || was->from != track.from || was->to != track.to)
-                changedTracks.insert(track.id);
-        }
+        const QSet<ObjectId> touched = changedTracks(design.board, moved);
         const ObjectId taken = m_dragTrack;
         dropDrag();
-        if (!shortingTracks(moved, design, changedTracks).isEmpty())
-            emit message(tr("The track would come too near another net"));
+        if (!shortingTracks(moved, design, touched).isEmpty())
+            emit message(trackTooNearMessage());
         else if (moved != design.board)
-            applyBoard(Action::MoveTrack, withTracksByHand(moved, changedTracks), {taken});
+            applyBoard(Action::MoveTrack, withTracksByHand(moved, touched), {taken});
         emit changed();
         return;
     }
@@ -2934,6 +2945,8 @@ void BoardEditor::dropDrag()
     m_dragText = false;
     m_dragTrack = ObjectId();
     m_dragTrackCorner = -1;
+    m_trackShortTold = false;
+    m_trackBlockedTold = false;
     m_movedBoard.reset();
     m_framing = false;
     m_pressEmpty = false;

@@ -205,6 +205,23 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
 // way to meet it again; when one cannot, the board stays as it is.
 Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
                           const Point &delta, Coord gridStep);
+// Why a drag of track stopped short of where the mouse is.
+enum class TrackHold { None, Short, Blocked };
+// The tracks of 'after' that are new or whose ends differ from 'before'.
+QSet<ObjectId> changedTracks(const Board &before, const Board &after);
+// withTrackPieceMoved() of the board of 'design' a grid step across at a
+// time, up to 'delta': the last move that changes the board and leaves no
+// changed track (changedTracks()) shorting (shortingTracks()), stopping at
+// the first that does not; the board as it is when even the first does not.
+// 'held' says why it stopped short of 'delta', if it did.
+Board withTrackPieceMovedClear(const Design &design, const ObjectId &id, const Point &delta,
+                               Coord gridStep, TrackHold *held);
+// withTrackCornerMoved() of the board of 'design' to the grid points on the
+// way from the corner to 'to', a grid step along the longer axis at a time,
+// by the same rule.
+Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool atTo,
+                                const Point &to, bool anyAngle, Coord gridStep,
+                                TrackHold *held);
 // 'board' with its pieces of track 'ids' (every one when empty) moved across
 // themselves (withTrackPieceMoved()), a cell of 'gridStep' at a time and a
 // few cells at most, wherever that leaves them more room to the copper of
