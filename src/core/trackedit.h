@@ -148,7 +148,9 @@ Board withoutAnyTracks(const Board &board);
 // else the one leaving the pad straight; its new corner starts a new piece
 // like it. When its far end is a bend held by nothing else, and the way
 // from where the piece before it begins goes on as that piece went, both
-// are laid again from there instead: that piece only grows or shrinks. A piece at an angle of its own, or both of whose ends go,
+// are laid again from there instead: that piece only grows or shrinks.
+// A way whose first piece would go back over the piece before shortens
+// that piece instead of lying doubled on it. A piece at an angle of its own, or both of whose ends go,
 // stretches; one moved whole stays whole. A pad left where it was holds the
 // ends on it; a piece shrunk to nothing goes. The tracks 'carried', moved
 // whole with the parts, stay as they are in 'after'.

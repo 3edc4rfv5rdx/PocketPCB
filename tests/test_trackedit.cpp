@@ -407,6 +407,26 @@ private slots:
         QCOMPARE(again.tracks.at(1).from, mm(5, 2));
         QCOMPARE(again.tracks.at(1).to, mm(7, 0));
 
+        // A level last piece after a slanted one, the pad moved so far back
+        // up that the way turns off the slanted piece: that piece ends where
+        // it turns, and nothing lies doubled over it.
+        Board bent = board;
+        bent.tracks[0].from = mm(5, 0);
+        bent.tracks[0].to = mm(8, 0);
+        Track slant = level;
+        slant.id = newObjectId();
+        slant.from = mm(11, -3);
+        slant.to = mm(8, 0);
+        bent.tracks.append(slant);
+        const Board back = movedBy(bent, mm(5, -4));
+        QCOMPARE(back.tracks.size(), 2);
+        QCOMPARE(back.tracks.at(0).id, slant.id);
+        QCOMPARE(back.tracks.at(0).from, mm(11, -3));
+        QCOMPARE(back.tracks.at(0).to, mm(10, -2));
+        QCOMPARE(back.tracks.at(1).id, level.id);
+        QCOMPARE(back.tracks.at(1).from, mm(10, -4));
+        QCOMPARE(back.tracks.at(1).to, mm(10, -2));
+
         // At 30 degrees or so: it just stretches.
         Board slanted = board;
         slanted.tracks[0].to = mm(15, 6);

@@ -736,43 +736,54 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         }
         const Point far = fromMoved ? track.to : track.from;
         const Point near = fromMoved ? from : to;
-        // A bend at the far end, with the piece before it at the board's
-        // angles and staying: both are laid again from where that piece
-        // begins when the way there goes on as it went, so that the piece
-        // only grows or shrinks and the bend moves, and bends do not pile up
-        // from one move to the next.
+        // The piece before it, when its far end is a bend held by nothing
+        // else and that piece is at the board's angles and stays.
+        int before = -1;
         if (!holds(far, track.side, endsAt(far, track.net, track.side))) {
-            int before = -1;
             for (int b = 0; b < all.size(); ++b) {
                 const Track &other = all.at(b);
                 if (b != t && other.net == track.net && other.side == track.side
                     && other.from != other.to && (other.from == far || other.to == far))
                     before = b;
             }
-            const Track *prior = before >= 0 ? &all.at(before) : nullptr;
-            if (prior != nullptr && !taken.contains(before) && !carried.contains(prior->id) && atBoardAngle(prior->to - prior->from)
-                && followed(*prior, prior->from) == prior->from
-                && followed(*prior, prior->to) == prior->to) {
-                const Point start = prior->from == far ? prior->to : prior->from;
-                const Point went = far - start;
-                QList<Point> way;
-                for (const bool diagonalFirst : {false, true}) {
-                    const QList<Point> candidate = trackCorners(start, near, diagonalFirst);
-                    if (way.isEmpty() && candidate.size() >= 2 && goesOn(candidate, went))
-                        way = candidate;
-                }
-                if (!way.isEmpty()) {
-                    QList<Track> laid;
-                    const bool priorAlong = prior->from == start;
-                    laid.append(piece(*prior, prior->id, way.at(0), way.at(1), priorAlong));
-                    for (int i = 2; i < way.size(); ++i)
-                        laid.append(piece(track, i == 2 ? track.id : newObjectId(),
-                                          way.at(i - 1), way.at(i), !fromMoved));
-                    taken.insert(before);
-                    pieces.insert(before, {});
-                    pieces.insert(t, laid);
-                    continue;
-                }
+            if (before >= 0) {
+                const Track &other = all.at(before);
+                if (taken.contains(before) || carried.contains(other.id)
+                    || !atBoardAngle(other.to - other.from)
+                    || followed(other, other.from) != other.from
+                    || followed(other, other.to) != other.to)
+                    before = -1;
+            }
+        }
+        const Track *prior = before >= 0 ? &all.at(before) : nullptr;
+        const Point start =
+            prior == nullptr ? far : (prior->from == far ? prior->to : prior->from);
+        // The piece before it from 'start' to the second point of 'way',
+        // then the track laid along 'way' from there.
+        const auto layWithPrior = [&](const QList<Point> &way) {
+            QList<Track> laid;
+            laid.append(piece(*prior, prior->id, start, way.at(1), prior->from == start));
+            for (int i = 2; i < way.size(); ++i)
+                laid.append(piece(track, i == 2 ? track.id : newObjectId(), way.at(i - 1),
+                                  way.at(i), !fromMoved));
+            taken.insert(before);
+            pieces.insert(before, {});
+            pieces.insert(t, laid);
+        };
+        // Both are laid again from where the piece before begins when the
+        // way there goes on as it went, so that the piece only grows or
+        // shrinks and the bend moves, and bends do not pile up from one
+        // move to the next.
+        if (prior != nullptr) {
+            QList<Point> way;
+            for (const bool diagonalFirst : {false, true}) {
+                const QList<Point> candidate = trackCorners(start, near, diagonalFirst);
+                if (way.isEmpty() && candidate.size() >= 2 && goesOn(candidate, far - start))
+                    way = candidate;
+            }
+            if (!way.isEmpty()) {
+                layWithPrior(way);
+                continue;
             }
         }
         // Laid again from its far end at the board's angles: of the two
@@ -784,6 +795,13 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         if (way.size() >= 2 && straightFirst.size() >= 2 && !goesOn(way, went)
             && goesOn(straightFirst, went))
             way = straightFirst;
+        // Its first piece going back over the piece before: that piece ends
+        // where the way turns off it (or runs on past its start), and the
+        // track lies on from there, not doubled over it.
+        if (prior != nullptr && way.size() >= 2 && goesOn(way, start - far)) {
+            layWithPrior(way);
+            continue;
+        }
         QList<Track> laid;
         // The piece from the far end keeps the track; the next is new.
         for (int i = 1; i < way.size(); ++i)
