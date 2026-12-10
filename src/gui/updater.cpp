@@ -3,6 +3,7 @@
 #include "appsettings.h"
 #include "version.h"
 
+#include <QApplication>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -27,6 +28,8 @@ namespace {
 // made again this often while the program runs.
 const int FIRST_CHECK_MS = 5000;
 const int CHECK_EVERY_MS = 5 * 60 * 60 * 1000;
+// A box held back while the program is busy is tried again this often.
+const int IDLE_RETRY_MS = 2000;
 // A server that says nothing for this long is unreachable.
 const int TRANSFER_TIMEOUT_MS = 30000;
 // The download is written beside the AppImage, under this ending until it
@@ -55,8 +58,50 @@ Updater::Updater(QWidget *window)
     , m_window(window)
     , m_network(new QNetworkAccessManager(this))
     , m_timer(new QTimer(this))
+    , m_idleTimer(new QTimer(this))
 {
     connect(m_timer, &QTimer::timeout, this, [this] { check(false); });
+    m_idleTimer->setSingleShot(true);
+    m_idleTimer->setInterval(IDLE_RETRY_MS);
+    connect(m_idleTimer, &QTimer::timeout, this, &Updater::runWhenIdle);
+}
+
+int Updater::s_holds = 0;
+
+Updater::Hold::Hold()
+{
+    ++s_holds;
+}
+
+Updater::Hold::~Hold()
+{
+    --s_holds;
+}
+
+bool Updater::idle()
+{
+    return s_holds == 0 && QApplication::activeModalWidget() == nullptr
+           && QApplication::activePopupWidget() == nullptr
+           && QGuiApplication::mouseButtons() == Qt::NoButton;
+}
+
+void Updater::whenIdle(std::function<void()> action)
+{
+    m_whenIdle = std::move(action);
+    runWhenIdle();
+}
+
+void Updater::runWhenIdle()
+{
+    if (!m_whenIdle)
+        return;
+    if (!idle()) {
+        m_idleTimer->start();
+        return;
+    }
+    const std::function<void()> action = std::move(m_whenIdle);
+    m_whenIdle = nullptr;
+    action();
 }
 
 void Updater::startChecking()
@@ -102,25 +147,31 @@ void Updater::check(bool manual)
             reply->error() == QNetworkReply::NoError
                 ? parseUpdateManifest(reply->readAll(), manifestUrl)
                 : std::nullopt;
-        m_busy = false;
-        if (!info) {
-            if (manual)
-                message(tr("Update server unreachable"), true);
-            return;
-        }
-        const QString current = QLatin1String(appVersion());
-        if (compareVersions(info->version, current) <= 0) {
-            if (manual)
-                message(tr("You are on the latest version") + QStringLiteral(" (")
-                            + current + QLatin1Char(')'),
-                        false);
-            return;
-        }
-        if (!manual && !updateDue(*info, current, AppSettings::updateOffers(),
-                                  QDateTime::currentMSecsSinceEpoch()))
-            return;
-        offer(*info);
+        // Whatever it found is told once the program is free for it.
+        whenIdle([this, info, manual] { answerCheck(info, manual); });
     });
+}
+
+void Updater::answerCheck(const std::optional<UpdateInfo> &info, bool manual)
+{
+    m_busy = false;
+    if (!info) {
+        if (manual)
+            message(tr("Update server unreachable"), true);
+        return;
+    }
+    const QString current = QLatin1String(appVersion());
+    if (compareVersions(info->version, current) <= 0) {
+        if (manual)
+            message(tr("You are on the latest version") + QStringLiteral(" (") + current
+                        + QLatin1Char(')'),
+                    false);
+        return;
+    }
+    if (!manual && !updateDue(*info, current, AppSettings::updateOffers(),
+                              QDateTime::currentMSecsSinceEpoch()))
+        return;
+    offer(*info);
 }
 
 void Updater::offer(const UpdateInfo &info)
@@ -205,6 +256,8 @@ void Updater::download(const UpdateInfo &info)
     connect(reply, &QNetworkReply::finished, this,
             [this, reply, part, writeError, progress, info] {
         reply->deleteLater();
+        // Gone at once, so that its modality does not hold back what follows.
+        progress->hide();
         progress->deleteLater();
         const QByteArray rest = reply->readAll();
         if (writeError->isEmpty() && part->write(rest) != rest.size())
@@ -213,27 +266,31 @@ void Updater::download(const UpdateInfo &info)
         if (writeError->isEmpty() && !part->flush())
             *writeError = part->errorString();
         part->close();
-        m_busy = false;
-        if (!writeError->isEmpty()) {
-            part->remove();
-            message(cannotWriteText(*writeError), true);
-            return;
-        }
-        const bool stopped = reply->error() == QNetworkReply::OperationCanceledError;
-        if (reply->error() != QNetworkReply::NoError) {
-            part->remove();
-            if (!stopped)
-                message(tr("Download failed") + QStringLiteral(": ") + reply->errorString(),
-                        true);
-            return;
-        }
+        // What went wrong, told to the user; a download the user stopped
+        // goes without a word.
+        QString failure;
+        bool stopped = false;
+        if (!writeError->isEmpty())
+            failure = cannotWriteText(*writeError);
+        else if (reply->error() == QNetworkReply::OperationCanceledError)
+            stopped = true;
+        else if (reply->error() != QNetworkReply::NoError)
+            failure = tr("Download failed") + QStringLiteral(": ") + reply->errorString();
         // Read back from the disk: the file put in place is the one checked.
-        if (!isUpdateFile(part->fileName(), info)) {
+        else if (!isUpdateFile(part->fileName(), info))
+            failure = tr("Download was corrupted");
+        const bool done = failure.isEmpty() && !stopped;
+        if (!done)
             part->remove();
-            message(tr("Download was corrupted"), true);
-            return;
-        }
-        install(part->fileName(), info);
+        const QString path = part->fileName();
+        // The answer waits until the program is free for it.
+        whenIdle([this, done, failure, path, info] {
+            m_busy = false;
+            if (done)
+                install(path, info);
+            else if (!failure.isEmpty())
+                message(failure, true);
+        });
     });
 }
 

@@ -22,6 +22,7 @@
 #include "saveprojectdialog.h"
 #include "sheeteditor.h"
 #include "sheettabs.h"
+#include "updater.h"
 #include "wiring.h"
 
 #include <QAction>
@@ -590,6 +591,24 @@ private slots:
 
     // A version opens in a window for reading only, its number in the
     // title, and is not made a recent project.
+    void updatesWaitWhileTheProgramIsBusy()
+    {
+        QTRY_VERIFY(Updater::idle());
+        {
+            // A long operation, as the autorouter's, holds the updater.
+            const Updater::Hold held;
+            QVERIFY(!Updater::idle());
+        }
+        QVERIFY(Updater::idle());
+        // A modal box up: an offer would come up on top of it.
+        QDialog box;
+        box.setWindowModality(Qt::ApplicationModal);
+        box.show();
+        QVERIFY(!Updater::idle());
+        box.hide();
+        QVERIFY(Updater::idle());
+    }
+
     void aVersionCopyIsShownForReading()
     {
         QTemporaryDir dir;

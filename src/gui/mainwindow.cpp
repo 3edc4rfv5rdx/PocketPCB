@@ -2893,6 +2893,7 @@ std::optional<Shortened> MainWindow::shortenedConnections()
     const Design &design = m_document->design();
     if (!boardInLine(design))
         return std::nullopt;
+    const Updater::Hold updatesHeld;
     QProgressDialog box(shortenTitle(), tr("Stop"), 0, 0, this);
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
@@ -2940,6 +2941,7 @@ void MainWindow::placeParts()
         return;
     }
     const QString title = BoardEditor::actionName(BoardEditor::Action::Autoplace);
+    const Updater::Hold updatesHeld;
     QProgressDialog box(title, tr("Stop"), 0, 0, this);
     box.setWindowModality(Qt::WindowModal);
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
@@ -2984,6 +2986,7 @@ void MainWindow::routeBoard(bool chosen)
         }
     }
     const QString title = BoardEditor::actionName(BoardEditor::Action::Autoroute);
+    const Updater::Hold updatesHeld;
     QElapsedTimer clock;
     clock.start();
     QProgressDialog box(title, tr("Stop"), 0, 0, this);

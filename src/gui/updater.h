@@ -5,6 +5,9 @@
 #include <QObject>
 #include <QPointer>
 
+#include <functional>
+#include <optional>
+
 class QNetworkAccessManager;
 class QTimer;
 class QWidget;
@@ -27,12 +30,32 @@ namespace ppcb {
 // name, leaving that one as it is, and offers to restart with it; outside an
 // AppImage it opens the release's page instead. Later puts the build off for a while,
 // Cancel for good; a newer one is offered all the same.
+//
+// No box of the updater comes up while the program is busy (idle()): what a
+// check or a download has to say waits for it, the offer and the restart
+// question included, so that none stops an operation half way.
 class Updater : public QObject
 {
     Q_OBJECT
 
 public:
     explicit Updater(QWidget *window);
+
+    // While one lives the program is busy for the updater: an operation
+    // that runs a progress loop of its own (autorouter, autoplacer) holds
+    // one, so no box comes up inside it.
+    class Hold
+    {
+    public:
+        Hold();
+        ~Hold();
+        Hold(const Hold &) = delete;
+        Hold &operator=(const Hold &) = delete;
+    };
+
+    // Nothing held, no modal box or menu up, no mouse button down: a box of
+    // the updater may come up.
+    static bool idle();
 
     // The start-up check, a few seconds on, and then every five hours.
     void startChecking();
@@ -54,7 +77,12 @@ signals:
     void restartAsked(const QString &program);
 
 private:
+    // Runs 'action' as soon as the program is idle(), now if it is.
+    void whenIdle(std::function<void()> action);
+    void runWhenIdle();
     void check(bool manual);
+    // Tells what a check found, offering the build when there is one.
+    void answerCheck(const std::optional<UpdateInfo> &info, bool manual);
     void offer(const UpdateInfo &info);
     void download(const UpdateInfo &info);
     // Gives the file 'part', downloaded and checked, its name
@@ -73,8 +101,14 @@ private:
     QWidget *m_window;
     QNetworkAccessManager *m_network;
     QTimer *m_timer;
-    // One check, offer or download at a time.
+    // Tries again an action waiting for the program to be idle.
+    QTimer *m_idleTimer;
+    std::function<void()> m_whenIdle;
+    // One check, offer or download at a time, until what it has to say is
+    // told.
     bool m_busy = false;
+    // Hold objects alive.
+    static int s_holds;
 };
 
 } // namespace ppcb
