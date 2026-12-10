@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Moving a part again moves the last bend of its track instead of adding another
 - E: A board track following a moved part is laid again level or upright and at 45 degrees instead of stretching askew
 - N: A text on a sheet can have a frame and a leader with an arrow that stays on the pin or wire it points to
 - N: A drag that would join two nets marks the point with a red ring, and the status bar names the nets joined

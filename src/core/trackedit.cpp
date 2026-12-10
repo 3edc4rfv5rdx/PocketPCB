@@ -667,11 +667,59 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
     const auto atBoardAngle = [](const Point &d) {
         return d.x == 0 || d.y == 0 || std::abs(d.x) == std::abs(d.y);
     };
-    Board result = after;
-    QList<Track> tracks;
-    for (Track track : std::as_const(result.tracks)) {
-        if (carried.contains(track.id)) {
-            tracks.append(track);
+    // True when the first piece of 'points' goes the way 'went' does.
+    const auto goesOn = [](const QList<Point> &points, const Point &went) {
+        const Point leg = points.at(1) - points.first();
+        return sign(leg.x) == sign(went.x) && sign(leg.y) == sign(went.y);
+    };
+    const QList<Track> &all = after.tracks;
+    // True when a track ending at 'point' on 'side' is held there by more
+    // than a bend: a pad or a via, a third track end, or a track going on
+    // through it.
+    const auto holds = [&](const Point &point, BoardSide side, int ends) {
+        if (ends != 2)
+            return true;
+        const bool onPad = std::any_of(now.cbegin(), now.cend(), [&](const NetPad &pad) {
+            return pad.at == point && (side == BoardSide::Top ? pad.top : pad.bottom);
+        });
+        const bool through = std::any_of(all.cbegin(), all.cend(), [&](const Track &t) {
+            const Point d = t.to - t.from;
+            const Point p = point - t.from;
+            return t.side == side && point != t.from && point != t.to
+                   && qint64(d.x) * p.y == qint64(d.y) * p.x
+                   && qMin(t.from.x, t.to.x) <= point.x && point.x <= qMax(t.from.x, t.to.x)
+                   && qMin(t.from.y, t.to.y) <= point.y && point.y <= qMax(t.from.y, t.to.y);
+        });
+        return onPad || through
+               || std::any_of(after.vias.cbegin(), after.vias.cend(),
+                              [&point](const Via &via) { return via.at == point; });
+    };
+    // The number of ends of the tracks of 'net' and 'side' at 'point'.
+    const auto endsAt = [&all](const Point &point, const QString &net, BoardSide side) {
+        return int(std::count_if(all.cbegin(), all.cend(), [&](const Track &t) {
+            return t.net == net && t.side == side && t.from != t.to
+                   && (t.from == point || t.to == point);
+        }));
+    };
+    // Each track's pieces, by its index in 'all'; those laid again with the
+    // one before them leave that one none.
+    QHash<int, QList<Track>> pieces;
+    QSet<int> taken;
+    // A piece of 'track', from 'a' to 'b', with the id 'id', facing as the
+    // track did when 'along' (its 'from' nearer the far end).
+    const auto piece = [](const Track &track, const ObjectId &id, const Point &a, const Point &b,
+                          bool along) {
+        Track result = track;
+        result.id = id;
+        result.from = along ? a : b;
+        result.to = along ? b : a;
+        return result;
+    };
+    for (int t = 0; t < all.size(); ++t) {
+        Track track = all.at(t);
+        if (carried.contains(track.id) || taken.contains(t)) {
+            if (!taken.contains(t))
+                pieces.insert(t, {track});
             continue;
         }
         const Point from = followed(track, track.from);
@@ -683,38 +731,71 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         if (fromMoved == toMoved || !atBoardAngle(track.to - track.from)) {
             track.from = from;
             track.to = to;
-            tracks.append(track);
+            pieces.insert(t, {track});
             continue;
+        }
+        const Point far = fromMoved ? track.to : track.from;
+        const Point near = fromMoved ? from : to;
+        // A bend at the far end, with the piece before it at the board's
+        // angles and staying: both are laid again from where that piece
+        // begins when the way there goes on as it went, so that the piece
+        // only grows or shrinks and the bend moves, and bends do not pile up
+        // from one move to the next.
+        if (!holds(far, track.side, endsAt(far, track.net, track.side))) {
+            int before = -1;
+            for (int b = 0; b < all.size(); ++b) {
+                const Track &other = all.at(b);
+                if (b != t && other.net == track.net && other.side == track.side
+                    && other.from != other.to && (other.from == far || other.to == far))
+                    before = b;
+            }
+            const Track *prior = before >= 0 ? &all.at(before) : nullptr;
+            if (prior != nullptr && !taken.contains(before) && !carried.contains(prior->id) && atBoardAngle(prior->to - prior->from)
+                && followed(*prior, prior->from) == prior->from
+                && followed(*prior, prior->to) == prior->to) {
+                const Point start = prior->from == far ? prior->to : prior->from;
+                const Point went = far - start;
+                QList<Point> way;
+                for (const bool diagonalFirst : {false, true}) {
+                    const QList<Point> candidate = trackCorners(start, near, diagonalFirst);
+                    if (way.isEmpty() && candidate.size() >= 2 && goesOn(candidate, went))
+                        way = candidate;
+                }
+                if (!way.isEmpty()) {
+                    QList<Track> laid;
+                    const bool priorAlong = prior->from == start;
+                    laid.append(piece(*prior, prior->id, way.at(0), way.at(1), priorAlong));
+                    for (int i = 2; i < way.size(); ++i)
+                        laid.append(piece(track, i == 2 ? track.id : newObjectId(),
+                                          way.at(i - 1), way.at(i), !fromMoved));
+                    taken.insert(before);
+                    pieces.insert(before, {});
+                    pieces.insert(t, laid);
+                    continue;
+                }
+            }
         }
         // Laid again from its far end at the board's angles: of the two
         // ways, the one going on as the track went, else the one leaving
         // the pad straight.
-        const Point far = fromMoved ? track.to : track.from;
-        const Point near = fromMoved ? from : to;
         const Point went = (fromMoved ? track.from : track.to) - far;
         QList<Point> way = trackCorners(far, near, true);
         const QList<Point> straightFirst = trackCorners(far, near, false);
-        const auto goesOn = [&went](const QList<Point> &points) {
-            const Point leg = points.at(1) - points.first();
-            return sign(leg.x) == sign(went.x) && sign(leg.y) == sign(went.y);
-        };
-        if (way.size() >= 2 && straightFirst.size() >= 2 && !goesOn(way)
-            && goesOn(straightFirst))
+        if (way.size() >= 2 && straightFirst.size() >= 2 && !goesOn(way, went)
+            && goesOn(straightFirst, went))
             way = straightFirst;
-        if (way.size() < 2)
-            continue;
+        QList<Track> laid;
         // The piece from the far end keeps the track; the next is new.
-        for (int i = 1; i < way.size(); ++i) {
-            Track piece = track;
-            if (i > 1)
-                piece.id = newObjectId();
-            piece.from = fromMoved ? way.at(i) : way.at(i - 1);
-            piece.to = fromMoved ? way.at(i - 1) : way.at(i);
-            tracks.append(piece);
-        }
+        for (int i = 1; i < way.size(); ++i)
+            laid.append(piece(track, i == 1 ? track.id : newObjectId(), way.at(i - 1),
+                              way.at(i), !fromMoved));
+        pieces.insert(t, laid);
     }
-    tracks.removeIf([](const Track &track) { return track.from == track.to; });
-    result.tracks = tracks;
+    Board result = after;
+    result.tracks.clear();
+    for (int t = 0; t < all.size(); ++t)
+        result.tracks.append(pieces.value(t));
+    result.tracks.removeIf([](const Track &track) { return track.from == track.to; });
     return result;
 }
 

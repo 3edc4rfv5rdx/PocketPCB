@@ -397,6 +397,16 @@ private slots:
         QCOMPARE(across.tracks.at(1).from, mm(5, 1));
         QCOMPARE(across.tracks.at(0).from, across.tracks.at(1).to);
 
+        // Moved across again: the level piece only shrinks and the bend
+        // moves; no second bend.
+        const Board again = movedBy(across, mm(0, 1));
+        QCOMPARE(again.tracks.size(), 2);
+        QCOMPARE(again.tracks.at(0).id, level.id);
+        QCOMPARE(again.tracks.at(0).from, mm(7, 0));
+        QCOMPARE(again.tracks.at(0).to, mm(15, 0));
+        QCOMPARE(again.tracks.at(1).from, mm(5, 2));
+        QCOMPARE(again.tracks.at(1).to, mm(7, 0));
+
         // At 30 degrees or so: it just stretches.
         Board slanted = board;
         slanted.tracks[0].to = mm(15, 6);
