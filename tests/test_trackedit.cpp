@@ -649,6 +649,34 @@ private slots:
         QCOMPARE(findById(along.tracks, up)->from, mm(7, 12));
         QCOMPARE(findById(along.tracks, across)->to, mm(7, 12));
 
+        // A level piece from (0, 10) to (-10, 10), coming from (1, 6) down
+        // to (1, 9) and at 45 degrees to (0, 10), moved up by 2, past where
+        // the slanted one begins: the two are laid again from (1, 6), down
+        // to (1, 7) and at 45 degrees to the piece, not bent back to it.
+        Board hooked;
+        Track hookUp;
+        hookUp.id = newObjectId();
+        hookUp.net = QStringLiteral("A");
+        hookUp.width = MM / 2;
+        hookUp.from = mm(1, 6);
+        hookUp.to = mm(1, 9);
+        Track hookSlant = hookUp;
+        hookSlant.id = newObjectId();
+        hookSlant.from = mm(1, 9);
+        hookSlant.to = mm(0, 10);
+        Track hookLevel = hookUp;
+        hookLevel.id = newObjectId();
+        hookLevel.from = mm(0, 10);
+        hookLevel.to = mm(-10, 10);
+        hooked.tracks = {hookUp, hookSlant, hookLevel};
+        const Board unhooked = withTrackPieceMoved(hooked, library(), hookLevel.id, mm(0, -2), MM);
+        QCOMPARE(unhooked.tracks.size(), 3);
+        QCOMPARE(findById(unhooked.tracks, hookUp.id)->from, mm(1, 6));
+        QCOMPARE(findById(unhooked.tracks, hookUp.id)->to, mm(1, 7));
+        QCOMPARE(findById(unhooked.tracks, hookSlant.id)->from, mm(1, 7));
+        QCOMPARE(findById(unhooked.tracks, hookSlant.id)->to, mm(0, 8));
+        QCOMPARE(findById(unhooked.tracks, hookLevel.id)->from, mm(0, 8));
+
         // The first piece moved sideways: its end on the pad gets a piece
         // to it.
         const Board shifted = withTrackPieceMoved(board, library(), down, mm(-2, 0), MM);

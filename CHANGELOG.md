@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A dragged piece of track lays its neighbour again at the board's angles instead of bending a hook back to it
 - I: Test that a piece of track held back by a branch stops and says why
 - E: A dragged piece or corner of track stops at the last grid step clear of other nets, and the release keeps what the preview shows
 - F: A track bend that would short after a moved part turns the other way round before its run is taken back to the ratsnest
