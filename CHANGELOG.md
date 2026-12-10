@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Wires laid on the grid bend on the pin grid, using half of it only where there is no room
 - E: A wire between two pins of a mirrored part stays as it was instead of losing a pin
 - E: A wire running along a pin's own line, through the part, no longer joins that pin
 - E: A label whose wire a drag removes goes with it instead of staying on nothing

@@ -1230,6 +1230,36 @@ private slots:
         }
     }
 
+    // An upright part moved up one pin step, its top pin's wire going off
+    // level from where the pin was: the wire cannot come straight down the
+    // pin's line, and goes round it on the grid of the pins, which has room,
+    // not on half of it.
+    void aGridWireBendsOnThePinGrid()
+    {
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        part.rotation = 90;
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {Point{0, -2 * G}, Point{20 * G, -2 * G}};
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.wires = {wire};
+        bool refused = true;
+        const Sheet after =
+            withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{0, -G}), {part.id},
+                               library, WireRouting::Grid, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(lostJoins(pinNets(sheet, library), pinNets(after, library)), 0);
+        for (const Wire &laid : after.wires) {
+            for (const Point &point : laid.points)
+                QVERIFY2(point.x % G == 0 && point.y % G == 0,
+                         qPrintable(QStringLiteral("%1 %2").arg(point.x).arg(point.y)));
+        }
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

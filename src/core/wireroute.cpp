@@ -265,6 +265,11 @@ constexpr int GRID_BEND_COST = 400;
 
 constexpr int GRID_CROSSING_COST = 50;
 
+// A step along a line between those of the pin grid through the point a
+// way goes to costs this much more: a wire bends on half the pin grid only
+// where the pin grid has no way, or where it would be much longer.
+constexpr int GRID_HALF_LINE_COST = GRID_STEP_COST;
+
 constexpr int GRID_KEPT_GAIN_MAX = GRID_CROSSING_COST - 1;
 
 // A new wire branching off the net costs as much as a bend: of ways as
@@ -540,6 +545,10 @@ QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
         if (!goalIndexes.contains(index) && (blocked.contains(index) || ownNodes.contains(index)))
             return -1;
         int cost = crossed.contains(index) ? GRID_CROSSING_COST : 0;
+        const Point fromPoint = pointOf(from);
+        if (from.row == next.row ? (fromPoint.y - to.y) % PIN_GRID != 0
+                                 : (fromPoint.x - to.x) % PIN_GRID != 0)
+            cost += GRID_HALF_LINE_COST;
         const auto start = startAt.constFind(indexOf(from.column, from.row));
         if (start != startAt.constEnd() && start->heading != Point()) {
             const Point heading{next.column - from.column, next.row - from.row};
