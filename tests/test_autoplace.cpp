@@ -307,6 +307,23 @@ private slots:
         QCOMPARE(autoplaced(design, {}).board, autoplaced(design, {}).board);
     }
 
+    // The trials are limited by work, not time: the same board whether the
+    // first trial is always cut off or none is (ADD/tofix7.md finding 7).
+    void sameWhateverTheWork()
+    {
+        Design design = emptyBoard();
+        for (int i = 0; i < 5; ++i)
+            addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                    mm(60.96, 5.08 * i), QStringLiteral("N%1").arg(i), QStringLiteral("N%1").arg(i + 1));
+        const TrialWork tiny{1, 1};
+        const AutoplaceResult cut = autoplaced(design, {}, {}, tiny);
+        const AutoplaceResult cutAgain = autoplaced(design, {}, {}, tiny);
+        QCOMPARE(cut.board, cutAgain.board);
+        QCOMPARE(cut.placed, cutAgain.placed);
+        const TrialWork huge{qint64(1) << 40, qint64(1) << 40};
+        QCOMPARE(autoplaced(design, {}, {}, huge).board, autoplaced(design, {}, {}, huge).board);
+    }
+
     // Stopped at once, nothing is placed and every part stays beside the
     // board.
     void stopped()

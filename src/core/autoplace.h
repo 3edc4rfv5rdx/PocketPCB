@@ -25,8 +25,9 @@ namespace ppcb {
 // several times, from different random starts, and each placing is routed
 // on trial (autorouted()): the one left with the fewest unrouted
 // connections, then wire links and vias, is kept, without the trial
-// tracks; a trial that runs too long counts as worse than any, and when
-// the first does, the first placing is kept and no more are made. Each
+// tracks; a trial that does too much work (TrialWork) counts as worse than
+// any, and when the first does, the first placing is kept and no more are
+// made. Each
 // part's body (placementBodyRect(): its texts may stand over others)
 // stays wholly inside the outline, as far from its edge as the rules
 // keep copper; parts keep a gap between them that a track fits through,
@@ -53,12 +54,32 @@ struct AutoplaceResult
     bool stopped = false;
 };
 
+// The work a trial routing is given, counted in the questions it asks
+// 'progress' (every GRID_KEEP_GOING_EVERY grid points a search expands, and
+// before each connection), so that it is the same on any machine: the
+// first trial 'most', a later one twice the least a finished one took, no
+// less than 'least' and no more than 'most'. Measured on the author's
+// (fast) machine, 2026-12-10, autoplacing every part of the projects at
+// hand: a trial asks 0.55 to 3.4 questions a millisecond, the slowest rate
+// on the largest board (elochka, 54 parts: 1193 to 2232 questions, 1.4 to
+// 3.7 s a trial). The defaults are about 5 and 2.5 seconds there at that
+// rate, so about 10 and 5 on a machine half as fast; every trial measured
+// finishes within them.
+constexpr qint64 TRIAL_MOST_WORK = 3000;
+constexpr qint64 TRIAL_LEAST_WORK = 1500;
+struct TrialWork
+{
+    qint64 most = TRIAL_MOST_WORK;
+    qint64 least = TRIAL_LEAST_WORK;
+};
+
 // The board of 'design' with the parts partsToPlace() gives placed; the
 // board as it is when there are none or the outline is missing or wrong
 // (outlineProblem()). 'progress', when set, is told how far it is, of a
 // whole that does not change; false stops it. The same design gives the
-// same board, as long as no trial routing runs out of time.
+// same board.
 AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
-                           const std::function<bool(int done, int total)> &progress = {});
+                           const std::function<bool(int done, int total)> &progress = {},
+                           const TrialWork &work = {});
 
 } // namespace ppcb

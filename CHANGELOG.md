@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autoplacer limits its trial routings by work instead of time, so the same board gives the same placing on any computer
 - E: A dragged piece of track no longer turns round between its neighbours when moved past where they meet
 - F: A dragged piece of track lays its neighbour again at the board's angles instead of bending a hook back to it
 - I: Test that a piece of track held back by a branch stops and says why

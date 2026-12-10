@@ -63,13 +63,15 @@ const int PROGRESS_SHARE = 1000;
 // The least routed placing wins: an unrouted connection counts as so many
 // wire links or vias.
 const int UNROUTED_WEIGHT = 1000;
-// A trial routing is given up past the most time, or past this many times
-// as long as the quickest one before it but no less than the least time:
-// so slow a routing comes of a placing that leaves it much to undo. In
-// milliseconds.
-const qint64 TRIAL_MOST_MS = 10000;
-const int TRIAL_SLOWER = 2;
-const qint64 TRIAL_LEAST_MS = 5000;
+// A trial routing is given up past the most work (TrialWork), or past this
+// many times the work of the least one before it but no less than the
+// least work: so long a routing comes of a placing that leaves it much to
+// undo.
+const qint64 TRIAL_SLOWER = 2;
+// A safety stop only, far above the work any trial is given, so that a
+// pathological board cannot hang the program; a trial that reaches it
+// makes the result depend on how fast the machine is. In milliseconds.
+const qint64 TRIAL_SAFETY_MS = 60000;
 // The most grid points a part is tried at when it is first put on the
 // board, each at its four turns.
 const int SEED_POINTS = 2500;
@@ -1037,7 +1039,8 @@ QSet<ObjectId> partsToPlace(const Design &design, const QSet<ObjectId> &chosen)
 }
 
 AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
-                           const std::function<bool(int done, int total)> &progress)
+                           const std::function<bool(int done, int total)> &progress,
+                           const TrialWork &work)
 {
     AutoplaceResult result;
     result.board = design.board;
@@ -1061,7 +1064,9 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
     // those alike; its trial tracks are not kept.
     bool found = false;
     int bestScore = 0;
-    qint64 quickest = -1;
+    // The least work a finished trial took: the questions its routing asked
+    // 'progress', which are the same on any machine.
+    qint64 least = -1;
     for (int candidate = 0; candidate < CANDIDATES; ++candidate) {
         base = candidate * 2 * PROGRESS_SHARE;
         Placer placer(cleared, movable, unsigned(candidate + 1));
@@ -1079,13 +1084,15 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
         QElapsedTimer clock;
         clock.start();
         const qint64 limit =
-            quickest < 0 ? TRIAL_MOST_MS
-                         : std::min(TRIAL_MOST_MS, std::max(TRIAL_LEAST_MS, TRIAL_SLOWER * quickest));
+            least < 0 ? work.most
+                      : std::min(work.most, std::max(work.least, TRIAL_SLOWER * least));
+        qint64 done = 0;
         bool tooSlow = false;
-        const AutorouteResult routed = autorouted(trial, {}, [&](int done, int whole) {
-            if (!part(done, whole))
+        const AutorouteResult routed = autorouted(trial, {}, [&](int step, int whole) {
+            if (!part(step, whole))
                 return false;
-            tooSlow = clock.elapsed() > limit;
+            ++done;
+            tooSlow = done > limit || clock.elapsed() > TRIAL_SAFETY_MS;
             return !tooSlow;
         });
         if (routed.stopped && !tooSlow) {
@@ -1094,15 +1101,15 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
             result.stopped = true;
             return result;
         }
-        // Kept unless one routes in time; when the first does not, the
-        // board is too big for trials and no more placings are made.
+        // Kept unless one routes within its work; when the first does not,
+        // the board is too big for trials and no more placings are made.
         if (candidate == 0)
             result = placed;
         if (tooSlow && candidate == 0)
             break;
         if (tooSlow)
             continue;
-        quickest = quickest < 0 ? clock.elapsed() : std::min(quickest, clock.elapsed());
+        least = least < 0 ? done : std::min(least, done);
         const int score = routed.unrouted * UNROUTED_WEIGHT + routed.links + routed.vias;
         if (!found || score < bestScore) {
             found = true;
