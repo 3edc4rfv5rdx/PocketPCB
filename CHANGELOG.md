@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Dragging a wire segment no longer cuts the wire off a joint and breaks its net
 - I: The wiring fuzz test also drags wire ends, joints, buses, mirrored parts and several parts at once, with labels and four-pin parts
 - E: Dragging a wire segment no longer lays wires through pins or onto wires of other nets
 - I: The wiring fuzz test also catches pins of two nets joined by a drag the user did not make

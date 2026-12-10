@@ -555,7 +555,10 @@ private slots:
     // both ways of laying wires: the segment beside it, laid again, runs
     // through the other pin of a part; a wire between two points on one line
     // runs through a pin on that line; the wire to a pin a wire left ends
-    // where that wire crosses another net. None joins another net.
+    // where that wire crosses another net. Two more from a real schematic:
+    // the segment beside the moved one would run along a wire of its own net
+    // ending at its corner, and stepping aside it was cut off that corner.
+    // None joins another net or loses a join.
     void draggedSegmentsJoinNoOtherNet()
     {
         const Library library = partLibrary();
@@ -581,6 +584,8 @@ private slots:
             int wire = 0;
             int segment = 0;
             Point delta;
+            // The segment is put onto a pin or a wire end of its own net.
+            bool putOnItsNet = false;
         };
         QList<Case> cases;
         Case beside;
@@ -601,11 +606,36 @@ private slots:
             wire({at(8, 8), at(-4, 8), at(-4, 24), at(24, 52), at(48, 52)})};
         crossing.delta = at(-4, 8);
         cases.append(crossing);
+        // A wire from a pin up, right and down, with a short wire from a pin
+        // to its upper right corner and one ending at its upper left corner;
+        // its upright segment goes right onto the pin of the short wire.
+        Case ownAtCorner;
+        ownAtCorner.sheet.components = {part(66, 84, 90), part(82, 78, 0), part(88, 106, 0),
+                                        part(66, 66, 90)};
+        ownAtCorner.sheet.wires = {wire({at(66, 80), at(66, 78), at(76, 78), at(76, 106), at(84, 106)}),
+                                   wire({at(78, 78), at(76, 78)}), wire({at(66, 78), at(66, 70)})};
+        ownAtCorner.segment = 2;
+        ownAtCorner.delta = at(2, 0);
+        ownAtCorner.putOnItsNet = true;
+        cases.append(ownAtCorner);
+        // A wire with a level segment between two upright ones, two wires
+        // from pins below ending on it in line with those; it goes down.
+        Case ownInLine;
+        ownInLine.sheet.components = {part(66, 46, 90), part(106, 66, 90), part(80, 52, 90),
+                                      part(92, 60, 90)};
+        ownInLine.sheet.wires = {wire({at(66, 42), at(66, 40), at(80, 40), at(80, 42), at(92, 42),
+                                       at(92, 40), at(106, 40), at(106, 62)}),
+                                 wire({at(80, 48), at(80, 42)}), wire({at(92, 56), at(92, 42)})};
+        ownInLine.segment = 3;
+        ownInLine.delta = at(0, 4);
+        ownInLine.putOnItsNet = true;
+        cases.append(ownInLine);
         for (const Case &item : std::as_const(cases)) {
             const auto netsBefore = pinNets(item.sheet, library);
             const Wire &dragged = item.sheet.wires.at(item.wire);
-            QVERIFY(!segmentPutOnSomething(item.sheet, library, dragged.points, dragged.id, item.segment,
-                                           item.delta));
+            QCOMPARE(segmentPutOnSomething(item.sheet, library, dragged.points, dragged.id,
+                                           item.segment, item.delta),
+                     item.putOnItsNet);
             for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
                 const Sheet after = withSegmentMoved(item.sheet, library, dragged.id, item.segment,
                                                      item.delta, routing);

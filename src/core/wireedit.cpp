@@ -89,22 +89,53 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     // A segment next to the moved one, laid again from 'from' to 'to': round
     // the corner its own way when that is clear (isClear()), else the least
     // bad way there (laidBetween()), so that it does not run through a pin
-    // and join it. The pins the wire lies on are its own already.
-    Obstacles others = obstacles.without(wire);
+    // and join it. The pins the wire lies on are its own already, and so are
+    // the wires of its net: running along one of them joins nothing.
+    Obstacles others = obstacles;
+    for (const ObjectId &id : joinedWires(sheet, wire))
+        others = others.without(id);
     others.pins.removeIf([&p](const auto &pin) { return isOnWire(p, pin.first); });
-    const auto relaid = [&others](const Point &from, const Point &to, bool upright) {
+    // A way is taken only when, between the points 'before' and 'after' the
+    // wire has on either side of it, it still passes through 'from' when
+    // 'keepFrom' and 'to' when 'keepTo': one turning straight back over the
+    // wire there would be cut short (straightened()), and the wires joined at
+    // that point left behind. A pin left so gets a wire of its own
+    // (withPinsKept()).
+    const auto wireAt = [&](const Point &point) {
+        return std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+            return other.id != wire && other.points.size() >= 2 && isOnWire(other, point);
+        });
+    };
+    const auto relaid = [&others](const Point &from, const Point &to, bool upright,
+                                  const std::optional<Point> &before,
+                                  const std::optional<Point> &after, bool keepFrom,
+                                  bool keepTo) {
+        const auto keepsEnds = [&](const QList<Point> &way) {
+            QList<Point> whole = way;
+            if (before)
+                whole.prepend(*before);
+            if (after)
+                whole.append(*after);
+            whole = straightened(whole);
+            return (!keepFrom || isOnWire(whole, from)) && (!keepTo || isOnWire(whole, to));
+        };
         const QList<Point> own = QList<Point>{from} + wireRoute(from, to, upright, false);
         const Badness ownBadness = badness(own, others);
         if (own.size() < 2 || isClear(ownBadness))
             return own;
         const QList<Point> laid = laidBetween(from, to, upright, others);
-        return badness(laid, others) < ownBadness ? laid : own;
+        return keepsEnds(laid) && badness(laid, others) < ownBadness ? laid : own;
     };
     QList<Point> points;
     if (index > 0) {
-        // The segment before goes on its own way to the moved one.
+        // The segment before goes on its own way to the moved one. The
+        // wires joined at its fixed point stay there, those at 'a' go to
+        // 'na'.
         points = p.mid(0, index);
-        points += relaid(p.at(index - 1), na, p.at(index - 1).x == a.x).mid(1);
+        points += relaid(p.at(index - 1), na, p.at(index - 1).x == a.x,
+                         index >= 2 ? std::optional<Point>(p.at(index - 2)) : std::nullopt, nb,
+                         wireAt(p.at(index - 1)), wireAt(a))
+                      .mid(1);
     } else if (aAt != na) {
         points = laidBetween(aAt, na, d.x == 0, obstacles.without(wire));
     }
@@ -113,7 +144,10 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
     points.append(nb);
     if (index + 2 < n) {
         // The segment after comes into its next point its own way.
-        points += relaid(nb, p.at(index + 2), p.at(index + 2).x != b.x).mid(1);
+        points += relaid(nb, p.at(index + 2), p.at(index + 2).x != b.x, na,
+                         index + 3 < n ? std::optional<Point>(p.at(index + 3)) : std::nullopt,
+                         wireAt(b), wireAt(p.at(index + 2)))
+                      .mid(1);
         points += p.mid(index + 3);
     } else if (bAt != nb) {
         points += laidBetween(nb, bAt, d.x == 0, obstacles.without(wire)).mid(1);
