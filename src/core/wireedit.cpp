@@ -29,7 +29,7 @@ static Sheet wireEndAt(const Sheet &sheet, const Library &library, const ObjectI
         const QList<Point> kept = jointsOn(sheet, dragged, {}, {points.last()});
         // The wire dragged keeps its other end where it is.
         points = ledTo(points, to, kept, false,
-                       obstaclesOf(sheet, library, routing).without(wire), nullptr, exact);
+                       obstaclesOf(sheet, library, routing).laying(sheet, wire), nullptr, exact);
         if (!last)
             std::reverse(points.begin(), points.end());
         if (points.size() < 2)
@@ -144,7 +144,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
                          wireAt(p.at(index - 1)), wireAt(a))
                       .mid(1);
     } else if (aAt != na) {
-        points = laidBetween(aAt, na, d.x == 0, obstacles.without(wire));
+        points = laidBetween(aAt, na, d.x == 0, obstacles.laying(sheet, wire));
     }
     if (points.isEmpty() || points.last() != na)
         points.append(na);
@@ -157,7 +157,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
                       .mid(1);
         points += p.mid(index + 3);
     } else if (bAt != nb) {
-        points += laidBetween(nb, bAt, d.x == 0, obstacles.without(wire)).mid(1);
+        points += laidBetween(nb, bAt, d.x == 0, obstacles.laying(sheet, wire)).mid(1);
     }
 
     Sheet result = sheet;
@@ -234,7 +234,7 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
             around.add(other);
             continue;
         }
-        const Obstacles own = around.without(other.id);
+        const Obstacles own = around.laying(sheet, other.id);
         QList<Point> moving = other.points;
         if (last)
             moving = ledTo(moving, *last, jointsOn(sheet, other, {wire}, {lastEnd}), !first, own);
@@ -328,7 +328,7 @@ Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &libra
             const Point to = stubEnd(result, moved, net, pin);
             Wire stub;
             stub.id = newObjectId();
-            stub.points = laidBetween(pin, to, pin.x == to.x, around.without(moved.id));
+            stub.points = laidBetween(pin, to, pin.x == to.x, around.laying(result, moved.id));
             if (stub.points.size() >= 2) {
                 around.add(stub);
                 result.wires.append(stub);
@@ -393,7 +393,7 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
     // The plain way: the wire led from its point before the end to 'to'.
     const auto plain = [&]() {
         Sheet laidPlain = sheet;
-        Obstacles obstacles = obstaclesOf(sheet, library, routing).without(wire);
+        Obstacles obstacles = obstaclesOf(sheet, library, routing).laying(sheet, wire);
         QList<Point> led = points.mid(0, points.size() - 1);
         led += laidBetween(before, to, before.x == to.x, obstacles).mid(1);
         if (!last)
@@ -439,7 +439,7 @@ Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectI
     // turn back over themselves.
     const auto plain = [&]() {
         Sheet laidPlain = sheet;
-        const Obstacles obstacles = obstaclesOf(sheet, library, routing).without(wire);
+        const Obstacles obstacles = obstaclesOf(sheet, library, routing).laying(sheet, wire);
         QList<Point> led = p.mid(0, index + 1);
         led += laidBetween(a, a + d, d.x == 0, obstacles).mid(1);
         led += laidBetween(b + d, b, d.x == 0, obstacles);

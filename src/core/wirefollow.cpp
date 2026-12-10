@@ -444,7 +444,7 @@ private:
         if (was == nullptr || was->points.size() != wire.points.size())
             return wire;
         QList<Point> points = wire.points;
-        const Obstacles own = m_obstacles.without(wire.id);
+        const Obstacles own = m_obstacles.laying(m_before, wire.id);
         const std::optional<Point> last = heldAt(was->points.last(), points.last());
         const std::optional<Point> first = heldAt(was->points.first(), points.first());
         if (last && points.last() != *last)
@@ -540,24 +540,23 @@ private:
         // (see gridLedTo()).
         QList<Point> branch;
         QList<Point> *branchOut = newFirst && newLast ? nullptr : &branch;
+        const Obstacles laying = m_obstacles.laying(m_before, wire.id);
         if (newFirst && newLast && points.size() <= 3 && kept.isEmpty()) {
             // Both ends went different ways, there is no middle segment to
             // take it up and no wire joined to it to keep: the wire is laid
             // again between them.
             const bool upright = points.at(0).x == points.at(1).x;
-            points = laidBetween(*newFirst, *newLast, upright, m_obstacles.without(wire.id));
+            points = laidBetween(*newFirst, *newLast, upright, laying);
         } else {
             // An end that stays may leave its point for another of the wires
             // joined to it there.
             if (newLast)
-                points = ledTo(points, *newLast, kept, !newFirst, m_obstacles.without(wire.id),
-                               branchOut);
+                points = ledTo(points, *newLast, kept, !newFirst, laying, branchOut);
             if (newFirst && points.size() >= 2) {
                 std::reverse(points.begin(), points.end());
                 if (newLast)
                     kept.append(*newLast);
-                points = ledTo(points, *newFirst, kept, !newLast, m_obstacles.without(wire.id),
-                               branchOut);
+                points = ledTo(points, *newFirst, kept, !newLast, laying, branchOut);
                 std::reverse(points.begin(), points.end());
             }
         }

@@ -759,6 +759,80 @@ private slots:
 
     // A pin put on a wire of another net joins it, and that is the user's
     // join; a wire laid through a pin of another net is a join no one made.
+    // Ways that would pass through the end of a wire of another net
+    // (ADD/tofix8.md finding 2), in half pin steps: a slanted segment
+    // dragged next to the end of another wire; a segment dragged so that the
+    // next one, laid again, would run over the end of another wire; a part
+    // turned so that a wire of another net, laid again, would run over the
+    // free end of its own wire. Each is laid round, not refused and not
+    // given the plain way (which keeps the dragged segment where it was).
+    void waysKeepOffTheEndsOfOtherNets()
+    {
+        const Library library = partLibrary();
+        const Coord u = G / 2;
+        const auto at = [u](Coord x, Coord y) { return Point{x * u, y * u}; };
+        const auto part = [&](const char *name, Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QLatin1String(name);
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [&](const QList<QPair<int, int>> &points) {
+            Wire result;
+            result.id = newObjectId();
+            for (const auto &[x, y] : points)
+                result.points.append(at(x, y));
+            return result;
+        };
+        const auto keepsNets = [&](const Sheet &before, const Sheet &after) {
+            const auto netsBefore = pinNets(before, library);
+            const auto netsAfter = pinNets(after, library);
+            return lostJoins(netsBefore, netsAfter) == 0 && newJoins(netsBefore, netsAfter) == 0;
+        };
+        // True when the wire 'id' of 'sheet' still has the segment a-b.
+        const auto hasSegment = [](const Sheet &sheet, const ObjectId &id, const Point &a,
+                                   const Point &b) {
+            const Wire *found = findById(sheet.wires, id);
+            return found != nullptr && isOnWire(*found, a) && isOnWire(*found, b)
+                   && isOnWire(*found, Point{(a.x + b.x) / 2, (a.y + b.y) / 2});
+        };
+        const auto segmentDragged = [&](const Sheet &sheet, const Point &delta,
+                                        WireRouting routing) {
+            bool refused = true;
+            const Wire &dragged = sheet.wires.at(0);
+            const Sheet after = withSegmentMoved(sheet, library, dragged.id, 0, delta, routing,
+                                                 &refused);
+            QVERIFY(!refused);
+            QVERIFY(keepsNets(sheet, after));
+            QVERIFY(!hasSegment(after, dragged.id, dragged.points.at(0), dragged.points.at(1)));
+        };
+
+        Sheet slanted;
+        slanted.components = {part("two", 24, 24, 0), part("four", 12, 60, 90)};
+        slanted.wires = {wire({{28, 24}, {6, 2}}), wire({{10, 64}, {24, 64}, {24, 30}})};
+        segmentDragged(slanted, at(-8, 6), WireRouting::Hand);
+
+        Sheet next;
+        next.components = {part("two", 36, 48, 90), part("two", 24, 36, 0),
+                           part("four", 60, 0, 90)};
+        next.wires = {wire({{36, 44}, {36, 26}, {58, 4}}), wire({{28, 36}, {28, 6}, {30, 6}})};
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid})
+            segmentDragged(next, at(-6, 0), routing);
+
+        Sheet turned;
+        turned.components = {part("four", 12, 0, 0), part("two", 24, 12, 90)};
+        turned.wires = {wire({{16, 2}, {12, -2}, {12, -4}}), wire({{8, -2}, {0, -2}})};
+        const QSet<ObjectId> one = {turned.components.at(0).id};
+        bool refused = true;
+        const Sheet after =
+            withWiresFollowing(turned, rotatedObjects(turned, one, turned.components.at(0).at), one,
+                               library, WireRouting::Hand, &refused);
+        QVERIFY(!refused);
+        QVERIFY(keepsNets(turned, after));
+    }
+
     void newJoinsAreToldFromTheUsers()
     {
         const Library library = partLibrary();

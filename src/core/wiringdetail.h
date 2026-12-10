@@ -38,6 +38,12 @@ struct Obstacles
     QList<QRectF> bodies;
     // The segments of the wires, with the wire they belong to.
     QList<QPair<ObjectId, QPair<Point, Point>>> wires;
+    // The two ends of each wire, with the wire: a wire laid through one
+    // joins that wire.
+    QList<QPair<ObjectId, Point>> ends;
+    // The wires of the net of the wire being laid (laying()): it may pass
+    // their ends, which it joins already.
+    QSet<ObjectId> own;
     // The segments of the buses, which only a wire laid on the grid keeps
     // off.
     QList<QPair<Point, Point>> buses;
@@ -50,21 +56,31 @@ struct Obstacles
     {
         Obstacles result = *this;
         result.wires.removeIf([&id](const auto &segment) { return segment.first == id; });
+        result.ends.removeIf([&id](const auto &end) { return end.first == id; });
         return result;
     }
+
+    // What the wire 'id' of 'sheet' keeps off when it is laid again: the
+    // same without it (without()), the wires joined to it in 'sheet' its
+    // own.
+    Obstacles laying(const Sheet &sheet, const ObjectId &id) const;
 
     // Adds the segments of 'wire'.
     void add(const Wire &wire)
     {
         for (int i = 1; i < wire.points.size(); ++i)
             wires.append(qMakePair(wire.id, qMakePair(wire.points.at(i - 1), wire.points.at(i))));
+        if (wire.points.size() >= 2) {
+            ends.append(qMakePair(wire.id, wire.points.first()));
+            ends.append(qMakePair(wire.id, wire.points.last()));
+        }
     }
 };
 
 Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing);
 // How bad a wire is, less is better (see badness() in wireroute.cpp), and
-// whether it is clear: it joins no pin it should not, goes through no body
-// and runs along no pin or wire.
+// whether it is clear: it joins no pin or wire it should not, goes through
+// no body and runs along no pin or wire.
 using Badness = std::tuple<int, int, int, int, qint64>;
 Badness badness(const QList<Point> &points, const Obstacles &obstacles);
 bool isClear(const Badness &badness);

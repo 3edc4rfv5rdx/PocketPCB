@@ -60,6 +60,13 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting ro
     return obstacles;
 }
 
+Obstacles Obstacles::laying(const Sheet &sheet, const ObjectId &id) const
+{
+    Obstacles result = without(id);
+    result.own = joinedWires(sheet, id);
+    return result;
+}
+
 } // namespace wiring
 
 namespace {
@@ -93,7 +100,8 @@ bool crossesInside(const Point &a, const Point &b, const QRectF &rect)
 namespace wiring {
 
 // How bad a wire is: the times it passes through the end of a pin it does
-// not end on, which would join it to that pin, then the times it goes
+// not end on, or the end of a wire not its own (Obstacles::own), which would
+// join it to that pin or wire, then the times it goes
 // through a component's body, then the times it runs along a pin or another
 // wire, then its number of points, then its length. Less is better, in that
 // order.
@@ -116,6 +124,11 @@ Badness badness(const QList<Point> &points, const Obstacles &obstacles)
         for (const auto &[tip, end] : obstacles.pins) {
             // Once for a corner on it: with the segment that comes into it.
             if (tip != a && tip != points.last() && isOnSegment(a, b, tip))
+                ++joins;
+        }
+        for (const auto &[owner, end] : obstacles.ends) {
+            if (end != a && end != points.last() && !obstacles.own.contains(owner)
+                && isOnSegment(a, b, end))
                 ++joins;
         }
         for (const QRectF &body : obstacles.bodies) {
@@ -871,8 +884,24 @@ QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<
             bestBadness = wireBadness;
         }
     }
-    if (!best.isEmpty())
+    if (!best.isEmpty()) {
+        // By hand no shape keeps off everything it would join: the way the
+        // grid finds round it, when there is one and it is less bad.
+        if (obstacles.routing == WireRouting::Hand && std::get<0>(bestBadness) > 0) {
+            Obstacles onGrid = obstacles;
+            onGrid.routing = WireRouting::Grid;
+            QList<Point> gridBranch;
+            const QList<Point> laid =
+                gridLedTo(wirePoints, to, kept, rejoin, onGrid,
+                          branch != nullptr ? &gridBranch : nullptr, exact);
+            if (!laid.isEmpty() && badness(laid, obstacles) < bestBadness) {
+                if (branch != nullptr)
+                    *branch = gridBranch;
+                return laid;
+            }
+        }
         return best;
+    }
     // No way there keeps the joints: an end come back onto what the wire
     // keeps, short of its other end, ends at its last joint, the point it
     // came to lying on it. Onto the other end, it is left with no length.
@@ -891,7 +920,16 @@ QList<Point> laidBetween(const Point &from, const Point &to, bool upright,
         if (!laid.isEmpty())
             return laid;
     }
-    return bestWire(routesBetween(from, to, upright, true), obstacles);
+    const QList<Point> best = bestWire(routesBetween(from, to, upright, true), obstacles);
+    // By hand no shape keeps off everything it would join: the way the grid
+    // finds round it, when there is one and it is less bad.
+    const Badness bestBadness = badness(best, obstacles);
+    if (obstacles.routing == WireRouting::Hand && std::get<0>(bestBadness) > 0) {
+        const QList<Point> laid = gridLaid(obstacles, {}, {GridStart{from, {}, Point()}}, to);
+        if (!laid.isEmpty() && badness(laid, obstacles) < bestBadness)
+            return laid;
+    }
+    return best;
 }
 
 // A new wire to 'to' from 'from' or from the wires of 'wires' that pass

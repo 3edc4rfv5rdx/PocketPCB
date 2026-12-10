@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A wire laid again by a drag keeps off the ends of wires of other nets, by hand too
 - I: The wiring fuzz test joins wires through labels as the netlist does
 - E: Moving a wire with labels, or dragging a wire end off a pin it still passes, is no longer refused or laid round for nothing
 - E: Dragging a bus or moving parts keeps the pins the re-laid wires passed through
