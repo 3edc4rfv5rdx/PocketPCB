@@ -219,7 +219,16 @@ QString Updater::newAppImagePath(const UpdateInfo &info)
 
 void Updater::download(const UpdateInfo &info)
 {
-    const QString partPath = newAppImagePath(info) + QLatin1String(PART_SUFFIX);
+    // Downloaded already, by this AppImage started again or by another one
+    // beside it: nothing to fetch, only the restart to offer.
+    const QString target = newAppImagePath(info);
+    if (isUpdateFile(target, info)) {
+        // One fetched by a browser cannot be run as it is.
+        QFile::setPermissions(target, QFile::permissions(target) | QFileDevice::ExeOwner);
+        askRestart(target, info);
+        return;
+    }
+    const QString partPath = target + QLatin1String(PART_SUFFIX);
     auto part = std::make_shared<QFile>(partPath);
     if (!part->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         message(cannotWriteText(part->errorString()), true);
@@ -307,6 +316,11 @@ void Updater::install(const QString &part, const UpdateInfo &info)
         message(cannotWriteText(QString()), true);
         return;
     }
+    askRestart(target, info);
+}
+
+void Updater::askRestart(const QString &program, const UpdateInfo &info)
+{
     QMessageBox box(QMessageBox::Question, tr("Update available"),
                     tr("Version %1 is installed").arg(info.version) + QStringLiteral(". ")
                         + tr("Restart now") + QLatin1Char('?'),
@@ -316,7 +330,7 @@ void Updater::install(const QString &part, const UpdateInfo &info)
     box.setDefaultButton(restart);
     box.exec();
     if (box.clickedButton() == restart)
-        emit restartAsked(target);
+        emit restartAsked(program);
 }
 
 QString Updater::cannotWriteText(const QString &reason)

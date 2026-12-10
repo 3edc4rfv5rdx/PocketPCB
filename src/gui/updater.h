@@ -84,10 +84,15 @@ private:
     // Tells what a check found, offering the build when there is one.
     void answerCheck(const std::optional<UpdateInfo> &info, bool manual);
     void offer(const UpdateInfo &info);
+    // Fetches the build of 'info', unless it is beside the AppImage running
+    // already.
     void download(const UpdateInfo &info);
     // Gives the file 'part', downloaded and checked, its name
     // (newAppImagePath()), and offers to restart with it.
     void install(const QString &part, const UpdateInfo &info);
+    // Tells that the build of 'info' is in place at 'program' and offers to
+    // restart with it.
+    void askRestart(const QString &program, const UpdateInfo &info);
     // Where the AppImage of 'info' goes: beside the one running, under its
     // name in the release.
     static QString newAppImagePath(const UpdateInfo &info);
