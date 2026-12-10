@@ -49,7 +49,6 @@ class PropertiesPanel;
 class SheetEditor;
 class SheetTabs;
 class ReferenceDialog;
-class Updater;
 class LibraryViewItem;
 class FootprintEditor;
 class PartEditor;
@@ -74,7 +73,8 @@ public:
     // was open before stays.
     bool openProject(const QString &path);
     // Starts looking for a newer release (Updater), at start and every five
-    // hours.
+    // hours; this is the project's window, which carries out the restart
+    // into a new build. Called on that window only, never on a version copy.
     void startUpdateChecks();
     // Opens the first of the recent projects; says so in the status bar
     // when there is none.
@@ -440,7 +440,6 @@ private:
 
     CanvasView *m_canvas = nullptr;
     SheetTabs *m_sheetTabs = nullptr;
-    Updater *m_updater = nullptr;
     ReferenceDialog *m_reference = nullptr;
     // In the place of the canvas while it is shown.
     Board3dView *m_board3d = nullptr;

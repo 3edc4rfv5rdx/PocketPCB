@@ -34,12 +34,16 @@ namespace ppcb {
 // No box of the updater comes up while the program is busy (idle()): what a
 // check or a download has to say waits for it, the offer and the restart
 // question included, so that none stops an operation half way.
+//
+// One for the whole program (instance()), whichever window asks: one check,
+// offer or download at a time, and one restart, which the project's window
+// carries out for all windows.
 class Updater : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit Updater(QWidget *window);
+    static Updater *instance();
 
     // While one lives the program is busy for the updater: an operation
     // that runs a progress loop of its own (autorouter, autoplacer) holds
@@ -57,8 +61,9 @@ public:
     // the updater may come up.
     static bool idle();
 
-    // The start-up check, a few seconds on, and then every five hours.
-    void startChecking();
+    // The start-up check, a few seconds on, and then every five hours;
+    // 'window', the project's, carries the boxes when no window is active.
+    void startChecking(QWidget *window);
     // The check behind the menu.
     void checkNow();
 
@@ -77,6 +82,9 @@ signals:
     void restartAsked(const QString &program);
 
 private:
+    explicit Updater(QObject *parent);
+    // The window the boxes come up over: the active one, else the project's.
+    QWidget *dialogParent() const;
     // Runs 'action' as soon as the program is idle(), now if it is.
     void whenIdle(std::function<void()> action);
     void runWhenIdle();
@@ -103,7 +111,7 @@ private:
     // Writes that 'info' was shown and answered, now.
     static void markOffered(const UpdateInfo &info);
 
-    QWidget *m_window;
+    QPointer<QWidget> m_window;
     QNetworkAccessManager *m_network;
     QTimer *m_timer;
     // Tries again an action waiting for the program to be idle.

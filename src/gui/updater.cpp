@@ -53,9 +53,15 @@ QNetworkRequest request(const QUrl &url)
 
 } // namespace
 
-Updater::Updater(QWidget *window)
-    : QObject(window)
-    , m_window(window)
+Updater *Updater::instance()
+{
+    // Made on first use and kept until the program ends.
+    static Updater *updater = new Updater(QCoreApplication::instance());
+    return updater;
+}
+
+Updater::Updater(QObject *parent)
+    : QObject(parent)
     , m_network(new QNetworkAccessManager(this))
     , m_timer(new QTimer(this))
     , m_idleTimer(new QTimer(this))
@@ -76,6 +82,12 @@ Updater::Hold::Hold()
 Updater::Hold::~Hold()
 {
     --s_holds;
+}
+
+QWidget *Updater::dialogParent() const
+{
+    QWidget *active = QApplication::activeWindow();
+    return active != nullptr ? active : m_window.data();
 }
 
 bool Updater::idle()
@@ -104,8 +116,9 @@ void Updater::runWhenIdle()
     action();
 }
 
-void Updater::startChecking()
+void Updater::startChecking(QWidget *window)
 {
+    m_window = window;
     QTimer::singleShot(FIRST_CHECK_MS, this, [this] { check(false); });
     m_timer->start(CHECK_EVERY_MS);
 }
@@ -181,7 +194,7 @@ void Updater::offer(const UpdateInfo &info)
                     tr("Version") + QStringLiteral(": ") + info.version + QStringLiteral("\n")
                         + tr("Installed") + QStringLiteral(": ")
                         + QLatin1String(appVersion()),
-                    QMessageBox::NoButton, m_window);
+                    QMessageBox::NoButton, dialogParent());
     QPushButton *later = box.addButton(tr("Later"), QMessageBox::RejectRole);
     QPushButton *cancel = box.addButton(tr("Cancel"), QMessageBox::DestructiveRole);
     QPushButton *update = box.addButton(tr("Update"), QMessageBox::AcceptRole);
@@ -239,7 +252,7 @@ void Updater::download(const UpdateInfo &info)
     auto writeError = std::make_shared<QString>();
     auto *progress = new QProgressDialog(tr("Downloading") + QStringLiteral("…"), tr("Cancel"),
                                          0, int(std::max<qint64>(info.size / 1024, 0)),
-                                         m_window);
+                                         dialogParent());
     progress->setWindowModality(Qt::WindowModal);
     progress->setMinimumDuration(0);
     progress->setAutoClose(false);
@@ -262,12 +275,18 @@ void Updater::download(const UpdateInfo &info)
                 progress->setValue(int(received / 1024));
             });
     connect(progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
+    // The window it is over may go first (a version copy): it goes with it,
+    // and the download stops as with Cancel.
+    connect(progress, &QObject::destroyed, reply, &QNetworkReply::abort);
+    const QPointer<QProgressDialog> shown(progress);
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply, part, writeError, progress, info] {
+            [this, reply, part, writeError, shown, info] {
         reply->deleteLater();
         // Gone at once, so that its modality does not hold back what follows.
-        progress->hide();
-        progress->deleteLater();
+        if (shown) {
+            shown->hide();
+            shown->deleteLater();
+        }
         const QByteArray rest = reply->readAll();
         if (writeError->isEmpty() && part->write(rest) != rest.size())
             *writeError = part->errorString();
@@ -324,7 +343,7 @@ void Updater::askRestart(const QString &program, const UpdateInfo &info)
     QMessageBox box(QMessageBox::Question, tr("Update available"),
                     tr("Version %1 is installed").arg(info.version) + QStringLiteral(". ")
                         + tr("Restart now") + QLatin1Char('?'),
-                    QMessageBox::NoButton, m_window);
+                    QMessageBox::NoButton, dialogParent());
     QPushButton *restart = box.addButton(tr("Restart"), QMessageBox::AcceptRole);
     box.addButton(tr("Later"), QMessageBox::RejectRole);
     box.setDefaultButton(restart);
@@ -343,9 +362,9 @@ void Updater::message(const QString &text, bool error)
 {
     const QString title = checkNowTitle();
     if (error)
-        QMessageBox::warning(m_window, title, text);
+        QMessageBox::warning(dialogParent(), title, text);
     else
-        QMessageBox::information(m_window, title, text);
+        QMessageBox::information(dialogParent(), title, text);
 }
 
 } // namespace ppcb

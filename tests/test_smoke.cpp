@@ -609,6 +609,22 @@ private slots:
         QVERIFY(Updater::idle());
     }
 
+    // A restart into a new build ends the program, not one window: the
+    // project's window carries it out, whichever window it was asked in.
+    void aRestartIntoANewBuildClosesEveryWindow()
+    {
+        MainWindow window;
+        window.show();
+        window.startUpdateChecks();
+        // Another window of the program, as a copy of a version is.
+        MainWindow other;
+        other.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&other));
+        emit Updater::instance()->restartAsked(QStringLiteral("/nonexistent/pocketpcb"));
+        QVERIFY(!window.isVisible());
+        QVERIFY(!other.isVisible());
+    }
+
     void aVersionCopyIsShownForReading()
     {
         QTemporaryDir dir;

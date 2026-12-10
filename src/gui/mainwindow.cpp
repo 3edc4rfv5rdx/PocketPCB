@@ -213,15 +213,6 @@ MainWindow::MainWindow(QWidget *parent)
     m_canvas->setZoomCenterAndWarp(AppSettings::zoomCenterAndWarp());
 
     m_document = new Document(this);
-    // A new build put in place starts in the place of this one, with the
-    // project open, once this one has closed.
-    m_updater = new Updater(this);
-    connect(m_updater, &Updater::restartAsked, this, [this](const QString &program) {
-        const QString project = m_document->projectPath();
-        if (close())
-            QProcess::startDetached(program, project.isEmpty() ? QStringList()
-                                                               : QStringList{project});
-    });
     m_document->setBackupCount(AppSettings::backupCount());
     m_autosaveTimer = new QTimer(this);
     connect(m_autosaveTimer, &QTimer::timeout, this, &MainWindow::autosaveProject);
@@ -1107,7 +1098,7 @@ void MainWindow::createMenus()
     connect(referenceAction, &QAction::triggered, this, &MainWindow::showReference);
     QAction *checkAction = helpMenu->addAction(Updater::checkNowTitle() + QStringLiteral("…"));
     checkAction->setObjectName(QStringLiteral("actionCheckUpdates"));
-    connect(checkAction, &QAction::triggered, m_updater, &Updater::checkNow);
+    connect(checkAction, &QAction::triggered, Updater::instance(), &Updater::checkNow);
     QAction *aboutAction = helpMenu->addAction(aboutTitle() + QStringLiteral("…"));
     aboutAction->setObjectName(QStringLiteral("actionAbout"));
     connect(aboutAction, &QAction::triggered, this, &MainWindow::showAbout);
@@ -1115,7 +1106,18 @@ void MainWindow::createMenus()
 
 void MainWindow::startUpdateChecks()
 {
-    m_updater->startChecking();
+    // A new build put in place starts in the place of this program, with
+    // this window's project open, once every window has closed: the copies
+    // of versions go too, and are never what it opens.
+    connect(Updater::instance(), &Updater::restartAsked, this, [this](const QString &program) {
+        const QString project = m_document->projectPath();
+        if (!close())
+            return;
+        QApplication::closeAllWindows();
+        QProcess::startDetached(program, project.isEmpty() ? QStringList()
+                                                           : QStringList{project});
+    });
+    Updater::instance()->startChecking(this);
 }
 
 void MainWindow::setInterfaceLanguage(const QString &language)
