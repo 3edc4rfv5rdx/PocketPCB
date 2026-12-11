@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: On a finer board grid the autorouter no longer lays more vias and wire links than on the default one
 - E: The routing box no longer shows a negative count of vias or wire links after the autorouter took up an earlier run's
 - E: In a version copy for reading Autoroute and Replace chosen links refuse at once instead of routing for nothing
 - E: The autorouter lays the ratsnest line between two pieces of a copper area instead of leaving it unrouted
