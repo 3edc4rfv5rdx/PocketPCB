@@ -495,6 +495,14 @@ private slots:
         design.board.vias = {via};
         const AutorouteResult result = autorouted(design);
         QCOMPARE(result.unrouted, 0);
+        // The via of B taken up does not count against the via of A.
+        QVERIFY(findById(result.board.vias, via.id) == nullptr);
+        const auto laid = std::count_if(result.board.vias.cbegin(), result.board.vias.cend(),
+                                        [&design](const Via &each) {
+                                            return findById(design.board.vias, each.id) == nullptr;
+                                        });
+        QVERIFY(laid >= 1);
+        QCOMPARE(result.vias, int(laid));
         Design after = design;
         after.board = result.board;
         for (const DrcProblem &problem : drcProblems(after)) {

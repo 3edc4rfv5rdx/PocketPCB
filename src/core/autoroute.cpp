@@ -1516,8 +1516,16 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     for (const RatsnestLine &line : unrouted)
         result.unroutedNets.insert(line.net);
     result.routed = std::max(0, total - result.unrouted);
-    result.vias = int(result.board.vias.size() - design.board.vias.size());
-    result.links = int(result.board.links.size() - design.board.links.size());
+    // The vias and the links laid by this run: those it took up of an
+    // earlier one do not count against them.
+    result.vias = int(std::count_if(result.board.vias.cbegin(), result.board.vias.cend(),
+                                    [&design](const Via &via) {
+                                        return findById(design.board.vias, via.id) == nullptr;
+                                    }));
+    result.links = int(std::count_if(result.board.links.cbegin(), result.board.links.cend(),
+                                     [&design](const WireLink &link) {
+                                         return findById(design.board.links, link.id) == nullptr;
+                                     }));
     QList<Track> laidNow;
     for (const Track &track : result.board.tracks) {
         if (findById(design.board.tracks, track.id) == nullptr)

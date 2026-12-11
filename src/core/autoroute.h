@@ -38,8 +38,9 @@ enum class WireLinks {
 struct AutorouteResult
 {
     Board board;
-    // The connections there were to lay at first, those laid, those still
-    // unrouted at the end, and the vias and the wire links added.
+    // The connections there were to lay at first, those laid (how many
+    // fewer are unrouted than at first), those still unrouted at the end,
+    // and the vias and the wire links this run laid.
     int total = 0;
     int routed = 0;
     int unrouted = 0;
