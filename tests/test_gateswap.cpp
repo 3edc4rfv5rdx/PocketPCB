@@ -281,6 +281,27 @@ private slots:
         QCOMPARE(withInputsSwapped(d, ObjectId{1}, 0, 1, false).board.tracks.size(), 2);
     }
 
+    // Lock keeps a part's place, not its pins: Shorten connections swaps
+    // the inputs of a locked gate, and turns no locked part over.
+    void lockedPartsKeepTheirPlaceNotTheirPins()
+    {
+        Design d = inputsDesign();
+        // R1 beside the second input, R2 beside the first: crossed.
+        for (Placement &placement : d.board.placements) {
+            placement.locked = true;
+            if (placement.designator == QStringLiteral("D1"))
+                placement.at = Point{0, 0};
+            else if (placement.designator == QStringLiteral("R1"))
+                placement.at = Point{-5080000, 2540000};
+            else if (placement.designator == QStringLiteral("R2"))
+                placement.at = Point{-5080000, 0};
+        }
+        const Shortened done = connectionsShortened(d);
+        QCOMPARE(done.inputs, 1);
+        QCOMPARE(done.turns, 0);
+        QVERIFY(done.lengthAfter < done.lengthBefore);
+    }
+
     // A net running only between two gates keeps its name when they swap.
     void netNamesStayWithTheWiresOfGates()
     {
