@@ -1,4 +1,5 @@
 #include "gateswap.h"
+#include "boardupdate.h"
 #include "ratsnest.h"
 #include "wiring.h"
 
@@ -113,6 +114,47 @@ private slots:
         QCOMPARE(placedPadPoint(turned, footprint.pads.at(1).at),
                  placedPadPoint(placement, footprint.pads.at(0).at));
         QCOMPARE(turned.at + turned.refAt, placement.at + placement.refAt);
+    }
+
+    // A footprint the library lacks is only said by the update: the board
+    // is in line all the same, until something else is to change.
+    void missingFootprintKeepsTheBoardInLine()
+    {
+        Design d = newDesign(QStringLiteral("t"));
+        Symbol symbol;
+        symbol.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000)};
+        d.library.symbols.insert(QStringLiteral("rs"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("rs");
+        d.library.parts.insert(QStringLiteral("res"), part);
+        Footprint footprint;
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        footprint.pads.append(pad);
+        pad.number = QStringLiteral("2");
+        pad.at = Point{7620000, 0};
+        footprint.pads.append(pad);
+        d.library.footprints.insert(QStringLiteral("r"), footprint);
+        Sheet sheet;
+        const auto add = [&sheet](quint64 id, const QString &designator, const QString &foot) {
+            Component component;
+            component.id = ObjectId{id};
+            component.part = QStringLiteral("res");
+            component.designator = designator;
+            component.footprint = foot;
+            component.at = Point{Coord(id) * 10160000, 0};
+            sheet.components.append(component);
+        };
+        add(1, QStringLiteral("R1"), QStringLiteral("r"));
+        add(2, QStringLiteral("R2"), QStringLiteral("none"));
+        d.schematic.sheets = {sheet};
+        const BoardUpdate update = boardUpdatedFromSchematic(d);
+        d.board = update.board;
+        d.project = update.project;
+        QVERIFY(!boardUpdatedFromSchematic(d).changes.isEmpty());
+        QVERIFY(boardInLine(d));
+        d.schematic.sheets[0].components[0].value = QStringLiteral("1k");
+        QVERIFY(!boardInLine(d));
     }
 
     // The inputs of a gate take each other's numbers; the wires stay.

@@ -144,7 +144,14 @@ Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId 
 bool boardInLine(const Design &design)
 {
     const BoardUpdate update = boardUpdatedFromSchematic(design);
-    return update.sharedNames.isEmpty() && update.changes.isEmpty();
+    // A footprint the library lacks is only said: the update changes
+    // nothing for it, however often it runs.
+    return update.sharedNames.isEmpty()
+           && std::all_of(update.changes.cbegin(), update.changes.cend(),
+                          [](const BoardChange &change) {
+                              return change.kind == BoardChangeKind::MissingFootprint
+                                     || change.kind == BoardChangeKind::MissingFootprintNotAdded;
+                          });
 }
 
 QList<QList<int>> swappableInputs(const Design &design, const ObjectId &component)

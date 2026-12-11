@@ -36,8 +36,8 @@ Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId 
                         bool updateBoard);
 
 // The board is in line with the schematic: updating it would change
-// nothing. Only then does a swap update it, so that it brings in nothing
-// but the swap.
+// nothing, a footprint the library lacks being only said. Only then does a
+// swap update it, so that it brings in nothing but the swap.
 bool boardInLine(const Design &design);
 
 // Input swapping: the pins of a component that may change places
