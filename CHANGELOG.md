@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A PDF of one sheet no longer replaces the PDF of all sheets: it is named with its number and title
 - E: Parts put aside beside the board are no longer printed with its layers or counted in the drill table
 - E: An update put off with Later comes back after six hours, not up to ten, while the program runs
 - E: Check for updates no longer calls the server unreachable when the newest release has no update information
