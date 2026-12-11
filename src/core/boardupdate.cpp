@@ -44,7 +44,7 @@ bool operator==(const BoardChange &a, const BoardChange &b)
            && a.after == b.after;
 }
 
-QHash<QString, QString> holeNetsFollowed(const Board &before, const Board &after)
+QHash<QString, QString> copperNetsFollowed(const Board &before, const Board &after)
 {
     QHash<ObjectId, const Placement *> afterById;
     QSet<QString> afterNets;
@@ -53,13 +53,25 @@ QHash<QString, QString> holeNetsFollowed(const Board &before, const Board &after
         for (const QString &net : placement.padNets)
             afterNets.insert(net);
     }
-    QSet<QString> holeNets;
-    for (const MountingHole &hole : before.holes) {
-        if (!hole.net.isEmpty())
-            holeNets.insert(hole.net);
+    QSet<QString> copperNets;
+    const auto add = [&copperNets](const QString &net) {
+        if (!net.isEmpty())
+            copperNets.insert(net);
+    };
+    for (const MountingHole &hole : before.holes)
+        add(hole.net);
+    for (const Track &track : before.tracks)
+        add(track.net);
+    for (const Via &via : before.vias)
+        add(via.net);
+    for (const WireLink &link : before.links)
+        add(link.net);
+    for (const Zone &zone : before.zones) {
+        if (zone.kind == ZoneKind::Copper)
+            add(zone.net);
     }
     QHash<QString, QString> followed;
-    for (const QString &net : std::as_const(holeNets)) {
+    for (const QString &net : std::as_const(copperNets)) {
         // How many pads that were on 'net' are on each net now.
         QMap<QString, int> votes;
         for (const Placement &old : before.placements) {
@@ -215,21 +227,47 @@ BoardUpdate boardUpdatedFromSchematic(const Design &design)
     }
 
     update.board = withTracksOnNewFootprints(design.board, update.board, library, refooted);
-    // A track stretched onto copper of another net goes back to the ratsnest.
+
+    // The copper follows its nets, said once for each net: a net gone takes
+    // the holes' pads off it and leaves the rest on its name.
+    const QHash<QString, QString> followed = copperNetsFollowed(design.board, update.board);
+    Board &board = update.board;
+    const auto follow = [&followed](QString &net) {
+        const QString next = followed.value(net);
+        if (!next.isEmpty())
+            net = next;
+    };
+    for (auto it = followed.cbegin(); it != followed.cend(); ++it) {
+        if (it.key() == it.value())
+            continue;
+        const QString &net = it.key();
+        const bool holesOn =
+            std::any_of(board.holes.cbegin(), board.holes.cend(),
+                        [&net](const MountingHole &hole) { return hole.net == net; });
+        // A net gone with no hole on it changes nothing.
+        if (!it.value().isEmpty() || holesOn)
+            changes.append(BoardChange{BoardChangeKind::NetFollowed, QString(), net, it.value()});
+    }
+    for (MountingHole &hole : board.holes) {
+        if (!hole.net.isEmpty())
+            hole.net = followed.value(hole.net);
+    }
+    for (Track &track : board.tracks)
+        follow(track.net);
+    for (Via &via : board.vias)
+        follow(via.net);
+    for (WireLink &link : board.links)
+        follow(link.net);
+    for (Zone &zone : board.zones) {
+        if (zone.kind == ZoneKind::Copper)
+            follow(zone.net);
+    }
+
+    // A track stretched onto copper of another net goes back to the ratsnest,
+    // judged by the nets the copper is on now.
     Design updated = design;
     updated.project = project;
     update.board = withoutShortingStretches(design.board, update.board, updated);
-
-    // The pads of the holes follow their nets, said once for each net.
-    const QHash<QString, QString> holeNets = holeNetsFollowed(design.board, update.board);
-    for (auto it = holeNets.cbegin(); it != holeNets.cend(); ++it) {
-        if (it.key() != it.value())
-            changes.append(BoardChange{BoardChangeKind::HoleNet, QString(), it.key(), it.value()});
-    }
-    for (MountingHole &hole : update.board.holes) {
-        if (!hole.net.isEmpty())
-            hole.net = holeNets.value(hole.net);
-    }
 
     // The new ones join the list in the order of their designators, and go
     // to the right of what is on the board (withPlacementsPacked()).

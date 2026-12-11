@@ -80,9 +80,13 @@ QString UpdateBoardDialog::changeText(const BoardChange &change)
     case BoardChangeKind::MissingFootprintNotAdded:
         return of + tr("not added") + QStringLiteral(", ")
                + tr("the project library has no footprint") + QLatin1Char(' ') + change.after;
-    case BoardChangeKind::HoleNet:
-        return tr("Mounting holes") + QStringLiteral(": ") + tr("net") + QLatin1Char(' ')
-               + change.before + arrow + (change.after.isEmpty() ? tr("none") : change.after);
+    case BoardChangeKind::NetFollowed:
+        // A net gone takes only the holes' pads off it.
+        if (change.after.isEmpty())
+            return tr("Mounting holes") + QStringLiteral(": ") + tr("net") + QLatin1Char(' ')
+                   + change.before + arrow + tr("none");
+        return tr("Copper") + QStringLiteral(": ") + tr("net") + QLatin1Char(' ') + change.before
+               + arrow + change.after;
     }
     return QString();
 }

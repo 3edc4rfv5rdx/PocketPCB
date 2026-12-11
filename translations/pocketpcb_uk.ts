@@ -2771,6 +2771,10 @@
         <source>none</source>
         <translation>немає</translation>
     </message>
+    <message>
+        <source>Copper</source>
+        <translation>Мідь</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::VersionsPanel</name>

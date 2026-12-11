@@ -1,5 +1,6 @@
 #include "boardupdate.h"
 
+#include "drc.h"
 #include "outline.h"
 #include "ratsnest.h"
 
@@ -397,6 +398,68 @@ private slots:
         QVERIFY(r1->at.y >= 20 * MM && r1->at.y < 30 * MM);
     }
 
+    // A net renamed takes its tracks, vias and copper areas along; copper of
+    // a net that is gone keeps its name.
+    void copperFollowsARenamedNet()
+    {
+        Design design = twoResistors();
+        Label label;
+        label.id = newObjectId();
+        label.text = QStringLiteral("VCC");
+        label.at = mm(5, 0);
+        design.schematic.sheets[0].labels.append(label);
+        design.board = boardUpdatedFromSchematic(design).board;
+        const Placement *r1 = placementOf(design.board, QStringLiteral("R1"));
+        const Placement *r2 = placementOf(design.board, QStringLiteral("R2"));
+        QVERIFY(r1 != nullptr && r2 != nullptr);
+        QCOMPARE(r1->padNets.value(QStringLiteral("2")), QStringLiteral("VCC"));
+        Track track;
+        track.id = newObjectId();
+        track.net = QStringLiteral("VCC");
+        track.width = MM / 2;
+        track.from = placedPadPoint(*r1, mm(2.54, 0));
+        track.to = placedPadPoint(*r2, mm(-2.54, 0));
+        Via via;
+        via.id = newObjectId();
+        via.net = QStringLiteral("VCC");
+        via.at = Point{(track.from.x + track.to.x) / 2, (track.from.y + track.to.y) / 2};
+        via.drill = MM / 2;
+        via.size = MM;
+        Zone zone;
+        zone.id = newObjectId();
+        zone.net = QStringLiteral("VCC");
+        zone.points = {mm(200, 200), mm(210, 200), mm(210, 210), mm(200, 210)};
+        Track orphan = track;
+        orphan.id = newObjectId();
+        orphan.net = QStringLiteral("GONE");
+        orphan.from = mm(300, 300);
+        orphan.to = mm(310, 300);
+        design.board.tracks = {track, orphan};
+        design.board.vias = {via};
+        design.board.zones = {zone};
+
+        design.schematic.sheets[0].labels[0].text = QStringLiteral("+5V");
+        const BoardUpdate update = boardUpdatedFromSchematic(design);
+        QCOMPARE(update.board.tracks.size(), 2);
+        QCOMPARE(update.board.tracks.at(0).net, QStringLiteral("+5V"));
+        QCOMPARE(update.board.tracks.at(1).net, QStringLiteral("GONE"));
+        QCOMPARE(update.board.vias.first().net, QStringLiteral("+5V"));
+        QCOMPARE(update.board.zones.first().net, QStringLiteral("+5V"));
+        const QList<BoardChange> followed{
+            {BoardChangeKind::NetFollowed, QString(), QStringLiteral("VCC"), QStringLiteral("+5V")}};
+        QList<BoardChange> netChanges;
+        for (const BoardChange &change : update.changes) {
+            if (change.kind == BoardChangeKind::NetFollowed)
+                netChanges.append(change);
+        }
+        QCOMPARE(netChanges, followed);
+        Design result = design;
+        result.board = update.board;
+        result.project = update.project;
+        for (const DrcProblem &problem : drcProblems(result))
+            QVERIFY2(problem.kind != DrcKind::Short, "copper left on the old name");
+    }
+
     // The pads of holes go where most pads of their net went: a net renamed
     // takes them along, a net kept keeps them, a net gone drops them.
     void holeNetsFollowTheirPads()
@@ -423,7 +486,7 @@ private slots:
         after.placements[0].padNets = {{QStringLiteral("1"), QStringLiteral("VSS")},
                                        {QStringLiteral("2"), QStringLiteral("A")}};
         after.placements.removeLast();
-        const QHash<QString, QString> followed = holeNetsFollowed(before, after);
+        const QHash<QString, QString> followed = copperNetsFollowed(before, after);
         QCOMPARE(followed.value(QStringLiteral("GND")), QStringLiteral("VSS"));
         QCOMPARE(followed.value(QStringLiteral("A")), QStringLiteral("A"));
         QCOMPARE(followed.value(QStringLiteral("B")), QString());
@@ -435,7 +498,7 @@ private slots:
         added.id = newObjectId();
         added.padNets = {{QStringLiteral("1"), QStringLiteral("C")}};
         after.placements.append(added);
-        QCOMPARE(holeNetsFollowed(before, after).value(QStringLiteral("C")), QStringLiteral("C"));
+        QCOMPARE(copperNetsFollowed(before, after).value(QStringLiteral("C")), QStringLiteral("C"));
     }
 };
 

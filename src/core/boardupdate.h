@@ -19,14 +19,19 @@ namespace ppcb {
 // A placement removed takes its tracks with it (tracksOfPads()); one given
 // another footprint keeps them on its pads (withTracksOnNewFootprints()),
 // unless stretched onto copper of another net (withoutShortingStretches()).
-// The pads of mounting holes follow the nets they were on (holeNetsFollowed()).
+// The copper of the board on a net, the pads of mounting holes, tracks,
+// vias, wire links and copper areas, follows that net when it is renamed or
+// joined to another (copperNetsFollowed()). Of a net that is gone, the
+// holes' pads go on no net and the rest keeps its name, left where DRC
+// and the ratsnest show it; of a net split in two, the copper goes where
+// most of its pads went, and DRC shows what it shorts then.
 
-// The net each net of the holes of 'before' is on after the board became
-// 'after' (the same placements by id, their pads' nets updated): the one
-// most of the pads of placements that were on it are on now, the first by
-// name among equals; else itself, while some pad of 'after' is still on it;
-// else none (empty).
-QHash<QString, QString> holeNetsFollowed(const Board &before, const Board &after);
+// The net each net of the copper of 'before' (copperNetsFollowed()'s kinds)
+// is on after the board became 'after' (the same placements by id, their
+// pads' nets updated): the one most of the pads of placements that were on
+// it are on now, the first by name among equals; else itself, while some
+// pad of 'after' is still on it; else none (empty).
+QHash<QString, QString> copperNetsFollowed(const Board &before, const Board &after);
 
 // What the update does to one placement.
 enum class BoardChangeKind {
@@ -46,9 +51,10 @@ enum class BoardChangeKind {
     MissingFootprint,
     // The same for a component with no placement yet: none is added.
     MissingFootprintNotAdded,
-    // The pads of mounting holes on net 'before' go to net 'after', or to
-    // none when it is empty; 'designator' is empty.
-    HoleNet,
+    // The copper on net 'before' goes to net 'after'; when that is empty,
+    // the net is gone and the pads of the mounting holes on it go to none.
+    // 'designator' is empty.
+    NetFollowed,
 };
 
 struct BoardChange
