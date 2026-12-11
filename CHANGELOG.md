@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.29.629 (2026-12-11)
 - E: Update board carries tracks, vias, wire links and copper areas along when their net is renamed or joined to another
 - I: The release upload stops when there is no AppImage of the tagged version instead of uploading the bare program
 - F: A bare wire link's BOM row also gives the wire to cut, 5 mm a lead at each end, in whole millimetres
