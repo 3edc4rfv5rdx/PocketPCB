@@ -276,6 +276,33 @@ private slots:
         QCOMPARE(outside, result.left);
     }
 
+    // A part chosen on a board too small for it with the edge clearance
+    // round it keeps the place it had instead of going beside the board.
+    void chosenWithoutRoomStays()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(7), mmToNm(2));
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(3.5, 1), QStringLiteral("A"), QStringLiteral("B"));
+        const AutoplaceResult result = autoplaced(design, {id});
+        QCOMPARE(result.placed, 0);
+        QCOMPARE(result.left, 0);
+        QCOMPARE(placementOf(result.board, id), placementOf(design.board, id));
+    }
+
+    // Stopped before its turn, a part chosen on the board keeps its place.
+    void chosenStaysWhenStopped()
+    {
+        Design design = emptyBoard();
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(20.32, 15.24), QStringLiteral("A"), QStringLiteral("B"));
+        const AutoplaceResult result =
+            autoplaced(design, {id}, [](int, int) { return false; });
+        QVERIFY(result.stopped);
+        QCOMPARE(result.left, 0);
+        QCOMPARE(placementOf(result.board, id), placementOf(design.board, id));
+    }
+
     // The tracks of a part placed again go; the other part keeps its place.
     void tracksOfPlacedGo()
     {

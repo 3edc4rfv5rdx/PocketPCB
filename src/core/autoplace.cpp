@@ -291,6 +291,10 @@ struct Item
     // on the schematic (schematicSpots()); none for a part not drawn there.
     bool hasTarget = false;
     QPointF target;
+    // It stood on the board, chosen to be placed again: where it stood, kept
+    // when it is given no new place.
+    bool stood = false;
+    PartPlace original;
 };
 
 // A part moved to 'place', or put on the board there.
@@ -408,6 +412,9 @@ public:
             Item item;
             item.index = i;
             item.quarter0 = (placement.rotation / 90) % QUARTERS;
+            item.stood =
+                rectInside(m_polygon, m_sides, placementBodyRect(placement, m_library));
+            item.original = PartPlace{placementGridPoint(placement, m_library), item.quarter0};
             const Part *part = m_library.findPart(parts.value(placement.component));
             item.connector = part != nullptr && part->connector;
             for (int q = 0; q < QUARTERS; ++q) {
@@ -477,6 +484,7 @@ public:
         }
         m_places.assign(m_items.size(), PartPlace());
         m_active.assign(m_items.size(), false);
+        m_kept.assign(m_items.size(), false);
         m_edges.assign(m_fixedPads.size(), {});
         m_lengths.assign(m_fixedPads.size(), 0);
         m_totalSteps = std::min(MOST_STEPS, STEPS_PER_PART * int(m_items.size()));
@@ -505,6 +513,10 @@ public:
         for (int i = 0; i < int(m_items.size()); ++i) {
             const Item &item = m_items[i];
             const ObjectId id = m_design.board.placements.at(item.index).id;
+            // Kept where it stood, given no new place; or not reached yet,
+            // when no part put on the board has taken its place.
+            if (m_kept[i] || (!m_active[i] && item.stood && placeFree(i, item.original)))
+                continue;
             if (!m_active[i]) {
                 left.insert(id);
                 continue;
@@ -586,6 +598,17 @@ private:
     QRectF covers(int item, const PartPlace &place) const
     {
         return m_items[item].rect[place.quarter].translated(toMm(place.grid));
+    }
+
+    // No part on the board comes within the gap of 'item' at 'place'.
+    bool placeFree(int item, const PartPlace &place) const
+    {
+        const QRectF spaced = covers(item, place).adjusted(-m_gap, -m_gap, m_gap, m_gap);
+        for (int other = 0; other < int(m_items.size()); ++other) {
+            if (other != item && m_active[other] && spaced.intersects(covers(other, m_places[other])))
+                return false;
+        }
+        return true;
     }
 
     // Where 'item' stands in 'moves', else where it stands now; null when
@@ -867,6 +890,12 @@ private:
                     }
                 }
             }
+            // A part that stood on the board and finds no place keeps the
+            // one it had, where the parts placed after it keep off it.
+            if (chosen.empty() && m_items[item].stood) {
+                chosen = {Move{item, m_items[item].original}};
+                m_kept[item] = true;
+            }
             if (!chosen.empty()) {
                 change(chosen, nets, edges);
                 commit(chosen, nets, edges);
@@ -877,9 +906,10 @@ private:
 
     bool anneal()
     {
+        // The parts kept where they stood are not moved.
         std::vector<int> placed;
         for (int i = 0; i < int(m_items.size()); ++i) {
-            if (m_active[i])
+            if (m_active[i] && !m_kept[i])
                 placed.push_back(i);
         }
         if (placed.empty())
@@ -1013,9 +1043,11 @@ private:
     std::vector<std::vector<QPointF>> m_fixedPads;
     std::vector<std::vector<int>> m_netItems;
     std::vector<Item> m_items;
-    // Where each part stands, and whether it is on the board yet.
+    // Where each part stands, whether it is on the board yet, and whether it
+    // was kept where it stood (Item::stood), given no new place.
     std::vector<PartPlace> m_places;
     std::vector<bool> m_active;
+    std::vector<bool> m_kept;
     // By net: its ratsnest now and how long that is.
     std::vector<std::vector<QLineF>> m_edges;
     std::vector<double> m_lengths;
