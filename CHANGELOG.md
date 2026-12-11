@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Laying a connection by taking up others, the autorouter no longer leaves a new via too near a via of another net
 - E: The autorouter no longer puts a via nearer to other copper, the edge or a keep-out area than the rules allow
 - E: The autorouter sees a copper area cut by its tracks and lays or counts what the area no longer joins
 - N: Delete board corner in a corner's menu takes the corner out of the outline
