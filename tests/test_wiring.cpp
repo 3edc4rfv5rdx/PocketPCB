@@ -1992,6 +1992,33 @@ private slots:
         QVERIFY(segmentOf(sheet, line.id, 3).wires.isEmpty());
     }
 
+    // A part moved with the short wire from its pin to a line, and the part
+    // the line ends on moved too: the wire is led back onto the line, and
+    // the line is led on to its pin from where the wire now ends, not from
+    // where it was moved to, so nothing is left hanging and no new wires
+    // are drawn round.
+    void aMovedWireLedBackIsNoBranchWhereItWas()
+    {
+        const Library library = gridLibrary();
+        Component end = gridPart(h(0, 30));
+        end.rotation = 90;
+        const Component side = gridPart(h(8, 20));
+        const Wire line = wire({h(0, 0), h(0, 26)});
+        const Wire branch = wire({h(4, 20), h(0, 20)});
+        Sheet sheet;
+        sheet.components = {end, side};
+        sheet.wires = {line, branch};
+        const QSet<ObjectId> ids = {end.id, side.id, branch.id};
+        bool refused = true;
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, h(-2, -4)), ids,
+                                               library, WireRouting::Grid, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.wires.size(), 2);
+        QCOMPARE(findById(moved.wires, line.id)->points,
+                 QList<Point>({h(0, 0), h(0, 22), h(-2, 22)}));
+        QCOMPARE(findById(moved.wires, branch.id)->points, QList<Point>({h(2, 16), h(0, 16)}));
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TestWiring)

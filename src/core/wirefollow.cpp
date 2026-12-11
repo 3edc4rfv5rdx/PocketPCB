@@ -257,6 +257,7 @@ public:
     {
         findLinesKept();
         findEndsThatStay();
+        layMovedWires();
         QList<Wire> wires = laidAgain();
         addWiresToPinsLeft(wires);
         cutWhereJoined(wires);
@@ -299,6 +300,9 @@ private:
     // Where a branch of no length was taken: the net already crosses the
     // wire there, and is joined to it at the end.
     QList<Point> m_crossingsToJoin;
+    // The moved wires with their held ends led back (movedLedBack()), by id
+    // (layMovedWires()).
+    QHash<ObjectId, Wire> m_movedLaid;
 
     // A pin with two wires ending on it in one line, one going on the way
     // the other comes: the line they make stays as it is, so that what else
@@ -487,6 +491,22 @@ private:
         return wire;
     }
 
+    // The moved wires led back where their ends are held, before any other
+    // is laid: those keep off them, and branch off them, as they end up,
+    // not as they were moved, so that nothing joins a part one leaves.
+    void layMovedWires()
+    {
+        for (const Wire &wire : m_after.wires) {
+            if (wire.points.size() < 2 || !m_moved.contains(wire.id))
+                continue;
+            const Wire ledBack = movedLedBack(wire);
+            m_movedLaid.insert(wire.id, ledBack);
+            m_obstacles = m_obstacles.without(wire.id);
+            if (ledBack.points.size() >= 2)
+                m_obstacles.add(ledBack);
+        }
+    }
+
     // The wires of 'after' laid again in their order, each after its ends,
     // with the new wires branching off to where an end went.
     QList<Wire> laidAgain()
@@ -500,7 +520,7 @@ private:
             if (m_moved.contains(wire.id)) {
                 // Led back onto itself, as when its ends came to one point,
                 // it is no wire.
-                const Wire ledBack = movedLedBack(wire);
+                const Wire ledBack = m_movedLaid.value(wire.id);
                 if (ledBack.points.size() >= 2)
                     wires.append(ledBack);
                 continue;
