@@ -890,7 +890,8 @@ private:
     }
 
     // Each part put where it costs least, the one tied most to what is on
-    // the board first; one without room stays off it.
+    // the board first; one without room at any point of the board's grid
+    // stays off it, or where it stood (Item::stood).
     bool seed()
     {
         // The grid points tried, no more than SEED_POINTS of them.
@@ -900,16 +901,47 @@ private:
         };
         while (count(step) > SEED_POINTS)
             step += m_step;
-        std::vector<Point> points;
         const Point first = snapped(m_bounds.topLeft());
-        for (Coord y = first.y; nmToMm(y) <= m_bounds.bottom(); y += step) {
-            for (Coord x = first.x; nmToMm(x) <= m_bounds.right(); x += step)
-                points.push_back(Point{x, y});
-        }
+        const auto gridPoints = [this, &first](Coord pitch) {
+            std::vector<Point> points;
+            for (Coord y = first.y; nmToMm(y) <= m_bounds.bottom(); y += pitch) {
+                for (Coord x = first.x; nmToMm(x) <= m_bounds.right(); x += pitch)
+                    points.push_back(Point{x, y});
+            }
+            return points;
+        };
+        const std::vector<Point> points = gridPoints(step);
+        // Every point of the board's grid, made when a part finds no room on
+        // the coarser one: a pocket narrower than its step may still hold it.
+        std::vector<Point> finePoints;
 
         std::vector<bool> tried(m_items.size(), false);
         std::vector<int> nets;
         std::vector<std::vector<QLineF>> edges;
+        // The cheapest of 'candidates' where 'item' fits, at any turn; none
+        // when it fits at none.
+        const auto cheapest = [&](int item, const std::vector<Point> &candidates) {
+            double best = std::numeric_limits<double>::max();
+            std::vector<Move> chosen;
+            for (const Point &point : candidates) {
+                for (int q = 0; q < QUARTERS; ++q) {
+                    const std::vector<Move> moves{Move{item, PartPlace{point, q}}};
+                    if (!fits(moves))
+                        continue;
+                    const double cost =
+                        change(moves, nets, edges)
+                        + MIDDLE_COST
+                              * QLineF(covers(item, moves.front().place).center(),
+                                       m_bounds.center())
+                                    .length();
+                    if (cost < best) {
+                        best = cost;
+                        chosen = moves;
+                    }
+                }
+            }
+            return chosen;
+        };
         for (std::size_t done = 0; done < m_items.size(); ++done) {
             if (!goOn(int(done) * SEED_WEIGHT))
                 return false;
@@ -926,24 +958,11 @@ private:
                 }
             }
             tried[item] = true;
-            double best = std::numeric_limits<double>::max();
-            std::vector<Move> chosen;
-            for (const Point &point : points) {
-                for (int q = 0; q < QUARTERS; ++q) {
-                    const std::vector<Move> moves{Move{item, PartPlace{point, q}}};
-                    if (!fits(moves))
-                        continue;
-                    const double cost =
-                        change(moves, nets, edges)
-                        + MIDDLE_COST
-                              * QLineF(covers(item, moves.front().place).center(),
-                                       m_bounds.center())
-                                    .length();
-                    if (cost < best) {
-                        best = cost;
-                        chosen = moves;
-                    }
-                }
+            std::vector<Move> chosen = cheapest(item, points);
+            if (chosen.empty() && step > m_step) {
+                if (finePoints.empty())
+                    finePoints = gridPoints(m_step);
+                chosen = cheapest(item, finePoints);
             }
             // A part that stood on the board and finds no place keeps the
             // one it had, where the parts placed after it keep off it.

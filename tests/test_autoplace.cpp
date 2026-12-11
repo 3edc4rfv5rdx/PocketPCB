@@ -328,6 +328,34 @@ private slots:
             QVERIFY2(problem.kind != DrcKind::Clearance, "too near the track");
     }
 
+    // On a board big enough for the first search to step over every other
+    // grid point, a part fits only at one it stepped over: it is placed
+    // there, not left beside the board.
+    void fitsBetweenTheCoarsePoints()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(80), mmToNm(80));
+        // Keep-outs above and below leave a strip 2 mm high, where pad 1
+        // fits only at y 77.47, 61 steps of 1.27 down.
+        const auto keepOut = [&design](double top, double bottom) {
+            Zone zone;
+            zone.id = newObjectId();
+            zone.kind = ZoneKind::KeepOut;
+            zone.sides = CopperSides::Both;
+            zone.points = {mm(0, top), mm(80, top), mm(80, bottom), mm(0, bottom)};
+            design.board.zones.append(zone);
+        };
+        keepOut(0, 76.47);
+        keepOut(78.47, 80);
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(101.6, 5.08), QStringLiteral("A"), QStringLiteral("B"));
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 1);
+        QCOMPARE(result.left, 0);
+        QCOMPARE(placementGridPoint(placementOf(result.board, id), design.library).y,
+                 mmToNm(77.47));
+    }
+
     // The tracks of a part placed again go; the other part keeps its place.
     void tracksOfPlacedGo()
     {
