@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autorouted tracks no longer pass a pad corner or a track end nearer than the clearance between two grid points
 - F: The autorouter's search runs faster toward nets with many tracks or large copper areas
 - E: On a finer board grid the autorouter no longer lays more vias and wire links than on the default one
 - E: The routing box no longer shows a negative count of vias or wire links after the autorouter took up an earlier run's
