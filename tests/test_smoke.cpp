@@ -695,6 +695,21 @@ private slots:
         QVERIFY(copy.document()->projectPath() != projectPath);
         QVERIFY2(copy.windowTitle().contains(QStringLiteral("1")), qPrintable(copy.windowTitle()));
         QCOMPARE(AppSettings::recentProjects(), recent);
+        // Shortening the connections is refused at once: no box with what
+        // it would have done.
+        copy.showPage(copy.designItem()->boardPage());
+        QVERIFY(copy.boardEditor()->isActive());
+        bool boxShown = false;
+        QTimer::singleShot(0, [&boxShown] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                boxShown = true;
+                box->close();
+            }
+        });
+        copy.findChild<QAction *>(QStringLiteral("actionShorten"))->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!boxShown);
+        QCOMPARE(copy.statusText(), Document::readOnlyMessage());
         // What is made from it goes into the project's own output folder.
         QString problem;
         QCOMPARE(projectOutputFile(*copy.document(), QStringLiteral("-bom"), QStringLiteral("txt"),

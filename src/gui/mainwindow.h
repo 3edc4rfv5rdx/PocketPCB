@@ -259,7 +259,7 @@ private:
     // done in the status bar and in a box.
     void shortenConnections();
     // The same, with a progress box; what was done, or nothing when the
-    // board is not in line.
+    // board is not in line or the document is read only.
     std::optional<Shortened> shortenedConnections();
     static QString shortenTitle();
     // What shortening did, in a line for the status bar.

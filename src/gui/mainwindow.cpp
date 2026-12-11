@@ -2924,7 +2924,7 @@ QString MainWindow::shortenedRows(const Shortened &done)
 std::optional<Shortened> MainWindow::shortenedConnections()
 {
     const Design &design = m_document->design();
-    if (!boardInLine(design))
+    if (m_document->isReadOnly() || !boardInLine(design))
         return std::nullopt;
     const Updater::Hold updatesHeld;
     QProgressDialog box(shortenTitle(), tr("Stop"), 0, 0, this);
@@ -2944,6 +2944,10 @@ void MainWindow::shortenConnections()
 {
     if (!m_boardEditor->isActive())
         return;
+    if (m_document->isReadOnly()) {
+        showStatus(Document::readOnlyMessage());
+        return;
+    }
     const std::optional<Shortened> done = shortenedConnections();
     if (!done) {
         showStatus(tr("Update the board from the schematic first"));
