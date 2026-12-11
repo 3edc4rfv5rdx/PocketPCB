@@ -1,6 +1,6 @@
 # PocketPCB
 
-A small, simple editor for schematics and single- or double-sided printed circuit boards, with an autorouter. The aim is a board you can order from a factory (Gerber and drill files) or make at home by toner transfer (1:1 layer printing). It is not a KiCad competitor: few features, kept simple.
+A small, simple editor for schematics and single- or double-sided printed circuit boards, with a library of ESKD parts, an autoplacer, an autorouter (wire links on one-sided boards), DRC and a 3D view. The aim is a board you can order from a factory (Gerber and drill files) or make at home by toner transfer (1:1 layer printing). It is not a KiCad competitor: few features, kept simple.
 
 Written in C++ with Qt 6. Linux first; the code is kept portable. Text is drawn in a built-in stroke font, Newstroke from KiCad, the same on any computer. The interface is in English, Ukrainian and Russian, following the system or chosen in Settings > Language (taken at the next start).
 
