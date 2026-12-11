@@ -1,5 +1,6 @@
 #include "gateswap.h"
 #include "boardupdate.h"
+#include "netlist.h"
 #include "ratsnest.h"
 #include "wiring.h"
 
@@ -155,6 +156,102 @@ private slots:
         QVERIFY(boardInLine(d));
         d.schematic.sheets[0].components[0].value = QStringLiteral("1k");
         QVERIFY(!boardInLine(d));
+    }
+
+    // Swapped inputs keep the nets on their wires by name: R1's net stays
+    // N-whatever it was, though the pin on it is number 2 now.
+    void netNamesStayWithTheWiresOfInputs()
+    {
+        Design d = newDesign(QStringLiteral("t"));
+        Symbol gate;
+        gate.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000),
+                     pin(QStringLiteral("3"), 5080000)};
+        gate.swappablePins = {{QStringLiteral("1"), QStringLiteral("2")}};
+        d.library.symbols.insert(QStringLiteral("nand"), gate);
+        Symbol res;
+        res.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000)};
+        d.library.symbols.insert(QStringLiteral("rs"), res);
+        Part part;
+        part.symbol = QStringLiteral("nand");
+        d.library.parts.insert(QStringLiteral("n"), part);
+        part.symbol = QStringLiteral("rs");
+        d.library.parts.insert(QStringLiteral("res"), part);
+        Footprint footprint;
+        Pad pad;
+        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")}) {
+            pad.number = number;
+            pad.at = Point{0, Coord(footprint.pads.size()) * 2540000};
+            footprint.pads.append(pad);
+        }
+        d.library.footprints.insert(QStringLiteral("dip"), footprint);
+        footprint.pads.removeLast();
+        d.library.footprints.insert(QStringLiteral("r"), footprint);
+        Sheet sheet;
+        const auto add = [&sheet](quint64 id, const QString &partName, const QString &designator,
+                                  const QString &foot, const Point &at) {
+            Component component;
+            component.id = ObjectId{id};
+            component.part = partName;
+            component.designator = designator;
+            component.footprint = foot;
+            component.at = at;
+            sheet.components.append(component);
+        };
+        add(1, QStringLiteral("n"), QStringLiteral("D1"), QStringLiteral("dip"), Point{0, 0});
+        add(2, QStringLiteral("res"), QStringLiteral("R1"), QStringLiteral("r"),
+            Point{10160000, 0});
+        add(3, QStringLiteral("res"), QStringLiteral("R2"), QStringLiteral("r"),
+            Point{-10160000, 2540000});
+        sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}},
+                       Wire{ObjectId{12}, {Point{0, 2540000}, Point{-10160000, 2540000}}}};
+        d.schematic.sheets = {sheet};
+        const BoardUpdate update = boardUpdatedFromSchematic(d);
+        d.board = update.board;
+        d.project = update.project;
+        const auto padNet = [](const Design &design, const QString &designator,
+                               const QString &number) {
+            for (const Placement &placement : design.board.placements) {
+                if (placement.designator == designator)
+                    return placement.padNets.value(number);
+            }
+            return QString();
+        };
+        const QString r1 = padNet(d, QStringLiteral("R1"), QStringLiteral("1"));
+        const QString r2 = padNet(d, QStringLiteral("R2"), QStringLiteral("1"));
+        QVERIFY(!r1.isEmpty() && !r2.isEmpty() && r1 != r2);
+        QCOMPARE(padNet(d, QStringLiteral("D1"), QStringLiteral("1")), r1);
+
+        const Design swapped = withInputsSwapped(d, ObjectId{1}, 0, 1, true);
+        QCOMPARE(padNet(swapped, QStringLiteral("R1"), QStringLiteral("1")), r1);
+        QCOMPARE(padNet(swapped, QStringLiteral("R2"), QStringLiteral("1")), r2);
+        QCOMPARE(padNet(swapped, QStringLiteral("D1"), QStringLiteral("2")), r1);
+        QCOMPARE(padNet(swapped, QStringLiteral("D1"), QStringLiteral("1")), r2);
+    }
+
+    // A net running only between two gates keeps its name when they swap.
+    void netNamesStayWithTheWiresOfGates()
+    {
+        Design d = design();
+        QList<Component> &components = d.schematic.sheets[0].components;
+        components[1].at = Point{10160000, 0};
+        components[2].at = Point{30480000, 0};
+        // The first pin of U1's gate to the second of U2's.
+        d.schematic.sheets[0].wires = {
+            Wire{ObjectId{11},
+                 {Point{0, 0}, Point{5080000, 0}, Point{5080000, 2540000},
+                  Point{10160000, 2540000}}}};
+        d.project = withNetsNamedByPins(d.project, nets(d.schematic, d.library, d.project));
+        const auto nameOf = [](const Design &design) {
+            for (const Net &net : nets(design.schematic, design.library, design.project)) {
+                if (net.pins.size() == 2 && net.pins.first().component != net.pins.last().component)
+                    return net.name;
+            }
+            return QString();
+        };
+        const QString name = nameOf(d);
+        QVERIFY(!name.isEmpty());
+        const Design swapped = withGatesSwapped(d, ObjectId{1}, ObjectId{2}, false);
+        QCOMPARE(nameOf(swapped), name);
     }
 
     // The inputs of a gate take each other's numbers; the wires stay.

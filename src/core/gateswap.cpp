@@ -3,6 +3,7 @@
 #include "boardupdate.h"
 #include "ratsnest.h"
 
+#include <QHash>
 #include <QLineF>
 
 #include <algorithm>
@@ -87,6 +88,34 @@ bool hasTracks(const Design &design, const Component &component)
     return false;
 }
 
+// The number each pin of 'component' has, by its index in its symbol.
+QStringList pinNumbers(const Library &library, const Component &component)
+{
+    QStringList numbers;
+    const Symbol *symbol = unitSymbolOf(library, component);
+    for (int i = 0; symbol != nullptr && i < symbol->pins.size(); ++i)
+        numbers.append(componentPinNumber(component, *symbol, i));
+    return numbers;
+}
+
+// The lasting names of nets (Project::netsByPins) held by pins of the
+// component 'id' moved from the numbers 'before' to 'after', index by
+// index: the pins changed numbers, not wires, so each name stays with its
+// wire.
+void namesFollowPins(Project &project, const ObjectId &id, const QStringList &before,
+                     const QStringList &after)
+{
+    QHash<QString, QString> renumbered;
+    for (int i = 0; i < before.size() && i < after.size(); ++i)
+        renumbered.insert(before.at(i), after.at(i));
+    for (NetByPins &byPins : project.netsByPins) {
+        for (PinRef &pin : byPins.pins) {
+            if (pin.component == id)
+                pin.number = renumbered.value(pin.number, pin.number);
+        }
+    }
+}
+
 } // namespace
 
 GateSwapProblem gateSwapProblem(const Design &design, const ObjectId &a, const ObjectId &b)
@@ -123,8 +152,12 @@ Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId 
     }
     if (first == nullptr || second == nullptr)
         return design;
+    const QStringList firstBefore = pinNumbers(result.library, *first);
+    const QStringList secondBefore = pinNumbers(result.library, *second);
     std::swap(first->designator, second->designator);
     std::swap(first->unit, second->unit);
+    namesFollowPins(result.project, a, firstBefore, pinNumbers(result.library, *first));
+    namesFollowPins(result.project, b, secondBefore, pinNumbers(result.library, *second));
     // Each chip keeps its placement: the one tied to either is now the
     // other's.
     for (Placement &placement : result.board.placements) {
@@ -200,7 +233,9 @@ Design withPinOrder(const Design &design, const ObjectId &component,
             bool own = true;
             for (int i = 0; i < order.size(); ++i)
                 own = own && order.at(i) == i;
+            const QStringList before = pinNumbers(result.library, c);
             c.pinOrder = own ? QList<int>() : order;
+            namesFollowPins(result.project, c.id, before, pinNumbers(result.library, c));
         }
     }
     if (updateBoard) {

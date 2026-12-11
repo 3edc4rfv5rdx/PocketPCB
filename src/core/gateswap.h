@@ -31,7 +31,9 @@ GateSwapProblem gateSwapProblem(const Design &design, const ObjectId &a, const O
 // find none): their designators and units exchanged, the placements tied to
 // either tied to the other, and with 'updateBoard' the board brought in
 // line with the schematic (boardUpdatedFromSchematic()). Tracks are left as
-// they are.
+// they are. Here and in the input swaps below the lasting names of nets
+// (Project::netsByPins) follow the pins' new numbers, so that each net
+// keeps its name, its class and the name on its copper.
 Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId &b,
                         bool updateBoard);
 
