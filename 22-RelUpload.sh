@@ -11,9 +11,9 @@
 # file name, size and SHA-256. A bare program gets none: it has nothing to
 # replace itself with.
 #
-# The release notes are the changelog section of that tag, with the legend line
-# from the top of the file in front of them, so the letters in the notes mean
-# something to whoever reads them there.
+# The release notes are the changelog section of that tag, its lines sorted by
+# their letter under a heading for each (Errors, Fine-tuning, New, Refactoring,
+# Infrastructure), the letters dropped; CHANGELOG.md itself is not changed.
 #
 set -e
 cd "$(dirname "$0")" || exit 1
@@ -70,13 +70,6 @@ echo "=== Building release notes from $CHANGELOG_FILE ==="
 
 grep -qE "^## ${TAG}( |$)" "$CHANGELOG_FILE" || die "$CHANGELOG_FILE has no section for $TAG."
 
-# The legend, so the letters in the notes mean something to whoever reads them
-# on the release page. It is a "> " quote at the top of the file and goes out as
-# one, which is what GitHub renders it as. A "#>" from the older spelling is
-# taken too, with the hash dropped, so a changelog not yet converted still
-# carries its legend into the notes.
-LEGEND_LINE=$(grep -m 1 -E '^#?> *N=' "$CHANGELOG_FILE" | sed 's/^#//' || true)
-
 awk -v cur="## ${TAG}" -v stop="${PREV_TAG:+## ${PREV_TAG}}" '
     $0 == cur || index($0, cur " ") == 1 { capture=1; next }
     capture && stop != "" && ($0 == stop || index($0, stop " ") == 1) { exit }
@@ -86,14 +79,41 @@ awk -v cur="## ${TAG}" -v stop="${PREV_TAG:+## ${PREV_TAG}}" '
 
 [ -s "$NOTES_FILE" ] || die "No notes found between $TAG and ${PREV_TAG:-end of file}."
 
-if [[ -n "$LEGEND_LINE" ]]; then
-    {
-        echo "$LEGEND_LINE"
-        echo
-        cat "$NOTES_FILE"
-    } > "${NOTES_FILE}.tmp"
-    mv "${NOTES_FILE}.tmp" "$NOTES_FILE"
-fi
+# Sorted by type, in the order below, each under its heading and in the order
+# of the file within it (newest on top); "- E: text" goes out as "- text". An
+# indented line goes with the entry above it. A letter not in the list, or a
+# line that is no entry, goes last under Other as it is.
+awk '
+    BEGIN {
+        split("E F N R I", order, " ")
+        name["E"] = "Errors"; name["F"] = "Fine-tuning"; name["N"] = "New"
+        name["R"] = "Refactoring"; name["I"] = "Infrastructure"
+    }
+    /^- [A-Z]: / {
+        type = substr($0, 3, 1)
+        if (type in name) { notes[type] = notes[type] "- " substr($0, 6) "\n" }
+        else { type = "?"; notes[type] = notes[type] $0 "\n" }
+        next
+    }
+    /^[ \t]/ && type != "" { notes[type] = notes[type] $0 "\n"; next }
+    NF { type = "?"; notes[type] = notes[type] $0 "\n" }
+    END {
+        first = 1
+        for (i = 1; i <= 5; i++) {
+            t = order[i]
+            if (!(t in notes)) continue
+            if (!first) print ""
+            printf "### %s\n\n%s", name[t], notes[t]
+            first = 0
+        }
+        if ("?" in notes) {
+            if (!first) print ""
+            printf "### Other\n\n%s", notes["?"]
+        }
+    }
+' "$NOTES_FILE" > "${NOTES_FILE}.tmp"
+mv "${NOTES_FILE}.tmp" "$NOTES_FILE"
+[ -s "$NOTES_FILE" ] || die "No notes found between $TAG and ${PREV_TAG:-end of file}."
 
 echo "Generated notes:"
 echo "--------------------------------------------------"
