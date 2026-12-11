@@ -326,14 +326,15 @@ public:
     bool route(const RatsnestLine &line);
 
 private:
-    // The fill and its piece a line to an area ends on: of its net, holding
-    // the corner 'at' or having it for a corner.
-    std::optional<std::pair<BoardSide, FillPiece>> areaPiece(const RatsnestLine &line) const
+    // The fill and its piece an end of a line to an area lies on: of the
+    // net 'net', holding the corner 'corner' or having it for a corner.
+    std::optional<std::pair<BoardSide, FillPiece>> areaPiece(const Point &corner,
+                                                             const QString &net) const
     {
         constexpr double SAME_CORNER = 0.001;
-        const QPointF at = toMm(line.to);
+        const QPointF at = toMm(corner);
         for (const ZoneFill &fill : m_fills) {
-            if (fill.net != line.net)
+            if (fill.net != net)
                 continue;
             for (const FillPiece &piece : fill.pieces) {
                 const bool corner =
@@ -539,13 +540,16 @@ bool Router::route(const RatsnestLine &line)
         return -1;
     };
     const int from = padAt(line.from);
+    // A line between two pieces of an area starts on a piece too.
+    const std::optional<std::pair<BoardSide, FillPiece>> fromArea =
+        line.area && from < 0 ? areaPiece(line.from, line.net) : std::nullopt;
     const std::optional<std::pair<BoardSide, FillPiece>> area =
-        line.area ? areaPiece(line) : std::nullopt;
+        line.area ? areaPiece(line.to, line.net) : std::nullopt;
     const int to = line.area ? -1 : padAt(line.to);
-    if (from < 0 || (line.area ? !area : to < 0))
+    if ((from < 0 && !fromArea) || (line.area ? !area : to < 0))
         return false;
-    const int fromGroup = groups.at(from);
-    // A line to an area has no group at its end: its piece is the goal.
+    // An end on an area has no group: its piece is the start or the goal.
+    const int fromGroup = from >= 0 ? groups.at(from) : -1;
     const int toGroup = to >= 0 ? groups.at(to) : -1;
     const int net = netIndex(line.net);
     // The tracks of the class of the net and the narrower ones they may
@@ -607,10 +611,11 @@ bool Router::route(const RatsnestLine &line)
             take(group, m_board.vias.at(v).at, layer, m_board.vias.at(v).at);
     }
     // A line to an area ends where the way first comes into its piece: the
-    // nodes of it a track may go through with one beside them outside it.
-    if (area) {
-        const FillPiece &piece = area->second;
-        const int layer = layerOf(area->first);
+    // nodes of it a track may go through with one beside them outside it;
+    // and a line from one starts there.
+    const auto edgeOf = [&](const std::pair<BoardSide, FillPiece> &end, QList<GridNode> &nodes) {
+        const FillPiece &piece = end.second;
+        const int layer = layerOf(end.first);
         const QRectF bounds = piece.outer.boundingRect();
         const GridNode low = m_grid->nearest(
             Point{mmToNm(bounds.left()), mmToNm(bounds.top())}, std::max(layer, 0));
@@ -632,12 +637,16 @@ bool Router::route(const RatsnestLine &line)
                 }
                 if (!edge)
                     continue;
-                goals.append(node);
+                nodes.append(node);
                 own.insert(m_grid->key(node), m_grid->point(node));
             }
         }
-    }
-    if (area && goals.isEmpty())
+    };
+    if (fromArea)
+        edgeOf(*fromArea, starts);
+    if (area)
+        edgeOf(*area, goals);
+    if ((area && goals.isEmpty()) || (fromArea && starts.isEmpty()))
         return false;
 
     // The search goes on a layer for each side and width: the layer of a

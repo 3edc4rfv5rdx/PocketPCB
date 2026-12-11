@@ -623,6 +623,39 @@ private slots:
         QCOMPARE(result.unrouted, 0);
     }
 
+    // An area of G that reaches no copper of G yet, cut in two by a track
+    // of W, on a board with copper on the bottom: its pieces are nearer to
+    // each other than to the pad of G, so one ratsnest line runs from piece
+    // to piece, and it is laid as well as the one from the pad.
+    void aTrackIsLaidFromPieceToPieceOfAnArea()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Bottom;
+        const QString g = QStringLiteral("G");
+        design.board.placements = {placement(mm(5.08, 25), g, QString())};
+        Track cut = wall(BoardSide::Bottom);
+        cut.from = mm(28, 2);
+        cut.to = mm(28, 15);
+        design.board.tracks = {cut};
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = g;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(20, 5), mm(36, 5), mm(36, 12), mm(20, 12)};
+        design.board.zones.append(zone);
+        const QList<RatsnestLine> before =
+            ratsnest(design.board, design.library, zoneFills(design));
+        QCOMPARE(before.size(), 2);
+        QVERIFY(std::any_of(before.cbegin(), before.cend(), [](const RatsnestLine &line) {
+            return line.area && line.from != mm(2.54, 25);
+        }));
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+    }
+
     void onlyTheNetsAskedForAreLaid()
     {
         const Design design = twoParts();
