@@ -1215,6 +1215,14 @@
         <translation>повернуто</translation>
     </message>
     <message>
+        <source>More</source>
+        <translation>Докладніше</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Сховати</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставити вентилі</translation>
     </message>

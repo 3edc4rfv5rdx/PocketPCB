@@ -78,6 +78,7 @@
 #include <QElapsedTimer>
 #include <QLocale>
 #include <QMessageBox>
+#include <QTextEdit>
 #include <QProcess>
 #include <QProgressBar>
 #include <QProgressDialog>
@@ -2944,11 +2945,31 @@ QString MainWindow::shortenedSteps(const Shortened &done)
             break;
         }
     }
-    if (lines.isEmpty())
-        return QString();
-    for (QString &line : lines)
-        line = line.toHtmlEscaped();
-    return QStringLiteral("<p>") + lines.join(QStringLiteral("<br>")) + QStringLiteral("</p>");
+    return lines.join(QLatin1Char('\n'));
+}
+
+void MainWindow::setDetails(QMessageBox &box, const QString &details)
+{
+    if (details.isEmpty())
+        return;
+    box.setDetailedText(details);
+    // Qt's own button says "Show Details..." and changes its words on each
+    // click: its words are set again after Qt's, by whether the details
+    // are open.
+    QAbstractButton *button = nullptr;
+    for (QAbstractButton *each : box.buttons()) {
+        if (box.buttonRole(each) == QMessageBox::ActionRole)
+            button = each;
+    }
+    auto *text = box.findChild<QTextEdit *>();
+    if (button == nullptr || text == nullptr)
+        return;
+    const auto label = [button, text, &box] {
+        button->setText((text->isVisibleTo(&box) ? tr("Hide") : tr("More"))
+                        + QStringLiteral("\u2026"));
+    };
+    label();
+    connect(button, &QAbstractButton::clicked, &box, label);
 }
 
 std::optional<Shortened> MainWindow::shortenedConnections()
@@ -2989,8 +3010,10 @@ void MainWindow::shortenConnections()
         report += reportLine(tr("Shortening stopped"));
     else if (done->swaps + done->inputs + done->turns == 0)
         report += reportLine(tr("Nothing to shorten"));
-    QMessageBox::information(this, shortenTitle(),
-                             report + reportTable(shortenedRows(*done)) + shortenedSteps(*done));
+    QMessageBox box(QMessageBox::Information, shortenTitle(),
+                    report + reportTable(shortenedRows(*done)), QMessageBox::Ok, this);
+    setDetails(box, shortenedSteps(*done));
+    box.exec();
 }
 
 void MainWindow::placeParts()

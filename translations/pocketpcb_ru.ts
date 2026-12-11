@@ -1215,6 +1215,14 @@
         <translation>повёрнута</translation>
     </message>
     <message>
+        <source>More</source>
+        <translation>Подробнее</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставить вентили</translation>
     </message>

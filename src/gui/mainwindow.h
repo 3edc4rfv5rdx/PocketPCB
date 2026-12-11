@@ -26,6 +26,7 @@ class QDockWidget;
 class QLabel;
 class QToolButton;
 class QMenu;
+class QMessageBox;
 
 namespace ppcb {
 
@@ -270,8 +271,12 @@ private:
     // The same as rows of a report table (reportRow()).
     static QString shortenedRows(const Shortened &done);
     // Each change it made, a line each in the order made ("DD1.1 <-> DD2.3",
-    // "DD3.2: inputs 1 <-> 2", "R5: turned over"); empty for none.
+    // "DD3.2: inputs 1 <-> 2", "R5: turned over"), as plain text; empty for
+    // none.
     static QString shortenedSteps(const Shortened &done);
+    // 'details' as the text 'box' opens with its button More…; nothing
+    // when empty.
+    static void setDetails(QMessageBox &box, const QString &details);
     // A time taken, 'ms' milliseconds, as [hh:[mm:]]ss: "12.3", "5:07",
     // "1:05:07"; without 'tenths' "12" under a minute too.
     static QString durationText(qint64 ms, bool tenths = true);
