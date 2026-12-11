@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Wires that follow a move no longer close into a loop where two pins went together
 - E: Moving parts with a wire to a line no longer leaves a hanging wire or draws loops round it
 - F: Output PDFs have short names: amp-schm, amp-schm2-power, amp-brd-top, amp-silk-bot
 - E: A schematic print or PDF that fails part way is no longer reported as printed or written

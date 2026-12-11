@@ -1065,9 +1065,16 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
         staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
         Sheet result = after;
         Obstacles obstacles = obstaclesOf(result, library, routing);
+        // Two pins on one point that go together, or a pin and a wire's
+        // end, are one link: one wire, not two laid round each other.
+        QSet<QPair<quint64, quint64>> laid;
         for (const Link &link : meant.links) {
             if (!joinsSomethingAt(staying, library, link.left))
                 continue;
+            const QPair<quint64, quint64> pair = qMakePair(key(link.left), key(link.went));
+            if (laid.contains(pair))
+                continue;
+            laid.insert(pair);
             const Wire wire = newWire(
                 laidBetween(link.left, link.went, link.left.x == link.went.x, obstacles));
             if (wire.points.size() >= 2) {
