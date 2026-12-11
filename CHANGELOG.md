@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: On a large board the autoplacer finds a narrow place for a part its coarse first search stepped over
 - E: Autoplace in a read-only version copy refuses at once instead of running and reporting what it could not keep
 - E: The autoplacer keeps the clearance of the nets' classes from tracks, vias, pads and holes, as DRC asks
 - E: A part chosen on the board keeps its place when the autoplacer finds it no other or is stopped first
