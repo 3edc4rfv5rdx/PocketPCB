@@ -274,13 +274,16 @@ public:
         QList<Coord> widths{rules.defaultTrackWidth};
         widths.append(neckWidths(design.project, nullptr, rules.defaultTrackWidth));
         Coord clearance = rules.clearance;
+        widths.append(rules.viaSize);
         for (const NetClass &netClass : design.project.netClasses) {
             widths.append(netClass.trackWidth);
             widths.append(neckWidths(design.project, &netClass, netClass.trackWidth));
+            widths.append(netClass.viaSize);
             clearance = std::max(clearance, netClass.clearance);
         }
-        // A level of the grid for each width a track is laid in, from the
-        // thinnest; the widest clearance kept from everything.
+        // A level of the grid for each width a track is laid in and each
+        // size of a via, from the thinnest; the widest clearance kept from
+        // everything.
         std::sort(widths.begin(), widths.end());
         widths.erase(std::unique(widths.begin(), widths.end()), widths.end());
         m_widths = widths;
@@ -306,8 +309,8 @@ public:
         return m_board.outline.isEmpty() || m_outline.contains(toMm(at));
     }
 
-    // The level of the grid for tracks 'width' wide: the widest for a width
-    // there is no level for.
+    // The level of the grid for tracks 'width' wide, or for vias of that
+    // size: the widest for a width there is no level for.
     int levelOf(Coord width) const
     {
         const int level = int(m_widths.indexOf(width));
@@ -397,7 +400,8 @@ private:
     // Wire links may be laid on this board.
     bool m_links = true;
     std::function<bool()> m_keepGoing;
-    // The widths of the levels of the grid (RouteGrid), from the thinnest.
+    // The widths of the levels of the grid (RouteGrid), from the thinnest:
+    // of tracks, and the sizes of vias.
     QList<Coord> m_widths;
     // The clearance kept from copper and holes beyond a track's half width,
     // and from the edge of the board, in millimetres.
@@ -550,6 +554,8 @@ bool Router::route(const RatsnestLine &line)
     QList<int> levels;
     for (const Coord width : std::as_const(widths))
         levels.append(levelOf(width));
+    const Coord viaSize = netClass != nullptr ? netClass->viaSize : boardRules.viaSize;
+    const int viaLevel = levelOf(viaSize);
 
     // The copper of the two groups the line joins: the way may start from
     // and end on any of it, the pads, the vias and the tracks laid, whatever
@@ -686,23 +692,19 @@ bool Router::route(const RatsnestLine &line)
             return crowded + ACROSS_GRAIN_COST;
         return crowded;
     };
-    rules.layerCost = [&open, &grid, &levels, net, sides, onGrid, thinner](const GridNode &at,
-                                                                          int layer) {
+    rules.layerCost = [&open, &grid, net, sides, viaLevel, onGrid, thinner](const GridNode &at,
+                                                                           int layer) {
         const GridNode to{at.column, at.row, layer};
         // Another width on the same side, where the track of it passes.
         if (onGrid(to).layer == onGrid(at).layer)
             return open(to) ? NECK_CHANGE_COST : -1;
-        // A via, between tracks of the class's width, needs the node and those
-        // round it clear on both sides.
+        // A via, between tracks of the class's width, needs room for its
+        // own copper at the node on both sides (the level of its size).
         if (thinner(at) != 0 || thinner(to) != 0)
             return -1;
-        for (int row = at.row - 1; row <= at.row + 1; ++row) {
-            for (int column = at.column - 1; column <= at.column + 1; ++column) {
-                for (int side = 0; side < sides; ++side) {
-                    if (!grid.usable(GridNode{column, row, side}, net, levels.first()))
-                        return -1;
-                }
-            }
+        for (int side = 0; side < sides; ++side) {
+            if (!grid.usable(GridNode{at.column, at.row, side}, net, viaLevel))
+                return -1;
         }
         return VIA_COST;
     };
@@ -940,7 +942,7 @@ bool Router::route(const RatsnestLine &line)
         via.at = grid.point(b);
         via.net = line.net;
         via.drill = netClass != nullptr ? netClass->viaDrill : boardRules.viaDrill;
-        via.size = netClass != nullptr ? netClass->viaSize : boardRules.viaSize;
+        via.size = viaSize;
         via.autorouted = true;
         m_board.vias.append(via);
         markVia(via);

@@ -440,6 +440,34 @@ private slots:
             QVERIFY(problem.kind != DrcKind::KeepOut);
     }
 
+    // A wall of W on the bottom and one on the top 3.2 mm apart, on a grid
+    // of 0.635 with vias of 2 mm: A has to change sides between them, where
+    // no via keeps its clearance, so none is laid.
+    void aViaKeepsItsClearance()
+    {
+        Design design = twoParts();
+        design.project.rules = lutRules();
+        design.project.netClasses.clear();
+        design.project.boardGridStep = mmToNm(0.635);
+        Track bottom = wall(BoardSide::Bottom);
+        bottom.from = mm(15, 0);
+        bottom.to = mm(15, 30);
+        Track top = wall(BoardSide::Top);
+        top.from = mm(18.2, 0);
+        top.to = mm(18.2, 30);
+        design.board.tracks = {bottom, top};
+        const AutorouteResult result = autorouted(design);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after)) {
+            if (problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance
+                && problem.kind != DrcKind::EdgeClearance && problem.kind != DrcKind::KeepOut)
+                continue;
+            for (const DrcItem &item : problem.items)
+                QVERIFY(item.kind != DrcItem::Kind::Via);
+        }
+    }
+
     // A copper area of net Y joined to nothing gets a track from the pad
     // of Y into it.
     void aTrackIsLaidIntoACopperAreaJoinedToNothing()
