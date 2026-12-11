@@ -32,7 +32,8 @@ namespace ppcb {
 // stays wholly inside the outline, as far from its edge as the rules
 // keep copper; parts keep a gap between them that a track fits through,
 // at least NEW_PLACEMENT_GAP, and keep off the parts that stay, the
-// holes, tracks, vias and wire links. A part turns by quarters and keeps
+// holes, tracks, vias and wire links; between copper of two nets, at
+// least the clearance their classes ask, as DRC does. A part turns by quarters and keeps
 // its side; its pad 1 lands on the board's grid. The tracks of the parts
 // placed are taken up (tracksOfPads()). The outline is never changed.
 

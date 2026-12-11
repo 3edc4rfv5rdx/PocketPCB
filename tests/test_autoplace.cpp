@@ -1,6 +1,7 @@
 #include "autoplace.h"
 
 #include "boardedit.h"
+#include "drc.h"
 #include "outline.h"
 #include "paint.h"
 #include "ratsnest.h"
@@ -301,6 +302,30 @@ private slots:
         QVERIFY(result.stopped);
         QCOMPARE(result.left, 0);
         QCOMPARE(placementOf(result.board, id), placementOf(design.board, id));
+    }
+
+    // A part keeps the clearance of the classes from a track that stays,
+    // not only the rules' smaller one.
+    void keepsTheClearanceOfTheClasses()
+    {
+        Design design = emptyBoard();
+        design.project.rules.clearance = mmToNm(0.3);
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.clearance = mmToNm(2);
+        Track track;
+        track.id = newObjectId();
+        track.net = QStringLiteral("X");
+        track.width = mmToNm(0.5);
+        track.from = mm(0, 15.24);
+        track.to = mm(40, 15.24);
+        design.board.tracks.append(track);
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(60.96, 5.08), QStringLiteral("A"), QStringLiteral("B"));
+        Design placed = design;
+        placed.board = autoplaced(design, {}).board;
+        QVERIFY(onBoard(placed.board, design.library, id));
+        for (const DrcProblem &problem : drcProblems(placed))
+            QVERIFY2(problem.kind != DrcKind::Clearance, "too near the track");
     }
 
     // The tracks of a part placed again go; the other part keeps its place.
