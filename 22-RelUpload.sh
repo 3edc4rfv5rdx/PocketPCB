@@ -2,14 +2,12 @@
 #
 # Create the GitHub release for the newest tag and upload the build to it.
 #
-# The build is OUT/<project>-<version>-x86_64.AppImage when there is one. Until
-# the AppImage step exists it is the bare program 00-Make.sh leaves in OUT/,
-# uploaded as <project>-<version>-x86_64; that one needs Qt 6 on the system.
+# The build is OUT/<project>-<version>-x86_64.AppImage (14-MakeAppImage.sh);
+# without it for this very version the script stops and uploads nothing.
 #
-# Beside an AppImage goes latest.json, which the program reads from the newest
+# Beside the AppImage goes latest.json, which the program reads from the newest
 # release to offer itself an update (src/core/updatecheck.h): its version,
-# file name, size and SHA-256. A bare program gets none: it has nothing to
-# replace itself with.
+# file name, size and SHA-256.
 #
 # The release notes are the changelog section of that tag, its lines sorted by
 # their letter under a heading for each (Errors, Fine-tuning, New, Refactoring,
@@ -126,30 +124,14 @@ echo "--------------------------------------------------"
 echo "=== Checking the build ==="
 
 APPIMAGE="$OUT_DIR/${PROJECT}-${VERSION}-x86_64.AppImage"
-BINARY="$OUT_DIR/$PROJECT"
-FILES=()
-if [[ -f "$APPIMAGE" ]]; then
-    FILES+=("$APPIMAGE#$(basename "$APPIMAGE")")
-    # The manifest of the update, read out of the file itself.
-    MANIFEST="$MANIFEST_DIR/latest.json"
-    printf '{"app": "%s", "version": "%s", "url": "%s", "size": %s, "sha256": "%s"}\n' \
-        "$PROJECT" "$VERSION" "$(basename "$APPIMAGE")" "$(stat -c%s "$APPIMAGE")" \
-        "$(sha256sum "$APPIMAGE" | cut -d' ' -f1)" > "$MANIFEST"
-    FILES+=("$MANIFEST#latest.json")
-elif [[ -f "$BINARY" ]]; then
-    # OUT/ keeps the last tested build, which need not be the tagged one. The
-    # version is compiled into the program as a string of its own, so it is
-    # looked for there whole: a substring test would take 0.1.130 for 0.1.13.
-    # Not a pipe: grep -q stops at the first match, strings then dies of a
-    # broken pipe, and under pipefail (98-common) the found version reads as
-    # not found.
-    grep -qxF "$VERSION" <(strings "$BINARY") ||
-        die "$BINARY is not build $VERSION. Build $TAG with ./00-Make.sh first."
-    echo "No AppImage for $TAG; uploading the bare program, which needs Qt 6."
-    FILES+=("$BINARY#${PROJECT}-${VERSION}-x86_64")
-else
-    die "Nothing to upload for $TAG: neither $APPIMAGE nor $BINARY."
-fi
+[[ -f "$APPIMAGE" ]] || die "No $APPIMAGE. Build $TAG and run ./14-MakeAppImage.sh first."
+FILES=("$APPIMAGE#$(basename "$APPIMAGE")")
+# The manifest of the update, read out of the file itself.
+MANIFEST="$MANIFEST_DIR/latest.json"
+printf '{"app": "%s", "version": "%s", "url": "%s", "size": %s, "sha256": "%s"}\n' \
+    "$PROJECT" "$VERSION" "$(basename "$APPIMAGE")" "$(stat -c%s "$APPIMAGE")" \
+    "$(sha256sum "$APPIMAGE" | cut -d' ' -f1)" > "$MANIFEST"
+FILES+=("$MANIFEST#latest.json")
 echo "OK: ${FILES[0]%%#*}"
 
 # ------------------------------------------------------------
