@@ -36,10 +36,10 @@ void paintSchematicPage(QPainter &painter, const Document &document, int index,
 // fit. False when the printer cannot be printed on.
 bool printSheets(QPrinter &printer, const Document &document, int from, int to);
 
-// Writes the sheets 'from' to 'to' into "<project>-schematic.pdf" in the
+// Writes the sheets 'from' to 'to' into "<project>-schm.pdf" in the
 // project's output folder, each on a page of its own paper, 1:1; one sheet
-// of several into "<project>-sheet2-<its title>.pdf" ("-sheet2.pdf" with
-// no title; "-sheet02" with ten sheets or more). What to tell the user: an
+// of several into "<project>-schm2-<its title>.pdf" ("-schm2.pdf" with
+// no title; "-schm02" with ten sheets or more). What to tell the user: an
 // error when it is not written.
 Alert writeSchematicPdf(const Document &document, int from, int to);
 

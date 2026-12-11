@@ -32,7 +32,7 @@ private slots:
         QString error;
         QVERIFY2(document.saveAs(project, error), qPrintable(error));
 
-        const QString pdf = DesignFiles::outputPath(project) + QStringLiteral("/amp-schematic.pdf");
+        const QString pdf = DesignFiles::outputPath(project) + QStringLiteral("/amp-schm.pdf");
         const Alert written = writeSchematicPdf(document, 0, 1);
         QCOMPARE(written.level, AlertLevel::Info);
         QCOMPARE(written.text, writtenMessage(pdf));
@@ -74,8 +74,8 @@ private slots:
 
         QCOMPARE(writeSchematicPdf(document, 0, 1).level, AlertLevel::Info);
         QCOMPARE(writeSchematicPdf(document, 1, 1).level, AlertLevel::Info);
-        QVERIFY(QFile::exists(out + QStringLiteral("amp-sheet2.pdf")));
-        QFile all(out + QStringLiteral("amp-schematic.pdf"));
+        QVERIFY(QFile::exists(out + QStringLiteral("amp-schm2.pdf")));
+        QFile all(out + QStringLiteral("amp-schm.pdf"));
         QVERIFY(all.open(QIODevice::ReadOnly));
         QCOMPARE(QString::fromLatin1(all.readAll())
                      .count(QRegularExpression(QStringLiteral("/Type\\s*/Page\\b"))),
@@ -85,7 +85,7 @@ private slots:
         design.schematic.sheets[1].title = QStringLiteral("Power/main");
         document.change(QStringLiteral("Title"), design);
         QCOMPARE(writeSchematicPdf(document, 1, 1).level, AlertLevel::Info);
-        QVERIFY(QFile::exists(out + QStringLiteral("amp-sheet2-Power_main.pdf")));
+        QVERIFY(QFile::exists(out + QStringLiteral("amp-schm2-Power_main.pdf")));
     }
 
     // A lying sheet sent to a printer set to lie is printed on an upright

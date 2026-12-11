@@ -306,9 +306,8 @@ Alert printBoardLayer(QWidget *parent, const Document &document, const BoardPrin
     }
 
     const QString suffix =
-        (print.layer == BoardPrintLayer::Copper ? QStringLiteral("-copper")
-                                                : QStringLiteral("-silkscreen"))
-        + (print.side == BoardSide::Top ? QStringLiteral("-top") : QStringLiteral("-bottom"));
+        (print.layer == BoardPrintLayer::Copper ? QStringLiteral("-brd") : QStringLiteral("-silk"))
+        + (print.side == BoardSide::Top ? QStringLiteral("-top") : QStringLiteral("-bot"));
     QString problem;
     const QString path = projectOutputFile(document, suffix,
                                            QLatin1String(PDF_EXTENSION), problem);

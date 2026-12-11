@@ -16,8 +16,7 @@ namespace ppcb {
 
 namespace {
 
-const char FILE_SUFFIX[] = "-schematic";
-const char SHEET_SUFFIX[] = "-sheet";
+const char FILE_SUFFIX[] = "-schm";
 const char PDF_EXTENSION[] = "pdf";
 const double MM_PER_INCH = 25.4;
 
@@ -82,8 +81,7 @@ Alert writeSchematicPdf(const Document &document, int from, int to)
     QString suffix = QLatin1String(FILE_SUFFIX);
     if (from == to && sheets.size() > 1) {
         const int digits = int(QString::number(sheets.size()).size());
-        suffix = QLatin1String(SHEET_SUFFIX)
-                 + QStringLiteral("%1").arg(from + 1, digits, 10, QLatin1Char('0'));
+        suffix += QStringLiteral("%1").arg(from + 1, digits, 10, QLatin1Char('0'));
         const QString title = sheets.at(from).title.trimmed();
         if (!title.isEmpty())
             suffix += QLatin1Char('-') + fileNamePart(title);

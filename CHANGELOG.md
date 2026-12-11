@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Output PDFs have short names: amp-schm, amp-schm2-power, amp-brd-top, amp-silk-bot
 - E: A schematic print or PDF that fails part way is no longer reported as printed or written
 - E: A PDF of one sheet no longer replaces the PDF of all sheets: it is named with its number and title
 - E: Parts put aside beside the board are no longer printed with its layers or counted in the drill table

@@ -48,8 +48,8 @@ struct PrintChoice
 // button Enter presses. Then prints it on the printer chosen, or writes it
 // into the project's output folder:
 // - the sheets as printSheets() and writeSchematicPdf() do;
-// - a layer 1:1 into "<project>-copper-top.pdf" (-copper-bottom,
-//   -silkscreen-top, -silkscreen-bottom), on A4 or, for a larger board, A3;
+// - a layer 1:1 into "<project>-brd-top.pdf" (-brd-bot, -silk-top,
+//   -silk-bot), on A4 or, for a larger board, A3;
 // - the board in three dimensions in colour, as large as fits the page, into
 //   "<project>-3d.pdf" on A4 lying;
 // - the bill of materials as BomPanel::printHtml() and writePdf() do.
