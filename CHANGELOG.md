@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: Gate swap tests lay their wires so that they join the pins
 - F: The Shorten connections box lists each change: gates swapped, inputs swapped, parts turned over
 - E: Shorten connections no longer turns over upright parts, whose body would move onto the other hole
 - F: Help says Shorten connections may swap gates and inputs of locked parts, which it only does not turn over

@@ -101,8 +101,14 @@ Design inputsDesign()
         Point{10160000, 0});
     add(3, QStringLiteral("res"), QStringLiteral("R2"), QStringLiteral("r"),
         Point{-10160000, 2540000});
-    sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}},
-                   Wire{ObjectId{12}, {Point{0, 2540000}, Point{-10160000, 2540000}}}};
+    // Each wire comes to its pins from the left, away from their lines.
+    sheet.wires = {Wire{ObjectId{11},
+                        {Point{0, 0}, Point{-2540000, 0}, Point{-2540000, -2540000},
+                         Point{7620000, -2540000}, Point{7620000, 0}, Point{10160000, 0}}},
+                   Wire{ObjectId{12},
+                        {Point{0, 2540000}, Point{-5080000, 2540000}, Point{-5080000, 7620000},
+                         Point{-12700000, 7620000}, Point{-12700000, 2540000},
+                         Point{-10160000, 2540000}}}};
     d.schematic.sheets = {sheet};
     const BoardUpdate update = boardUpdatedFromSchematic(d);
     d.board = update.board;
@@ -345,7 +351,11 @@ private slots:
             component.at = Point{Coord(id - 1) * 10160000, 0};
             sheet.components.append(component);
         }
-        sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}}};
+        // From the left to both pins, away from their lines.
+        sheet.wires = {Wire{ObjectId{11},
+                            {Point{0, 0}, Point{-2540000, 0}, Point{-2540000, -2540000},
+                             Point{7620000, -2540000}, Point{7620000, 0},
+                             Point{10160000, 0}}}};
         d.schematic.sheets = {sheet};
         const BoardUpdate update = boardUpdatedFromSchematic(d);
         d.board = update.board;
@@ -372,10 +382,12 @@ private slots:
         QList<Component> &components = d.schematic.sheets[0].components;
         components[1].at = Point{10160000, 0};
         components[2].at = Point{30480000, 0};
-        // The first pin of U1's gate to the second of U2's.
+        // The first pin of U1's gate to the second of U2's, from the left
+        // to both, away from their lines.
         d.schematic.sheets[0].wires = {
             Wire{ObjectId{11},
-                 {Point{0, 0}, Point{5080000, 0}, Point{5080000, 2540000},
+                 {Point{0, 0}, Point{-2540000, 0}, Point{-2540000, -2540000},
+                  Point{7620000, -2540000}, Point{7620000, 2540000},
                   Point{10160000, 2540000}}}};
         d.project = withNetsNamedByPins(d.project, nets(d.schematic, d.library, d.project));
         const auto nameOf = [](const Design &design) {
