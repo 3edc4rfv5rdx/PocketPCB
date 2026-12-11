@@ -68,6 +68,21 @@ Design withInputsTurnedRound(const Design &design, const ObjectId &component, bo
 // change places, its texts staying where they are.
 Placement turnedOver(const Placement &placement, const Library &library);
 
+// One change shortening the connections made.
+struct ShortenStep
+{
+    enum class Kind { Gates, Inputs, Turn };
+    Kind kind = Kind::Gates;
+    // The gate or the part as it was before the change, with its unit when
+    // its part has several ("DD1.1", "R5").
+    QString part;
+    // Gates: the other gate, as 'part'.
+    QString other;
+    // Inputs: the numbers the two pins had.
+    QString pinA;
+    QString pinB;
+};
+
 // What shortening the connections did.
 struct Shortened
 {
@@ -76,6 +91,8 @@ struct Shortened
     int swaps = 0;
     int turns = 0;
     int inputs = 0;
+    // The changes, in the order made.
+    QList<ShortenStep> steps;
     // How long the ratsnest is, in millimetres, before and after.
     double lengthBefore = 0;
     double lengthAfter = 0;

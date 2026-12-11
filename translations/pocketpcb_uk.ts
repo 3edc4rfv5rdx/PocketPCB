@@ -1207,6 +1207,14 @@
         <translation>Знято доріжок</translation>
     </message>
     <message>
+        <source>inputs</source>
+        <translation>входи</translation>
+    </message>
+    <message>
+        <source>turned over</source>
+        <translation>повернуто</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставити вентилі</translation>
     </message>

@@ -2926,6 +2926,31 @@ QString MainWindow::shortenedRows(const Shortened &done)
            + reportRow(tr("Connections are"), length(done.lengthAfter));
 }
 
+QString MainWindow::shortenedSteps(const Shortened &done)
+{
+    const QString both = QStringLiteral(" \u2194 ");
+    QStringList lines;
+    for (const ShortenStep &step : done.steps) {
+        switch (step.kind) {
+        case ShortenStep::Kind::Gates:
+            lines.append(step.part + both + step.other);
+            break;
+        case ShortenStep::Kind::Inputs:
+            lines.append(step.part + QStringLiteral(": ") + tr("inputs") + QLatin1Char(' ')
+                         + step.pinA + both + step.pinB);
+            break;
+        case ShortenStep::Kind::Turn:
+            lines.append(step.part + QStringLiteral(": ") + tr("turned over"));
+            break;
+        }
+    }
+    if (lines.isEmpty())
+        return QString();
+    for (QString &line : lines)
+        line = line.toHtmlEscaped();
+    return QStringLiteral("<p>") + lines.join(QStringLiteral("<br>")) + QStringLiteral("</p>");
+}
+
 std::optional<Shortened> MainWindow::shortenedConnections()
 {
     const Design &design = m_document->design();
@@ -2964,7 +2989,8 @@ void MainWindow::shortenConnections()
         report += reportLine(tr("Shortening stopped"));
     else if (done->swaps + done->inputs + done->turns == 0)
         report += reportLine(tr("Nothing to shorten"));
-    QMessageBox::information(this, shortenTitle(), report + reportTable(shortenedRows(*done)));
+    QMessageBox::information(this, shortenTitle(),
+                             report + reportTable(shortenedRows(*done)) + shortenedSteps(*done));
 }
 
 void MainWindow::placeParts()

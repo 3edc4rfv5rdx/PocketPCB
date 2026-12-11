@@ -1207,6 +1207,14 @@
         <translation>Снято дорожек</translation>
     </message>
     <message>
+        <source>inputs</source>
+        <translation>входы</translation>
+    </message>
+    <message>
+        <source>turned over</source>
+        <translation>повёрнута</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставить вентили</translation>
     </message>

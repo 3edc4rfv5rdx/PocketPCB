@@ -269,6 +269,9 @@ private:
     static QString shortenedText(const Shortened &done);
     // The same as rows of a report table (reportRow()).
     static QString shortenedRows(const Shortened &done);
+    // Each change it made, a line each in the order made ("DD1.1 <-> DD2.3",
+    // "DD3.2: inputs 1 <-> 2", "R5: turned over"); empty for none.
+    static QString shortenedSteps(const Shortened &done);
     // A time taken, 'ms' milliseconds, as [hh:[mm:]]ss: "12.3", "5:07",
     // "1:05:07"; without 'tenths' "12" under a minute too.
     static QString durationText(qint64 ms, bool tenths = true);

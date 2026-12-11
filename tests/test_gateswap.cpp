@@ -300,6 +300,12 @@ private slots:
         QCOMPARE(done.inputs, 1);
         QCOMPARE(done.turns, 0);
         QVERIFY(done.lengthAfter < done.lengthBefore);
+        // Said as it was before the change.
+        QCOMPARE(done.steps.size(), 1);
+        QCOMPARE(done.steps.first().kind, ShortenStep::Kind::Inputs);
+        QCOMPARE(done.steps.first().part, QStringLiteral("D1"));
+        QCOMPARE(done.steps.first().pinA, QStringLiteral("1"));
+        QCOMPARE(done.steps.first().pinB, QStringLiteral("2"));
     }
 
     // An upright part is not turned over: its body would land on the other
@@ -352,7 +358,11 @@ private slots:
         QCOMPARE(connectionsShortened(d).turns, 0);
         for (Placement &placement : d.board.placements)
             placement.footprint = QStringLiteral("lying");
-        QCOMPARE(connectionsShortened(d).turns, 1);
+        const Shortened turned = connectionsShortened(d);
+        QCOMPARE(turned.turns, 1);
+        QCOMPARE(turned.steps.size(), 1);
+        QCOMPARE(turned.steps.first().kind, ShortenStep::Kind::Turn);
+        QCOMPARE(turned.steps.first().part, QStringLiteral("R1"));
     }
 
     // A net running only between two gates keeps its name when they swap.

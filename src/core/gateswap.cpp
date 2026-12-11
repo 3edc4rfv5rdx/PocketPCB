@@ -388,6 +388,41 @@ QList<ObjectId> turnable(const Design &design)
     return result;
 }
 
+// The component 'id' of 'design' by its designator, with its unit when
+// its part has several ("DD1.1").
+QString componentName(const Design &design, const ObjectId &id)
+{
+    const Component *component = findComponent(design.schematic, id);
+    if (component == nullptr)
+        return QString();
+    const Part *part = design.library.findPart(component->part);
+    return part != nullptr && part->unitCount() > 1
+               ? component->designator
+                     + unitSuffix(component->unit, design.project.designatorStyle)
+               : component->designator;
+}
+
+// The designator of the placement 'id' of 'design'.
+QString placementName(const Design &design, const ObjectId &id)
+{
+    for (const Placement &placement : design.board.placements) {
+        if (placement.id == id)
+            return placement.designator;
+    }
+    return QString();
+}
+
+// The number the pin 'index' of the component 'id' of 'design' has now.
+QString pinNumberOf(const Design &design, const ObjectId &id, int index)
+{
+    const Component *component = findComponent(design.schematic, id);
+    const Symbol *symbol =
+        component != nullptr ? unitSymbolOf(design.library, *component) : nullptr;
+    return symbol != nullptr && index >= 0 && index < symbol->pins.size()
+               ? componentPinNumber(*component, *symbol, index)
+               : QString();
+}
+
 } // namespace
 
 Shortened connectionsShortened(const Design &design,
@@ -416,8 +451,7 @@ Shortened connectionsShortened(const Design &design,
             }
         }
         std::optional<Design> best;
-        // What the best change is: one of the counts of 'shortened'.
-        int Shortened::*bestKind = nullptr;
+        ShortenStep bestStep;
         double bestLength = length - LEAST_GAIN_MM;
         for (const ObjectId &id : turnable(current)) {
             if (stop())
@@ -431,7 +465,8 @@ Shortened connectionsShortened(const Design &design,
             if (trialLength < bestLength) {
                 bestLength = trialLength;
                 best = trial;
-                bestKind = &Shortened::turns;
+                bestStep = ShortenStep{ShortenStep::Kind::Turn, placementName(current, id), {},
+                                       {}, {}};
             }
         }
         // Inputs swap on any part on the board, of one unit or of several.
@@ -455,7 +490,10 @@ Shortened connectionsShortened(const Design &design,
                         if (trialLength < bestLength) {
                             bestLength = trialLength;
                             best = trial;
-                            bestKind = &Shortened::inputs;
+                            bestStep = ShortenStep{ShortenStep::Kind::Inputs,
+                                                   componentName(current, id), {},
+                                                   pinNumberOf(current, id, group.at(i)),
+                                                   pinNumberOf(current, id, group.at(j))};
                         }
                     }
                 }
@@ -472,7 +510,9 @@ Shortened connectionsShortened(const Design &design,
                 if (trialLength < bestLength) {
                     bestLength = trialLength;
                     best = trial;
-                    bestKind = &Shortened::swaps;
+                    bestStep = ShortenStep{ShortenStep::Kind::Gates,
+                                           componentName(current, gates.at(i)),
+                                           componentName(current, gates.at(j)), {}, {}};
                 }
             }
         }
@@ -481,7 +521,18 @@ Shortened connectionsShortened(const Design &design,
         current = *best;
         length = bestLength;
         shortened.lengthAfter = length;
-        ++(shortened.*bestKind);
+        shortened.steps.append(bestStep);
+        switch (bestStep.kind) {
+        case ShortenStep::Kind::Gates:
+            ++shortened.swaps;
+            break;
+        case ShortenStep::Kind::Inputs:
+            ++shortened.inputs;
+            break;
+        case ShortenStep::Kind::Turn:
+            ++shortened.turns;
+            break;
+        }
     }
 }
 

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The Shorten connections box lists each change: gates swapped, inputs swapped, parts turned over
 - E: Shorten connections no longer turns over upright parts, whose body would move onto the other hole
 - F: Help says Shorten connections may swap gates and inputs of locked parts, which it only does not turn over
 - E: Autoplace says when it did not shorten the connections because the board is out of line
