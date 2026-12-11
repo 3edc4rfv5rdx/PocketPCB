@@ -8,6 +8,7 @@
 #include <queue>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace ppcb {
@@ -88,13 +89,14 @@ public:
     }
 
     // The least a way from 'node' to a goal can cost: its length were
-    // nothing in the way, so that the search finds the cheapest way.
+    // nothing in the way, so that the search finds the cheapest way. The
+    // layer counts for nothing: each column and row of the goals once.
     qint64 estimate(const GridNode &node) const
     {
         qint64 best = -1;
-        for (const GridNode &goal : goals_) {
-            const qint64 dx = std::abs(goal.column - node.column);
-            const qint64 dy = std::abs(goal.row - node.row);
+        for (const auto &[column, row] : goalPlaces_) {
+            const qint64 dx = std::abs(column - node.column);
+            const qint64 dy = std::abs(row - node.row);
             const qint64 cost = rules_.diagonal
                                     ? qMin(dx, dy) * rules_.diagonalCost
                                           + (qMax(dx, dy) - qMin(dx, dy)) * rules_.straightCost
@@ -109,13 +111,18 @@ public:
     {
         if (rules_.columns <= 0 || rules_.rows <= 0 || rules_.layers <= 0)
             return {};
+        QSet<qint64> places;
         for (const GridNode &goal : goals) {
-            if (contains(goal) && !goalKeys_.contains(nodeKey(goal))) {
-                goalKeys_.insert(nodeKey(goal));
-                goals_.append(goal);
+            if (!contains(goal) || goalKeys_.contains(nodeKey(goal)))
+                continue;
+            goalKeys_.insert(nodeKey(goal));
+            const qint64 place = qint64(goal.row) * rules_.columns + goal.column;
+            if (!places.contains(place)) {
+                places.insert(place);
+                goalPlaces_.push_back({goal.column, goal.row});
             }
         }
-        if (goals_.isEmpty())
+        if (goalKeys_.isEmpty())
             return {};
         for (const GridNode &start : starts) {
             if (!contains(start))
@@ -218,7 +225,8 @@ private:
     }
 
     const GridRouteRules &rules_;
-    QList<GridNode> goals_;
+    // The columns and rows of the goals, each once.
+    std::vector<std::pair<int, int>> goalPlaces_;
     QSet<qint64> goalKeys_;
     std::unordered_map<qint64, Reached> best_;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open_;

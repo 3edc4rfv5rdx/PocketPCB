@@ -299,6 +299,27 @@ private slots:
                                   node(5, 1), node(6, 1)}));
     }
 
+    // Goals of one column and row on two layers are both goals: the way
+    // ends on the layer it comes to without changing back.
+    void goalsOfOnePlaceOnTwoLayers()
+    {
+        GridRouteRules rules;
+        rules.columns = 7;
+        rules.rows = 3;
+        rules.layers = 2;
+        rules.stepCost = [](const GridNode &, const GridNode &to) {
+            return to.layer == 0 && to.column == 3 ? -1 : 0;
+        };
+        rules.layerCost = [](const GridNode &at, int) {
+            return at.column == 1 || at.column == 5 ? 50 : -1;
+        };
+        const QList<GridNode> path =
+            gridRoute(rules, {node(0, 1)}, {node(6, 1), node(6, 1, 1), node(6, 1)});
+        QVERIFY(isConnected(path, false));
+        QCOMPARE(gridCorners(path),
+                 (QList<GridNode>{node(0, 1), node(1, 1), node(1, 1, 1), node(6, 1, 1)}));
+    }
+
     // The goal is a node of a layer: reaching its column and row on another
     // layer is not enough.
     void goalOnItsLayer()
