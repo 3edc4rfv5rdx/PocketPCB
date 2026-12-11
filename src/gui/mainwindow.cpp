@@ -248,6 +248,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_sheetTabs, &SheetTabs::pageChosen, this, [this](int page) { showPage(page); });
     connect(m_sheetTabs, &SheetTabs::board3dChosen, this, &MainWindow::showBoard3d);
     connect(m_sheetTabs, &SheetTabs::board3dClosed, this, &MainWindow::closeBoard3d);
+    connect(m_sheetTabs, &SheetTabs::alert, this, &MainWindow::alert);
     // Another project opened starts without it; the page it shows is
     // settled after the reset (see projectChanged()).
     connect(m_document, &Document::designReset, this, [this] {

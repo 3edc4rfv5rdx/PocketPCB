@@ -493,6 +493,35 @@ private slots:
         QVERIFY(window.boardEditor()->isActive());
     }
 
+    // A sheet is not given the name of another, case ignored.
+    void aSheetNameIsNotGivenTwice()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.newProject();
+        Document *document = window.document();
+        Design design = document->design();
+        Sheet second;
+        second.id = newObjectId();
+        design.schematic.sheets.append(second);
+        document->change(QStringLiteral("Sheet"), design);
+        QTabBar *tabs = window.findChild<QTabBar *>();
+        const auto rename = [tabs](const QString &text) {
+            emit tabs->tabBarDoubleClicked(1);
+            QLineEdit *edit = tabs->findChild<QLineEdit *>();
+            QVERIFY(edit != nullptr && edit->isVisible());
+            edit->setText(text);
+            emit edit->editingFinished();
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+        rename(QStringLiteral("sheet 1"));
+        QVERIFY(document->design().schematic.sheets.at(1).title.isEmpty());
+        rename(QStringLiteral("Power"));
+        QCOMPARE(document->design().schematic.sheets.at(1).title, QStringLiteral("Power"));
+    }
+
     void theSheetShownStaysShownWhenSheetsChange()
     {
         MainWindow window;

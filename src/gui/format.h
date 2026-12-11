@@ -65,6 +65,10 @@ QString footprintsWord();
 // be made.
 QString projectOutputFile(const Document &document, const QString &suffix,
                           const QString &extension, QString &problem);
+// 'name' as a part of a file's name on any system: each character a file
+// name cannot hold (a slash, a backslash, :*?"<>| or a control character)
+// made '_'.
+QString fileNamePart(const QString &name);
 // The name of the step that locks parts, or unlocks them, on the sheet
 // and on the board; and what is said when a locked part would move.
 QString lockPartsName(bool locked);

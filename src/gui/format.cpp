@@ -179,6 +179,17 @@ QString projectOutputFile(const Document &document, const QString &suffix,
                                  + suffix + QLatin1Char('.') + extension);
 }
 
+QString fileNamePart(const QString &name)
+{
+    static const QString forbidden = QStringLiteral("/\\:*?\"<>|");
+    QString part = name;
+    for (QChar &c : part) {
+        if (c.unicode() < 0x20 || forbidden.contains(c))
+            c = QLatin1Char('_');
+    }
+    return part;
+}
+
 QString lockPartsName(bool locked)
 {
     return locked ? QCoreApplication::translate("ppcb::Format", "Lock parts")

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "alerts.h"
 #include "objectid.h"
 #include "schematic.h"
 
@@ -59,6 +60,8 @@ signals:
     // its button closing it.
     void board3dChosen();
     void board3dClosed();
+    // What to tell the user (MainWindow::alert()).
+    void alert(const ppcb::Alert &alert);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

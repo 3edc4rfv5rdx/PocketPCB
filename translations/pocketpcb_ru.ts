@@ -1498,6 +1498,10 @@
         <translation>Лист %1</translation>
     </message>
     <message>
+        <source>There is already a sheet called %1</source>
+        <translation>Лист с названием %1 уже есть</translation>
+    </message>
+    <message>
         <source>Place</source>
         <translation>Поставить</translation>
     </message>

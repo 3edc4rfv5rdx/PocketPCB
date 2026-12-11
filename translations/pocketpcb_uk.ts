@@ -1498,6 +1498,10 @@
         <translation>Аркуш %1</translation>
     </message>
     <message>
+        <source>There is already a sheet called %1</source>
+        <translation>Аркуш із назвою %1 уже є</translation>
+    </message>
+    <message>
         <source>Place</source>
         <translation>Поставити</translation>
     </message>

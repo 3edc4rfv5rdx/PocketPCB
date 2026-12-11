@@ -384,6 +384,14 @@ void SheetTabs::finishRename(bool keep)
     // keeps having none.
     if (text == SheetEditor::sheetName(sheet, index))
         return;
+    // Never the name of another sheet.
+    Sheet renamed = sheet;
+    renamed.title = text;
+    const QString name = SheetEditor::sheetName(renamed, index);
+    if (SheetEditor::sheetCalled(design.schematic.sheets, name, index) >= 0) {
+        emit alert(Alert::error(SheetEditor::sheetNameTakenMessage(name)));
+        return;
+    }
     sheet.title = text;
     m_document->change(stepName(tr("Rename sheet"), SheetEditor::sheetName(sheet, index)),
                        design, index);

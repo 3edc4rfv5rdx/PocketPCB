@@ -55,6 +55,39 @@ private slots:
         QVERIFY(qAbs(pages.at(1).height() - 420 * pointsPerMm) < 1);
     }
 
+    // One sheet of several goes into a PDF named after its number and
+    // title, beside that of them all.
+    void oneSheetPdfIsNamedAfterTheSheet()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString project = dir.filePath(QStringLiteral("amp.ppcb"));
+        Document document;
+        Design design = document.design();
+        Sheet second;
+        second.id = newObjectId();
+        design.schematic.sheets.append(second);
+        document.change(QStringLiteral("Sheet"), design);
+        QString error;
+        QVERIFY2(document.saveAs(project, error), qPrintable(error));
+        const QString out = DesignFiles::outputPath(project) + QLatin1Char('/');
+
+        QCOMPARE(writeSchematicPdf(document, 0, 1).level, AlertLevel::Info);
+        QCOMPARE(writeSchematicPdf(document, 1, 1).level, AlertLevel::Info);
+        QVERIFY(QFile::exists(out + QStringLiteral("amp-sheet2.pdf")));
+        QFile all(out + QStringLiteral("amp-schematic.pdf"));
+        QVERIFY(all.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromLatin1(all.readAll())
+                     .count(QRegularExpression(QStringLiteral("/Type\\s*/Page\\b"))),
+                 2);
+
+        design = document.design();
+        design.schematic.sheets[1].title = QStringLiteral("Power/main");
+        document.change(QStringLiteral("Title"), design);
+        QCOMPARE(writeSchematicPdf(document, 1, 1).level, AlertLevel::Info);
+        QVERIFY(QFile::exists(out + QStringLiteral("amp-sheet2-Power_main.pdf")));
+    }
+
     // A lying sheet sent to a printer set to lie is printed on an upright
     // page, turned on it, so that no driver cuts its sides off.
     void printingUsesUprightPages()

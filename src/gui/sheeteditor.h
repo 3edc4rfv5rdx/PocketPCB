@@ -47,6 +47,12 @@ public:
     // How a sheet is called on its tab and in a step's name: its title, or
     // "Sheet <number>" when it has none.
     static QString sheetName(const Sheet &sheet, int index);
+    // The index of the sheet of 'sheets', other than 'except', called
+    // 'name' (sheetName()), case ignored; -1 for none. No two sheets are
+    // given one name, so that their tabs tell them apart.
+    static int sheetCalled(const QList<Sheet> &sheets, const QString &name, int except);
+    // That a sheet called 'name' is there already.
+    static QString sheetNameTakenMessage(const QString &name);
 
     // What is done to a selection: the name of the menu item and of the step.
     enum class Action {

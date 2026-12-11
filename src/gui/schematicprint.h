@@ -37,8 +37,10 @@ void paintSchematicPage(QPainter &painter, const Document &document, int index,
 bool printSheets(QPrinter &printer, const Document &document, int from, int to);
 
 // Writes the sheets 'from' to 'to' into "<project>-schematic.pdf" in the
-// project's output folder, each on a page of its own paper, 1:1. What to
-// tell the user: an error when it is not written.
+// project's output folder, each on a page of its own paper, 1:1; one sheet
+// of several into "<project>-sheet2-<its title>.pdf" ("-sheet2.pdf" with
+// no title; "-sheet02" with ten sheets or more). What to tell the user: an
+// error when it is not written.
 Alert writeSchematicPdf(const Document &document, int from, int to);
 
 } // namespace ppcb

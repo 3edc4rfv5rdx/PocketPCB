@@ -2093,4 +2093,18 @@ QString SheetEditor::sheetName(const Sheet &sheet, int index)
     return sheet.title.isEmpty() ? tr("Sheet %1").arg(index + 1) : sheet.title;
 }
 
+int SheetEditor::sheetCalled(const QList<Sheet> &sheets, const QString &name, int except)
+{
+    for (int i = 0; i < sheets.size(); ++i) {
+        if (i != except && sheetName(sheets.at(i), i).compare(name, Qt::CaseInsensitive) == 0)
+            return i;
+    }
+    return -1;
+}
+
+QString SheetEditor::sheetNameTakenMessage(const QString &name)
+{
+    return tr("There is already a sheet called %1").arg(name);
+}
+
 } // namespace ppcb
