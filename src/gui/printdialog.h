@@ -100,8 +100,12 @@ private:
     const Document &m_document;
     const BoardView m_view;
     const QString m_bomHtml;
-    // The fills of its copper areas, made once for the previews.
+    // The fills of its copper areas, made once for the preview in 3D.
     const QList<ZoneFill> m_fills;
+    // The design with its board as it is made (designAsMade()), and its
+    // fills, for the choices of layers and the preview of a copy.
+    const Design m_made;
+    const QList<ZoneFill> m_madeFills;
     // The page the picture shows while all the sheets, or the bill of
     // materials, are chosen.
     int m_shownPage = 0;

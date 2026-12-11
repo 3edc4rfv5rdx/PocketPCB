@@ -80,8 +80,7 @@ QString caption(const Document &document, const BoardPrint &print)
 }
 
 // What a copy of the board holds, in the board's millimetres: the outline,
-// with room for its line, or everything laid when there is none yet. Parts
-// put aside off the board are not printed.
+// with room for its line, or everything laid when there is none yet.
 QRectF printArea(const Design &design)
 {
     const Board &board = design.board;
@@ -238,7 +237,7 @@ QString exportBoardPdfTitle()
 bool paintBoardPages(QPagedPaintDevice &device, const QSizeF &page, double dotsPerMm,
                      const Document &document, const BoardPrint &print, bool &fits)
 {
-    const Design &design = document.design();
+    const Design design = designAsMade(document.design());
     const Board &board = design.board;
     const QList<ZoneFill> fills = zoneFills(design);
     const QRectF area = printArea(design);
@@ -316,7 +315,7 @@ Alert printBoardLayer(QWidget *parent, const Document &document, const BoardPrin
     if (path.isEmpty())
         return Alert::error(problem);
     // A4, or A3 when a copy does not fit on A4.
-    const Design &design = document.design();
+    const Design design = designAsMade(document.design());
     const QRectF copy = boardPrintCopyRect(printArea(design), print.registrationMarks);
     QPageSize::PageSizeId paper = QPageSize::A4;
     const QSizeF a4 = uprightSize(paper);
@@ -450,10 +449,12 @@ PrintDialog::PrintDialog(const Document &document, PrintSubject subject, int she
     , m_view(view)
     , m_bomHtml(bomHtml)
     , m_fills(zoneFills(document.design()))
+    , m_made(designAsMade(document.design()))
+    , m_madeFills(zoneFills(m_made))
 {
     setWindowTitle(tr("Print"));
     const Design &design = document.design();
-    const Board &board = design.board;
+    const Board &board = m_made.board;
     const QList<Sheet> &sheets = design.schematic.sheets;
     const BoardPrint defaults;
 
@@ -656,9 +657,9 @@ void PrintDialog::updatePreview()
         break;
     }
 
-    // A copy of the layer as large as fits.
+    // A copy of the layer as large as fits, of the board as it is made.
     const BoardPrint print = boardPrint();
-    const QRectF area = printArea(design);
+    const QRectF area = printArea(m_made);
     const QRectF copy = boardPrintCopyRect(area, print.registrationMarks);
     if (copy.isEmpty()) {
         m_preview->clear();
@@ -666,11 +667,11 @@ void PrintDialog::updatePreview()
     }
     m_preview->setPixmap(QPixmap::fromImage(
         pagePicture(copy.size(), PREVIEW_SIZE, ratio,
-                    [this, &design, &print, &area, &copy](QPainter &painter, double dotsPerMm) {
+                    [this, &print, &area, &copy](QPainter &painter, double dotsPerMm) {
                         painter.setRenderHint(QPainter::Antialiasing, false);
                         painter.scale(dotsPerMm, dotsPerMm);
                         placeCopy(painter, copy, print.mirrored);
-                        paintBoardLayerPrint(painter, design.board, design.library, m_fills,
+                        paintBoardLayerPrint(painter, m_made.board, m_made.library, m_madeFills,
                                              print, area);
                     })));
 }

@@ -92,6 +92,15 @@ QSet<ObjectId> placementsOffBoard(const Board &board, const Library &library)
     return off;
 }
 
+Design designAsMade(const Design &design)
+{
+    Design made = design;
+    const QSet<ObjectId> off = placementsOffBoard(design.board, design.library);
+    made.board.placements.removeIf(
+        [&off](const Placement &placement) { return off.contains(placement.id); });
+    return made;
+}
+
 QList<DrillHole> drillHoles(const Board &board, const Library &library, const Rules &rules)
 {
     QList<DrillHole> holes;

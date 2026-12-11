@@ -469,10 +469,7 @@ QByteArray excellonFile(const QList<DrillHole> &holes, bool plated)
 QList<OutputFile> gerberFiles(const Design &design, const QString &baseName)
 {
     // The parts beside the board are not of it.
-    Design made = design;
-    const QSet<ObjectId> off = placementsOffBoard(design.board, design.library);
-    made.board.placements.removeIf(
-        [&off](const Placement &placement) { return off.contains(placement.id); });
+    const Design made = designAsMade(design);
     const Board &board = made.board;
     const Library &library = made.library;
     const Rules &rules = made.project.rules;

@@ -9,6 +9,7 @@
 
 namespace ppcb {
 
+struct Design;
 struct Rules;
 
 // The copper and the holes of the board as they are made: shared by the
@@ -41,6 +42,10 @@ QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSid
 // and none of them on the board (boardEdgePath()); none while it has no
 // outline. DRC tells of them, and the files for the factory leave them out.
 QSet<ObjectId> placementsOffBoard(const Board &board, const Library &library);
+// 'design' with its board as it is made: without the placements
+// placementsOffBoard() finds. The files for a factory and the print are
+// made of it.
+Design designAsMade(const Design &design);
 
 // A hole drilled through the board.
 struct DrillHole

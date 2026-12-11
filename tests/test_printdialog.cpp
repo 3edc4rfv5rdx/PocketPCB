@@ -5,6 +5,7 @@
 
 #include <QBuffer>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QImage>
 #include <QLabel>
 #include <QPainter>
@@ -181,6 +182,65 @@ private slots:
         QCOMPARE(negative.pixelColor(negative.width() / 2, negative.height() / 2),
                  QColor(Qt::black));
         QCOMPARE(dialog.choice().subject, PrintSubject::Board);
+    }
+
+    // A part put aside beside the board is not of it: its pad is not in the
+    // copy, though within the room of the registration marks, and its
+    // side's silkscreen is not offered for it alone.
+    void partsOffTheBoardAreNotPrinted()
+    {
+        Design design = newDesign(QStringLiteral("amp"));
+        design.board.copper = CopperSides::Both;
+        for (const Point &corner : {Point{0, 0}, Point{mmToNm(40), 0},
+                                    Point{mmToNm(40), mmToNm(20)}, Point{0, mmToNm(20)}})
+            design.board.outline.append(OutlineCorner{corner, 0});
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = mmToNm(2);
+        pad.hole = mmToNm(0.8);
+        Footprint footprint;
+        footprint.pads = {pad};
+        design.library.footprints.insert(QStringLiteral("one"), footprint);
+        Placement inside;
+        inside.id = newObjectId();
+        inside.footprint = QStringLiteral("one");
+        inside.designator = QStringLiteral("U1");
+        inside.at = Point{mmToNm(10), mmToNm(10)};
+        Placement beside = inside;
+        beside.id = newObjectId();
+        beside.designator = QStringLiteral("U2");
+        beside.side = BoardSide::Bottom;
+        beside.at = Point{mmToNm(44), mmToNm(10)};
+        design.board.placements = {inside, beside};
+        Document document;
+        document.change(QStringLiteral("Parts"), design);
+
+        PrintDialog dialog(document, PrintSubject::Board, -1, BoardView(), QString(), false);
+        auto *subject = dialog.findChild<QComboBox *>(QStringLiteral("printSubject"));
+        QVERIFY(subject->findText(QStringLiteral("Top silkscreen")) >= 0);
+        QCOMPARE(subject->findText(QStringLiteral("Bottom silkscreen")), -1);
+        subject->setCurrentIndex(subject->findText(QStringLiteral("Top copper")));
+        QVERIFY(dialog.findChild<QCheckBox *>(QStringLiteral("printMirrored"))->isChecked());
+        const QImage image =
+            dialog.findChild<QLabel *>(QStringLiteral("printPreview"))->pixmap().toImage();
+        // The copy runs from -7.6 to 47.6 mm, mirrored about its middle:
+        // its right edge on the left.
+        const double right = 47.6;
+        const double dotsPerMm = image.width() / 55.2;
+        const auto inked = [&](double xMm, double yMm) {
+            const double x = (right - xMm) * dotsPerMm;
+            const double y = (yMm + 7.6) * dotsPerMm;
+            const int reach = int(0.9 * dotsPerMm);
+            for (int dx = -reach; dx <= reach; ++dx) {
+                for (int dy = -reach; dy <= reach; ++dy) {
+                    if (image.pixelColor(int(x) + dx, int(y) + dy) == QColor(Qt::black))
+                        return true;
+                }
+            }
+            return false;
+        };
+        QVERIFY(inked(10, 10));
+        QVERIFY(!inked(44, 10));
     }
 
     // On the schematic it starts on the sheet shown, all of them when none
