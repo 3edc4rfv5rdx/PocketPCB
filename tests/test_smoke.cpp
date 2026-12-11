@@ -1,6 +1,7 @@
 #include "alerts.h"
 #include "appsettings.h"
 #include "boardeditor.h"
+#include "boardupdate.h"
 #include "canvasview.h"
 #include "designviewitem.h"
 #include "document.h"
@@ -670,6 +671,70 @@ private slots:
         QVERIFY(other.isVisible());
         QVERIFY(QGuiApplication::quitOnLastWindowClosed());
         QVERIFY(window.statusText().contains(QStringLiteral("/nonexistent/pocketpcb")));
+    }
+
+    // Autoplace with the board out of line with the schematic says it did
+    // not shorten the connections, and why.
+    void autoplaceSaysWhyItDidNotShorten()
+    {
+        MainWindow window;
+        window.newProject();
+        Design design = window.document()->design();
+        Symbol symbol;
+        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2")}) {
+            Pin pin;
+            pin.number = number;
+            pin.at = Point{0, Coord(symbol.pins.size()) * 2540000};
+            symbol.pins.append(pin);
+        }
+        design.library.symbols.insert(QStringLiteral("rs"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("rs");
+        design.library.parts.insert(QStringLiteral("res"), part);
+        Footprint footprint;
+        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2")}) {
+            Pad pad;
+            pad.number = number;
+            pad.at = Point{Coord(footprint.pads.size()) * 7620000, 0};
+            pad.sizeX = 1600000;
+            pad.sizeY = 1600000;
+            footprint.pads.append(pad);
+        }
+        design.library.footprints.insert(QStringLiteral("r"), footprint);
+        Component component;
+        component.id = ObjectId{1};
+        component.part = QStringLiteral("res");
+        component.designator = QStringLiteral("R1");
+        component.footprint = QStringLiteral("r");
+        design.schematic.sheets[0].components = {component};
+        design.board.outline = {OutlineCorner{Point{0, 0}, 0},
+                                OutlineCorner{Point{40000000, 0}, 0},
+                                OutlineCorner{Point{40000000, 40000000}, 0},
+                                OutlineCorner{Point{0, 40000000}, 0}};
+        const BoardUpdate update = boardUpdatedFromSchematic(design);
+        design.board = update.board;
+        design.project = update.project;
+        // Edited since the board was updated.
+        design.schematic.sheets[0].components[0].value = QStringLiteral("1k");
+        window.document()->change(QStringLiteral("Set up"), design);
+        window.showPage(window.designItem()->boardPage());
+        QVERIFY(window.boardEditor()->isActive());
+
+        QString shown;
+        QTimer poll;
+        poll.setInterval(10);
+        connect(&poll, &QTimer::timeout, &poll, [&shown, &poll] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                shown = box->text();
+                poll.stop();
+                box->close();
+            }
+        });
+        poll.start();
+        window.findChild<QAction *>(QStringLiteral("actionAutoplace"))->trigger();
+        poll.stop();
+        QVERIFY2(shown.contains(QStringLiteral("Update the board from the schematic first")),
+                 qPrintable(shown));
     }
 
     void aVersionCopyIsShownForReading()

@@ -262,6 +262,9 @@ private:
     // board is not in line or the document is read only.
     std::optional<Shortened> shortenedConnections();
     static QString shortenTitle();
+    // The board is not in line with the schematic, so connections are not
+    // shortened.
+    static QString updateBoardFirstMessage();
     // What shortening did, in a line for the status bar.
     static QString shortenedText(const Shortened &done);
     // The same as rows of a report table (reportRow()).

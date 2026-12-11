@@ -2896,6 +2896,11 @@ QString MainWindow::durationText(qint64 ms, bool tenths)
            + QLatin1Char(':') + tail;
 }
 
+QString MainWindow::updateBoardFirstMessage()
+{
+    return tr("Update the board from the schematic first");
+}
+
 QString MainWindow::shortenTitle()
 {
     return tr("Shorten connections");
@@ -2950,7 +2955,7 @@ void MainWindow::shortenConnections()
     }
     const std::optional<Shortened> done = shortenedConnections();
     if (!done) {
-        showStatus(tr("Update the board from the schematic first"));
+        showStatus(updateBoardFirstMessage());
         return;
     }
     showStatus(shortenedText(*done));
@@ -3005,6 +3010,10 @@ void MainWindow::placeParts()
         // Then the connections shortened, as a step of its own.
         text += QStringLiteral(". ") + shortenedText(*done);
         rows += shortenedRows(*done);
+    } else if (!m_document->isReadOnly()) {
+        // Not shortened, and why.
+        text += QStringLiteral(". ") + updateBoardFirstMessage();
+        report += reportLine(updateBoardFirstMessage());
     }
     showStatus(text);
     QMessageBox::information(this, title, report + reportTable(rows));
