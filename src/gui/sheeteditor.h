@@ -403,6 +403,10 @@ private:
     // a single component's or power symbol's own point, a single text's
     // anchor, else the middle of the selection.
     Point selectionCenter(const Sheet &sheet) const;
+    // What moving, turning or mirroring the selection on 'sheet' takes: the
+    // selection and the contacts on the pins of the off-board parts in it
+    // that may move (contactsOnPinsOf()).
+    QSet<ObjectId> carriedIds(const Sheet &sheet) const;
     // The selected objects of 'sheet', placed about the point they are
     // turned about, which comes to lie at the origin.
     Sheet selectionPiece(const Sheet &sheet) const;

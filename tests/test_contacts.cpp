@@ -1,6 +1,7 @@
 #include "contacts.h"
 
 #include "document.h"
+#include "sheetedit.h"
 #include "paint.h"
 #include "wiring.h"
 
@@ -179,6 +180,25 @@ private slots:
         const PlacedContacts placed = withContactsPlaced(amp.design, source(), {amp.otherJack});
         QCOMPARE(placed.placed.size(), 1);
         QVERIFY(placedContact(placed.design, placed, mm(-20, -15)) == nullptr);
+    }
+
+    // The contacts standing on the pins of an off-board part go with it;
+    // none for a part on the board or one with no contacts.
+    void contactsGoWithTheirPart()
+    {
+        const Amplifier amp = amplifier();
+        const PlacedContacts placed = withContactsPlaced(amp.design, source(), {amp.otherJack});
+        const Sheet &sheet = placed.design.schematic.sheets.first();
+        const Library &library = placed.design.library;
+        QCOMPARE(contactsOnPinsOf(sheet, library, {amp.otherJack}), placed.placed);
+        QVERIFY(contactsOnPinsOf(sheet, library, {amp.jack}).isEmpty());
+        // A contact chosen with its part is no more.
+        const ObjectId one = *placed.placed.cbegin();
+        QCOMPARE(contactsOnPinsOf(sheet, library, {amp.otherJack, one}).size(), 1);
+        // The pins moved off sideways: the contacts stay. (Along the turned
+        // jack, by 10 mm, one pin would land on the other's contact.)
+        const Sheet moved = movedObjects(sheet, {amp.otherJack}, mm(10, 0));
+        QVERIFY(contactsOnPinsOf(moved, library, {amp.otherJack}).isEmpty());
     }
 
     // A pin with a wire pad on its end gets no other.

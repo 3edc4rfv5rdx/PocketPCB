@@ -964,10 +964,17 @@ Point SheetEditor::selectionCenter(const Sheet &sheet) const
     return m_canvas->snapped(selectionBounds(found, m_selection).center());
 }
 
+QSet<ObjectId> SheetEditor::carriedIds(const Sheet &sheet) const
+{
+    return QSet<ObjectId>(m_selection)
+        .unite(contactsOnPinsOf(sheet, m_document->design().library,
+                                movableIds(sheet, m_selection)));
+}
+
 void SheetEditor::transformDragged(Sheet (*transform)(const Sheet &, const QSet<ObjectId> &,
                                                       const Point &))
 {
-    m_dragBase = transform(m_dragBase, m_selection, selectionCenter(m_dragBase));
+    m_dragBase = transform(m_dragBase, carriedIds(m_dragStart), selectionCenter(m_dragBase));
     updateDrag();
     emit changed();
 }
@@ -1019,8 +1026,9 @@ void SheetEditor::previewDrag()
                                            m_dragDelta, m_wireRouting, &m_dragRefused);
         return;
     }
-    const Sheet moved = movedObjects(m_dragBase, m_selection, m_dragDelta);
-    const QSet<ObjectId> movable = movableIds(m_dragStart, m_selection);
+    const QSet<ObjectId> carried = carriedIds(m_dragStart);
+    const Sheet moved = movedObjects(m_dragBase, carried, m_dragDelta);
+    const QSet<ObjectId> movable = movableIds(m_dragStart, carried);
     m_preview = m_dragDetached
                     ? moved
                     : withWiresFollowing(m_dragStart, withLinesFollowing(m_dragStart, moved, movable),
@@ -1044,9 +1052,10 @@ void SheetEditor::rotateSelection()
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
     bool refused = false;
+    const QSet<ObjectId> carried = carriedIds(*sheet);
     const Sheet rotated =
-        withWiresFollowing(*sheet, rotatedObjects(*sheet, m_selection, selectionCenter(*sheet)),
-                           movableIds(*sheet, m_selection), m_document->design().library,
+        withWiresFollowing(*sheet, rotatedObjects(*sheet, carried, selectionCenter(*sheet)),
+                           movableIds(*sheet, carried), m_document->design().library,
                            m_wireRouting, &refused);
     const QString joined = joinsText(joinsMade(rotated));
     apply(actionName(Action::Rotate), rotated);
@@ -1083,9 +1092,10 @@ void SheetEditor::transformSelection(
     if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
         return;
     bool refused = false;
+    const QSet<ObjectId> carried = carriedIds(*sheet);
     const Sheet transformed =
-        withWiresFollowing(*sheet, transform(*sheet, m_selection, selectionCenter(*sheet)),
-                           movableIds(*sheet, m_selection), m_document->design().library,
+        withWiresFollowing(*sheet, transform(*sheet, carried, selectionCenter(*sheet)),
+                           movableIds(*sheet, carried), m_document->design().library,
                            m_wireRouting, &refused);
     const QString joined = joinsText(joinsMade(transformed));
     apply(actionName(action), transformed);

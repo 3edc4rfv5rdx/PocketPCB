@@ -42,6 +42,35 @@ bool isWirePadComponent(const Component &component, const Library &library)
     return isWirePadOf(component.footprint, component.part, library);
 }
 
+QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
+                                const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> offBoard;
+    QSet<ObjectId> contacts;
+    for (const Component &component : sheet.components) {
+        if (ids.contains(component.id)) {
+            if (component.offBoard)
+                offBoard.insert(component.id);
+        } else if (isWirePadComponent(component, library)) {
+            contacts.insert(component.id);
+        }
+    }
+    QSet<ObjectId> found;
+    if (offBoard.isEmpty() || contacts.isEmpty())
+        return found;
+    const QList<SheetPin> pins = sheetPins(sheet, library);
+    QSet<QPair<Coord, Coord>> carried;
+    for (const SheetPin &pin : pins) {
+        if (offBoard.contains(pin.owner))
+            carried.insert(qMakePair(pin.at.x, pin.at.y));
+    }
+    for (const SheetPin &pin : pins) {
+        if (contacts.contains(pin.owner) && carried.contains(qMakePair(pin.at.x, pin.at.y)))
+            found.insert(pin.owner);
+    }
+    return found;
+}
+
 PlacedContacts withContactsPlaced(const Design &design, const Library &source,
                                   const QSet<ObjectId> &only)
 {

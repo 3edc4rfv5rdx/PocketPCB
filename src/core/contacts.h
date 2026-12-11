@@ -31,6 +31,13 @@ struct PlacedContacts
 PlacedContacts withContactsPlaced(const Design &design, const Library &source,
                                   const QSet<ObjectId> &only = {});
 
+// The contacts (isWirePadComponent()) of 'sheet' that stand with their pin
+// on a pin of an off-board component of 'ids', as withContactsPlaced()
+// puts them, and are not of 'ids' themselves: they go with that component
+// when it is moved, turned or mirrored, so that no wire is laid to them.
+QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
+                                const QSet<ObjectId> &ids);
+
 // True when 'placement' of 'design' is a wire pad, a contact for the wire
 // of another part: its component is of a connector part, on WIRE_PAD_PART
 // or one of its kin ("wire-pads-2"). A part on such a footprint that is
