@@ -1,6 +1,7 @@
 #include "alerts.h"
 #include "appsettings.h"
 #include "boardeditor.h"
+#include "bompanel.h"
 #include "boardupdate.h"
 #include "canvasview.h"
 #include "designviewitem.h"
@@ -33,6 +34,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
+#include <QFile>
 #include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
@@ -785,6 +787,38 @@ private slots:
                                    problem),
                  QDir(DesignFiles::outputPath(projectPath)).filePath(QStringLiteral("amp-v1-bom.txt")));
         QVERIFY(!copy.showVersionCopy(2, dir.filePath(QStringLiteral("none.zip")), projectPath));
+    }
+
+    // The BOM's PDF that cannot be written over says so and leaves the one
+    // written before as it was.
+    void aBomPdfNotWrittenIsSaidSo()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        MainWindow window;
+        QVERIFY(window.saveProjectAs(dir.path(), QStringLiteral("listed")));
+        const Alert first = BomPanel::writePdf(*window.document(), QStringLiteral("<p>one</p>"));
+        QCOMPARE(int(first.level), int(AlertLevel::Info));
+        QString problem;
+        const QString path = projectOutputFile(*window.document(), QStringLiteral("-bom"),
+                                               QStringLiteral("pdf"), problem);
+        QFile written(path);
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        const QByteArray before = written.readAll();
+        written.close();
+        QVERIFY(!before.isEmpty());
+        // The file and its folder made read-only.
+        const QString folder = QFileInfo(path).absolutePath();
+        const QFileDevice::Permissions readOnly = QFileDevice::ReadOwner | QFileDevice::ExeOwner;
+        QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner));
+        QVERIFY(QFile::setPermissions(folder, readOnly));
+        const Alert second =
+            BomPanel::writePdf(*window.document(), QStringLiteral("<p>two, longer</p>"));
+        QFile::setPermissions(folder, readOnly | QFileDevice::WriteOwner);
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        QCOMPARE(int(second.level), int(AlertLevel::Error));
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        QCOMPARE(written.readAll(), before);
     }
 
     void theSaveButtonIsRedWhileSomethingIsNotSaved()

@@ -361,11 +361,23 @@ Alert BomPanel::writePdf(const Document &document, const QString &html)
                                            QLatin1String(PDF_EXTENSION), problem);
     if (path.isEmpty())
         return Alert::error(problem);
-    QPdfWriter writer(path);
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setTitle(bomTitle());
-    printHtml(writer, html);
-    if (!QFileInfo(path).isFile())
+    // Into a file beside it, put in its place only when all is written: a
+    // failure leaves the one written before as it was.
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return Alert::error(cannotWriteMessage(path));
+    {
+        QPdfWriter writer(&file);
+        writer.setPageSize(QPageSize(QPageSize::A4));
+        writer.setTitle(bomTitle());
+        printHtml(writer, html);
+    }
+    // Nothing written: the printing could not paint on it.
+    if (file.size() == 0) {
+        file.cancelWriting();
+        return Alert::error(cannotWriteMessage(path));
+    }
+    if (!file.commit())
         return Alert::error(cannotWriteMessage(path));
     return Alert::info(writtenMessage(path));
 }

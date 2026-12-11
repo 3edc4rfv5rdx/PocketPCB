@@ -50,7 +50,8 @@ public:
     static void paintPreviewPage(QPainter &painter, const QString &html, const QSizeF &page,
                                  int index, double dotsPerMm);
     // Writes 'html' into "<project>-bom.pdf" in the output folder of
-    // 'document', on A4. What to tell the user.
+    // 'document', on A4, the file before it left as it was when that
+    // fails. What to tell the user.
     static Alert writePdf(const Document &document, const QString &html);
 
 signals:
