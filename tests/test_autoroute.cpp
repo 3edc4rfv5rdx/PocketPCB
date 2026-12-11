@@ -318,6 +318,23 @@ private slots:
         QCOMPARE(round.links, 0);
     }
 
+    // A way round a wall of about 20 mm more is a track on the board grid
+    // of 1.27 and of 0.635 alike: a link is as dear in millimetres on both.
+    void aWayRoundCostsTheSameOnAFinerGrid()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Top;
+        Track wall24 = wall(BoardSide::Top);
+        wall24.to = mm(20, 24);
+        design.board.tracks = {wall24};
+        for (const double step : {1.27, 0.635}) {
+            design.project.boardGridStep = mmToNm(step);
+            const AutorouteResult result = autorouted(design);
+            QCOMPARE(result.unrouted, 0);
+            QCOMPARE(result.links, 0);
+        }
+    }
+
     // A bare link keeps from under a part when a short way round finds one
     // clear of it: a part with pads 6 mm apart stands across the wall on
     // the straight way.

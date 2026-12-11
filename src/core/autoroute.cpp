@@ -26,6 +26,9 @@ namespace {
 // What a way costs: its steps, its bends, a straight piece across the grain
 // of its side (upright on the top, level on the bottom), and a via, dear
 // enough that a way on one side is taken while it is not much longer.
+// Counted on the coarsest grid (ROUTE_STEP_MAX): on a finer one what is not
+// a step (a bend, a via, a link, a change of width, a wire under a part) costs
+// as many more steps (Router::scaled()), as dear in millimetres.
 const int STRAIGHT_COST = 10;
 const int DIAGONAL_COST = 14;
 const int BEND45_COST = 2;
@@ -50,10 +53,11 @@ const Coord SOFT_LONGEST = 150 * NM_PER_MM;
 const double SOFT_LANDING_MM = 8.0;
 
 // True when the track 'path' goes round: longer than the shortest way
-// between its ends, in eight directions, by more than a wire link costs.
+// between its ends, in eight directions, by more than a wire link costs,
+// 'linkCost'.
 // The search then looks again with links, and takes the track still when
 // it is the cheaper.
-bool detoured(const QList<GridNode> &path)
+bool detoured(const QList<GridNode> &path, int linkCost)
 {
     if (path.size() < 2)
         return false;
@@ -67,7 +71,7 @@ bool detoured(const QList<GridNode> &path)
     const int dy = std::abs(path.last().row - path.first().row);
     const int shortest =
         std::min(dx, dy) * DIAGONAL_COST + (std::max(dx, dy) - std::min(dx, dy)) * STRAIGHT_COST;
-    return length - shortest > LINK_COST;
+    return length - shortest > linkCost;
 }
 // Room kept from the copper of other nets beyond the clearance when there is
 // room for it, in millimetres, and what a step into it adds: tracks keep to
@@ -304,6 +308,12 @@ public:
     const QList<ZoneFill> &fills() const { return m_fills; }
     // The step of the grid tracks are laid on.
     Coord step() const { return m_step; }
+    // What is not a step, 'cost' on the grid of ROUTE_STEP_MAX, on this
+    // grid: as dear in millimetres.
+    int scaled(int cost) const
+    {
+        return int(std::llround(double(cost) * double(ROUTE_STEP_MAX) / double(m_step)));
+    }
 
     // The board's outline holds the point, or there is no outline.
     bool onBoard(const Point &at) const
@@ -681,8 +691,10 @@ bool Router::route(const RatsnestLine &line)
     rules.diagonal = true;
     rules.straightCost = STRAIGHT_COST;
     rules.diagonalCost = DIAGONAL_COST;
-    rules.bend45Cost = BEND45_COST;
-    rules.bend90Cost = BEND90_COST;
+    rules.bend45Cost = scaled(BEND45_COST);
+    rules.bend90Cost = scaled(BEND90_COST);
+    const int neckChangeCost = scaled(NECK_CHANGE_COST);
+    const int viaCost = scaled(VIA_COST);
     // The bottom preferred: the top dear, the bottom any way along.
     const bool preferBottom = m_design.project.routePreferBottom && sides == 2;
     const int bottom = layerOf(BoardSide::Bottom);
@@ -705,12 +717,12 @@ bool Router::route(const RatsnestLine &line)
             return crowded + ACROSS_GRAIN_COST;
         return crowded;
     };
-    rules.layerCost = [&open, &grid, net, sides, viaLevel, onGrid, thinner](const GridNode &at,
-                                                                           int layer) {
+    rules.layerCost = [&open, &grid, net, sides, viaLevel, neckChangeCost, viaCost, onGrid,
+                       thinner](const GridNode &at, int layer) {
         const GridNode to{at.column, at.row, layer};
         // Another width on the same side, where the track of it passes.
         if (onGrid(to).layer == onGrid(at).layer)
-            return open(to) ? NECK_CHANGE_COST : -1;
+            return open(to) ? neckChangeCost : -1;
         // A via, between tracks of the class's width, needs room for its
         // own copper at the node on both sides (the level of its size).
         if (thinner(at) != 0 || thinner(to) != 0)
@@ -719,7 +731,7 @@ bool Router::route(const RatsnestLine &line)
             if (!grid.usable(GridNode{at.column, at.row, side}, net, viaLevel))
                 return -1;
         }
-        return VIA_COST;
+        return viaCost;
     };
     // Where links may be laid, a way may leap what is in it by a wire link,
     // level or upright, between two pads with room round them, outside the
@@ -831,7 +843,7 @@ bool Router::route(const RatsnestLine &line)
         return true;
     };
     QList<GridNode> path = gridRoute(rules, starts, goals);
-    if ((path.size() < 2 || detoured(path)) && m_links) {
+    if ((path.size() < 2 || detoured(path, scaled(LINK_COST))) && m_links) {
         // Two links of one way a track apart: their pads and the room
         // between them, in steps.
         rules.jumpSpacing = int(std::ceil((2 * linkPad + gap(line.net)) / nmToMm(m_step)));
@@ -860,8 +872,10 @@ bool Router::route(const RatsnestLine &line)
                     const GridNode to{at.column + columns * cells, at.row + rows * cells, at.layer};
                     if (!grid.contains(to) || !padFits(to) || !linkClear(from, grid.point(to)))
                         continue;
-                    const int under = underPart(from, grid.point(to)) ? UNDER_PART_COST : 0;
-                    jumps.append(GridJump{to, LINK_COST + cells * STRAIGHT_COST + under});
+                    const int under =
+                        underPart(from, grid.point(to)) ? scaled(UNDER_PART_COST) : 0;
+                    jumps.append(
+                        GridJump{to, scaled(LINK_COST) + cells * STRAIGHT_COST + under});
                 }
             }
             return jumps;
@@ -902,7 +916,7 @@ bool Router::route(const RatsnestLine &line)
                 if (length < nmToMm(WIRE_LINK_SHORTEST) || length > nmToMm(SOFT_LONGEST))
                     continue;
                 const int steps = int(std::ceil(length / nmToMm(m_step)));
-                jumps.append(GridJump{to, SOFT_COST + steps * DIAGONAL_COST});
+                jumps.append(GridJump{to, scaled(SOFT_COST) + steps * DIAGONAL_COST});
             }
             return jumps;
         };
@@ -1281,10 +1295,11 @@ std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets,
 
 // What the copper of 'board' not on 'before' costs, as the router counts
 // it, in millimetres of track: the length of the tracks and of the wire
-// links, and each link and via as the steps of 'step' millimetres it is
-// as dear as besides.
-double costAdded(const Board &before, const Board &board, double step)
+// links, and each link and via as the steps of ROUTE_STEP_MAX it is as dear
+// as besides.
+double costAdded(const Board &before, const Board &board)
 {
+    const double step = nmToMm(ROUTE_STEP_MAX);
     double cost = 0;
     for (const Track &track : board.tracks) {
         if (findById(before.tracks, track.id) == nullptr)
@@ -1307,11 +1322,10 @@ double costAdded(const Board &before, const Board &board, double step)
 // (the link and the runs of the tracks on its pads) taken up and laid with
 // no link, taking up the autorouter's tracks in its way (ripUp()), and what
 // was taken up laid again after. A try is kept when it leaves fewer
-// connections unrouted, or as many for less (costAdded() on the grid of
-// 'step' millimetres): a short connection laid first round the way of a
+// connections unrouted, or as many for less (costAdded()): a short connection laid first round the way of a
 // longer one gives that way back, but no link goes for a far way round.
 std::pair<Board, int> withFewerLinks(const Design &working, const Board &current, int unrouted,
-                                     const QSet<QString> &nets, WireLinks links, double step,
+                                     const QSet<QString> &nets, WireLinks links,
                                      const std::function<bool()> &keepGoing)
 {
     Board best = current;
@@ -1357,8 +1371,8 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
             const auto [after, afterUnrouted] = laidOnce(trial, nets, links, keepGoing);
             if (afterUnrouted < bestUnrouted
                 || (afterUnrouted == bestUnrouted
-                    && costAdded(working.board, after, step)
-                           < costAdded(working.board, best, step))) {
+                    && costAdded(working.board, after)
+                           < costAdded(working.board, best))) {
                 best = after;
                 bestUnrouted = afterUnrouted;
                 better = true;
@@ -1479,8 +1493,7 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     if (links != WireLinks::None && !result.stopped) {
         const int unrouted = int(waiting(none).size());
         const Board fewer =
-            withFewerLinks(design, router->board(), unrouted, nets, links,
-                           nmToMm(router->step()), keepGoing)
+            withFewerLinks(design, router->board(), unrouted, nets, links, keepGoing)
                 .first;
         if (stop) {
             result.stopped = true;
