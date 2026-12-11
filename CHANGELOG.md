@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autoplacer keeps the clearance of the nets' classes from tracks, vias, pads and holes, as DRC asks
 - E: A part chosen on the board keeps its place when the autoplacer finds it no other or is stopped first
 ## v0.29.626 (2026-12-11)
 - I: Release notes list the changelog lines by type under headings: Errors, Fine-tuning, New and so on
