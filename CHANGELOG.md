@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoplace says when it did not shorten the connections because the board is out of line
 - E: Shorten connections in a read-only version no longer reports changes it did not make
 - E: Gates whose units mark their interchangeable inputs differently no longer swap and lose the inputs swapped
 - E: Swapping gates or inputs takes the tracks on re-netted pads back to the ratsnest instead of leaving shorts
