@@ -1091,6 +1091,10 @@ void BoardEditor::replaceChosenLinks()
 {
     if (!m_active || m_dragging)
         return;
+    if (m_document->isReadOnly()) {
+        emit message(Document::readOnlyMessage());
+        return;
+    }
     const Design &design = m_document->design();
     QSet<ObjectId> links;
     QSet<QString> nets;

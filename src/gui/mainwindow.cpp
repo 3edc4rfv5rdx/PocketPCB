@@ -3079,6 +3079,10 @@ void MainWindow::routeBoard(bool chosen)
 {
     if (!m_boardEditor->isActive())
         return;
+    if (m_document->isReadOnly()) {
+        showStatus(Document::readOnlyMessage());
+        return;
+    }
     QSet<QString> nets;
     if (chosen) {
         nets = m_boardEditor->chosenNets();
