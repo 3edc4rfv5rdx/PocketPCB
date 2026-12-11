@@ -139,6 +139,19 @@ private slots:
         QCOMPARE(gateSwapProblem(other, ObjectId{1}, ObjectId{2}), GateSwapProblem::NotAlike);
     }
 
+    // Units whose inputs change places otherwise are not alike: an order
+    // of swapped inputs would mean another thing on the other.
+    void inputsMarkedOtherwiseAreNotAlike()
+    {
+        Design d = design();
+        d.library.symbols[QStringLiteral("ga")].swappablePins = {
+            {QStringLiteral("1"), QStringLiteral("2")}};
+        QCOMPARE(gateSwapProblem(d, ObjectId{1}, ObjectId{2}), GateSwapProblem::OtherShape);
+        d.library.symbols[QStringLiteral("gb")].swappablePins = {
+            {QStringLiteral("4"), QStringLiteral("3")}};
+        QCOMPARE(gateSwapProblem(d, ObjectId{1}, ObjectId{2}), GateSwapProblem::None);
+    }
+
     // The designators and units change places; the placement of U1 is tied
     // to the component that is U1 now.
     void swapKeepsThePlacements()

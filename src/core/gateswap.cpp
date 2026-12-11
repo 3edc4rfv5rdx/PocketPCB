@@ -36,10 +36,29 @@ const Symbol *unitSymbolOf(const Library &library, const Component &component)
     return part != nullptr ? library.findSymbol(part->unitSymbol(component.unit)) : nullptr;
 }
 
-// Drawn alike: the same drawing and pins, but for the pins' numbers.
+// The groups of pins of 'symbol' that may change places
+// (Symbol::swappablePins), as the indexes of their pins, in order.
+QList<QList<int>> swapGroupIndexes(const Symbol &symbol)
+{
+    QList<QList<int>> groups;
+    for (const QStringList &numbers : symbol.swappablePins) {
+        QList<int> group;
+        for (int i = 0; i < symbol.pins.size(); ++i) {
+            if (numbers.contains(symbol.pins.at(i).number))
+                group.append(i);
+        }
+        groups.append(group);
+    }
+    std::sort(groups.begin(), groups.end());
+    return groups;
+}
+
+// Drawn alike: the same drawing and pins, but for the pins' numbers, and
+// the same pins may change places, so that an order of swapped inputs
+// (Component::pinOrder) means the same on either.
 bool drawnAlike(Symbol a, Symbol b)
 {
-    if (a.pins.size() != b.pins.size())
+    if (a.pins.size() != b.pins.size() || swapGroupIndexes(a) != swapGroupIndexes(b))
         return false;
     for (Pin &pin : a.pins)
         pin.number.clear();
