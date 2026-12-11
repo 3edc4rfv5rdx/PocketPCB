@@ -193,6 +193,50 @@ private slots:
         QVERIFY(below);
     }
 
+    // The way of A along y = 15.24 passes the round ends of two tracks of W
+    // 0.74 mm above and below it, half way between two nodes of the grid
+    // (17.78 and 18.415): at the nodes it is 0.805 mm off them, enough, but
+    // between them only 0.74, where the clearance asks 0.8.
+    void aTrackKeepsItsClearanceBetweenTheNodes()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        const QString a = QStringLiteral("A");
+        design.board.placements = {placement(mm(5.08, 15.24), QString(), a),
+                                   placement(mm(30.48, 15.24), a, QString())};
+        Track above = wall(BoardSide::Top);
+        above.from = mm(18.0975, 15.98);
+        above.to = mm(18.0975, 17);
+        Track below = wall(BoardSide::Top);
+        below.from = mm(18.0975, 14.5);
+        below.to = mm(18.0975, 13.5);
+        Track aboveBottom = above;
+        aboveBottom.id = newObjectId();
+        aboveBottom.side = BoardSide::Bottom;
+        Track belowBottom = below;
+        belowBottom.id = newObjectId();
+        belowBottom.side = BoardSide::Bottom;
+        design.board.tracks = {above, below, aboveBottom, belowBottom};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after)) {
+            if (problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance)
+                continue;
+            for (const DrcItem &item : problem.items) {
+                QVERIFY2(item.kind != DrcItem::Kind::Track
+                             || findById(design.board.tracks, item.id) != nullptr,
+                         qPrintable(QStringLiteral("gap %1 of %2 mm at %3, %4")
+                                        .arg(nmToMm(problem.actual))
+                                        .arg(nmToMm(problem.required))
+                                        .arg(nmToMm(problem.at.x))
+                                        .arg(nmToMm(problem.at.y))));
+            }
+        }
+    }
+
     void aConnectionGoesOnFromATrackInsteadOfBesideIt()
     {
         // A third pad of net A below between the two: its connection goes

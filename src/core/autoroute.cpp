@@ -93,6 +93,13 @@ const Coord NO_OUTLINE_MARGIN = 5 * NM_PER_MM;
 constexpr int FREE = -1;
 constexpr int BLOCKED = -2;
 
+// The steps forward from a node: to the right, down and to the right, down,
+// down and to the left; a step the other way is the one forward from where
+// it ends.
+constexpr int FORWARD = 4;
+constexpr int FORWARD_COLUMN[FORWARD] = {1, 1, 0, -1};
+constexpr int FORWARD_ROW[FORWARD] = {0, 1, 1, 1};
+
 Coord floorTo(Coord value, Coord step)
 {
     const Coord whole = value / step;
@@ -116,6 +123,7 @@ public:
         , m_halfWidths(halfWidths)
         , m_occupants(std::size_t(columns) * rows * layers * halfWidths.size(), FREE)
         , m_near(std::size_t(columns) * rows * layers * halfWidths.size(), FREE)
+        , m_steps(std::size_t(columns) * rows * layers * halfWidths.size() * FORWARD, FREE)
     {
     }
 
@@ -158,6 +166,63 @@ public:
         return occupant == FREE || occupant == net;
     }
 
+    // A track of the net 'net', of the width of 'level', may go along the
+    // step from 'a' to the node 'b' beside it on its layer: between them, not
+    // only at them, it keeps the room of what is near.
+    bool passable(const GridNode &a, const GridNode &b, int net, int level) const
+    {
+        const bool back = b.row < a.row || (b.row == a.row && b.column < a.column);
+        const GridNode &from = back ? b : a;
+        const GridNode &to = back ? a : b;
+        const int column = to.column - from.column;
+        const int direction = to.row == from.row ? 0 : column == 1 ? 1 : column == 0 ? 2 : 3;
+        const int occupant = m_steps[stepIndex(from, direction, level)];
+        return occupant == FREE || occupant == net;
+    }
+
+    // The steps on the nodes of the columns 'columnFrom' to 'columnTo' and
+    // the rows 'rowFrom' to 'rowTo', and those leaving them, whose two ends
+    // keep a track of a level as far from something as it asks, 'room'
+    // (level), their nodes 'apart' (column, row) from it (a node out of the
+    // rectangle as far as can be), but whose line comes nearer, 'exact'
+    // (from, to), as a step passes by a corner between two nodes: 'take'
+    // (node, direction, level) for each. The line is measured only where
+    // its ends are near enough for it to be.
+    template <typename Apart, typename Room, typename Exact, typename Take>
+    void forStepsTooNear(int columnFrom, int columnTo, int rowFrom, int rowTo, const Apart &apart,
+                         const Room &room, const Exact &exact, const Take &take) const
+    {
+        const double step = nmToMm(m_step);
+        for (int row = std::max(rowFrom - 1, 0); row <= std::min(rowTo, m_rows - 1); ++row) {
+            for (int column = std::max(columnFrom - 1, 0);
+                 column <= std::min(columnTo + 1, m_columns - 1); ++column) {
+                for (int direction = 0; direction < FORWARD; ++direction) {
+                    const int toColumn = column + FORWARD_COLUMN[direction];
+                    const int toRow = row + FORWARD_ROW[direction];
+                    if (toColumn < 0 || toColumn >= m_columns || toRow >= m_rows)
+                        continue;
+                    const double nearer =
+                        std::min(apart(column, row), apart(toColumn, toRow));
+                    const double half = (direction % 2 == 1 ? std::sqrt(2.0) : 1.0) * step / 2;
+                    double line = -1;
+                    for (int level = 0; level < levels(); ++level) {
+                        const double wanted = room(level);
+                        // An end in the room keeps the track off already;
+                        // both far enough keep the whole line off.
+                        if (nearer < wanted
+                            || nearer * nearer >= wanted * wanted + half * half)
+                            continue;
+                        if (line < 0)
+                            line = exact(QPointF(column * step, row * step),
+                                         QPointF(toColumn * step, toRow * step));
+                        if (line < wanted)
+                            take(column, row, direction, level);
+                    }
+                }
+            }
+        }
+    }
+
     // A track of the net 'net', of the width of 'level', through 'node'
     // comes nearer to copper of another net than it need, though it may.
     bool crowded(const GridNode &node, int net, int level) const
@@ -188,14 +253,16 @@ public:
         const int columnTo = high(core.right(), origin.x(), m_columns, soft);
         const int rowFrom = low(core.top(), origin.y(), soft);
         const int rowTo = high(core.bottom(), origin.y(), m_rows, soft);
+        const auto take = [net](int &occupant) {
+            occupant = net == BLOCKED || (occupant != FREE && occupant != net) ? BLOCKED : net;
+        };
+        const int width = std::max(columnTo - columnFrom + 1, 0);
+        std::vector<double> aparts(std::size_t(width) * std::max(rowTo - rowFrom + 1, 0));
         for (int row = rowFrom; row <= rowTo; ++row) {
             for (int column = columnFrom; column <= columnTo; ++column) {
                 const QPointF at = origin + QPointF(column * step, row * step);
                 const double apart = coreDistance(shape, at);
-                const auto take = [net](int &occupant) {
-                    occupant =
-                        net == BLOCKED || (occupant != FREE && occupant != net) ? BLOCKED : net;
-                };
+                aparts[std::size_t(row - rowFrom) * width + (column - columnFrom)] = apart;
                 for (int level = 0; level < levels(); ++level) {
                     const double room = reach + m_halfWidths.at(level);
                     const std::size_t at = index(GridNode{column, row, layer}, level);
@@ -206,9 +273,30 @@ public:
                 }
             }
         }
+        // The steps between nodes that keep the room, past a corner of it.
+        forStepsTooNear(
+            columnFrom, columnTo, rowFrom, rowTo,
+            [&](int column, int row) {
+                if (column < columnFrom || column > columnTo || row < rowFrom || row > rowTo)
+                    return std::numeric_limits<double>::max();
+                return aparts[std::size_t(row - rowFrom) * width + (column - columnFrom)];
+            },
+            [this, reach](int level) { return reach + m_halfWidths.at(level); },
+            [&](const QPointF &from, const QPointF &to) {
+                return copperNearest(CopperShape::line(origin + from, origin + to, 0), shape)
+                    .length();
+            },
+            [&](int column, int row, int direction, int level) {
+                take(m_steps[stepIndex(GridNode{column, row, layer}, direction, level)]);
+            });
     }
     // No track of 'level' may go through 'node'.
     void block(const GridNode &node, int level) { m_occupants[index(node, level)] = BLOCKED; }
+    // Nor along the step 'direction' (FORWARD) from it.
+    void blockStep(const GridNode &node, int direction, int level)
+    {
+        m_steps[stepIndex(node, direction, level)] = BLOCKED;
+    }
     // The same on every layer.
     void markAll(const GridNode &node, int level)
     {
@@ -221,6 +309,10 @@ private:
     {
         return std::size_t(key(node)) * m_halfWidths.size() + std::size_t(level);
     }
+    std::size_t stepIndex(const GridNode &node, int direction, int level) const
+    {
+        return index(node, level) * FORWARD + std::size_t(direction);
+    }
 
     Point m_origin;
     Coord m_step;
@@ -232,6 +324,9 @@ private:
     std::vector<int> m_occupants;
     // The same for the soft room round copper.
     std::vector<int> m_near;
+    // The same for each step forward from a node (FORWARD), where the line
+    // of the step comes nearer than its two ends.
+    std::vector<int> m_steps;
 };
 
 // The narrower widths a track of 'netClass' (null for none), 'width' wide,
@@ -456,8 +551,11 @@ void Router::buildGrid()
         halfWidths.append(nmToMm(width) / 2);
     m_grid.emplace(origin, step, columns, rows, layers, halfWidths);
 
-    // Off the board, or too near its edge or a slot's for a track of a level.
+    // Off the board, or too near its edge or a slot's for a track of a level,
+    // at a node or between two.
+    const QPointF gridOrigin = toMm(origin);
     if (!m_board.outline.isEmpty()) {
+        std::vector<double> aparts(std::size_t(columns) * rows);
         for (int row = 0; row < rows; ++row) {
             for (int column = 0; column < columns; ++column) {
                 const GridNode node{column, row, 0};
@@ -469,12 +567,32 @@ void Router::buildGrid()
                             apart,
                             QLineF(nearestOnPiece(edge.at(i), edge.at(i + 1), at), at).length());
                 }
+                aparts[std::size_t(row) * columns + column] = apart;
                 for (int level = 0; level < m_grid->levels(); ++level) {
                     if (apart < m_grid->halfWidth(level) + m_edgeRoom)
                         m_grid->markAll(node, level);
                 }
             }
         }
+        m_grid->forStepsTooNear(
+            0, columns - 1, 0, rows - 1,
+            [&](int column, int row) { return aparts[std::size_t(row) * columns + column]; },
+            [this](int level) { return m_grid->halfWidth(level) + m_edgeRoom; },
+            [&](const QPointF &from, const QPointF &to) {
+                double nearest = std::numeric_limits<double>::max();
+                for (const QPolygonF &edge : std::as_const(m_edgeLines)) {
+                    for (int i = 0; i + 1 < edge.size(); ++i)
+                        nearest = std::min(nearest, piecesNearest(gridOrigin + from,
+                                                                  gridOrigin + to, edge.at(i),
+                                                                  edge.at(i + 1))
+                                                        .length());
+                }
+                return nearest;
+            },
+            [this](int column, int row, int direction, int level) {
+                for (int layer = 0; layer < m_grid->layers(); ++layer)
+                    m_grid->blockStep(GridNode{column, row, layer}, direction, level);
+            });
     }
     // The copper there is, and the holes.
     for (const PadPoint &pad : padPoints(m_board, library)) {
@@ -509,9 +627,14 @@ void Router::buildGrid()
         const GridNode low = m_grid->nearest(Point{mmToNm(around.left()), mmToNm(around.top())}, 0);
         const GridNode high =
             m_grid->nearest(Point{mmToNm(around.right()), mmToNm(around.bottom())}, 0);
-        for (int row = std::max(low.row, 0); row <= std::min(high.row, rows - 1); ++row) {
-            for (int column = std::max(low.column, 0); column <= std::min(high.column, columns - 1);
-                 ++column) {
+        const int rowFrom = std::max(low.row, 0);
+        const int rowTo = std::min(high.row, rows - 1);
+        const int columnFrom = std::max(low.column, 0);
+        const int columnTo = std::min(high.column, columns - 1);
+        const int width = std::max(columnTo - columnFrom + 1, 0);
+        std::vector<double> aparts(std::size_t(width) * std::max(rowTo - rowFrom + 1, 0));
+        for (int row = rowFrom; row <= rowTo; ++row) {
+            for (int column = columnFrom; column <= columnTo; ++column) {
                 const QPointF at = toMm(m_grid->point(GridNode{column, row, 0}));
                 double apart = area.containsPoint(at, Qt::OddEvenFill)
                                    ? -1
@@ -521,6 +644,7 @@ void Router::buildGrid()
                     const QPointF &b = area.at((i + 1) % area.size());
                     apart = std::min(apart, QLineF(nearestOnPiece(a, b, at), at).length());
                 }
+                aparts[std::size_t(row - rowFrom) * width + (column - columnFrom)] = apart;
                 for (int level = 0; level < m_grid->levels(); ++level) {
                     if (apart >= m_grid->halfWidth(level))
                         continue;
@@ -532,6 +656,30 @@ void Router::buildGrid()
                 }
             }
         }
+        m_grid->forStepsTooNear(
+            columnFrom, columnTo, rowFrom, rowTo,
+            [&](int column, int row) {
+                if (column < columnFrom || column > columnTo || row < rowFrom || row > rowTo)
+                    return std::numeric_limits<double>::max();
+                return aparts[std::size_t(row - rowFrom) * width + (column - columnFrom)];
+            },
+            [this](int level) { return m_grid->halfWidth(level); },
+            [&](const QPointF &from, const QPointF &to) {
+                double nearest = std::numeric_limits<double>::max();
+                for (int i = 0; i < area.size(); ++i)
+                    nearest = std::min(nearest, piecesNearest(gridOrigin + from, gridOrigin + to,
+                                                              area.at(i),
+                                                              area.at((i + 1) % area.size()))
+                                                    .length());
+                return nearest;
+            },
+            [&](int column, int row, int direction, int level) {
+                for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+                    const int layer = layerOf(side);
+                    if (layer >= 0 && copperOn(zone.sides, side))
+                        m_grid->blockStep(GridNode{column, row, layer}, direction, level);
+                }
+            });
     }
 }
 
@@ -700,7 +848,7 @@ bool Router::route(const RatsnestLine &line)
     const int bottom = layerOf(BoardSide::Bottom);
     rules.stepCost = [&open, &grid, &levels, net, preferBottom, bottom, sides, onGrid,
                       thinner](const GridNode &a, const GridNode &b) {
-        if (!open(b))
+        if (!open(b) || !grid.passable(onGrid(a), onGrid(b), net, levels.at(thinner(b))))
             return -1;
         const bool near = grid.crowded(onGrid(b), net, levels.at(thinner(b)));
         const int crowded = (near ? CROWDED_COST : 0) + thinner(b) * NECK_STEP_COST;
