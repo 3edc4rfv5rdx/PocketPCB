@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Gate swaps and Shorten connections work while a part has a footprint the library lacks
 - E: Wires that follow a move no longer close into a loop where two pins went together
 - E: Moving parts with a wire to a line no longer leaves a hanging wire or draws loops round it
 - F: Output PDFs have short names: amp-schm, amp-schm2-power, amp-brd-top, amp-silk-bot
