@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: In a version copy for reading Autoroute and Replace chosen links refuse at once instead of routing for nothing
 - E: The autorouter lays the ratsnest line between two pieces of a copper area instead of leaving it unrouted
 - E: The autorouter keeps wire link pads as far from other copper as the nets' classes ask, and out of keep-out areas
 - E: Laying a connection by taking up others, the autorouter no longer leaves a new via too near a via of another net
