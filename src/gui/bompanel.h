@@ -70,7 +70,8 @@ private:
     // The line below the table naming the rated power most components
     // have (commonPowerMw()); empty when none has one.
     QString powerNote() const;
-    // The value of a row of wire links: the kind of wire and its length.
+    // The value of a row of wire links: the kind of wire and its length,
+    // for a bare one the span between its holes.
     static QString linkValue(const BomRow &row);
     // What the Value column shows for a mating part: its value, else its
     // name in the library.

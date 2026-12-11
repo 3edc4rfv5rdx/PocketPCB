@@ -146,6 +146,10 @@
         <translation>Голий дріт</translation>
     </message>
     <message>
+        <source>span %1</source>
+        <translation>проліт %1</translation>
+    </message>
+    <message>
         <source>Export TXT</source>
         <translation>Зберегти TXT</translation>
     </message>

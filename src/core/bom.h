@@ -32,7 +32,9 @@ struct BomRow
     // links, the links.
     QSet<ObjectId> ids;
     // A row of the board's wire links (linkRows()) of one kind and one
-    // length: the wire to cut for each, in nanometres. Its part, value,
+    // length, in nanometres: for a bare link the span between its holes,
+    // as such links are bought bent, for an insulated one the wire to cut
+    // (insulatedLinkLength()). Its part, value,
     // footprint and comment are empty.
     bool link = false;
     // A row of MATING_GROUP: the mating part 'part' (Part::mating), with its

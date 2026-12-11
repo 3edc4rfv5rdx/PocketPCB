@@ -179,8 +179,10 @@ void BomPanel::refresh()
 
 QString BomPanel::linkValue(const BomRow &row)
 {
-    return (row.insulated ? tr("Insulated wire") : tr("Bare wire")) + QLatin1Char(' ')
-           + formatMmShortUnit(row.length);
+    if (!row.insulated)
+        return tr("Bare wire") + QStringLiteral(", ")
+               + tr("span %1").arg(formatMmShortUnit(row.length));
+    return tr("Insulated wire") + QLatin1Char(' ') + formatMmShortUnit(row.length);
 }
 
 QString BomPanel::matingValue(const BomRow &row) const

@@ -146,6 +146,10 @@
         <translation>Голый провод</translation>
     </message>
     <message>
+        <source>span %1</source>
+        <translation>пролёт %1</translation>
+    </message>
+    <message>
         <source>Export TXT</source>
         <translation>Сохранить TXT</translation>
     </message>
