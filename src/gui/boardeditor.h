@@ -63,6 +63,7 @@ public:
         MoveSide,
         MoveOutline,
         RoundCorner,
+        DeleteCorner,
         LockOutline,
         UnlockOutline,
         MoveParts,
@@ -127,6 +128,8 @@ public:
         DrawSlot,
     };
     static QString actionName(Action action);
+    // An outline drawn or changed would cross itself.
+    static QString outlineCrossesMessage();
     // Asks for a hole's diameter in millimetres, after a wrong one.
     static QString diameterHint();
     // "Top layer", "Bottom layer".
@@ -403,6 +406,9 @@ public:
         if (m_menuCorner >= 0)
             editRadius(m_menuCorner);
     }
+    // That corner taken out of the outline (withOutlineCornerRemoved()) as
+    // one step; why not in the status bar.
+    void deleteMenuCorner();
     // The width of every track chosen; 0 when they differ or none is.
     Coord chosenTracksWidth() const;
     // Given to the tracks chosen as one step.

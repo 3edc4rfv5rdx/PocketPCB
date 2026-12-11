@@ -254,6 +254,18 @@ std::optional<QList<OutlineCorner>> withOutlineCornerMoved(const QList<OutlineCo
     return moved;
 }
 
+std::optional<QList<OutlineCorner>> withOutlineCornerRemoved(const QList<OutlineCorner> &outline,
+                                                             int corner)
+{
+    if (corner < 0 || corner >= outline.size())
+        return std::nullopt;
+    QList<OutlineCorner> removed = outline;
+    removed.removeAt(corner);
+    if (outlineProblem(removed) != OutlineProblem::None)
+        return std::nullopt;
+    return removed;
+}
+
 QList<OutlineCorner> outlineMoved(const QList<OutlineCorner> &outline, const Point &delta)
 {
     QList<OutlineCorner> moved = outline;

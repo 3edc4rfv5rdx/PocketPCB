@@ -86,6 +86,32 @@ private slots:
         QCOMPARE(pointsOf(*moved), (QList<Point>{mm(0, 0), mm(50, 0), mm(0, 30)}));
     }
 
+    // A corner taken out joins the sides beside it; not when the outline
+    // would cross itself or keep fewer than three corners.
+    void cornerRemoved()
+    {
+        const QList<OutlineCorner> notched = outlineOf({mm(0, 0), mm(20, 0), mm(20, 5), mm(30, 5),
+                                                        mm(30, 0), mm(50, 0), mm(50, 30),
+                                                        mm(0, 30)});
+        std::optional<QList<OutlineCorner>> removed = withOutlineCornerRemoved(notched, 2);
+        QVERIFY(removed);
+        QCOMPARE(pointsOf(*removed), (QList<Point>{mm(0, 0), mm(20, 0), mm(30, 5), mm(30, 0),
+                                                   mm(50, 0), mm(50, 30), mm(0, 30)}));
+        // Both corners of the bottom of the notch: a straight edge again.
+        removed = withOutlineCornerRemoved(*removed, 2);
+        QVERIFY(removed);
+        QCOMPARE(pointsOf(*removed), (QList<Point>{mm(0, 0), mm(20, 0), mm(30, 0), mm(50, 0),
+                                                   mm(50, 30), mm(0, 30)}));
+        QVERIFY(!withOutlineCornerRemoved(outlineOf({mm(0, 0), mm(10, 0), mm(0, 10)}), 0));
+        // A U: its outer corner taken out, the new side would cross the
+        // left arm; the inner one, a slant is left.
+        const QList<OutlineCorner> u = outlineOf({mm(0, 0), mm(30, 0), mm(30, 30), mm(20, 30),
+                                                  mm(20, 10), mm(10, 10), mm(10, 30),
+                                                  mm(0, 30)});
+        QVERIFY(!withOutlineCornerRemoved(u, 0));
+        QVERIFY(withOutlineCornerRemoved(u, 4));
+    }
+
     // A notch's edge dragged back onto the board's edge: the notch goes,
     // its corners merged and gone from the straight edge; a corner drawn in
     // the middle of another side stays.

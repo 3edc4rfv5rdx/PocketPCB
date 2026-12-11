@@ -36,6 +36,12 @@ OutlineProblem outlineProblem(const QList<OutlineCorner> &outline);
 std::optional<QList<OutlineCorner>> withOutlineCornerMoved(const QList<OutlineCorner> &outline,
                                                            int corner, const Point &to);
 
+// The corner 'corner' taken out, the sides beside it joined into one;
+// nothing when fewer than three corners would be left or the outline
+// would cross itself.
+std::optional<QList<OutlineCorner>> withOutlineCornerRemoved(const QList<OutlineCorner> &outline,
+                                                             int corner);
+
 // The whole outline moved by 'delta'.
 QList<OutlineCorner> outlineMoved(const QList<OutlineCorner> &outline, const Point &delta);
 

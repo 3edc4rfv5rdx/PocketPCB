@@ -2295,6 +2295,10 @@
         <translation>Перемістити край плати</translation>
     </message>
     <message>
+        <source>Delete board corner</source>
+        <translation>Видалити кут плати</translation>
+    </message>
+    <message>
         <source>Round board corner</source>
         <translation>Заокруглити кут плати</translation>
     </message>

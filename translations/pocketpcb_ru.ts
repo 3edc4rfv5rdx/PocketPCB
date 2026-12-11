@@ -2295,6 +2295,10 @@
         <translation>Переместить край платы</translation>
     </message>
     <message>
+        <source>Delete board corner</source>
+        <translation>Удалить угол платы</translation>
+    </message>
+    <message>
         <source>Round board corner</source>
         <translation>Скруглить угол платы</translation>
     </message>

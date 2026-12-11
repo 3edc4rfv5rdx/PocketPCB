@@ -95,6 +95,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Unlock board outline");
     case Action::RoundCorner:
         return tr("Round board corner");
+    case Action::DeleteCorner:
+        return tr("Delete board corner");
     case Action::MoveParts:
         return tr("Move parts");
     case Action::RotateParts:
@@ -2855,7 +2857,7 @@ bool BoardEditor::closeOutline()
     // area is added, chosen.
     const QList<OutlineCorner> drawn = sharpOutline(m_outlinePoints);
     if (outlineProblem(drawn) != OutlineProblem::None) {
-        emit message(tr("The outline crosses itself"));
+        emit message(outlineCrossesMessage());
         return true;
     }
     if (m_tool == Tool::Zone) {
@@ -2901,6 +2903,24 @@ void BoardEditor::cutOut(const QList<Point> &points)
         emit message(tr("The cut-out would split the board"));
         break;
     }
+}
+
+QString BoardEditor::outlineCrossesMessage()
+{
+    return tr("The outline crosses itself");
+}
+
+void BoardEditor::deleteMenuCorner()
+{
+    if (m_menuCorner < 0 || m_menuCorner >= outline().size())
+        return;
+    const std::optional<QList<OutlineCorner>> removed =
+        withOutlineCornerRemoved(outline(), m_menuCorner);
+    if (!removed) {
+        emit message(outlineCrossesMessage());
+        return;
+    }
+    apply(Action::DeleteCorner, *removed);
 }
 
 void BoardEditor::editRadius(int corner)

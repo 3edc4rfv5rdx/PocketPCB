@@ -30,7 +30,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Part editor: symbol, units of a part of several, footprints, prefixes, group, mating part, names; every pin checked for a pad.
 - Schematic: sheets, parts and their units (turned, mirrored either way), gate swapping, Show on board for parts chosen, wires that follow what is moved (a red ring where a drag would join two nets), buses, labels, power symbols, no-connect marks, lines solid, dashed, dash-dot or double, free texts (framed, with a leader to a point), renumbering, lock, copy and paste also between windows; wire pads placed for off-board parts.
 - Panels: Library, Properties, Nets, ERC (also by pin types: joined outputs, unpowered supply pins), DRC, BOM (saved as TXT, CSV or PDF), Versions, Differences.
-- Board: outline, copper areas, keep-out areas, milled slots, gate and input swapping, parts on either side, holes and texts (copied too), tracks (dragged, spread, stubs deleted), vias, wire links (also by hand), ratsnest, measuring, lock; wire pads and connector contacts labelled with where their wire goes.
+- Board: outline (corners moved, rounded, deleted; cut-outs), copper areas, keep-out areas, milled slots, gate and input swapping, parts on either side, holes and texts (copied too), tracks (dragged, spread, stubs deleted), vias, wire links (also by hand), ratsnest, measuring, lock; wire pads and connector contacts labelled with where their wire goes.
 - Canvas: zoom to a frame with Ctrl and the right button; full screen (F11).
 - Update board from schematic (F8).
 - Autoplacer: moves the parts beside the board, or those chosen, onto it, following the schematic's layout if asked.

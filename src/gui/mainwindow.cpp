@@ -1620,6 +1620,13 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
                 menu.addAction(BoardEditor::actionName(BoardEditor::Action::RoundCorner));
             connect(round, &QAction::triggered, m_boardEditor,
                     &BoardEditor::editMenuCornerRadius);
+            // A board keeps three corners at least.
+            if (m_document->design().board.outline.size() > 3) {
+                QAction *remove =
+                    menu.addAction(BoardEditor::actionName(BoardEditor::Action::DeleteCorner));
+                connect(remove, &QAction::triggered, m_boardEditor,
+                        &BoardEditor::deleteMenuCorner);
+            }
         }
         break;
     case BoardEditor::MenuTarget::None:
