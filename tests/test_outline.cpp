@@ -80,8 +80,32 @@ private slots:
         QCOMPARE(moved->at(2).radius, 2 * MM);
         // Over the far side: the outline would cross itself.
         QVERIFY(!withOutlineCornerMoved(board, 2, mm(-10, 15)));
-        // Onto the next corner: a side of no length.
-        QVERIFY(!withOutlineCornerMoved(board, 2, mm(0, 30)));
+        // Onto the next corner: the two merge, a triangle is left.
+        moved = withOutlineCornerMoved(board, 2, mm(0, 30));
+        QVERIFY(moved);
+        QCOMPARE(pointsOf(*moved), (QList<Point>{mm(0, 0), mm(50, 0), mm(0, 30)}));
+    }
+
+    // A notch's edge dragged back onto the board's edge: the notch goes,
+    // its corners merged and gone from the straight edge; a corner drawn in
+    // the middle of another side stays.
+    void notchDraggedAway()
+    {
+        const QList<OutlineCorner> notched = outlineOf({mm(0, 0), mm(20, 0), mm(20, 5), mm(30, 5),
+                                                        mm(30, 0), mm(50, 0), mm(50, 30),
+                                                        mm(25, 30), mm(0, 30)});
+        const std::optional<QList<OutlineCorner>> moved =
+            withOutlineSideMoved(notched, 2, mm(0, -5));
+        QVERIFY(moved);
+        QCOMPARE(pointsOf(*moved),
+                 (QList<Point>{mm(0, 0), mm(50, 0), mm(50, 30), mm(25, 30), mm(0, 30)}));
+        // Its corner dragged onto the edge's: one corner less, a slant.
+        const std::optional<QList<OutlineCorner>> slanted =
+            withOutlineCornerMoved(notched, 2, mm(20, 0));
+        QVERIFY(slanted);
+        QCOMPARE(pointsOf(*slanted),
+                 (QList<Point>{mm(0, 0), mm(20, 0), mm(30, 5), mm(30, 0), mm(50, 0), mm(50, 30),
+                               mm(25, 30), mm(0, 30)}));
     }
 
     void sideMoved()

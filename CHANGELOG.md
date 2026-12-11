@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Dragging a corner onto the next one, or a notch's edge back onto the board's edge, merges the corners and removes the notch
 - F: Wire pads on the pins of an off-board part move, turn and mirror with it, so no wires get laid to them
 - I: Gate swap tests lay their wires so that they join the pins
 - F: The Shorten connections box lists each change under its More… button: gates swapped, inputs swapped, parts turned over

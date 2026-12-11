@@ -153,6 +153,42 @@ QList<Point> cleaned(QList<Point> points)
     return result;
 }
 
+// 'outline' with each corner that a move put on the corner before it taken
+// out, and then those of the corners kept there that the merge left in the
+// middle of a straight side: a notch whose edge is dragged back onto the
+// board's edge goes. Corners drawn in the middle of a side elsewhere stay.
+QList<OutlineCorner> merged(QList<OutlineCorner> outline)
+{
+    QList<Point> joined;
+    for (int i = 0; outline.size() > 1 && i < outline.size();) {
+        const int previous = int((i + outline.size() - 1) % outline.size());
+        if (previous != i && outline.at(i).at == outline.at(previous).at) {
+            joined.append(outline.at(i).at);
+            outline.removeAt(i);
+        } else {
+            ++i;
+        }
+    }
+    bool changed = !joined.isEmpty();
+    while (changed && outline.size() > 3) {
+        changed = false;
+        for (int i = 0; i < outline.size() && outline.size() > 3; ++i) {
+            const qsizetype count = outline.size();
+            const Point &at = outline.at(i).at;
+            if (!joined.contains(at))
+                continue;
+            const Point in = at - outline.at((i + count - 1) % count).at;
+            const Point out = outline.at((i + 1) % count).at - at;
+            if (crossSign(in, out) == 0 && dotSign(in, out) > 0) {
+                outline.removeAt(i);
+                changed = true;
+                --i;
+            }
+        }
+    }
+    return outline;
+}
+
 } // namespace
 
 QList<OutlineCorner> rectangleOutline(const Point &topLeft, Coord width, Coord height)
@@ -212,6 +248,7 @@ std::optional<QList<OutlineCorner>> withOutlineCornerMoved(const QList<OutlineCo
         return std::nullopt;
     QList<OutlineCorner> moved = outline;
     moved[corner].at = to;
+    moved = merged(moved);
     if (outlineProblem(moved) != OutlineProblem::None)
         return std::nullopt;
     return moved;
@@ -246,15 +283,18 @@ std::optional<QList<OutlineCorner>> withOutlineSideMoved(const QList<OutlineCorn
     QList<OutlineCorner> moved = outline;
     moved[start].at = outline.at(start).at + shift;
     moved[end].at = outline.at(end).at + shift;
-    // A side next to it that would turn round folds the outline.
+    // A side next to it that would turn round folds the outline; one that
+    // shrinks to nothing merges its corners (merged()).
     const int before = (side + count - 1) % count;
     const int after = (end + 1) % count;
     const Point oldIn = outline.at(start).at - outline.at(before).at;
     const Point oldOut = outline.at(after).at - outline.at(end).at;
     const Point newIn = moved.at(start).at - moved.at(before).at;
     const Point newOut = moved.at(after).at - moved.at(end).at;
-    if (dotSign(newIn, oldIn) <= 0 || dotSign(newOut, oldOut) <= 0)
+    if ((newIn != Point() && dotSign(newIn, oldIn) <= 0)
+        || (newOut != Point() && dotSign(newOut, oldOut) <= 0))
         return std::nullopt;
+    moved = merged(moved);
     if (outlineProblem(moved) != OutlineProblem::None)
         return std::nullopt;
     return moved;
