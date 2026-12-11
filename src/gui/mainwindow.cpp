@@ -3027,6 +3027,10 @@ void MainWindow::placeParts()
 {
     if (!m_boardEditor->isActive())
         return;
+    if (m_document->isReadOnly()) {
+        showStatus(Document::readOnlyMessage());
+        return;
+    }
     const Design &design = m_document->design();
     if (design.board.outline.isEmpty()
         || outlineProblem(design.board.outline) != OutlineProblem::None) {
@@ -3066,7 +3070,7 @@ void MainWindow::placeParts()
         // Then the connections shortened, as a step of its own.
         text += QStringLiteral(". ") + shortenedText(*done);
         rows += shortenedRows(*done);
-    } else if (!m_document->isReadOnly()) {
+    } else {
         // Not shortened, and why.
         text += QStringLiteral(". ") + updateBoardFirstMessage();
         report += reportLine(updateBoardFirstMessage());

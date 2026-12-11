@@ -760,12 +760,13 @@ private slots:
         QVERIFY(copy.document()->projectPath() != projectPath);
         QVERIFY2(copy.windowTitle().contains(QStringLiteral("1")), qPrintable(copy.windowTitle()));
         QCOMPARE(AppSettings::recentProjects(), recent);
-        // Shortening the connections and routing are refused at once: no
-        // box with what they would have done.
+        // Placing, shortening the connections and routing are refused at
+        // once: no box with what they would have done.
         copy.showPage(copy.designItem()->boardPage());
         QVERIFY(copy.boardEditor()->isActive());
         for (const QString &action :
-             {QStringLiteral("actionShorten"), QStringLiteral("actionAutoroute")}) {
+             {QStringLiteral("actionAutoplace"), QStringLiteral("actionShorten"),
+              QStringLiteral("actionAutoroute")}) {
             bool boxShown = false;
             QTimer::singleShot(0, [&boxShown] {
                 if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
