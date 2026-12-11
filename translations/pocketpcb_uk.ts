@@ -1203,6 +1203,10 @@
         <translation>Перенумерувати позначення</translation>
     </message>
     <message>
+        <source>Tracks taken back to the ratsnest</source>
+        <translation>Знято доріжок</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставити вентилі</translation>
     </message>

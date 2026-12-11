@@ -250,6 +250,10 @@ private:
     // (withInputsTurnedRound()) as one step, the board updated too when it
     // was in line with the schematic.
     void swapChosenInputs();
+    // A swap, 'swapped', made the step 'title' of the document, the
+    // components 'ids' chosen; the tracks it took back to the ratsnest
+    // counted in the status bar.
+    void applySwap(const QString &title, const Design &swapped, const QSet<ObjectId> &ids);
     // The connections of the board shortened (connectionsShortened()) as
     // one step, while the board is in line with the schematic; what was
     // done in the status bar and in a box.

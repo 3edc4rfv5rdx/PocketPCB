@@ -57,6 +57,69 @@ Design design()
     return result;
 }
 
+// A NAND D1 whose inputs may swap, its first input wired to R1, its second
+// to R2; the board in line.
+Design inputsDesign()
+{
+    Design d = newDesign(QStringLiteral("t"));
+    Symbol gate;
+    gate.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000),
+                 pin(QStringLiteral("3"), 5080000)};
+    gate.swappablePins = {{QStringLiteral("1"), QStringLiteral("2")}};
+    d.library.symbols.insert(QStringLiteral("nand"), gate);
+    Symbol res;
+    res.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000)};
+    d.library.symbols.insert(QStringLiteral("rs"), res);
+    Part part;
+    part.symbol = QStringLiteral("nand");
+    d.library.parts.insert(QStringLiteral("n"), part);
+    part.symbol = QStringLiteral("rs");
+    d.library.parts.insert(QStringLiteral("res"), part);
+    Footprint footprint;
+    Pad pad;
+    for (const QString &number : {QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")}) {
+        pad.number = number;
+        pad.at = Point{0, Coord(footprint.pads.size()) * 2540000};
+        footprint.pads.append(pad);
+    }
+    d.library.footprints.insert(QStringLiteral("dip"), footprint);
+    footprint.pads.removeLast();
+    d.library.footprints.insert(QStringLiteral("r"), footprint);
+    Sheet sheet;
+    const auto add = [&sheet](quint64 id, const QString &partName, const QString &designator,
+                              const QString &foot, const Point &at) {
+        Component component;
+        component.id = ObjectId{id};
+        component.part = partName;
+        component.designator = designator;
+        component.footprint = foot;
+        component.at = at;
+        sheet.components.append(component);
+    };
+    add(1, QStringLiteral("n"), QStringLiteral("D1"), QStringLiteral("dip"), Point{0, 0});
+    add(2, QStringLiteral("res"), QStringLiteral("R1"), QStringLiteral("r"),
+        Point{10160000, 0});
+    add(3, QStringLiteral("res"), QStringLiteral("R2"), QStringLiteral("r"),
+        Point{-10160000, 2540000});
+    sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}},
+                   Wire{ObjectId{12}, {Point{0, 2540000}, Point{-10160000, 2540000}}}};
+    d.schematic.sheets = {sheet};
+    const BoardUpdate update = boardUpdatedFromSchematic(d);
+    d.board = update.board;
+    d.project = update.project;
+    return d;
+}
+
+// The net of the pad 'number' of the placement 'designator'.
+QString padNet(const Design &design, const QString &designator, const QString &number)
+{
+    for (const Placement &placement : design.board.placements) {
+        if (placement.designator == designator)
+            return placement.padNets.value(number);
+    }
+    return QString();
+}
+
 } // namespace
 
 class TestGateSwap : public QObject
@@ -162,60 +225,7 @@ private slots:
     // N-whatever it was, though the pin on it is number 2 now.
     void netNamesStayWithTheWiresOfInputs()
     {
-        Design d = newDesign(QStringLiteral("t"));
-        Symbol gate;
-        gate.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000),
-                     pin(QStringLiteral("3"), 5080000)};
-        gate.swappablePins = {{QStringLiteral("1"), QStringLiteral("2")}};
-        d.library.symbols.insert(QStringLiteral("nand"), gate);
-        Symbol res;
-        res.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000)};
-        d.library.symbols.insert(QStringLiteral("rs"), res);
-        Part part;
-        part.symbol = QStringLiteral("nand");
-        d.library.parts.insert(QStringLiteral("n"), part);
-        part.symbol = QStringLiteral("rs");
-        d.library.parts.insert(QStringLiteral("res"), part);
-        Footprint footprint;
-        Pad pad;
-        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")}) {
-            pad.number = number;
-            pad.at = Point{0, Coord(footprint.pads.size()) * 2540000};
-            footprint.pads.append(pad);
-        }
-        d.library.footprints.insert(QStringLiteral("dip"), footprint);
-        footprint.pads.removeLast();
-        d.library.footprints.insert(QStringLiteral("r"), footprint);
-        Sheet sheet;
-        const auto add = [&sheet](quint64 id, const QString &partName, const QString &designator,
-                                  const QString &foot, const Point &at) {
-            Component component;
-            component.id = ObjectId{id};
-            component.part = partName;
-            component.designator = designator;
-            component.footprint = foot;
-            component.at = at;
-            sheet.components.append(component);
-        };
-        add(1, QStringLiteral("n"), QStringLiteral("D1"), QStringLiteral("dip"), Point{0, 0});
-        add(2, QStringLiteral("res"), QStringLiteral("R1"), QStringLiteral("r"),
-            Point{10160000, 0});
-        add(3, QStringLiteral("res"), QStringLiteral("R2"), QStringLiteral("r"),
-            Point{-10160000, 2540000});
-        sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}},
-                       Wire{ObjectId{12}, {Point{0, 2540000}, Point{-10160000, 2540000}}}};
-        d.schematic.sheets = {sheet};
-        const BoardUpdate update = boardUpdatedFromSchematic(d);
-        d.board = update.board;
-        d.project = update.project;
-        const auto padNet = [](const Design &design, const QString &designator,
-                               const QString &number) {
-            for (const Placement &placement : design.board.placements) {
-                if (placement.designator == designator)
-                    return placement.padNets.value(number);
-            }
-            return QString();
-        };
+        const Design d = inputsDesign();
         const QString r1 = padNet(d, QStringLiteral("R1"), QStringLiteral("1"));
         const QString r2 = padNet(d, QStringLiteral("R2"), QStringLiteral("1"));
         QVERIFY(!r1.isEmpty() && !r2.isEmpty() && r1 != r2);
@@ -226,6 +236,36 @@ private slots:
         QCOMPARE(padNet(swapped, QStringLiteral("R2"), QStringLiteral("1")), r2);
         QCOMPARE(padNet(swapped, QStringLiteral("D1"), QStringLiteral("2")), r1);
         QCOMPARE(padNet(swapped, QStringLiteral("D1"), QStringLiteral("1")), r2);
+    }
+
+    // A swap with the board in line takes back to the ratsnest the tracks
+    // on the pads whose net it changed, and only those.
+    void tracksOnRenettedPadsGo()
+    {
+        Design d = inputsDesign();
+        const Placement *gate = nullptr;
+        for (const Placement &placement : d.board.placements) {
+            if (placement.designator == QStringLiteral("D1"))
+                gate = &placement;
+        }
+        QVERIFY(gate != nullptr);
+        const Footprint &dip = d.library.footprints.value(QStringLiteral("dip"));
+        const auto track = [&](quint64 id, int pad) {
+            Track result;
+            result.id = ObjectId{id};
+            result.width = 500000;
+            result.net = gate->padNets.value(dip.pads.at(pad).number);
+            result.from = placedPadPoint(*gate, dip.pads.at(pad).at);
+            result.to = result.from + Point{-5080000, 0};
+            return result;
+        };
+        d.board.tracks = {track(21, 0), track(23, 2)};
+        QVERIFY(boardInLine(d));
+        const Design swapped = withInputsSwapped(d, ObjectId{1}, 0, 1, true);
+        QCOMPARE(swapped.board.tracks.size(), 1);
+        QCOMPARE(swapped.board.tracks.first().id, ObjectId{23});
+        // Not in line: the board is not touched.
+        QCOMPARE(withInputsSwapped(d, ObjectId{1}, 0, 1, false).board.tracks.size(), 2);
     }
 
     // A net running only between two gates keeps its name when they swap.

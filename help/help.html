@@ -692,7 +692,8 @@ choice.</p>
     places: each symbol stays on the sheet with its wires and takes the other's designator and unit (DD1.1 &harr;
     DD2.3), so its nets go to the other gate's pads. The power unit never swaps.</li>
   <li>On the sheet: choose two gates, then Edit or the right-click menu &gt; <b>Swap gates</b>. When the board was in
-    line with the schematic it is updated at once; else the next update brings it.</li>
+    line with the schematic it is updated at once, and tracks on pads whose net changed go back to the ratsnest;
+    else the next update brings it.</li>
   <li>The inputs of a gate swap too: choose the gate, then Edit or the right-click menu &gt; <b>Swap inputs</b>. The
     wires stay where they are, the inputs take each other's pin numbers; with three or more inputs each takes the
     next one's. The board is updated as for gates.</li>

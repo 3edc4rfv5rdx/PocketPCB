@@ -1203,6 +1203,10 @@
         <translation>Перенумеровать обозначения</translation>
     </message>
     <message>
+        <source>Tracks taken back to the ratsnest</source>
+        <translation>Снято дорожек</translation>
+    </message>
+    <message>
         <source>Swap gates</source>
         <translation>Переставить вентили</translation>
     </message>

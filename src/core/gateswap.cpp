@@ -2,6 +2,7 @@
 
 #include "boardupdate.h"
 #include "ratsnest.h"
+#include "trackedit.h"
 
 #include <QHash>
 #include <QLineF>
@@ -116,6 +117,41 @@ void namesFollowPins(Project &project, const ObjectId &id, const QStringList &be
     }
 }
 
+// The board of 'result', a swap made on 'design', brought in line with its
+// schematic (boardUpdatedFromSchematic()). A track ending on a pad whose
+// net the swap changed would join two nets: it goes back to the ratsnest
+// with its run (trackRun()).
+void bringBoardInLine(const Design &design, Design &result)
+{
+    const BoardUpdate update = boardUpdatedFromSchematic(result);
+    result.board = update.board;
+    result.project = update.project;
+    QSet<ObjectId> taken;
+    for (const Placement &placement : result.board.placements) {
+        const auto was = std::find_if(design.board.placements.cbegin(),
+                                      design.board.placements.cend(),
+                                      [&placement](const Placement &old) {
+                                          return old.id == placement.id;
+                                      });
+        const Footprint *footprint = result.library.findFootprint(placement.footprint);
+        if (was == design.board.placements.cend() || footprint == nullptr
+            || was->padNets == placement.padNets)
+            continue;
+        for (const Pad &pad : footprint->pads) {
+            if (was->padNets.value(pad.number) == placement.padNets.value(pad.number))
+                continue;
+            const Point at = placedPadPoint(placement, pad.at);
+            const CopperSides sides = padCopperSides(pad.layers, placement.side);
+            for (const Track &track : result.board.tracks) {
+                if (!taken.contains(track.id) && copperOn(sides, track.side)
+                    && (track.from == at || track.to == at))
+                    taken.unite(trackRun(result.board, result.library, track.id));
+            }
+        }
+    }
+    result.board = withoutTracks(result.board, taken);
+}
+
 } // namespace
 
 GateSwapProblem gateSwapProblem(const Design &design, const ObjectId &a, const ObjectId &b)
@@ -166,11 +202,8 @@ Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId 
         else if (placement.component == b)
             placement.component = a;
     }
-    if (updateBoard) {
-        const BoardUpdate update = boardUpdatedFromSchematic(result);
-        result.board = update.board;
-        result.project = update.project;
-    }
+    if (updateBoard)
+        bringBoardInLine(design, result);
     return result;
 }
 
@@ -238,11 +271,8 @@ Design withPinOrder(const Design &design, const ObjectId &component,
             namesFollowPins(result.project, c.id, before, pinNumbers(result.library, c));
         }
     }
-    if (updateBoard) {
-        const BoardUpdate update = boardUpdatedFromSchematic(result);
-        result.board = update.board;
-        result.project = update.project;
-    }
+    if (updateBoard)
+        bringBoardInLine(design, result);
     return result;
 }
 

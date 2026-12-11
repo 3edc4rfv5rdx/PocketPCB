@@ -2844,10 +2844,19 @@ void MainWindow::swapChosenGates()
     case GateSwapProblem::Same:
         return;
     }
-    m_document->change(swapGatesTitle(),
-                       withGatesSwapped(design, chosen.at(0).id, chosen.at(1).id,
-                                        boardInLine(design)),
-                       -1, {chosen.at(0).id, chosen.at(1).id});
+    applySwap(swapGatesTitle(),
+              withGatesSwapped(design, chosen.at(0).id, chosen.at(1).id, boardInLine(design)),
+              {chosen.at(0).id, chosen.at(1).id});
+}
+
+void MainWindow::applySwap(const QString &title, const Design &swapped,
+                           const QSet<ObjectId> &ids)
+{
+    const qsizetype taken =
+        m_document->design().board.tracks.size() - swapped.board.tracks.size();
+    m_document->change(title, swapped, -1, ids);
+    if (taken > 0 && !m_document->isReadOnly())
+        showStatus(tr("Tracks taken back to the ratsnest") + QStringLiteral(": %1").arg(taken));
 }
 
 QString MainWindow::swapInputsTitle()
@@ -2865,9 +2874,9 @@ void MainWindow::swapChosenInputs()
         showStatus(tr("Choose a gate whose inputs may swap"));
         return;
     }
-    m_document->change(swapInputsTitle(),
-                       withInputsTurnedRound(design, chosen.first().id, boardInLine(design)),
-                       -1, {chosen.first().id});
+    applySwap(swapInputsTitle(),
+              withInputsTurnedRound(design, chosen.first().id, boardInLine(design)),
+              {chosen.first().id});
 }
 
 QString MainWindow::durationText(qint64 ms, bool tenths)
