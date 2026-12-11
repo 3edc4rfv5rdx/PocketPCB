@@ -353,6 +353,61 @@ private slots:
         QVERIFY(!body.intersects(wire));
     }
 
+    // Pad 1 of the right part, of net A, stands on an island of the top,
+    // the only side with copper, between two walls of W. With a clearance
+    // of 1.5 mm in every class, a link's pad on the island would come
+    // nearer than that to a wall, so no link lands there.
+    void aWireLinkKeepsTheClearanceOfTheClasses()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Top;
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.clearance = mmToNm(1.5);
+        design.board.placements[1].at = mm(24.84, 15.24);
+        Track left = wall(BoardSide::Top);
+        Track right = wall(BoardSide::Top);
+        right.from = mm(24.6, 0);
+        right.to = mm(24.6, 30);
+        design.board.tracks = {left, right};
+        const AutorouteResult result = autorouted(design);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after)) {
+            if (problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance)
+                continue;
+            for (const DrcItem &item : problem.items)
+                QVERIFY(item.kind != DrcItem::Kind::LinkPad);
+        }
+    }
+
+    // The same island between a wall of W and a keep-out area: a link's pad
+    // on it would reach into the area, so no link lands there.
+    void aWireLinkKeepsOutOfAKeepOut()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Top;
+        design.board.placements[1].at = mm(26.09, 15.24);
+        Track left = wall(BoardSide::Top);
+        left.from = mm(22.5, 0);
+        left.to = mm(22.5, 30);
+        design.board.tracks = {left};
+        Zone keepOut;
+        keepOut.id = newObjectId();
+        keepOut.kind = ZoneKind::KeepOut;
+        keepOut.sides = CopperSides::Both;
+        keepOut.points = {mm(24.6, 0), mm(26, 0), mm(26, 30), mm(24.6, 30)};
+        design.board.zones.append(keepOut);
+        const AutorouteResult result = autorouted(design);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after)) {
+            if (problem.kind != DrcKind::KeepOut)
+                continue;
+            for (const DrcItem &item : problem.items)
+                QVERIFY(item.kind != DrcItem::Kind::LinkPad);
+        }
+    }
+
     void anInsulatedLinkCrossesWhatABareOneCannot()
     {
         // A board of one side 80 mm wide; pad 1 of net A at (7.62, 15.24) and

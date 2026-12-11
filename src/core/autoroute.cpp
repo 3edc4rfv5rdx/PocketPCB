@@ -1,6 +1,7 @@
 #include "autoroute.h"
 
 #include "boardcopper.h"
+#include "coppershape.h"
 #include "gridroute.h"
 #include "paint.h"
 #include "ratsnest.h"
@@ -265,6 +266,7 @@ public:
     // (GridRouteRules::keepGoing): false stops it, the line finding no way.
     Router(const Design &design, WireLinks links, const std::function<bool()> &keepGoing = {})
         : m_design(design)
+        , m_classes(design)
         , m_board(design.board)
         , m_links(links == WireLinks::Any
                   || (links == WireLinks::OneSide && design.board.copper != CopperSides::Both))
@@ -395,6 +397,8 @@ private:
     void buildGrid();
 
     const Design &m_design;
+    // The classes of the nets, for the clearance between two of them.
+    TrackClasses m_classes;
     Board m_board;
     Coord m_step = 1;
     // Wire links may be laid on this board.
@@ -715,13 +719,19 @@ bool Router::route(const RatsnestLine &line)
     const Rules &linkRules = m_design.project.rules;
     const double linkPad = nmToMm(linkRules.linkSize) / 2;
     const double wireHalf = nmToMm(WIRE_LINK_WIRE) / 2;
-    const double gap = nmToMm(linkRules.clearance);
+    // The clearance a link keeps from copper of 'other', as DRC asks it, and
+    // from a hole without a pad.
+    const auto gap = [this, &line](const QString &other) {
+        return nmToMm(m_classes.clearanceBetween(line.net, other));
+    };
+    const double holeGap = nmToMm(linkRules.clearance);
     QList<QRectF> bodies;
     for (const Placement &placement : m_board.placements)
         bodies.append(placementBodyRect(placement, library));
     const QList<PadPoint> padsThere = padPoints(m_board, library);
     // Where a pad of a link may go: on the board, its edge clearance off, not
-    // under a part, clear of every pad, hole and link pad there is.
+    // under a part, clear of every pad, hole and link pad there is, and out
+    // of the keep-out areas on a side with copper.
     const double edgeClearance = nmToMm(linkRules.edgeClearance);
     const auto endClear = [&](const QPointF &end) {
         if (!m_board.outline.isEmpty() && !m_outline.contains(end))
@@ -737,20 +747,30 @@ bool Router::route(const RatsnestLine &line)
             if (body.contains(end))
                 return false;
         }
+        const CopperShape copper = CopperShape::line(end, end, linkPad);
         for (const PadPoint &pad : padsThere) {
-            if (copperApart(CopperShape::line(end, end, linkPad), pad.copper) < gap)
+            if (copperApart(copper, pad.copper) < gap(pad.net))
                 return false;
         }
         for (const MountingHole &hole : m_board.holes) {
             if (QLineF(end, toMm(hole.at)).length()
-                < nmToMm(holeOuterDiameter(hole)) / 2 + linkPad + gap)
+                < nmToMm(holeOuterDiameter(hole)) / 2 + linkPad + holeGap)
                 return false;
         }
         for (const WireLink &link : m_board.links) {
             for (const Point &other : {link.from, link.to}) {
-                if (QLineF(end, toMm(other)).length() < 2 * linkPad + gap)
+                if (QLineF(end, toMm(other)).length() < 2 * linkPad + gap(link.net))
                     return false;
             }
+        }
+        for (const Zone &zone : m_board.zones) {
+            const bool onCopper = (copperOn(zone.sides, BoardSide::Top)
+                                   && copperOn(m_board.copper, BoardSide::Top))
+                                  || (copperOn(zone.sides, BoardSide::Bottom)
+                                      && copperOn(m_board.copper, BoardSide::Bottom));
+            if (zone.kind == ZoneKind::KeepOut && onCopper
+                && copperInArea(toPolygon(zone.points), copper))
+                return false;
         }
         return true;
     };
@@ -765,16 +785,16 @@ bool Router::route(const RatsnestLine &line)
             return piecesApart(from, to, p, q);
         };
         for (const PadPoint &pad : padsThere) {
-            if (copperApart(CopperShape::line(from, to, wireHalf), pad.copper) < gap)
+            if (copperApart(CopperShape::line(from, to, wireHalf), pad.copper) < gap(pad.net))
                 return false;
         }
         for (const MountingHole &hole : m_board.holes) {
             const QPointF at = toMm(hole.at);
-            if (apart(at, at) < nmToMm(holeOuterDiameter(hole)) / 2 + wireHalf + gap)
+            if (apart(at, at) < nmToMm(holeOuterDiameter(hole)) / 2 + wireHalf + holeGap)
                 return false;
         }
         for (const WireLink &link : m_board.links) {
-            if (apart(toMm(link.from), toMm(link.to)) < 2 * wireHalf + gap)
+            if (apart(toMm(link.from), toMm(link.to)) < 2 * wireHalf + gap(link.net))
                 return false;
         }
         return true;
@@ -790,12 +810,13 @@ bool Router::route(const RatsnestLine &line)
         for (const Track &track : m_board.tracks) {
             if (track.net != line.net
                 && piecesApart(p, p, toMm(track.from), toMm(track.to))
-                       < nmToMm(track.width) / 2 + linkPad + gap)
+                       < nmToMm(track.width) / 2 + linkPad + gap(track.net))
                 return false;
         }
         for (const Via &via : m_board.vias) {
             if (via.net != line.net
-                && QLineF(p, toMm(via.at)).length() < nmToMm(via.size) / 2 + linkPad + gap)
+                && QLineF(p, toMm(via.at)).length()
+                       < nmToMm(via.size) / 2 + linkPad + gap(via.net))
                 return false;
         }
         return true;
@@ -804,7 +825,7 @@ bool Router::route(const RatsnestLine &line)
     if ((path.size() < 2 || detoured(path)) && m_links) {
         // Two links of one way a track apart: their pads and the room
         // between them, in steps.
-        rules.jumpSpacing = int(std::ceil((2 * linkPad + gap) / nmToMm(m_step)));
+        rules.jumpSpacing = int(std::ceil((2 * linkPad + gap(line.net)) / nmToMm(m_step)));
         // A wire passing under a part: under the body of a placement.
         const auto underPart = [&bodies, wireHalf](const Point &a, const Point &b) {
             const QRectF wire =
@@ -999,28 +1020,31 @@ QSet<ObjectId> autoroutedOf(const Board &board, const QSet<QString> &nets)
 }
 
 // The tracks, the vias and the wire links of other nets on 'board' that the
-// wire link 'link' comes nearer to than 'clearance', as the router keeps a
-// link: its pads from copper, and its wire, when bare, from the pads and the
-// wires of other links; and the bare links of other nets whose wire passes
-// over its pads.
-QSet<ObjectId> linkMeets(const Board &board, const WireLink &link, double clearance)
+// wire link 'link' comes nearer to than the clearance between their nets
+// ('classes'), as the router keeps a link: its pads from copper, and its
+// wire, when bare, from the pads and the wires of other links; and the bare
+// links of other nets whose wire passes over its pads.
+QSet<ObjectId> linkMeets(const Board &board, const WireLink &link, const TrackClasses &classes)
 {
     const double pad = nmToMm(link.size) / 2;
     const double wireHalf = nmToMm(WIRE_LINK_WIRE) / 2;
     const QPointF from = toMm(link.from);
     const QPointF to = toMm(link.to);
-    const auto nearPads = [&](const QPointF &a, const QPointF &b, double reach) {
+    const auto nearPads = [&](const QPointF &a, const QPointF &b, double reach,
+                              const QString &net) {
+        const double clearance = nmToMm(classes.clearanceBetween(link.net, net));
         return piecesApart(from, from, a, b) < pad + reach + clearance
                || piecesApart(to, to, a, b) < pad + reach + clearance;
     };
     QSet<ObjectId> met;
     for (const Track &track : board.tracks) {
         if (track.net != link.net
-            && nearPads(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2))
+            && nearPads(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2, track.net))
             met.insert(track.id);
     }
     for (const Via &via : board.vias) {
-        if (via.net != link.net && nearPads(toMm(via.at), toMm(via.at), nmToMm(via.size) / 2))
+        if (via.net != link.net
+            && nearPads(toMm(via.at), toMm(via.at), nmToMm(via.size) / 2, via.net))
             met.insert(via.id);
     }
     for (const WireLink &other : board.links) {
@@ -1029,13 +1053,15 @@ QSet<ObjectId> linkMeets(const Board &board, const WireLink &link, double cleara
         const QPointF otherFrom = toMm(other.from);
         const QPointF otherTo = toMm(other.to);
         const double otherPad = nmToMm(other.size) / 2;
+        const double clearance = nmToMm(classes.clearanceBetween(link.net, other.net));
         const bool meets =
-            nearPads(otherFrom, otherFrom, otherPad) || nearPads(otherTo, otherTo, otherPad)
+            nearPads(otherFrom, otherFrom, otherPad, other.net)
+            || nearPads(otherTo, otherTo, otherPad, other.net)
             || (!link.insulated
                 && (piecesApart(from, to, otherFrom, otherFrom) < otherPad + wireHalf + clearance
                     || piecesApart(from, to, otherTo, otherTo) < otherPad + wireHalf + clearance
                     || piecesApart(from, to, otherFrom, otherTo) < 2 * wireHalf + clearance))
-            || (!other.insulated && nearPads(otherFrom, otherTo, wireHalf));
+            || (!other.insulated && nearPads(otherFrom, otherTo, wireHalf, other.net));
         if (meets)
             met.insert(other.id);
     }
@@ -1129,9 +1155,8 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     // The wire links of the way, kept from copper of other nets as the
     // router keeps them (linkMeets()): the autorouter's that they come too
     // near are in the way, and those of the way's tracks come too near.
-    const double linkClearance = nmToMm(working.project.rules.clearance);
     for (const WireLink &link : wayLinks) {
-        for (const ObjectId &id : linkMeets(with, link, linkClearance)) {
+        for (const ObjectId &id : linkMeets(with, link, classes)) {
             if (laid.contains(id))
                 inTheWay.insert(id);
         }
@@ -1139,7 +1164,7 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     for (const WireLink &other : current.links) {
         if (!laid.contains(other.id) || other.net == line.net)
             continue;
-        const QSet<ObjectId> met = linkMeets(with, other, linkClearance);
+        const QSet<ObjectId> met = linkMeets(with, other, classes);
         const bool wayMet =
             met.intersects(way)
             || std::any_of(wayVias.cbegin(), wayVias.cend(),
@@ -1196,7 +1221,7 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         }
     }
     for (const WireLink &link : wayLinks) {
-        if (!linkMeets(after, link, linkClearance).isEmpty())
+        if (!linkMeets(after, link, classes).isEmpty())
             return std::nullopt;
     }
     return after;
