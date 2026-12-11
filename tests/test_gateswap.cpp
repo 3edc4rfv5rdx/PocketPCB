@@ -302,6 +302,59 @@ private slots:
         QVERIFY(done.lengthAfter < done.lengthBefore);
     }
 
+    // An upright part is not turned over: its body would land on the other
+    // hole. The same part lying is.
+    void uprightPartsAreNotTurnedOver()
+    {
+        Design d = newDesign(QStringLiteral("t"));
+        Symbol res;
+        res.pins = {pin(QStringLiteral("1"), 0), pin(QStringLiteral("2"), 2540000)};
+        res.swappablePins = {{QStringLiteral("1"), QStringLiteral("2")}};
+        d.library.symbols.insert(QStringLiteral("rs"), res);
+        Part part;
+        part.symbol = QStringLiteral("rs");
+        d.library.parts.insert(QStringLiteral("res"), part);
+        Footprint footprint;
+        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2")}) {
+            Pad pad;
+            pad.number = number;
+            pad.at = Point{Coord(footprint.pads.size()) * 2540000, 0};
+            pad.sizeX = 1600000;
+            pad.sizeY = 1600000;
+            footprint.pads.append(pad);
+        }
+        d.library.footprints.insert(QStringLiteral("lying"), footprint);
+        Graphic body;
+        body.kind = GraphicKind::Circle;
+        body.radius = 1250000;
+        footprint.graphics = {body};
+        d.library.footprints.insert(QStringLiteral("upright"), footprint);
+        Sheet sheet;
+        for (quint64 id : {1, 2}) {
+            Component component;
+            component.id = ObjectId{id};
+            component.part = QStringLiteral("res");
+            component.designator = QStringLiteral("R%1").arg(id);
+            component.footprint = QStringLiteral("upright");
+            component.at = Point{Coord(id - 1) * 10160000, 0};
+            sheet.components.append(component);
+        }
+        sheet.wires = {Wire{ObjectId{11}, {Point{0, 0}, Point{10160000, 0}}}};
+        d.schematic.sheets = {sheet};
+        const BoardUpdate update = boardUpdatedFromSchematic(d);
+        d.board = update.board;
+        d.project = update.project;
+        // R1's first pad away from R2, R2 locked.
+        for (Placement &placement : d.board.placements) {
+            placement.at = Point{placement.designator == QStringLiteral("R1") ? 0 : 10160000, 0};
+            placement.locked = placement.designator == QStringLiteral("R2");
+        }
+        QCOMPARE(connectionsShortened(d).turns, 0);
+        for (Placement &placement : d.board.placements)
+            placement.footprint = QStringLiteral("lying");
+        QCOMPARE(connectionsShortened(d).turns, 1);
+    }
+
     // A net running only between two gates keeps its name when they swap.
     void netNamesStayWithTheWiresOfGates()
     {

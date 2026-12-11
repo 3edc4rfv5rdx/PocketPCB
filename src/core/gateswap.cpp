@@ -1,6 +1,7 @@
 #include "gateswap.h"
 
 #include "boardupdate.h"
+#include "paint.h"
 #include "ratsnest.h"
 #include "trackedit.h"
 
@@ -8,6 +9,7 @@
 #include <QLineF>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -337,9 +339,26 @@ Placement turnedOver(const Placement &placement, const Library &library)
 
 namespace {
 
+// 'placement' covers the same place turned over (turnedOver()): its body,
+// the pads and the silkscreen drawings, is as long on either side of the
+// middle of its pads. Not so an upright part, whose body stands over one
+// pad and would land on the other, where nothing has made room for it.
+bool coversTheSameTurnedOver(const Placement &placement, const Library &library)
+{
+    // Below this two edges are taken as one (millimetres).
+    constexpr double SAME_EDGE_MM = 0.001;
+    const QRectF before = placementBodyRect(placement, library);
+    const QRectF after = placementBodyRect(turnedOver(placement, library), library);
+    return std::abs(before.left() - after.left()) < SAME_EDGE_MM
+           && std::abs(before.top() - after.top()) < SAME_EDGE_MM
+           && std::abs(before.right() - after.right()) < SAME_EDGE_MM
+           && std::abs(before.bottom() - after.bottom()) < SAME_EDGE_MM;
+}
+
 // The placements of 'design' that may be turned over: unlocked, of a part
 // of one unit whose symbol lets its two pins change places, its footprint
-// of two pads of those numbers, no track on them.
+// of two pads of those numbers, no track on them, covering the same place
+// turned over.
 QList<ObjectId> turnable(const Design &design)
 {
     QList<ObjectId> result;
@@ -362,7 +381,8 @@ QList<ObjectId> turnable(const Design &design)
             [&](const QStringList &group) {
                 return group.contains(first) && group.contains(second) && first != second;
             });
-        if (swappable && !hasTracks(design, *component))
+        if (swappable && !hasTracks(design, *component)
+            && coversTheSameTurnedOver(placement, design.library))
             result.append(placement.id);
     }
     return result;

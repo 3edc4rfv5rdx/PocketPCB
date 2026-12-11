@@ -88,7 +88,8 @@ struct Shortened
 // shortens the ratsnest the most, while one does: two gates swapped, two
 // inputs of a gate swapped (swappableInputs()), or a part of two pads that
 // may change places (Symbol::swappablePins), such as a resistor, turned
-// over (turnedOver()). Gates and parts with a track on a pad of theirs
+// over (turnedOver()) when it covers the same place so, unlike an upright
+// one. Gates and parts with a track on a pad of theirs
 // stay; locked parts are not turned over, but their gates and inputs may
 // swap: Lock keeps a part's place, not its pins. 'keepGoing', when set, is asked between
 // trials with what is done so far: false stops it with that.
