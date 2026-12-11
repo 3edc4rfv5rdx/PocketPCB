@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Swapping gates or inputs takes the tracks on re-netted pads back to the ratsnest instead of leaving shorts
 - E: Swapping gates or inputs no longer renames their nets or moves a net class to another net
 - E: Gate swaps and Shorten connections work while a part has a footprint the library lacks
 - E: Wires that follow a move no longer close into a loop where two pins went together
