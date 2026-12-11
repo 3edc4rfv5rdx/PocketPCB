@@ -460,6 +460,40 @@ private slots:
         QVERIFY(ratsnest(after.board, design.library, zoneFills(after)).isEmpty());
     }
 
+    // Pads of G joined by the fill of a G area alone, and a connection of S
+    // across the area on a board with copper on the bottom: its track cuts
+    // the fill in two, and what is left unrouted is counted as the board
+    // has it then.
+    void aTrackCuttingAnAreaLeavesWhatItCutToBeLaid()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Bottom;
+        const QString g = QStringLiteral("G");
+        const QString s = QStringLiteral("S");
+        design.board.placements = {placement(mm(7.62, 15.24), g, QString()),
+                                   placement(mm(33.02, 15.24), QString(), g),
+                                   placement(mm(20.32, 2), s, QString()),
+                                   placement(mm(20.32, 28), s, QString())};
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = g;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 5), mm(38, 5), mm(38, 25), mm(2, 25)};
+        design.board.zones.append(zone);
+        // Only S waits at first: the fill joins G.
+        QCOMPARE(ratsnest(design.board, design.library, zoneFills(design)).size(), 1);
+        const AutorouteResult result = autorouted(design);
+        Design after = design;
+        after.board = result.board;
+        const QList<RatsnestLine> left = ratsnest(after.board, design.library, zoneFills(after));
+        QCOMPARE(result.unrouted, int(left.size()));
+        // G found its way over S by a wire link.
+        QCOMPARE(result.unrouted, 0);
+    }
+
     void onlyTheNetsAskedForAreLaid()
     {
         const Design design = twoParts();

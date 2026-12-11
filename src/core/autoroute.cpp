@@ -293,7 +293,7 @@ public:
     }
 
     Board board() const { return m_board; }
-    // The fills of the copper areas of the board as it was given: what they
+    // The fills of the copper areas of the board as laid so far: what they
     // join needs no track, and a line to one of them (RatsnestLine::area)
     // ends anywhere in its piece.
     const QList<ZoneFill> &fills() const { return m_fills; }
@@ -947,6 +947,15 @@ bool Router::route(const RatsnestLine &line)
     }
     layTrack(grid.point(corners.last()), own.value(grid.key(onGrid(corners.last()))),
              corners.last());
+    // What was laid cuts the fills of the areas of other nets: made again,
+    // so that what they no longer join is laid too.
+    if (std::any_of(m_board.zones.cbegin(), m_board.zones.cend(), [&line](const Zone &zone) {
+            return zone.kind == ZoneKind::Copper && zone.net != line.net;
+        })) {
+        Design laid = m_design;
+        laid.board = m_board;
+        m_fills = zoneFills(laid);
+    }
     m_laid.insert(lineKey(line));
     return true;
 }
@@ -1176,12 +1185,12 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
 
 // The connections of 'board' still to lay, of the nets 'nets' (of every
 // net when it is empty), with both ends on the board of 'router'; what the
-// fills of its copper areas join is not.
+// fills of its copper areas, 'fills', join is not.
 QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const Library &library,
-                              const QSet<QString> &nets)
+                              const QSet<QString> &nets, const QList<ZoneFill> &fills)
 {
     QList<RatsnestLine> lines;
-    for (const RatsnestLine &line : ratsnest(board, library, router.fills())) {
+    for (const RatsnestLine &line : ratsnest(board, library, fills)) {
         if ((nets.isEmpty() || nets.contains(line.net)) && router.onBoard(line.from)
             && router.onBoard(line.to))
             lines.append(line);
@@ -1198,7 +1207,8 @@ std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets,
     QList<RatsnestLine> failed;
     for (;;) {
         QList<RatsnestLine> lines;
-        for (const RatsnestLine &line : waitingOn(router, router.board(), working.library, nets)) {
+        for (const RatsnestLine &line : waitingOn(router, router.board(), working.library, nets,
+                                                       router.fills())) {
             if (!failed.contains(line))
                 lines.append(line);
         }
@@ -1443,9 +1453,12 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
         result.stopped = true;
     // The links laid named, and those laid before links had names.
     result.board = withLinkDesignators(result.board, design.schematic);
-    // What is left to lay, however it is drawn now, and what was laid of
-    // what there was.
-    const QList<RatsnestLine> unrouted = waiting(none);
+    // What is left to lay, however it is drawn now, the areas filled round
+    // the tracks as they lie, and what was laid of what there was.
+    Design finished = design;
+    finished.board = result.board;
+    const QList<RatsnestLine> unrouted =
+        waitingOn(*router, result.board, design.library, nets, zoneFills(finished));
     result.unrouted = int(unrouted.size());
     for (const RatsnestLine &line : unrouted)
         result.unroutedNets.insert(line.net);
