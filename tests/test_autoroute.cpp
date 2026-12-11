@@ -8,6 +8,8 @@
 
 #include <QtTest>
 
+#include <algorithm>
+
 using namespace ppcb;
 
 namespace {
@@ -406,6 +408,50 @@ private slots:
 
     // Routing A alone leaves the ring of B that shuts it in, and says A is
     // unrouted, wherever it stops.
+    // A has one place to change sides, between walls of W, and a via of B
+    // the autorouter laid stands 1.3 mm from it, with a track of B in A's
+    // way further on: taking B up, the via of B goes too.
+    void aViaOfTheWayTakesUpAViaInItsWay()
+    {
+        Design design = twoParts();
+        const auto piece = [](BoardSide side, const Point &from, const Point &to) {
+            Track track = wall(side);
+            track.from = from;
+            track.to = to;
+            return track;
+        };
+        // The one place, (15.875, 15.24), 1.27 mm from the walls on the
+        // grid of 0.635.
+        design.board.tracks = {piece(BoardSide::Bottom, mm(14.605, 0), mm(14.605, 30)),
+                               piece(BoardSide::Top, mm(17.145, 0), mm(17.145, 30)),
+                               piece(BoardSide::Top, mm(15.875, 0), mm(15.875, 13.5)),
+                               piece(BoardSide::Top, mm(15.875, 17), mm(15.875, 30))};
+        Track b = piece(BoardSide::Bottom, mm(22, 0), mm(22, 30));
+        b.net = QStringLiteral("B");
+        b.autorouted = true;
+        design.board.tracks.append(b);
+        Via via;
+        via.id = newObjectId();
+        via.at = mm(15.875, 16.54);
+        via.net = QStringLiteral("B");
+        via.drill = design.project.rules.viaDrill;
+        via.size = design.project.rules.viaSize;
+        via.autorouted = true;
+        design.board.vias = {via};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        Design after = design;
+        after.board = result.board;
+        for (const DrcProblem &problem : drcProblems(after)) {
+            if ((problem.kind == DrcKind::Short || problem.kind == DrcKind::Clearance)
+                && !problem.items.isEmpty())
+                QVERIFY(!std::all_of(problem.items.cbegin(), problem.items.cend(),
+                                     [](const DrcItem &item) {
+                                         return item.kind == DrcItem::Kind::Via;
+                                     }));
+        }
+    }
+
     void noneButTheNetsAskedForAreTakenUp()
     {
         const Design design = shutInByARing();

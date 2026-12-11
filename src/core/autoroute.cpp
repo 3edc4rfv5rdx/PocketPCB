@@ -1106,6 +1106,13 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
                 inTheWay.insert(via.id);
         }
     }
+    // A via of the way and a via of another net nearer than their sizes and
+    // the clearance between them.
+    const auto viasMeet = [&clearance](const Via &way, const Via &other) {
+        return other.net != way.net
+               && QLineF(toMm(way.at), toMm(other.at)).length()
+                      < nmToMm(way.size) / 2 + nmToMm(other.size) / 2 + clearance(other.net);
+    };
     for (const Via &via : wayVias) {
         for (const Track &track : current.tracks) {
             const QPointF at = toMm(via.at);
@@ -1113,6 +1120,10 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
                 && QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), at), at).length()
                        < nmToMm(track.width) / 2 + nmToMm(via.size) / 2 + clearance(track.net))
                 inTheWay.insert(track.id);
+        }
+        for (const Via &other : current.vias) {
+            if (laid.contains(other.id) && viasMeet(via, other))
+                inTheWay.insert(other.id);
         }
     }
     // The wire links of the way, kept from copper of other nets as the
@@ -1178,6 +1189,12 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         withLooseEndsTrimmed(taken, working.library, autoroutedOf(taken, nets));
     if (!shortingTracks(after, working, way).isEmpty())
         return std::nullopt;
+    for (const Via &via : wayVias) {
+        for (const Via &other : after.vias) {
+            if (viasMeet(via, other))
+                return std::nullopt;
+        }
+    }
     for (const WireLink &link : wayLinks) {
         if (!linkMeets(after, link, linkClearance).isEmpty())
             return std::nullopt;
