@@ -67,8 +67,8 @@ bool printSheets(QPrinter &printer, const Document &document, int from, int to)
     if (!painter.begin(&printer))
         return false;
     for (int index = from; index <= to; ++index) {
-        if (index > from)
-            printer.newPage();
+        if (index > from && !printer.newPage())
+            return false;
         paintSchematicPage(painter, document, index, layout, printer.resolution() / MM_PER_INCH);
     }
     return painter.end();
@@ -110,12 +110,14 @@ Alert writeSchematicPdf(const Document &document, int from, int to)
                 // Each page has the paper of its sheet.
                 layout = schematicPageLayout(sheets.at(index));
                 writer.setPageLayout(layout);
-                writer.newPage();
+                if (!writer.newPage())
+                    return Alert::error(cannotWriteMessage(path));
             }
             paintSchematicPage(painter, document, index, layout,
                                writer.resolution() / MM_PER_INCH);
         }
-        painter.end();
+        if (!painter.end())
+            return Alert::error(cannotWriteMessage(path));
     }
     if (!file.commit())
         return Alert::error(cannotWriteMessage(path));
