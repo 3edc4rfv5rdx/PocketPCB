@@ -33,7 +33,8 @@ struct BomRow
     QSet<ObjectId> ids;
     // A row of the board's wire links (linkRows()) of one kind and one
     // length, in nanometres: for a bare link the span between its holes,
-    // as such links are bought bent, for an insulated one the wire to cut
+    // as such links are bought bent (the wire to cut is bareLinkLength()),
+    // for an insulated one the wire to cut
     // (insulatedLinkLength()). Its part, value,
     // footprint and comment are empty.
     bool link = false;
@@ -60,6 +61,9 @@ QList<BomRow> bomRows(const Schematic &schematic, const Library &library);
 QList<BomRow> linkRows(const Board &board);
 // The length of insulated wire to cut for a link whose holes are 'apart'.
 Coord insulatedLinkLength(Coord apart);
+// The length of bare wire to cut for a link of 'span': a lead at each end,
+// rounded up to whole millimetres.
+Coord bareLinkLength(Coord span);
 
 // The rated power, in milliwatts, the most components of 'schematic' have:
 // the lower of those as many have; 0 when none has a power.

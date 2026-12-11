@@ -244,6 +244,8 @@ private slots:
     {
         QCOMPARE(insulatedLinkLength(mmToNm(25)), mmToNm(40));
         QCOMPARE(insulatedLinkLength(mmToNm(30)), mmToNm(50));
+        QCOMPARE(bareLinkLength(mmToNm(10.16)), mmToNm(21));
+        QCOMPARE(bareLinkLength(mmToNm(5)), mmToNm(15));
         Board board;
         const auto add = [&board](quint64 id, const QString &designator, Point to, bool insulated) {
             WireLink link;

@@ -39,12 +39,19 @@ QPair<QString, qint64> designatorParts(const QString &designator)
     return qMakePair(designator.left(i), ok ? number : qint64(-1));
 }
 
-// An insulated link's wire: the way between its holes and this share more,
-// as it goes round parts, a lead to solder at each end, rounded up to
-// whole steps.
+// A link's wire has a lead to solder at each end. An insulated one also
+// has this share more of the way between its holes, as it goes round
+// parts, and is rounded up to whole steps; a bare one to whole millimetres.
 const double INSULATED_SPARE_SHARE = 0.2;
-constexpr Coord INSULATED_LEAD = 5000000;
+constexpr Coord LINK_LEAD = 5000000;
 constexpr Coord INSULATED_ROUNDING = 5000000;
+constexpr Coord BARE_ROUNDING = 1000000;
+
+// 'length' rounded up to whole 'steps'.
+Coord roundedUp(double length, Coord step)
+{
+    return Coord(std::ceil(length / double(step))) * step;
+}
 
 const QChar CSV_SEPARATOR = QLatin1Char(',');
 const QChar CSV_QUOTE = QLatin1Char('"');
@@ -196,9 +203,13 @@ QList<BomRow> bomRows(const Schematic &schematic, const Library &library)
 
 Coord insulatedLinkLength(Coord apart)
 {
-    const double wire =
-        double(apart) * (1 + INSULATED_SPARE_SHARE) + 2.0 * double(INSULATED_LEAD);
-    return Coord(std::ceil(wire / double(INSULATED_ROUNDING))) * INSULATED_ROUNDING;
+    const double wire = double(apart) * (1 + INSULATED_SPARE_SHARE) + 2.0 * double(LINK_LEAD);
+    return roundedUp(wire, INSULATED_ROUNDING);
+}
+
+Coord bareLinkLength(Coord span)
+{
+    return roundedUp(double(span) + 2.0 * double(LINK_LEAD), BARE_ROUNDING);
 }
 
 QList<BomRow> linkRows(const Board &board)

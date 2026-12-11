@@ -150,6 +150,10 @@
         <translation>проліт %1</translation>
     </message>
     <message>
+        <source>cut %1</source>
+        <translation>відрізати %1</translation>
+    </message>
+    <message>
         <source>Export TXT</source>
         <translation>Зберегти TXT</translation>
     </message>

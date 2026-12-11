@@ -71,7 +71,7 @@ private:
     // have (commonPowerMw()); empty when none has one.
     QString powerNote() const;
     // The value of a row of wire links: the kind of wire and its length,
-    // for a bare one the span between its holes.
+    // for a bare one the span between its holes and the wire to cut.
     static QString linkValue(const BomRow &row);
     // What the Value column shows for a mating part: its value, else its
     // name in the library.
