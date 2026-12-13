@@ -6,6 +6,7 @@
 
 #include <QColor>
 #include <QList>
+#include <QPolygonF>
 #include <QRectF>
 
 class QPainter;
@@ -119,9 +120,21 @@ struct BoardView
 // In perspective, from where an isometric drawing is seen: what is farther
 // is smaller. Fitted into 'target', then made 'zoom' times as large about its
 // middle and moved by 'pan', in the painter's units.
+// What paintBoard3d() drew last of the solids on the side seen, over all
+// else: each face seen, where it was drawn, the far ones first, and the
+// placement whose body it is (a null id for leads and wires).
+struct Board3dHits
+{
+    QList<QPolygonF> faces;
+    QList<ObjectId> placements;
+    // The placement whose body is drawn at 'point' over the rest; a null
+    // id for none.
+    ObjectId placementAt(const QPointF &point) const;
+};
+// 'hits', when given, is filled with what is drawn.
 void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill> &fills,
                   const BoardView &view, const QRectF &target, double zoom = 1,
-                  const QPointF &pan = QPointF());
+                  const QPointF &pan = QPointF(), Board3dHits *hits = nullptr);
 // The zoom and the pan of paintBoard3d() that fit what it draws of 'design',
 // as 'view' sees it now, into 'target', in its middle.
 struct Board3dFit
@@ -130,11 +143,6 @@ struct Board3dFit
     QPointF pan;
 };
 Board3dFit board3dFit(const Design &design, const BoardView &view, const QRectF &target);
-// The index of the placement of 'design' whose body paintBoard3d(), with
-// the same arguments, draws at 'point' on the side seen, over the rest;
-// -1 for none.
-int board3dPlacementAt(const Design &design, const BoardView &view, const QRectF &target,
-                       double zoom, const QPointF &pan, const QPointF &point);
 // The zoom of paintBoard3d() at which a millimetre across the middle of
 // the board's face is 'pixelsPerMm' long: its real size on the screen.
 double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,

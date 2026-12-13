@@ -177,7 +177,7 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     connect(actualButton, &QToolButton::clicked, this, &Board3dView::showActualSize);
     connect(m_document, &Document::designChanged, this, [this] {
         update();
-        updateBandsTip();
+        m_bandsTipStale = true;
     });
     // The parent hears no move while the cursor is over a button.
     for (QToolButton *each : findChildren<QToolButton *>())
@@ -201,7 +201,7 @@ void Board3dView::viewChanged()
     m_topSideButton->setChecked(m_view.tilt >= TILT_MATCH);
     m_bottomButton->setChecked(m_view.tilt <= -TILT_MATCH);
     update();
-    updateBandsTip();
+    m_bandsTipStale = true;
 }
 
 void Board3dView::setBottom(bool bottom)
@@ -220,7 +220,7 @@ void Board3dView::fit()
     m_zoom = fitted.zoom;
     m_pan = fitted.pan;
     update();
-    updateBandsTip();
+    m_bandsTipStale = true;
 }
 
 void Board3dView::showActualSize()
@@ -231,7 +231,7 @@ void Board3dView::showActualSize()
                                screenPixelsPerMm(screen()));
     m_pan = QPointF();
     update();
-    updateBandsTip();
+    m_bandsTipStale = true;
 }
 
 void Board3dView::paintEvent(QPaintEvent *)
@@ -239,7 +239,12 @@ void Board3dView::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.fillRect(rect(), BACKGROUND);
     paintBoard3d(painter, m_document->design(), m_document->zoneFills(), m_view, QRectF(rect()),
-                 m_zoom, m_pan);
+                 m_zoom, m_pan, &m_hits);
+    // Told again for the picture now painted.
+    if (m_bandsTipStale) {
+        m_bandsTipStale = false;
+        updateBandsTip();
+    }
 }
 
 void Board3dView::wheelEvent(QWheelEvent *event)
@@ -267,16 +272,14 @@ void Board3dView::zoomAbout(double steps, const QPointF &about)
     m_pan = away - (away - m_pan) * (zoom / m_zoom);
     m_zoom = zoom;
     update();
-    updateBandsTip();
+    m_bandsTipStale = true;
 }
 
 void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
 {
     const Design &design = m_document->design();
-    const int index =
-        board3dPlacementAt(design, m_view, QRectF(rect()), m_zoom, m_pan, point);
-    const Placement *placement =
-        index >= 0 ? &design.board.placements.at(index) : nullptr;
+    // As last painted: what is seen there.
+    const Placement *placement = findById(design.board.placements, m_hits.placementAt(point));
     const QList<int> bands =
         placement != nullptr ? placementBands(*placement, design.library) : QList<int>();
     if (bands.isEmpty()) {

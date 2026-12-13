@@ -75,8 +75,8 @@ private:
     // 'global'; hides it without one.
     void showBandsTip(const QPointF &point, const QPoint &global);
     // The tip of the bands told again for where the cursor rests now, after
-    // the view or the project changed under it: hidden while it is off the
-    // view, over one of its buttons, or dragging.
+    // the view or the project changed under it and was painted: hidden
+    // while it is off the view, over one of its buttons, or dragging.
     void updateBandsTip();
     // Shows the view anew, the button of its height pressed.
     void viewChanged();
@@ -95,6 +95,11 @@ private:
     QList<AngleButton> m_angleButtons;
     QToolButton *m_topSideButton = nullptr;
     QToolButton *m_bottomButton = nullptr;
+    // What the last paint drew, to tell what is under the cursor.
+    Board3dHits m_hits;
+    // The view or the project changed since the tip was told: the next
+    // paint tells it again (updateBandsTip()).
+    bool m_bandsTipStale = false;
     // The tip of the bands; created when first shown.
     BandsTip *m_bandsTip = nullptr;
 };

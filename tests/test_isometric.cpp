@@ -469,6 +469,29 @@ private slots:
         QVERIFY(bottom - top > 0.85 * image.height() || right - left > 0.85 * image.width());
         QVERIFY(std::abs((left + right) / 2.0 - image.width() / 2.0) < 10);
         QVERIFY(std::abs((top + bottom) / 2.0 - image.height() / 2.0) < 10);
+
+        // What was painted tells what is under a point: the red part where
+        // it is drawn red, nothing off the board.
+        design.board.placements[0].id = newObjectId();
+        Board3dHits hits;
+        image.fill(Qt::black);
+        {
+            QPainter painter(&image);
+            paintBoard3d(painter, design, {}, view, wide, fitted.zoom, fitted.pan, &hits);
+        }
+        // The middle one of the red pixels, away from the edges smoothed.
+        QList<QPoint> reds;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor color = image.pixelColor(x, y);
+                if (color.red() > 2 * std::max(color.blue(), color.green()) + 20)
+                    reds.append(QPoint(x, y));
+            }
+        }
+        QVERIFY(!reds.isEmpty());
+        QCOMPARE(hits.placementAt(QPointF(reds.at(reds.size() / 2)) + QPointF(0.5, 0.5)),
+                 design.board.placements.at(0).id);
+        QVERIFY(hits.placementAt(QPointF(0.5, 0.5)).isNull());
     }
 };
 
