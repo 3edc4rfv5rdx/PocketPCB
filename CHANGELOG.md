@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Unchecking Off board removes the wire pads on the part's pins
 - E: A locked wire pad is deleted or cut with its off-board part too
 - E: Deleting or cutting an off-board part takes the wire pads on its pins with it
 - E: A locked wire pad holds its off-board part on the sheet, as if the part were locked

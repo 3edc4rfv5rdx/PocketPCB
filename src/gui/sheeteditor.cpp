@@ -747,9 +747,15 @@ void SheetEditor::setComponentsLocked(const QSet<ObjectId> &ids, bool locked)
 
 void SheetEditor::setComponentOffBoard(const QSet<ObjectId> &ids, bool offBoard)
 {
+    const Library &library = m_document->design().library;
     applyToUnits(offBoard ? Action::OffBoard : Action::OnBoard, ids,
-                 [offBoard](const Sheet &sheet, const QSet<ObjectId> &all) {
-                     return withComponentOffBoard(sheet, all, offBoard);
+                 [offBoard, &library](const Sheet &sheet, const QSet<ObjectId> &all) {
+                     // Put on the board, a part drops the wire pads on its
+                     // pins, as deleting it would.
+                     const Sheet changed = withComponentOffBoard(sheet, all, offBoard);
+                     return offBoard ? changed
+                                     : withoutObjects(changed,
+                                                      contactsDeletedWith(sheet, library, all));
                  });
 }
 
