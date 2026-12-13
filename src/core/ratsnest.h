@@ -2,6 +2,7 @@
 
 #include "board.h"
 #include "library.h"
+#include "project.h"
 #include "zonefill.h"
 
 #include <QList>
@@ -18,6 +19,9 @@ struct RatsnestLine
     Point to;
     QString net;
     bool area = false;
+    // Between two pads of a group of pins (PinGroup): its class, which the
+    // connection is laid in instead of the net's; empty for any other.
+    QString netClass = {};
 };
 bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 
@@ -28,8 +32,13 @@ bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 // A piece of 'fills' (zoneFills()) joins the copper of its net and side
 // that lies in it: the middles of pads and vias, the ends of tracks; a
 // piece that joins none of it is a point of the tree of its own.
+// The pads of the pins of each of 'groups' (Project::pinGroups) on a net,
+// two or more, are tied to each other first, by a tree of their own whose
+// lines carry the group's class; the other points of the net are tied to
+// the tree after, as to copper that joins them.
 QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
-                             const QList<ZoneFill> &fills = {});
+                             const QList<ZoneFill> &fills = {},
+                             const QList<PinGroup> &groups = {});
 // Which way each of 'lines' is bent when drawn as an arc: 1 to the left of
 // its way from 'from' to 'to', -1 to the right. At a point where lines
 // meet, each bends away from the line nearest to it in angle there, so that
@@ -58,6 +67,11 @@ struct NetPad
     // The sides of the board it has copper on.
     bool top = true;
     bool bottom = true;
+    // A pad of a placement: the schematic component it stands for and the
+    // pad's number, which is its pin's; none for the pad of a hole or of a
+    // wire link.
+    ObjectId component;
+    QString number;
 };
 // The pads of the placements of 'board' that are on a net, then the pads
 // of its mounting holes that are, then those at the ends of its wire links.
@@ -76,6 +90,13 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads);
 // copperGroups() joins copper, through the pads of its net too: all that is
 // laid of its part of the net. Empty when there is no such track or via.
 QSet<ObjectId> joinedCopper(const Board &board, const Library &library, const ObjectId &id);
+
+// The class of the group of pins of 'groups' (Project::pinGroups) that
+// holds the pin of a pad of 'board' on 'net' whose middle is 'at', when two
+// pads of the group or more are on that net, as ratsnest() ties them; empty
+// when there is none.
+QString pinGroupClassAt(const Board &board, const Library &library,
+                        const QList<PinGroup> &groups, const Point &at, const QString &net);
 
 // Where the pad at 'padAt' of a footprint stands on the board when the
 // footprint is placed by 'placement': flipped for the bottom side, turned,

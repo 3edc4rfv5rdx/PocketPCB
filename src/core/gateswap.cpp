@@ -71,11 +71,12 @@ bool drawnAlike(Symbol a, Symbol b)
     return a == b;
 }
 
-// How long the ratsnest of 'board' is, in millimetres.
-double ratsnestLength(const Board &board, const Library &library)
+// How long the ratsnest of the board of 'design' is, in millimetres.
+double ratsnestLength(const Design &design)
 {
     double length = 0;
-    for (const RatsnestLine &line : ratsnest(board, library))
+    for (const RatsnestLine &line :
+         ratsnest(design.board, design.library, {}, design.project.pinGroups))
         length += QLineF(toMm(line.from), toMm(line.to)).length();
     return length;
 }
@@ -120,22 +121,26 @@ QStringList pinNumbers(const Library &library, const Component &component)
     return numbers;
 }
 
-// The lasting names of nets (Project::netsByPins) held by pins of the
-// component 'id' moved from the numbers 'before' to 'after', index by
-// index: the pins changed numbers, not wires, so each name stays with its
-// wire.
+// The lasting names of nets (Project::netsByPins) and the groups of pins
+// (Project::pinGroups) held by pins of the component 'id' moved from the
+// numbers 'before' to 'after', index by index: the pins changed numbers,
+// not wires, so each name and group stays with its wire.
 void namesFollowPins(Project &project, const ObjectId &id, const QStringList &before,
                      const QStringList &after)
 {
     QHash<QString, QString> renumbered;
     for (int i = 0; i < before.size() && i < after.size(); ++i)
         renumbered.insert(before.at(i), after.at(i));
-    for (NetByPins &byPins : project.netsByPins) {
-        for (PinRef &pin : byPins.pins) {
+    const auto follow = [&id, &renumbered](QList<PinRef> &pins) {
+        for (PinRef &pin : pins) {
             if (pin.component == id)
                 pin.number = renumbered.value(pin.number, pin.number);
         }
-    }
+    };
+    for (NetByPins &byPins : project.netsByPins)
+        follow(byPins.pins);
+    for (PinGroup &group : project.pinGroups)
+        follow(group.pins);
 }
 
 // The board of 'result', a swap made on 'design', brought in line with its
@@ -431,7 +436,7 @@ Shortened connectionsShortened(const Design &design,
     Shortened shortened;
     Design &current = shortened.design;
     current = design;
-    double length = ratsnestLength(current.board, current.library);
+    double length = ratsnestLength(current);
     shortened.lengthBefore = length;
     shortened.lengthAfter = length;
     const auto stop = [&] {
@@ -461,7 +466,7 @@ Shortened connectionsShortened(const Design &design,
                 if (placement.id == id)
                     placement = turnedOver(placement, trial.library);
             }
-            const double trialLength = ratsnestLength(trial.board, trial.library);
+            const double trialLength = ratsnestLength(trial);
             if (trialLength < bestLength) {
                 bestLength = trialLength;
                 best = trial;
@@ -486,7 +491,7 @@ Shortened connectionsShortened(const Design &design,
                             return shortened;
                         const Design trial =
                             withInputsSwapped(current, id, group.at(i), group.at(j), true);
-                        const double trialLength = ratsnestLength(trial.board, trial.library);
+                        const double trialLength = ratsnestLength(trial);
                         if (trialLength < bestLength) {
                             bestLength = trialLength;
                             best = trial;
@@ -506,7 +511,7 @@ Shortened connectionsShortened(const Design &design,
                 if (gateSwapProblem(current, gates.at(i), gates.at(j)) != GateSwapProblem::None)
                     continue;
                 const Design trial = withGatesSwapped(current, gates.at(i), gates.at(j), true);
-                const double trialLength = ratsnestLength(trial.board, trial.library);
+                const double trialLength = ratsnestLength(trial);
                 if (trialLength < bestLength) {
                     bestLength = trialLength;
                     best = trial;

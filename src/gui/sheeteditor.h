@@ -111,6 +111,9 @@ public:
     // The segment of a wire chosen alone, in millimetres; a null line when
     // none is, or while it is dragged.
     QLineF chosenSegment() const;
+    // The wires chosen, as their ids and points: the whole wires chosen, or
+    // the piece of a wire chosen alone; none for a bus.
+    QList<QPair<ObjectId, QList<Point>>> chosenWireLines() const;
     // While a text of a component or a label is dragged: from its object's
     // point to the text's; a null line otherwise.
     QLineF textGuide() const;

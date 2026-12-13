@@ -89,6 +89,9 @@ private:
     // along its wires, its labels and power symbols filled in, a dot on its
     // pins.
     void paintLitNet(QPainter &painter, const Sheet &sheet) const;
+    // The wires between the pins of each group of pins (pinGroupPieces()),
+    // drawn bolder over the sheet; on the screen only.
+    void paintPinGroups(QPainter &painter) const;
     void paintSelection(QPainter &painter, const Sheet &sheet) const;
 
     const Document *m_document;

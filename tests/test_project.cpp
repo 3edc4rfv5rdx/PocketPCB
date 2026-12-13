@@ -86,6 +86,9 @@ Project fullProject()
     project.netsByPins = {NetByPins{QStringLiteral("NN1"),
                                     {PinRef{ObjectId{0x0123456789ab}, QStringLiteral("2")},
                                      PinRef{ObjectId{0x0000000000c4}, QStringLiteral("A1")}}}};
+    project.pinGroups = {PinGroup{QStringLiteral("Силовые"),
+                                  {PinRef{ObjectId{0x0123456789ab}, QStringLiteral("1")},
+                                   PinRef{ObjectId{0x0000000000c5}, QStringLiteral("2")}}}};
 
     project.rules.set = RuleSet::Lut;
     project.rules.trackWidths = {400000, 700000, 1200000};
@@ -244,6 +247,10 @@ private slots:
         CHANGED(other.netsByPins[0].pins[0].number = QStringLiteral("3"));
         CHANGED(other.netsByPins[0].pins.removeLast());
         CHANGED(other.netsByPins.clear());
+        CHANGED(other.pinGroups[0].netClass = QStringLiteral("Signal"));
+        CHANGED(other.pinGroups[0].pins[1].number = QStringLiteral("3"));
+        CHANGED(other.pinGroups[0].pins.removeLast());
+        CHANGED(other.pinGroups.clear());
 
         CHANGED(other.rules.set = RuleSet::Production);
         CHANGED(other.rules.trackWidths[0] += 1);
@@ -486,6 +493,39 @@ private slots:
         error = errorOfRoot("netsByPins",
                             QJsonArray({netByPins(QStringLiteral("NN1"), id, QString())}));
         QVERIFY2(error.startsWith(QStringLiteral("netsByPins[0].pins[0].pin: ")),
+                 qPrintable(error));
+    }
+
+    void pinGroupsRules()
+    {
+        // A file written before them, or with none, has none.
+        QCOMPARE(errorOfRoot("pinGroups", REMOVED), QString());
+        QCOMPARE(errorOfRoot("pinGroups", QJsonArray()), QString());
+        Project none = fullProject();
+        none.pinGroups.clear();
+        QVERIFY(!projectToJson(none).contains(QStringLiteral("pinGroups")));
+
+        const auto group = [](const QJsonValue &netClass, const QJsonValue &pin) {
+            QJsonObject pinObject;
+            pinObject.insert(QStringLiteral("component"), QStringLiteral("0123456789ab"));
+            pinObject.insert(QStringLiteral("pin"), pin);
+            QJsonObject object;
+            object.insert(QStringLiteral("netClass"), netClass);
+            object.insert(QStringLiteral("pins"), QJsonArray({pinObject}));
+            return object;
+        };
+        QCOMPARE(errorOfRoot("pinGroups",
+                             QJsonArray({group(QStringLiteral("Signal"), QStringLiteral("2"))})),
+                 QString());
+        QString error = errorOfRoot(
+            "pinGroups", QJsonArray({group(QStringLiteral("Thick"), QStringLiteral("2"))}));
+        QVERIFY2(error.startsWith(QStringLiteral("pinGroups[0].netClass: ")), qPrintable(error));
+        error = errorOfRoot("pinGroups",
+                            QJsonArray({group(QString(), QStringLiteral("2"))}));
+        QVERIFY2(error.startsWith(QStringLiteral("pinGroups[0].netClass: ")), qPrintable(error));
+        error = errorOfRoot("pinGroups",
+                            QJsonArray({group(QStringLiteral("Signal"), QString())}));
+        QVERIFY2(error.startsWith(QStringLiteral("pinGroups[0].pins[0].pin: ")),
                  qPrintable(error));
     }
 

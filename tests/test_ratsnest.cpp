@@ -271,6 +271,53 @@ private slots:
     }
 
     // Arcs from one pad bend away from each other; a line alone bends left.
+    // Four pads of A in a row, the first and the last a group of pins: they
+    // are tied first, in the group's class, and the others to them after.
+    void aGroupOfPinsIsTiedFirst()
+    {
+        Board board;
+        board.placements = {placement(mm(0, 0), QString(), QStringLiteral("A")),
+                            placement(mm(20, 0), QStringLiteral("A"), QString()),
+                            placement(mm(40, 0), QStringLiteral("A"), QString()),
+                            placement(mm(60, 0), QStringLiteral("A"), QString())};
+        // A: (5, 0), (15, 0), (35, 0), (55, 0).
+        const QString power = QStringLiteral("Power");
+        const QList<PinGroup> groups = {
+            PinGroup{power,
+                     {PinRef{board.placements.at(0).component, QStringLiteral("2")},
+                      PinRef{board.placements.at(3).component, QStringLiteral("1")}}}};
+        QCOMPARE(ratsnest(board, library(), {}, groups),
+                 (Lines{{mm(5, 0), mm(55, 0), QStringLiteral("A"), false, power},
+                        {mm(5, 0), mm(15, 0), QStringLiteral("A")},
+                        {mm(55, 0), mm(35, 0), QStringLiteral("A")}}));
+        // As many lines as without the group.
+        QCOMPARE(ratsnest(board, library()).size(), 3);
+        QCOMPARE(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("A")), power);
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(15, 0), QStringLiteral("A"))
+                    .isEmpty());
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("B"))
+                    .isEmpty());
+
+        // Copper already joining the two: no line of the group.
+        Board joined = board;
+        Track track;
+        track.id = newObjectId();
+        track.net = QStringLiteral("A");
+        track.width = MM;
+        track.side = BoardSide::Bottom;
+        track.from = mm(5, 0);
+        track.to = mm(55, 0);
+        joined.tracks = {track};
+        for (const RatsnestLine &line : ratsnest(joined, library(), {}, groups))
+            QVERIFY(line.netClass.isEmpty());
+
+        // One pin of the group left on the net: nothing of it.
+        board.placements[3].padNets.insert(QStringLiteral("1"), QStringLiteral("B"));
+        QCOMPARE(ratsnest(board, library(), {}, groups), ratsnest(board, library()));
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("A"))
+                    .isEmpty());
+    }
+
     void arcsFromOnePadPart()
     {
         const Lines lines = {{mm(0, 0), mm(10, 0), QStringLiteral("A")},

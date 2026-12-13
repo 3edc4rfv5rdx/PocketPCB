@@ -4,6 +4,7 @@
 #include "project.h"
 #include "schematic.h"
 
+#include <QLineF>
 #include <QMap>
 #include <QPointF>
 #include <QSet>
@@ -111,16 +112,63 @@ struct NetClassEdit
     NetClass netClass;
 };
 
-// True when the table of nets or a label of 'design' gives class 'name'.
+// True when the table of nets, a label or a group of pins of 'design' gives
+// class 'name'.
 bool isNetClassUsed(const Design &design, const QString &name);
 
 // 'design' with 'edits' as its net classes, in that order, and
 // 'defaultClass' and 'powerClass' (names in 'edits'). What gave a class
 // renamed gives it by its new name; what the table of nets gave a class
-// left out goes to the default class, and a label giving one gives none.
-// A name that was no class of 'design' is left as it is.
+// left out goes to the default class, a label giving one gives none, and a
+// group of pins of one goes. A name that was no class of 'design' is left
+// as it is.
 Design withNetClasses(const Design &design, const QList<NetClassEdit> &edits,
                       const QString &defaultClass, const QString &powerClass);
+
+// What keeps wires from choosing a group of pins (pinGroupOfWires()).
+enum class PinGroupProblem {
+    None,
+    // The wires are of more than one net.
+    SeveralNets,
+    // No pin of a component of their net lies on them.
+    NoPins,
+};
+
+// The pins a class is chosen for by wires: their group, or what keeps them
+// from being one.
+struct WiresPinGroup
+{
+    PinGroupProblem problem = PinGroupProblem::None;
+    // In the order of the net's pins.
+    QList<PinRef> pins;
+};
+
+// The pins of components of sheet 'sheet' of 'schematic', drawn with
+// 'library', on the net of 'lines' whose points lie on them: wires of the
+// sheet, or pieces of them, by
+// the id of the wire and the points of the line; 'nets' are the nets of
+// 'schematic'. The pins of the group a class is chosen for by choosing
+// those wires (withPinGroup()).
+WiresPinGroup pinGroupOfWires(const QList<Net> &nets, const Schematic &schematic,
+                              const Library &library, int sheet,
+                              const QList<QPair<ObjectId, QList<Point>>> &lines);
+
+// 'project' with 'pins', pins of one net of 'nets', given class 'netClass':
+// taken out of the groups they were in, then put in the group of that class
+// holding pins of their net, a new one when there is none; so a group grows
+// piece by piece of wire, and one pin waits there for the next. With an
+// empty class they are only taken out, back to their net's class. A group
+// left with no pins goes.
+Project withPinGroup(const Project &project, const QList<Net> &nets, const QList<PinRef> &pins,
+                     const QString &netClass);
+
+// The pieces of the wires of sheet 'sheet' of 'design' that join the pins
+// of a group of pins to each other, in millimetres: of each net of 'nets'
+// holding two of a group's pins or more, what of its wires on the sheet
+// lies between those of them on the sheet, and the labels and power
+// symbols of the net there when some are on other sheets. A wire is cut at
+// its corners, at the ends of the wires joined to it and at the pins on it.
+QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int sheet);
 
 // True when the pin 'number' of the component 'component' is on 'net'.
 bool netHasPin(const Net &net, const ObjectId &component, const QString &number);

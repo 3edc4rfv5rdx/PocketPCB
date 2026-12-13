@@ -698,6 +698,22 @@ void MainWindow::createMenus()
     QAction *swapInputsAction = editMenu->addAction(swapInputsTitle());
     swapInputsAction->setObjectName(QStringLiteral("actionSwapInputs"));
     connect(swapInputsAction, &QAction::triggered, this, &MainWindow::swapChosenInputs);
+    // The class the wires chosen are routed in on the board: a class of
+    // the project, or the net's own; made when it opens, as the classes
+    // change.
+    QMenu *wiresClassMenu = editMenu->addMenu(wiresClassTitle());
+    wiresClassMenu->menuAction()->setObjectName(QStringLiteral("actionWiresClass"));
+    connect(wiresClassMenu, &QMenu::aboutToShow, this, [this, wiresClassMenu] {
+        wiresClassMenu->clear();
+        for (const NetClass &netClass : m_document->design().project.netClasses) {
+            const QString name = netClass.name;
+            connect(wiresClassMenu->addAction(name), &QAction::triggered, this,
+                    [this, name] { chooseWiresClass(name); });
+        }
+        wiresClassMenu->addSeparator();
+        connect(wiresClassMenu->addAction(tr("The net's class")), &QAction::triggered, this,
+                [this] { chooseWiresClass(QString()); });
+    });
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Wire), "actionWire",
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
     addEditAction(tr("Draw bus"), "actionBus", QKeySequence(Qt::Key_B),
@@ -1245,6 +1261,11 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
                 connect(choice, &QAction::triggered, m_sheetEditor,
                         [this, ids, powerMw] { m_sheetEditor->setComponentPower(ids, powerMw); });
             }
+            menu.addSeparator();
+        }
+        // The class the wires chosen are routed in.
+        if (!m_sheetEditor->chosenWireLines().isEmpty()) {
+            add("actionWiresClass");
             menu.addSeparator();
         }
         // Contacts for the off-board parts chosen.
@@ -2645,6 +2666,7 @@ void MainWindow::createToolBar()
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionFlipVertically")));
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapGates")));
     m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionSwapInputs")));
+    m_sheetActions.append(findChild<QAction *>(QStringLiteral("actionWiresClass")));
     dress("actionDelete", ToolIcon::Delete);
 
     // The switches of the panels, on the right, after the footprint
@@ -2865,6 +2887,58 @@ void MainWindow::applySwap(const QString &title, const Design &swapped,
     m_document->change(title, swapped, -1, ids);
     if (taken > 0 && !m_document->isReadOnly())
         showStatus(tr("Tracks taken back to the ratsnest") + QStringLiteral(": %1").arg(taken));
+}
+
+void MainWindow::chooseWiresClass(const QString &netClass)
+{
+    const int sheet = m_sheetEditor->sheet();
+    if (sheet < 0)
+        return;
+    const QList<QPair<ObjectId, QList<Point>>> lines = m_sheetEditor->chosenWireLines();
+    if (lines.isEmpty()) {
+        showStatus(tr("Choose the wires between the pins"));
+        return;
+    }
+    const Design &design = m_document->design();
+    const WiresPinGroup group =
+        pinGroupOfWires(m_sheetEditor->nets(), design.schematic, design.library, sheet, lines);
+    switch (group.problem) {
+    case PinGroupProblem::None:
+        break;
+    case PinGroupProblem::SeveralNets:
+        showStatus(tr("The wires chosen are on different nets"));
+        return;
+    case PinGroupProblem::NoPins:
+        showStatus(tr("The wires chosen touch no pin"));
+        return;
+    }
+    Design changed = design;
+    changed.project = withPinGroup(design.project, m_sheetEditor->nets(), group.pins, netClass);
+    if (changed.project == design.project)
+        return;
+    const QString shown = netClass.isEmpty() ? tr("The net's class") : netClass;
+    // The pins of the class on the net now, as the group grows piece by piece.
+    QString status;
+    for (const PinGroup &grown : std::as_const(changed.project.pinGroups)) {
+        if (netClass.isEmpty() || !grown.pins.contains(group.pins.first()))
+            continue;
+        QList<NetPin> pins;
+        for (const Net &net : m_sheetEditor->nets()) {
+            for (const NetPin &pin : net.pins) {
+                if (grown.pins.contains(PinRef{pin.component, pin.number}))
+                    pins.append(pin);
+            }
+        }
+        status = netClass + QStringLiteral(": ") + pinsText(pins);
+    }
+    m_document->change(wiresClassTitle() + QStringLiteral(": ") + shown, changed);
+    if (!status.isEmpty())
+        showStatus(status);
+}
+
+QString MainWindow::wiresClassTitle()
+{
+    return tr("Class of the chosen wires");
 }
 
 QString MainWindow::swapInputsTitle()

@@ -413,6 +413,11 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li>The <b>Nets</b> panel lists every net with its class and pins, with a filter. Choose a net's class there;
     a chosen row lights its net. A grey name (TempN1 …) may still change; a net gets a lasting name (NN1 …)
     once given a class or when the board is updated.</li>
+  <li>Part of a net in another class: choose a piece of wire between two of its pins (a click chooses it up to the
+    nearest joint or pin) and pick the class in <b>Class of the chosen wires</b> of the sheet's right-click menu or of Edit; the next
+    piece given the same class joins the group. On the board the pins on those wires are tied and routed to each other in that class, the other pins of the net in its own: two emitters and the
+    output capacitor thick, a bias resistor on the same net thin. Those wires are drawn bolder. <b>The net's class</b>
+    there gives them back to the net. A pin standing on another with no wire between needs a short wire.</li>
 </ul>
 
 <h3 id="erc">ERC</h3>
@@ -666,7 +671,8 @@ choice.</p>
   <li><kbd>J</kbd> lays the track to the cursor and starts a wire link there; a click puts its other end, and the
     track goes on from it, or ends on copper of its net. Level or upright and 5.08 to 30.48 mm long on the 2.54 grid it
     is bare, else insulated. <kbd>Esc</kbd> gives the link up.</li>
-  <li>The width comes from the class of the net. <kbd>Esc</kbd>, a right click or a double click ends the track;
+  <li>The width comes from the class of the net, or of its chosen wires when the track starts on a pad of their
+    pins. <kbd>Esc</kbd>, a right click or a double click ends the track;
     <kbd>Esc</kbd> again leaves the tool. <kbd>Ctrl+Z</kbd> while laying takes back the last click and goes on from
     the point before. Undoing a via brings back the side it was laid from.</li>
   <li><b>Measure</b> (<kbd>M</kbd>): click, then click again; the length and the distances across and up and down

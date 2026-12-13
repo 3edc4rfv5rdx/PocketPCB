@@ -2,6 +2,9 @@
 
 #include <QtTest>
 
+#include <algorithm>
+#include <utility>
+
 using namespace ppcb;
 
 namespace {
@@ -540,6 +543,118 @@ private slots:
         QVERIFY(withNetClass(project, wires, wires.first(), powerClass) == project);
     }
 
+    // R1.2 to R2.1 by one wire, R3.1 to its middle by another: choosing the
+    // first chooses R1.2 and R2.1, a piece of it or the second one pin, a
+    // piece touching none no pin, a wire of another net with it two nets.
+    void wiresChooseTheirPins()
+    {
+        Schematic schematic;
+        Sheet sheet;
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)),
+                            part(QStringLiteral("R2"), mm(20, 0)),
+                            part(QStringLiteral("R3"), mm(15, 20)),
+                            part(QStringLiteral("R4"), mm(0, 40))};
+        const Wire main = wire({mm(5, 0), mm(15, 0)});
+        const Wire branch = wire({mm(10, 0), mm(10, 20)});
+        const Wire other = wire({mm(5, 40), mm(10, 40)});
+        sheet.wires = {main, branch, other};
+        schematic.sheets = {sheet};
+        const Library library = twoPinLibrary();
+        const QList<Net> all = nets(schematic, library);
+
+        WiresPinGroup group =
+            pinGroupOfWires(all, schematic, library, 0, {{main.id, main.points}});
+        QCOMPARE(group.problem, PinGroupProblem::None);
+        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1")}));
+        // A piece of the wire up to the branch: R1.2 alone.
+        group = pinGroupOfWires(all, schematic, library, 0, {{main.id, {mm(5, 0), mm(10, 0)}}});
+        QCOMPARE(group.problem, PinGroupProblem::None);
+        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2")}));
+        group = pinGroupOfWires(all, schematic, library, 0,
+                                {{branch.id, {mm(10, 0), mm(10, 10)}}});
+        QCOMPARE(group.problem, PinGroupProblem::NoPins);
+        group = pinGroupOfWires(all, schematic, library, 0,
+                                {{main.id, main.points}, {branch.id, branch.points}});
+        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1"),
+                                            pinOf(sheet, 2, "1")}));
+        group = pinGroupOfWires(all, schematic, library, 0, {{branch.id, branch.points}});
+        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 2, "1")}));
+        group = pinGroupOfWires(all, schematic, library, 0,
+                                {{main.id, main.points}, {other.id, other.points}});
+        QCOMPARE(group.problem, PinGroupProblem::SeveralNets);
+    }
+
+    // The pins of a net given one class are one group, grown piece by piece
+    // and taken back pin by pin; another class takes the pins over.
+    void pinsOfANetAndAClassAreOneGroup()
+    {
+        const Schematic schematic = twoUnnamedNets();
+        const Sheet &sheet = schematic.sheets.at(0);
+        const QList<Net> all = nets(schematic, twoPinLibrary());
+        // R1.2 and R2.1 on one net, R3.2 and R4.1 on the other.
+        const PinRef a = pinOf(sheet, 0, "2");
+        const PinRef b = pinOf(sheet, 1, "1");
+        const PinRef c = pinOf(sheet, 2, "2");
+        const PinRef d = pinOf(sheet, 3, "1");
+        Project project = newDesign(QStringLiteral("t")).project;
+        const QString power = project.powerClass;
+        const QString signal = project.defaultClass;
+        project = withPinGroup(project, all, {a}, power);
+        project = withPinGroup(project, all, {c}, power);
+        project = withPinGroup(project, all, {b}, power);
+        QCOMPARE(project.pinGroups,
+                 (QList<PinGroup>{PinGroup{power, {a, b}}, PinGroup{power, {c}}}));
+        // Chosen again: no pin twice.
+        QCOMPARE(withPinGroup(project, all, {a, b}, power).pinGroups, project.pinGroups);
+        // Another class takes b over.
+        project = withPinGroup(project, all, {b}, signal);
+        QCOMPARE(project.pinGroups, (QList<PinGroup>{PinGroup{power, {a}}, PinGroup{power, {c}},
+                                                     PinGroup{signal, {b}}}));
+        project = withPinGroup(project, all, {d}, power);
+        project = withPinGroup(project, all, {a, b, c}, QString());
+        QCOMPARE(project.pinGroups, (QList<PinGroup>{PinGroup{power, {d}}}));
+    }
+
+    // The wires between the pins of a group are what lies on the way from
+    // one to another: the branch to a pin outside the group is not.
+    void theWiresOfAGroupLieBetweenItsPins()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = twoPinLibrary();
+        Sheet &sheet = design.schematic.sheets[0];
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)),
+                            part(QStringLiteral("R2"), mm(20, 0)),
+                            part(QStringLiteral("R3"), mm(15, 20))};
+        sheet.wires = {wire({mm(5, 0), mm(15, 0)}), wire({mm(10, 0), mm(10, 20)})};
+        QVERIFY(pinGroupPieces(nets(design.schematic, design.library), design, 0).isEmpty());
+
+        design.project.pinGroups = {
+            PinGroup{design.project.powerClass, {pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1")}}};
+        const auto pieces = [&design] {
+            QList<QLineF> found =
+                pinGroupPieces(nets(design.schematic, design.library), design, 0);
+            // Each from its left or upper end, in order.
+            for (QLineF &piece : found) {
+                if (std::make_pair(piece.p2().x(), piece.p2().y())
+                    < std::make_pair(piece.p1().x(), piece.p1().y()))
+                    piece = QLineF(piece.p2(), piece.p1());
+            }
+            std::sort(found.begin(), found.end(), [](const QLineF &x, const QLineF &y) {
+                return std::make_pair(x.p1().x(), x.p1().y())
+                       < std::make_pair(y.p1().x(), y.p1().y());
+            });
+            return found;
+        };
+        QCOMPARE(pieces(), (QList<QLineF>{QLineF(5, 0, 10, 0), QLineF(10, 0, 15, 0)}));
+        // R1.2 and R3.1: along the wire to the branch, then down it.
+        design.project.pinGroups = {
+            PinGroup{design.project.powerClass, {pinOf(sheet, 0, "2"), pinOf(sheet, 2, "1")}}};
+        QCOMPARE(pieces(), (QList<QLineF>{QLineF(5, 0, 10, 0), QLineF(10, 0, 10, 20)}));
+        // One pin of the group left on the net: nothing.
+        design.project.pinGroups[0].pins.removeLast();
+        QVERIFY(pieces().isEmpty());
+    }
+
     // A class renamed is given by its new name wherever it was given; what
     // gave a class deleted gives the default one, or nothing for a label.
     void netClassesEditedFollowEverywhere()
@@ -583,6 +698,18 @@ private slots:
         QVERIFY(labels.at(1).netClass.isEmpty());
         QVERIFY(labels.at(2).netClass.isEmpty());
         QVERIFY(!isNetClassUsed(edited, QStringLiteral("High")));
+
+        // A group of pins follows its class renamed, and goes with it deleted.
+        design.project.pinGroups = {PinGroup{power, {PinRef{ObjectId{1}, QStringLiteral("1")}}},
+                                    PinGroup{QStringLiteral("High"),
+                                             {PinRef{ObjectId{2}, QStringLiteral("1")}}}};
+        design.schematic.sheets[0].labels.clear();
+        design.project.classOfNet.clear();
+        QVERIFY(isNetClassUsed(design, QStringLiteral("High")));
+        const Design regrouped = withNetClasses(design, edits, QStringLiteral("Main"), signal);
+        QCOMPARE(regrouped.project.pinGroups,
+                 (QList<PinGroup>{
+                     PinGroup{QStringLiteral("Main"), {PinRef{ObjectId{1}, QStringLiteral("1")}}}}));
     }
 };
 

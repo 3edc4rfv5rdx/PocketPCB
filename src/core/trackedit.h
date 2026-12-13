@@ -261,6 +261,9 @@ Board withTracksSide(const Board &board, const QSet<ObjectId> &ids, BoardSide si
 // class for a net the schematic does not have, or for no net. Null only for
 // a project without classes.
 const NetClass *trackClass(const Design &design, const QString &net);
+// The class named 'groupClass', of a group of pins (PinGroup), when
+// 'design' has one of that name; else the class of the net 'net', as above.
+const NetClass *trackClass(const Design &design, const QString &net, const QString &groupClass);
 // The same for many nets, the nets of the schematic found once: for a
 // check that asks for every piece of copper.
 class TrackClasses

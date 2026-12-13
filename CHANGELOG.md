@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Edit > Class of the chosen wires routes the pins those wires join in another class than the rest of their net
 ## v0.29.629 (2026-12-11)
 - E: Update board carries tracks, vias, wire links and copper areas along when their net is renamed or joined to another
 - I: The release upload stops when there is no AppImage of the tagged version instead of uploading the bare program

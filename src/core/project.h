@@ -88,6 +88,20 @@ struct NetByPins
 
 bool operator==(const NetByPins &a, const NetByPins &b);
 
+// Pins of one net whose connections to each other are routed as another
+// net class, chosen by the wires drawn between them (pinGroupOfWires()):
+// a stretch of a net that carries more current than the rest. On the board
+// the pins of the group are joined to each other first, in their class,
+// and the other pins of the net to them in the net's own (ratsnest()).
+// Pins no longer on one net count each with those of the group on its net.
+struct PinGroup
+{
+    QString netClass;
+    QList<PinRef> pins;
+};
+
+bool operator==(const PinGroup &a, const PinGroup &b);
+
 // The set of values the rules were last filled from.
 enum class RuleSet { Production, Lut };
 
@@ -164,6 +178,10 @@ struct Project
     // Names given in the table of nets, or by updating the board, to nets
     // with no name of their own; the names do not repeat.
     QList<NetByPins> netsByPins;
+    // No pin is in two of them, and of a net and a class there is one
+    // (withPinGroup()); one with a single pin on a net waits for more and
+    // does nothing yet. Not written when empty.
+    QList<PinGroup> pinGroups;
 
     Rules rules;
 

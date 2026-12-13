@@ -32,6 +32,8 @@ const char KEY_DEFAULT_CLASS[] = "defaultClass";
 const char KEY_POWER_CLASS[] = "powerClass";
 const char KEY_NETS[] = "nets";
 const char KEY_NETS_BY_PINS[] = "netsByPins";
+const char KEY_PIN_GROUPS[] = "pinGroups";
+const char KEY_NET_CLASS[] = "netClass";
 const char KEY_RULES[] = "rules";
 const char KEY_GRID[] = "grid";
 const char KEY_ROUTE_PREFER_BOTTOM[] = "routePreferBottom";
@@ -363,26 +365,23 @@ QMap<QString, QString> classOfNetFromJson(const QJsonObject &root, const QString
     return classOfNet;
 }
 
-QJsonObject netByPinsToJson(const NetByPins &net)
+// The list of pins under KEY_PINS of a name of a net or of a group of pins.
+QJsonArray pinRefsToJson(const QList<PinRef> &refs)
 {
     QJsonArray pins;
-    for (const PinRef &pin : net.pins) {
+    for (const PinRef &pin : refs) {
         QJsonObject object;
         object.insert(QLatin1String(KEY_COMPONENT), idToString(pin.component));
         object.insert(QLatin1String(KEY_PIN), pin.number);
         pins.append(object);
     }
-    QJsonObject object;
-    object.insert(QLatin1String(KEY_NAME), net.name);
-    object.insert(QLatin1String(KEY_PINS), pins);
-    return object;
+    return pins;
 }
 
-NetByPins netByPinsFromJson(const QJsonObject &object, const QString &where, ReadContext &context)
+QList<PinRef> pinRefsFromJson(const QJsonObject &object, const QString &where,
+                              JsonReader &reader)
 {
-    JsonReader &reader = context.reader;
-    NetByPins net;
-    net.name = reader.nonEmptyString(object, KEY_NAME, where);
+    QList<PinRef> refs;
     const QList<QJsonObject> pins = reader.objectList(object, KEY_PINS, where);
     const QString pinsWhere = JsonReader::pathOf(where, KEY_PINS);
     for (int i = 0; i < pins.size() && reader.ok(); ++i) {
@@ -390,9 +389,45 @@ NetByPins netByPinsFromJson(const QJsonObject &object, const QString &where, Rea
         PinRef pin;
         pin.component = reader.id(pins.at(i), KEY_COMPONENT, pinWhere);
         pin.number = reader.nonEmptyString(pins.at(i), KEY_PIN, pinWhere);
-        net.pins.append(pin);
+        refs.append(pin);
     }
+    return refs;
+}
+
+QJsonObject netByPinsToJson(const NetByPins &net)
+{
+    QJsonObject object;
+    object.insert(QLatin1String(KEY_NAME), net.name);
+    object.insert(QLatin1String(KEY_PINS), pinRefsToJson(net.pins));
+    return object;
+}
+
+NetByPins netByPinsFromJson(const QJsonObject &object, const QString &where, ReadContext &context)
+{
+    NetByPins net;
+    net.name = context.reader.nonEmptyString(object, KEY_NAME, where);
+    net.pins = pinRefsFromJson(object, where, context.reader);
     return net;
+}
+
+QJsonObject pinGroupToJson(const PinGroup &group)
+{
+    QJsonObject object;
+    object.insert(QLatin1String(KEY_NET_CLASS), group.netClass);
+    object.insert(QLatin1String(KEY_PINS), pinRefsToJson(group.pins));
+    return object;
+}
+
+PinGroup pinGroupFromJson(const QJsonObject &object, const QString &where, ReadContext &context)
+{
+    JsonReader &reader = context.reader;
+    PinGroup group;
+    group.netClass = reader.nonEmptyString(object, KEY_NET_CLASS, where);
+    if (reader.ok() && !context.classNames.contains(group.netClass))
+        reader.fail(JsonReader::pathOf(where, KEY_NET_CLASS),
+                    JsonReader::tr("the net class is not in the list of net classes"));
+    group.pins = pinRefsFromJson(object, where, reader);
+    return group;
 }
 
 // The names given to nets by their pins; none in a file written before them.
@@ -412,6 +447,15 @@ QList<NetByPins> netsByPinsFromJson(const QJsonObject &root, ReadContext &contex
         names.append(nets.at(i).name);
     }
     return nets;
+}
+
+// The groups of pins routed as another class; none in a file written
+// before them or by a project without any.
+QList<PinGroup> pinGroupsFromJson(const QJsonObject &root, ReadContext &context)
+{
+    if (!root.contains(QLatin1String(KEY_PIN_GROUPS)))
+        return {};
+    return listFromJson<PinGroup>(root, KEY_PIN_GROUPS, QString(), context, pinGroupFromJson);
 }
 
 NetClass startingNetClass(const char *name, Coord trackWidth)
@@ -552,6 +596,11 @@ bool operator==(const NetByPins &a, const NetByPins &b)
     return a.name == b.name && a.pins == b.pins;
 }
 
+bool operator==(const PinGroup &a, const PinGroup &b)
+{
+    return a.netClass == b.netClass && a.pins == b.pins;
+}
+
 QString unitSuffix(int unit, DesignatorStyle style)
 {
     const int letters = 26;
@@ -566,7 +615,8 @@ bool operator==(const Project &a, const Project &b)
            && a.titleBlock == b.titleBlock && a.designatorStyle == b.designatorStyle
            && a.netClasses == b.netClasses && a.defaultClass == b.defaultClass
            && a.powerClass == b.powerClass && a.classOfNet == b.classOfNet
-           && a.netsByPins == b.netsByPins && a.rules == b.rules
+           && a.netsByPins == b.netsByPins && a.pinGroups == b.pinGroups
+           && a.rules == b.rules
            && a.schematicGridStep == b.schematicGridStep && a.boardGridStep == b.boardGridStep
            && a.routePreferBottom == b.routePreferBottom
            && a.placeBySchematic == b.placeBySchematic;
@@ -599,6 +649,8 @@ QJsonObject projectToJson(const Project &project)
     root.insert(QLatin1String(KEY_POWER_CLASS), project.powerClass);
     root.insert(QLatin1String(KEY_NETS), nets);
     root.insert(QLatin1String(KEY_NETS_BY_PINS), listToJson(project.netsByPins, netByPinsToJson));
+    if (!project.pinGroups.isEmpty())
+        root.insert(QLatin1String(KEY_PIN_GROUPS), listToJson(project.pinGroups, pinGroupToJson));
     root.insert(QLatin1String(KEY_RULES), rulesToJson(project.rules));
     root.insert(QLatin1String(KEY_GRID), grid);
     if (project.routePreferBottom)
@@ -630,6 +682,7 @@ Project projectFromJson(const QJsonObject &root, JsonReader &reader)
     project.powerClass = classNameFromJson(root, KEY_POWER_CLASS, context.classNames, reader);
     project.classOfNet = classOfNetFromJson(root, context.classNames, reader);
     project.netsByPins = netsByPinsFromJson(root, context);
+    project.pinGroups = pinGroupsFromJson(root, context);
     project.rules = rulesFromJson(root, reader);
 
     const QJsonObject grid = reader.object(root, KEY_GRID, QString());

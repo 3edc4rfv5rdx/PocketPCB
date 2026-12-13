@@ -745,6 +745,9 @@ private:
     // clicked; the track goes on from that end.
     std::optional<Point> m_linkFrom;
     QString m_trackNet;
+    // The class of the group of pins whose pad the track starts on
+    // (pinGroupClassAt()), which it is laid in; empty for the net's own.
+    QString m_trackGroupClass;
     Coord m_trackWidth = 0;
     BoardSide m_trackSide = BoardSide::Top;
     bool m_diagonalFirst = false;

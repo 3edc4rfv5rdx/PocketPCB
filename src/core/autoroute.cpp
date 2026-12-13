@@ -712,7 +712,8 @@ bool Router::route(const RatsnestLine &line)
     const int net = netIndex(line.net);
     // The tracks of the class of the net and the narrower ones they may
     // take (neckWidths()), and the levels of the grid for them.
-    const NetClass *netClass = trackClass(m_design, line.net);
+    // A connection of a group of pins is laid in the group's class.
+    const NetClass *netClass = trackClass(m_design, line.net, line.netClass);
     const Rules &boardRules = m_design.project.rules;
     QList<Coord> widths{netClass != nullptr ? netClass->trackWidth
                                             : boardRules.defaultTrackWidth};
@@ -727,7 +728,10 @@ bool Router::route(const RatsnestLine &line)
     // and end on any of it, the pads, the vias and the tracks laid, whatever
     // lies round it, so a connection goes on from a track there instead of
     // running beside it. Each node is tied to the point of copper it stands
-    // for, the middle of a pad, or itself on a track.
+    // for, the middle of a pad, or itself on a track. A connection of a
+    // group of pins goes on only from tracks and vias as big as its own, so
+    // that what it carries does not pass through a thinner track of the net.
+    const bool ofGroup = !line.netClass.isEmpty();
     QList<GridNode> starts;
     QList<GridNode> goals;
     QHash<qint64, Point> own;
@@ -749,6 +753,8 @@ bool Router::route(const RatsnestLine &line)
     const int trackCount = int(m_board.tracks.size());
     for (int t = 0; t < trackCount; ++t) {
         const Track &track = m_board.tracks.at(t);
+        if (ofGroup && track.width < widths.first())
+            continue;
         const int group = groups.at(pads.size() + t);
         const int layer = layerOf(track.side);
         // Every node along a track on the grid, else its ends.
@@ -764,6 +770,8 @@ bool Router::route(const RatsnestLine &line)
         }
     }
     for (int v = 0; v < m_board.vias.size(); ++v) {
+        if (ofGroup && m_board.vias.at(v).size < viaSize)
+            continue;
         const int group = groups.at(pads.size() + trackCount + v);
         for (int layer = 0; layer < m_grid->layers(); ++layer)
             take(group, m_board.vias.at(v).at, layer, m_board.vias.at(v).at);
@@ -1400,12 +1408,14 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
 
 // The connections of 'board' still to lay, of the nets 'nets' (of every
 // net when it is empty), with both ends on the board of 'router'; what the
-// fills of its copper areas, 'fills', join is not.
-QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const Library &library,
+// fills of its copper areas, 'fills', join is not. The library and the
+// groups of pins are those of 'design'.
+QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const Design &design,
                               const QSet<QString> &nets, const QList<ZoneFill> &fills)
 {
     QList<RatsnestLine> lines;
-    for (const RatsnestLine &line : ratsnest(board, library, fills)) {
+    for (const RatsnestLine &line :
+         ratsnest(board, design.library, fills, design.project.pinGroups)) {
         if ((nets.isEmpty() || nets.contains(line.net)) && router.onBoard(line.from)
             && router.onBoard(line.to))
             lines.append(line);
@@ -1422,8 +1432,8 @@ std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets,
     QList<RatsnestLine> failed;
     for (;;) {
         QList<RatsnestLine> lines;
-        for (const RatsnestLine &line : waitingOn(router, router.board(), working.library, nets,
-                                                       router.fills())) {
+        for (const RatsnestLine &line :
+             waitingOn(router, router.board(), working, nets, router.fills())) {
             if (!failed.contains(line))
                 lines.append(line);
         }
@@ -1497,9 +1507,10 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
             trial.board = withLooseEndsTrimmed(trial.board, working.library,
                                                autoroutedOf(trial.board, nets));
             // The connections of its net that came back, laid with no link.
-            const QList<RatsnestLine> before = ratsnest(best, working.library);
+            const QList<PinGroup> &groups = working.project.pinGroups;
+            const QList<RatsnestLine> before = ratsnest(best, working.library, {}, groups);
             bool laidAll = true;
-            for (const RatsnestLine &line : ratsnest(trial.board, working.library)) {
+            for (const RatsnestLine &line : ratsnest(trial.board, working.library, {}, groups)) {
                 if (line.net != link.net || before.contains(line))
                     continue;
                 if (const std::optional<Board> taken =
@@ -1563,7 +1574,8 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     const auto waiting = [&](const QList<RatsnestLine> &skipped) {
         QList<RatsnestLine> lines;
         for (const RatsnestLine &line :
-             ratsnest(router->board(), design.library, router->fills())) {
+             ratsnest(router->board(), design.library, router->fills(),
+                      design.project.pinGroups)) {
             if ((nets.isEmpty() || nets.contains(line.net)) && !skipped.contains(line)
                 && router->onBoard(line.from) && router->onBoard(line.to))
                 lines.append(line);
@@ -1672,7 +1684,7 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     Design finished = design;
     finished.board = result.board;
     const QList<RatsnestLine> unrouted =
-        waitingOn(*router, result.board, design.library, nets, zoneFills(finished));
+        waitingOn(*router, result.board, design, nets, zoneFills(finished));
     result.unrouted = int(unrouted.size());
     for (const RatsnestLine &line : unrouted)
         result.unroutedNets.insert(line.net);

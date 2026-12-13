@@ -333,6 +333,26 @@ QLineF SheetEditor::chosenSegment() const
     return QLineF(toMm(line.at(piece.index)), toMm(line.at(piece.index + 1)));
 }
 
+QList<QPair<ObjectId, QList<Point>>> SheetEditor::chosenWireLines() const
+{
+    QList<QPair<ObjectId, QList<Point>>> lines;
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return lines;
+    for (const Wire &wire : sheet->wires) {
+        if (m_selection.contains(wire.id))
+            lines.append({wire.id, wire.points});
+    }
+    const bool isWire = std::any_of(sheet->wires.cbegin(), sheet->wires.cend(),
+                                    [this](const Wire &wire) { return wire.id == m_segmentLine; });
+    if (hasSegment() && isWire) {
+        const WirePiece piece = chosenPiece(*sheet);
+        const QList<Point> line = linePoints(piece.sheet, m_segmentLine);
+        lines.append({m_segmentLine, {line.at(piece.index), line.at(piece.index + 1)}});
+    }
+    return lines;
+}
+
 WirePiece SheetEditor::chosenPiece(const Sheet &sheet) const
 {
     return wirePieceAt(sheet, m_document->design().library, m_segmentLine, m_segmentIndex,

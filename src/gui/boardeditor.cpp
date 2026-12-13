@@ -426,7 +426,8 @@ void BoardEditor::viaAndOtherSide()
     const BoardSide other = trackSide() == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
     m_linkFrom.reset();
     if (m_tool == Tool::Track && m_trackFrom) {
-        const NetClass *netClass = trackClass(m_document->design(), m_trackNet);
+        const NetClass *netClass =
+            trackClass(m_document->design(), m_trackNet, m_trackGroupClass);
         const Rules &rules = m_document->design().project.rules;
         Via via;
         via.id = newObjectId();
@@ -638,7 +639,9 @@ void BoardEditor::trackClick(const QPointF &at)
         m_trackFrom = copper->at;
         m_laid = {LaidPoint{copper->at, trackSide(), design}};
         m_trackNet = copper->net;
-        const NetClass *netClass = trackClass(design, m_trackNet);
+        m_trackGroupClass = pinGroupClassAt(design.board, design.library,
+                                            design.project.pinGroups, copper->at, m_trackNet);
+        const NetClass *netClass = trackClass(design, m_trackNet, m_trackGroupClass);
         m_trackWidth =
             netClass != nullptr ? netClass->trackWidth : design.project.rules.defaultTrackWidth;
         emit changed();
@@ -1110,7 +1113,8 @@ void BoardEditor::replaceChosenLinks()
     // The connections of those nets still to be made, before and after.
     const auto unrouted = [&design, &nets](const Board &board) {
         int count = 0;
-        for (const RatsnestLine &line : ratsnest(board, design.library))
+        for (const RatsnestLine &line :
+             ratsnest(board, design.library, {}, design.project.pinGroups))
             count += nets.contains(line.net) ? 1 : 0;
         return count;
     };

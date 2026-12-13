@@ -458,6 +458,10 @@ bool isNetClassUsed(const Design &design, const QString &name)
                 return true;
         }
     }
+    for (const PinGroup &group : design.project.pinGroups) {
+        if (group.netClass == name)
+            return true;
+    }
     return false;
 }
 
@@ -489,6 +493,13 @@ Design withNetClasses(const Design &design, const QList<NetClassEdit> &edits,
                 label.netClass = renamed.value(label.netClass);
         }
     }
+    // A group of pins of a class left out goes: its pins are of their net's.
+    QList<PinGroup> &groups = result.project.pinGroups;
+    for (PinGroup &group : groups) {
+        if (before.contains(group.netClass))
+            group.netClass = renamed.value(group.netClass);
+    }
+    groups.removeIf([](const PinGroup &group) { return group.netClass.isEmpty(); });
     return result;
 }
 
@@ -596,6 +607,240 @@ Project withNetsNamedByPins(const Project &project, const QList<Net> &all)
         }
     }
     return result;
+}
+
+WiresPinGroup pinGroupOfWires(const QList<Net> &nets, const Schematic &schematic,
+                              const Library &library, int sheet,
+                              const QList<QPair<ObjectId, QList<Point>>> &lines)
+{
+    WiresPinGroup result;
+    if (sheet < 0 || sheet >= schematic.sheets.size())
+        return result;
+    const Sheet &on = schematic.sheets.at(sheet);
+    // The net of the wires: one, or the problem.
+    int netIndex = -1;
+    for (const auto &line : lines) {
+        for (int i = 0; i < nets.size(); ++i) {
+            if (!nets.at(i).objects.value(sheet).contains(line.first))
+                continue;
+            if (netIndex >= 0 && netIndex != i) {
+                result.problem = PinGroupProblem::SeveralNets;
+                return result;
+            }
+            netIndex = i;
+        }
+    }
+    if (netIndex < 0) {
+        result.problem = PinGroupProblem::NoPins;
+        return result;
+    }
+    QSet<ObjectId> components;
+    for (const Component &component : on.components)
+        components.insert(component.id);
+    QList<NetPin> joined;
+    for (const SheetPin &pin : sheetPins(on, library)) {
+        if (!components.contains(pin.owner))
+            continue;
+        for (const auto &line : lines) {
+            if (isOnWire(line.second, pin.at)) {
+                joined.append(NetPin{pin.owner, QString(), pin.number});
+                break;
+            }
+        }
+    }
+    for (const NetPin &pin : nets.at(netIndex).pins) {
+        const bool isJoined = std::any_of(joined.cbegin(), joined.cend(), [&pin](const NetPin &j) {
+            return j.component == pin.component && j.number == pin.number;
+        });
+        if (isJoined)
+            result.pins.append(PinRef{pin.component, pin.number});
+    }
+    if (result.pins.isEmpty())
+        result.problem = PinGroupProblem::NoPins;
+    return result;
+}
+
+Project withPinGroup(const Project &project, const QList<Net> &nets, const QList<PinRef> &pins,
+                     const QString &netClass)
+{
+    Project result = project;
+    // The group of the class holding pins of their net, found before they
+    // are taken out, so that pins chosen again stay where they were.
+    int joined = -1;
+    if (!netClass.isEmpty() && !pins.isEmpty()) {
+        const PinRef &first = pins.first();
+        const auto net = std::find_if(nets.cbegin(), nets.cend(), [&first](const Net &candidate) {
+            return netHasPin(candidate, first.component, first.number);
+        });
+        for (int i = 0; i < result.pinGroups.size() && joined < 0 && net != nets.cend(); ++i) {
+            const PinGroup &group = result.pinGroups.at(i);
+            if (group.netClass == netClass
+                && std::any_of(group.pins.cbegin(), group.pins.cend(), [&net](const PinRef &pin) {
+                       return netHasPin(*net, pin.component, pin.number);
+                   }))
+                joined = i;
+        }
+    }
+    for (PinGroup &group : result.pinGroups)
+        group.pins.removeIf([&pins](const PinRef &pin) { return pins.contains(pin); });
+    if (joined >= 0)
+        result.pinGroups[joined].pins += pins;
+    else if (!netClass.isEmpty() && !pins.isEmpty())
+        result.pinGroups.append(PinGroup{netClass, pins});
+    result.pinGroups.removeIf([](const PinGroup &group) { return group.pins.isEmpty(); });
+    return result;
+}
+
+QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int sheet)
+{
+    QList<QLineF> pieces;
+    const Schematic &schematic = design.schematic;
+    if (sheet < 0 || sheet >= schematic.sheets.size())
+        return pieces;
+    const Sheet &on = schematic.sheets.at(sheet);
+    const QList<SheetPin> pins = sheetPins(on, design.library);
+    using Key = QPair<Coord, Coord>;
+    const auto keyOf = [](const Point &at) { return Key(at.x, at.y); };
+    for (const PinGroup &group : design.project.pinGroups) {
+        for (const Net &net : nets) {
+            QList<PinRef> held;
+            for (const PinRef &pin : group.pins) {
+                if (netHasPin(net, pin.component, pin.number))
+                    held.append(pin);
+            }
+            const QSet<ObjectId> drawn = net.objects.value(sheet);
+            if (held.size() < 2 || drawn.isEmpty())
+                continue;
+            // The points the pieces between the pins must reach: the pins
+            // of the group on the sheet, and where the net leaves the sheet
+            // when some of them are on others.
+            QSet<Key> ends;
+            int onSheet = 0;
+            for (const SheetPin &pin : pins) {
+                if (held.contains(PinRef{pin.owner, pin.number})) {
+                    ends.insert(keyOf(pin.at));
+                    ++onSheet;
+                }
+            }
+            if (onSheet < held.size()) {
+                for (const Label &label : on.labels) {
+                    if (drawn.contains(label.id))
+                        ends.insert(keyOf(label.at));
+                }
+                for (const PowerSymbol &power : on.powerSymbols) {
+                    if (drawn.contains(power.id))
+                        ends.insert(keyOf(power.at));
+                }
+            }
+            if (ends.size() < 2)
+                continue;
+            QList<const Wire *> wires;
+            for (const Wire &wire : on.wires) {
+                if (drawn.contains(wire.id))
+                    wires.append(&wire);
+            }
+            // Where a segment is cut: the points of the wires, the pins and
+            // the ends.
+            QList<Point> cuts;
+            for (const Wire *wire : std::as_const(wires))
+                cuts += wire->points;
+            for (const SheetPin &pin : pins)
+                cuts.append(pin.at);
+            for (const Key &end : std::as_const(ends))
+                cuts.append(Point{end.first, end.second});
+            // The graph of the pieces: their ends as nodes.
+            QHash<Key, int> nodeOf;
+            QList<Point> nodes;
+            const auto node = [&](const Point &at) {
+                const auto it = nodeOf.constFind(keyOf(at));
+                if (it != nodeOf.constEnd())
+                    return it.value();
+                nodeOf.insert(keyOf(at), int(nodes.size()));
+                nodes.append(at);
+                return int(nodes.size()) - 1;
+            };
+            QList<QPair<int, int>> edges;
+            for (const Wire *wire : std::as_const(wires)) {
+                for (int i = 1; i < wire->points.size(); ++i) {
+                    const Point a = wire->points.at(i - 1);
+                    const Point b = wire->points.at(i);
+                    if (a == b)
+                        continue;
+                    // The cuts inside the segment, in their order along it.
+                    QList<QPair<double, Point>> inside;
+                    const QPointF along = toMm(b) - toMm(a);
+                    const double length = QPointF::dotProduct(along, along);
+                    for (const Point &cut : std::as_const(cuts)) {
+                        if (cut != a && cut != b && isOnWire(QList<Point>{a, b}, cut))
+                            inside.append({QPointF::dotProduct(toMm(cut) - toMm(a), along)
+                                               / length,
+                                           cut});
+                    }
+                    std::sort(inside.begin(), inside.end(),
+                              [](const auto &x, const auto &y) { return x.first < y.first; });
+                    Point from = a;
+                    for (const auto &cut : std::as_const(inside)) {
+                        if (cut.second == from)
+                            continue;
+                        edges.append({node(from), node(cut.second)});
+                        from = cut.second;
+                    }
+                    edges.append({node(from), node(b)});
+                }
+            }
+            // The pieces that lead to no end are taken off, from the loose
+            // ends in.
+            QList<int> degree(nodes.size(), 0);
+            QList<QList<int>> edgesAt(nodes.size());
+            for (int e = 0; e < edges.size(); ++e) {
+                ++degree[edges.at(e).first];
+                ++degree[edges.at(e).second];
+                edgesAt[edges.at(e).first].append(e);
+                edgesAt[edges.at(e).second].append(e);
+            }
+            QList<bool> gone(edges.size(), false);
+            const auto isEnd = [&](int n) { return ends.contains(keyOf(nodes.at(n))); };
+            QList<int> loose;
+            for (int n = 0; n < nodes.size(); ++n) {
+                if (degree.at(n) == 1 && !isEnd(n))
+                    loose.append(n);
+            }
+            while (!loose.isEmpty()) {
+                const int n = loose.takeLast();
+                for (const int e : edgesAt.at(n)) {
+                    if (gone.at(e))
+                        continue;
+                    gone[e] = true;
+                    const int other = edges.at(e).first == n ? edges.at(e).second
+                                                             : edges.at(e).first;
+                    --degree[n];
+                    --degree[other];
+                    if (degree.at(other) == 1 && !isEnd(other))
+                        loose.append(other);
+                }
+            }
+            // Only what joins two ends or more: a loop of wires with one end
+            // or none on it joins nothing of the group.
+            Joins joins;
+            for (int n = 0; n < nodes.size(); ++n)
+                joins.add();
+            for (int e = 0; e < edges.size(); ++e) {
+                if (!gone.at(e))
+                    joins.join(edges.at(e).first, edges.at(e).second);
+            }
+            QHash<int, int> endsOf;
+            for (int n = 0; n < nodes.size(); ++n) {
+                if (isEnd(n) && degree.at(n) > 0)
+                    ++endsOf[joins.root(n)];
+            }
+            for (int e = 0; e < edges.size(); ++e) {
+                if (!gone.at(e) && endsOf.value(joins.root(edges.at(e).first)) >= 2)
+                    pieces.append(QLineF(toMm(nodes.at(edges.at(e).first)),
+                                         toMm(nodes.at(edges.at(e).second))));
+            }
+        }
+    }
+    return pieces;
 }
 
 } // namespace ppcb

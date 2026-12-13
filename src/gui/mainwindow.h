@@ -251,6 +251,10 @@ private:
     // (withInputsTurnedRound()) as one step, the board updated too when it
     // was in line with the schematic.
     void swapChosenInputs();
+    // The pins on the wires chosen on the sheet put in a group of pins of
+    // class 'netClass' (withPinGroup()) as one step, or with an empty class
+    // left to their net's; why not in the status bar.
+    void chooseWiresClass(const QString &netClass);
     // A swap, 'swapped', made the step 'title' of the document, the
     // components 'ids' chosen; the tracks it took back to the ratsnest
     // counted in the status bar.
@@ -282,6 +286,7 @@ private:
     static QString durationText(qint64 ms, bool tenths = true);
     static QString swapGatesTitle();
     static QString swapInputsTitle();
+    static QString wiresClassTitle();
     // Runs the autorouter over every net, or over the nets of what is chosen,
     // as one step; Esc or Stop in its progress box stops it.
     void routeBoard(bool chosen);

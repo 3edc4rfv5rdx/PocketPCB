@@ -1283,6 +1283,26 @@
         <translation>Не хватило места</translation>
     </message>
     <message>
+        <source>Class of the chosen wires</source>
+        <translation>Класс выбранных проводов</translation>
+    </message>
+    <message>
+        <source>The net's class</source>
+        <translation>Как у цепи</translation>
+    </message>
+    <message>
+        <source>Choose the wires between the pins</source>
+        <translation>Выберите провода между выводами</translation>
+    </message>
+    <message>
+        <source>The wires chosen are on different nets</source>
+        <translation>Выбранные провода в разных цепях</translation>
+    </message>
+    <message>
+        <source>The wires chosen touch no pin</source>
+        <translation>Выбранные провода не касаются ни одного вывода</translation>
+    </message>
+    <message>
         <source>Choose two gates to swap</source>
         <translation>Выберите два вентиля для перестановки</translation>
     </message>

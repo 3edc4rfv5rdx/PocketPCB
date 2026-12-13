@@ -1720,6 +1720,15 @@ const NetClass *trackClass(const Design &design, const QString &net)
     return TrackClasses(design).of(net);
 }
 
+const NetClass *trackClass(const Design &design, const QString &net, const QString &groupClass)
+{
+    for (const NetClass &netClass : design.project.netClasses) {
+        if (!groupClass.isEmpty() && netClass.name == groupClass)
+            return &netClass;
+    }
+    return trackClass(design, net);
+}
+
 TrackClasses::TrackClasses(const Design &design)
     : m_design(design)
 {

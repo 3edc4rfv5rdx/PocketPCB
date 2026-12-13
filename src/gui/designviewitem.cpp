@@ -3,6 +3,7 @@
 #include "boardeditor.h"
 #include "format.h"
 #include "measurement.h"
+#include "netlist.h"
 #include "paint.h"
 #include "ratsnest.h"
 #include "sheeteditor.h"
@@ -31,6 +32,9 @@ const double CHOSEN_TRACK_PIXELS = 3;
 
 // The band drawn along a selected wire or bus, in millimetres.
 const double SELECTED_LINE_WIDTH = 0.8;
+// How thick the wires between the pins of a group of pins are drawn: twice
+// a wire.
+const double PIN_GROUP_WIRE_WIDTH = 2.0 * double(SHEET_WIRE_WIDTH) / NM_PER_MM;
 // How opaque the net lit is drawn over the sheet, of 255.
 const int LIT_NET_ALPHA = 110;
 // The radius of the dot on a pin of the net lit, in millimetres.
@@ -138,6 +142,7 @@ void DesignViewItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
     if (preview == nullptr) {
         paintSheet(*painter, design.schematic, design.library, m_page, m_document->titleBlockShown(),
                    componentShown(design.project, design.schematic, design.library));
+        paintPinGroups(*painter);
         paintLitNet(*painter, design.schematic.sheets.at(m_page));
         paintSelection(*painter, design.schematic.sheets.at(m_page));
         if (editor != nullptr && m_ercMarksShown)
@@ -303,7 +308,8 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
     const double endRadius = RATSNEST_END_PIXELS / painter.worldTransform().m11();
     // And the unrouted connections of the copper chosen whole.
     const QString joined = editor == nullptr ? QString() : editor->joinedChosenNet();
-    const QList<RatsnestLine> lines = ratsnest(board, design.library, m_document->zoneFills());
+    const QList<RatsnestLine> lines =
+        ratsnest(board, design.library, m_document->zoneFills(), design.project.pinGroups);
     const QList<int> bends = m_ratsnestArcs ? ratsnestBends(lines) : QList<int>();
     for (int i = 0; i < lines.size(); ++i) {
         const RatsnestLine &line = lines.at(i);
@@ -571,6 +577,24 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.setPen(paintcolor::boardOrigin());
         painter.drawText(at + COORDINATES_OFFSET, formatPosition(drawnPoint->x, drawnPoint->y));
     }
+    painter.restore();
+}
+
+void DesignViewItem::paintPinGroups(QPainter &painter) const
+{
+    const Design &design = m_document->design();
+    if (design.project.pinGroups.isEmpty())
+        return;
+    const SheetEditor *editor = activeEditor();
+    QList<Net> found;
+    if (editor == nullptr)
+        found = nets(design.schematic, design.library, design.project);
+    const QList<Net> &all = editor != nullptr ? editor->nets() : found;
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setPen(QPen(paintcolor::wire(), PIN_GROUP_WIRE_WIDTH, Qt::SolidLine, Qt::RoundCap));
+    for (const QLineF &piece : pinGroupPieces(all, design, m_page))
+        painter.drawLine(piece);
     painter.restore();
 }
 

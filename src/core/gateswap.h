@@ -33,8 +33,9 @@ GateSwapProblem gateSwapProblem(const Design &design, const ObjectId &a, const O
 // line with the schematic (boardUpdatedFromSchematic()), the tracks ending
 // on a pad whose net changed taken back to the ratsnest with their runs
 // (trackRun()), here and in the input swaps below. Here and in the input swaps below the lasting names of nets
-// (Project::netsByPins) follow the pins' new numbers, so that each net
-// keeps its name, its class and the name on its copper.
+// (Project::netsByPins) and the groups of pins (Project::pinGroups) follow
+// the pins' new numbers, so that each net keeps its name, its class and the
+// name on its copper, and each group its pins.
 Design withGatesSwapped(const Design &design, const ObjectId &a, const ObjectId &b,
                         bool updateBoard);
 
