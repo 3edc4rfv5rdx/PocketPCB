@@ -3427,7 +3427,14 @@ std::optional<MainWindow::ShownPart> MainWindow::propertiesPart() const
     if (index < 0)
         return std::nullopt;
     const QList<Component> chosen = m_sheetEditor->chosenComponents();
-    if (chosen.size() == 1) {
+    // Units of one part are one part.
+    const bool onePart =
+        !chosen.isEmpty() && (chosen.size() == 1 || !chosen.first().designator.isEmpty())
+        && std::all_of(chosen.cbegin(), chosen.cend(), [&chosen](const Component &each) {
+               return each.designator == chosen.first().designator
+                      && each.part == chosen.first().part;
+           });
+    if (onePart) {
         const Component &component = chosen.first();
         return ShownPart{component.designator, component.part, component.footprint, QString(), false};
     }

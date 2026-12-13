@@ -188,7 +188,8 @@ public:
     // The library editor window; null while it is closed.
     LibraryEditor *libraryEditor() const;
     // What the properties panel shows that the library editor opens, while
-    // the panel is in sight: a component chosen alone on a sheet, a part
+    // the panel is in sight: a component chosen alone on a sheet (or units
+    // of one part, of one designator), a part
     // chosen alone on the board, or a power symbol chosen alone on a sheet,
     // which has a symbol of its own and no part or footprint.
     struct ShownPart
