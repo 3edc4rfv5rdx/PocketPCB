@@ -43,7 +43,7 @@ step() { # step <name> <command...>
 step "Version" version_bump
 [[ $status -eq 0 ]] && step "Configure" cmake -S . -B "$BUILD_DIR" "${GENERATOR[@]}" -DCMAKE_BUILD_TYPE=Release
 [[ $status -eq 0 ]] && step "Build" cmake --build "$BUILD_DIR" --parallel
-[[ $status -eq 0 ]] && step "Test" ctest --test-dir "$BUILD_DIR" --output-on-failure
+[[ $status -eq 0 ]] && step "Test" ctest --test-dir "$BUILD_DIR" --output-on-failure -j"$(nproc)"
 # Only a tested build gets out; after a failure OUT keeps the last good one.
 [[ $status -eq 0 ]] && step "Copy to $OUT_DIR" install -D "$BUILD_DIR/$BINARY" "$OUT_DIR/pocketpcb"
 

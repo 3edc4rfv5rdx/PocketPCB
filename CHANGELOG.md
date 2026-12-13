@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: Each test function is a CTest test of its own, run in parallel with a home of its own
 - F: The second lead of a standing resistor or diode in 3D comes out of its top and bends down to its pad
 - F: A standing resistor in the 3D view carries its colour bands too, from the bottom
 - E: Fit in the 3D view fills the window with the board as seen, not with a ball round it
