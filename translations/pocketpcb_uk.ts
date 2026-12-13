@@ -1503,6 +1503,14 @@
         <translation>Деталі %1 немає в бібліотеці</translation>
     </message>
     <message>
+        <source>%1 has no part</source>
+        <translation>У %1 немає деталі</translation>
+    </message>
+    <message>
+        <source>The symbol of %1 is not in the library</source>
+        <translation>Символу %1 немає в бібліотеці</translation>
+    </message>
+    <message>
         <source>Choose a part in the library panel first</source>
         <translation>Спершу виберіть деталь на панелі бібліотеки</translation>
     </message>

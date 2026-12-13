@@ -170,26 +170,38 @@ public:
     LibraryViewItem *libraryItem() const { return m_libraryItem; }
 
     LibraryPanel *libraryPanel() const { return m_libraryPanel; }
-    // Shows the library editor and in it the footprint of the component
-    // the properties panel shows (propertiesComponent()), else the one
+    // Shows the library editor and in it the footprint of the part the
+    // properties panel shows (propertiesPart()), else the one
     // chosen in the library panel, while the panel is in sight; a tab
     // already open on it is shown instead. With 'newOne' a new footprint is
     // opened; with no choice in sight the window comes as it was, empty at
     // first. Returns the editor shown, null for none. Something saved there
     // reloads the library.
     FootprintEditor *openFootprintEditor(bool newOne);
-    // The same for the symbol of that component's part, else of the part,
-    // or the power symbol, chosen in the library panel; with 'newOne' a new
-    // symbol. Null when none is opened.
+    // The same for the symbol of that part, or that power symbol, else of
+    // the part, or the power symbol, chosen in the library panel; with
+    // 'newOne' a new symbol. Null when none is opened.
     SymbolEditor *openSymbolEditor(bool newOne);
-    // The same for that component's part, else the part chosen in the
-    // library panel; with 'newOne' a new part.
+    // The same for that part, else the part chosen in the library panel;
+    // with 'newOne' a new part.
     PartEditor *openPartEditor(bool newOne);
     // The library editor window; null while it is closed.
     LibraryEditor *libraryEditor() const;
-    // The component the properties panel shows on a sheet: the one chosen
-    // alone there while the panel is in sight; none else.
-    std::optional<Component> propertiesComponent() const;
+    // What the properties panel shows that the library editor opens, while
+    // the panel is in sight: a component chosen alone on a sheet, a part
+    // chosen alone on the board, or a power symbol chosen alone on a sheet,
+    // which has a symbol of its own and no part or footprint.
+    struct ShownPart
+    {
+        // Its designator, or the power symbol's net name.
+        QString name;
+        QString part;
+        QString footprint;
+        // The power symbol's; empty for a part, whose symbol its part gives.
+        QString symbol;
+        bool power = false;
+    };
+    std::optional<ShownPart> propertiesPart() const;
 
     // The message last put into the status bar, beside the saved mark.
     QString statusText() const;

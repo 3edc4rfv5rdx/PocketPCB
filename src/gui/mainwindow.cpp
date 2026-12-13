@@ -2714,7 +2714,7 @@ void MainWindow::createToolBar()
     connect(editFootprint, &QAction::triggered, this, [this] {
         // The footprint of the choice in sight; openFootprintEditor() would
         // show the window empty without one.
-        if (!propertiesComponent()
+        if (!propertiesPart()
             && (!m_libraryDock->isVisible() || m_libraryPanel->currentFootprint().isEmpty())) {
             showStatus(tr("Choose a part in the library panel first"));
             return;
@@ -3397,27 +3397,53 @@ LibraryEditor *MainWindow::showLibraryEditor()
     return m_libraryEditor;
 }
 
-std::optional<Component> MainWindow::propertiesComponent() const
+std::optional<MainWindow::ShownPart> MainWindow::propertiesPart() const
 {
-    if (!m_propertiesDock->isVisible() || m_sheetEditor->sheet() < 0)
+    if (!m_propertiesDock->isVisible())
+        return std::nullopt;
+    const Design &design = m_document->design();
+    if (m_boardEditor->isActive()) {
+        const QSet<ObjectId> chosen = m_boardEditor->chosenPlacements();
+        if (chosen.size() != 1)
+            return std::nullopt;
+        const Placement *placement = findById(design.board.placements, *chosen.cbegin());
+        if (placement == nullptr)
+            return std::nullopt;
+        ShownPart shown{placement->designator, QString(), placement->footprint, QString(), false};
+        for (const Sheet &sheet : design.schematic.sheets) {
+            if (const Component *component = findById(sheet.components, placement->component))
+                shown.part = component->part;
+        }
+        return shown;
+    }
+    const int index = m_sheetEditor->sheet();
+    if (index < 0)
         return std::nullopt;
     const QList<Component> chosen = m_sheetEditor->chosenComponents();
-    if (chosen.size() != 1)
-        return std::nullopt;
-    return chosen.first();
+    if (chosen.size() == 1) {
+        const Component &component = chosen.first();
+        return ShownPart{component.designator, component.part, component.footprint, QString(), false};
+    }
+    const QSet<ObjectId> &selection = m_sheetEditor->selection();
+    if (chosen.isEmpty() && selection.size() == 1) {
+        const Sheet &sheet = design.schematic.sheets.at(index);
+        if (const PowerSymbol *power = findById(sheet.powerSymbols, *selection.cbegin()))
+            return ShownPart{power->name, QString(), QString(), power->symbol, true};
+    }
+    return std::nullopt;
 }
 
 FootprintEditor *MainWindow::openFootprintEditor(bool newOne)
 {
-    // The footprint of the component in the properties panel, as the
-    // library has it, else as the project does.
-    if (const std::optional<Component> component = newOne ? std::nullopt : propertiesComponent()) {
+    // The footprint of the part in the properties panel, as the library
+    // has it, else as the project does.
+    if (const std::optional<ShownPart> component = newOne ? std::nullopt : propertiesPart()) {
         const QString name = component->footprint;
         const Footprint *found = m_library.items.findFootprint(name);
         if (found == nullptr)
             found = m_document->design().library.findFootprint(name);
         if (found == nullptr) {
-            showStatus(tr("%1 has no footprint").arg(component->designator));
+            showStatus(tr("%1 has no footprint").arg(component->name));
             return nullptr;
         }
         return showLibraryEditor()->openFootprint(name, *found,
@@ -3446,19 +3472,23 @@ SymbolEditor *MainWindow::openSymbolEditor(bool newOne)
 {
     if (newOne)
         return showLibraryEditor()->openNewSymbol();
-    // The symbol of the part of the component in the properties panel, as
-    // the library has them, else as the project does.
-    if (const std::optional<Component> component = propertiesComponent()) {
+    // The symbol of the part in the properties panel, or the power symbol
+    // there, as the library has them, else as the project does.
+    if (const std::optional<ShownPart> component = propertiesPart()) {
         const Library &project = m_document->design().library;
         const Part *part = m_library.items.findPart(component->part);
         if (part == nullptr)
             part = project.findPart(component->part);
-        const QString name = part != nullptr ? part->symbol : QString();
+        const QString name = component->power ? component->symbol
+                             : part != nullptr ? part->symbol
+                                               : QString();
         const Symbol *symbol = m_library.items.findSymbol(name);
         if (symbol == nullptr)
             symbol = project.findSymbol(name);
         if (symbol == nullptr) {
-            showStatus(tr("The part of %1 is not in the library").arg(component->designator));
+            showStatus(component->power
+                           ? tr("The symbol of %1 is not in the library").arg(component->name)
+                           : tr("The part of %1 is not in the library").arg(component->name));
             return nullptr;
         }
         return showLibraryEditor()->openSymbol(name, *symbol,
@@ -3487,15 +3517,19 @@ PartEditor *MainWindow::openPartEditor(bool newOne)
 {
     if (newOne)
         return showLibraryEditor()->openNewPart();
-    // The part of the component in the properties panel, as the library
-    // has it, else as the project does.
-    if (const std::optional<Component> component = propertiesComponent()) {
+    // The part in the properties panel, as the library has it, else as the
+    // project does; a power symbol has none.
+    if (const std::optional<ShownPart> component = propertiesPart()) {
+        if (component->power) {
+            showStatus(tr("%1 has no part").arg(component->name));
+            return nullptr;
+        }
         const QString name = component->part;
         const Part *part = m_library.items.findPart(name);
         if (part == nullptr)
             part = m_document->design().library.findPart(name);
         if (part == nullptr) {
-            showStatus(tr("The part of %1 is not in the library").arg(component->designator));
+            showStatus(tr("The part of %1 is not in the library").arg(component->name));
             return nullptr;
         }
         return showLibraryEditor()->openPart(name, *part, PartEditor::isInUserLibrary(name));
