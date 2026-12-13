@@ -79,13 +79,8 @@ QSet<ObjectId> contactsDeletedWith(const Sheet &sheet, const Library &library,
         if (component.offBoard && !ids.contains(component.id))
             staying.insert(component.id);
     }
-    QSet<ObjectId> going = contactsOnPinsOf(sheet, library, ids);
-    going.subtract(contactsOnPinsOf(sheet, library, staying));
-    for (const Component &component : sheet.components) {
-        if (component.locked)
-            going.remove(component.id);
-    }
-    return going;
+    return contactsOnPinsOf(sheet, library, ids)
+        .subtract(contactsOnPinsOf(sheet, library, staying));
 }
 
 QSet<ObjectId> lockedContactsOnPinsOf(const Sheet &sheet, const Library &library,

@@ -40,8 +40,9 @@ QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
                                 const QSet<ObjectId> &ids);
 
 // The contacts on the pins of the off-board components of 'ids'
-// (contactsOnPinsOf()) that go when those are deleted: not locked, and not
-// standing on a pin of another off-board component, which keeps them.
+// (contactsOnPinsOf()) that go when those are deleted, locked or not: all
+// but those standing on a pin of another off-board component, which keeps
+// them.
 QSet<ObjectId> contactsDeletedWith(const Sheet &sheet, const Library &library,
                                    const QSet<ObjectId> &ids);
 

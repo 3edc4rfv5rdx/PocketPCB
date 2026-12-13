@@ -209,8 +209,8 @@ private slots:
         QVERIFY(contactsOnPinsOf(moved, library, {amp.otherJack}).isEmpty());
     }
 
-    // Deleting off-board parts takes the contacts on their pins, but not a
-    // locked one, nor one another off-board part's pin still ends on.
+    // Deleting off-board parts takes the contacts on their pins, a locked
+    // one too, but not one another off-board part's pin still ends on.
     void contactsAreDeletedWithTheirPart()
     {
         Amplifier amp = amplifier();
@@ -234,8 +234,8 @@ private slots:
             if (each.id == one)
                 each.locked = true;
         }
-        QCOMPARE(contactsDeletedWith(sheet, library, {amp.otherJack}).size(), 1);
-        QVERIFY(!contactsDeletedWith(sheet, library, {amp.otherJack}).contains(one));
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.otherJack}).size(), 2);
+        QVERIFY(contactsDeletedWith(sheet, library, {amp.otherJack}).contains(one));
     }
 
     // A locked contact holds its off-board part where it is, as if the part

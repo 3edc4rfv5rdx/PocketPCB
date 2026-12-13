@@ -1416,7 +1416,7 @@ void SheetEditor::cutSelection()
         if (refuseLocked(*sheet))
             return;
         m_selection = movableIds(*sheet, m_selection);
-        // The wire pads of the off-board parts go with them.
+        // The wire pads of the off-board parts go with them, locked or not.
         m_selection.unite(contactsDeletedWith(*sheet, m_document->design().library, m_selection));
     }
     copySelection();
