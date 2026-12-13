@@ -7,6 +7,7 @@
 #include "sheettabs.h"
 #include "toolicons.h"
 
+#include <QCursor>
 #include <QGridLayout>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -174,7 +175,13 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     connect(right, &QToolButton::clicked, this, [this] { turn(1); });
     connect(fitButton, &QToolButton::clicked, this, &Board3dView::fit);
     connect(actualButton, &QToolButton::clicked, this, &Board3dView::showActualSize);
-    connect(m_document, &Document::designChanged, this, qOverload<>(&QWidget::update));
+    connect(m_document, &Document::designChanged, this, [this] {
+        update();
+        updateBandsTip();
+    });
+    // The parent hears no move while the cursor is over a button.
+    for (QToolButton *each : findChildren<QToolButton *>())
+        each->installEventFilter(this);
     viewChanged();
 }
 
@@ -194,6 +201,7 @@ void Board3dView::viewChanged()
     m_topSideButton->setChecked(m_view.tilt >= TILT_MATCH);
     m_bottomButton->setChecked(m_view.tilt <= -TILT_MATCH);
     update();
+    updateBandsTip();
 }
 
 void Board3dView::setBottom(bool bottom)
@@ -212,6 +220,7 @@ void Board3dView::fit()
     m_zoom = fitted.zoom;
     m_pan = fitted.pan;
     update();
+    updateBandsTip();
 }
 
 void Board3dView::showActualSize()
@@ -222,6 +231,7 @@ void Board3dView::showActualSize()
                                screenPixelsPerMm(screen()));
     m_pan = QPointF();
     update();
+    updateBandsTip();
 }
 
 void Board3dView::paintEvent(QPaintEvent *)
@@ -257,6 +267,7 @@ void Board3dView::zoomAbout(double steps, const QPointF &about)
     m_pan = away - (away - m_pan) * (zoom / m_zoom);
     m_zoom = zoom;
     update();
+    updateBandsTip();
 }
 
 void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
@@ -278,6 +289,33 @@ void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
     m_bandsTip->showBands(placement->designator, bands);
     m_bandsTip->move(global + TIP_OFFSET);
     m_bandsTip->show();
+}
+
+void Board3dView::updateBandsTip()
+{
+    if (m_bandsTip == nullptr || !m_bandsTip->isVisible())
+        return;
+    const QPoint global = QCursor::pos();
+    const QPoint local = mapFromGlobal(global);
+    if (m_dragFrom || !isVisible() || !rect().contains(local) || childAt(local) != nullptr) {
+        m_bandsTip->hide();
+        return;
+    }
+    showBandsTip(QPointF(local), global);
+}
+
+bool Board3dView::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Enter && m_bandsTip != nullptr)
+        m_bandsTip->hide();
+    return QWidget::eventFilter(watched, event);
+}
+
+void Board3dView::hideEvent(QHideEvent *event)
+{
+    if (m_bandsTip != nullptr)
+        m_bandsTip->hide();
+    QWidget::hideEvent(event);
 }
 
 void Board3dView::leaveEvent(QEvent *event)

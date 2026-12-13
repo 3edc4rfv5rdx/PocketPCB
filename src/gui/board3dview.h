@@ -58,6 +58,9 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+    // The cursor entering a button hides the tip of the bands.
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     // A button that puts the viewer 'tilt' degrees over the board, turned
@@ -71,6 +74,10 @@ private:
     // Shows the tip of the bands of the resistor under 'point', at
     // 'global'; hides it without one.
     void showBandsTip(const QPointF &point, const QPoint &global);
+    // The tip of the bands told again for where the cursor rests now, after
+    // the view or the project changed under it: hidden while it is off the
+    // view, over one of its buttons, or dragging.
+    void updateBandsTip();
     // Shows the view anew, the button of its height pressed.
     void viewChanged();
     // Zooms by 'steps' steps, the point 'about' of the widget staying where

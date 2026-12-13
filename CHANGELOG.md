@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The bands tip in 3D follows a zoom, a turn or an undo, and hides over the buttons and with the tab
 - E: The 3D view tells the bands only of a resistor whose body is painted with them
 - I: Each test function is a CTest test of its own, run in parallel with a home of its own
 - F: The second lead of a standing resistor or diode in 3D comes out of its top and bends down to its pad
