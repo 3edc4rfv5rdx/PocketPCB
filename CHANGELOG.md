@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The Properties panel names a part chosen on the board that is not on the schematic
 - F: The part under the cursor in 3D is told from the picture painted, not by building the board again
 - E: The bands tip in 3D follows a zoom, a turn or an undo, and hides over the buttons and with the tab
 - E: The 3D view tells the bands only of a resistor whose body is painted with them

@@ -2054,6 +2054,10 @@
         <translation>Компонент не выбран</translation>
     </message>
     <message>
+        <source>not on the schematic</source>
+        <translation>нет на схеме</translation>
+    </message>
+    <message>
         <source>Another component has this designator</source>
         <translation>Это обозначение уже есть у другого компонента</translation>
     </message>

@@ -37,6 +37,7 @@ PropertiesPanel::PropertiesPanel(Document *document, SheetEditor *editor, BoardE
     , m_board(board)
 {
     m_heading = new QLabel(this);
+    m_heading->setObjectName(QStringLiteral("propertiesHeading"));
     m_heading->setWordWrap(true);
     m_designator = new QLineEdit(this);
     m_designator->setObjectName(QStringLiteral("propertiesDesignator"));
@@ -176,18 +177,26 @@ void PropertiesPanel::refresh(bool force)
     const bool onBoard = m_board->isActive();
     QList<Component> chosen;
     QList<bool> boardLocks;
+    // The parts chosen on the board whose components are on no sheet: named
+    // in the heading only.
+    QStringList offSchematic;
     if (onBoard) {
         const QSet<ObjectId> placements = m_board->chosenPlacements();
         for (const Placement &placement : design.board.placements) {
             if (!placements.contains(placement.id))
                 continue;
+            bool found = false;
             for (const Sheet &sheet : design.schematic.sheets) {
                 if (const Component *component = findById(sheet.components, placement.component)) {
                     chosen.append(*component);
                     boardLocks.append(placement.locked);
+                    found = true;
                     break;
                 }
             }
+            if (!found)
+                offSchematic.append(placement.designator + QStringLiteral(" (")
+                                    + tr("not on the schematic") + QLatin1Char(')'));
         }
     } else if (m_editor->sheet() >= 0) {
         chosen = m_editor->chosenComponents();
@@ -203,13 +212,14 @@ void PropertiesPanel::refresh(bool force)
     QStringList names;
     for (const Component &component : chosen)
         names.append(component.designator);
+    names.append(offSchematic);
     std::sort(names.begin(), names.end());
     if (names.size() > NAMED_COMPONENTS) {
         names = names.mid(0, NAMED_COMPONENTS);
         names.append(QStringLiteral("…"));
     }
-    m_heading->setText(chosen.isEmpty() ? tr("No component chosen")
-                                        : names.join(QStringLiteral(", ")));
+    m_heading->setText(names.isEmpty() ? tr("No component chosen")
+                                       : names.join(QStringLiteral(", ")));
 
     // The designator: of one component only.
     m_designator->setEnabled(chosen.size() == 1);

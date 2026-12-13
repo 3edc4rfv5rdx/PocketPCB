@@ -444,6 +444,27 @@ private slots:
         QCOMPARE(tree->selectedItems(), QList<QTreeWidgetItem *>({group->child(0)}));
     }
 
+    // A part chosen on the board whose component is on no sheet is still
+    // named in the Properties panel.
+    void aBoardPartOffTheSchematicIsNamed()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.newProject();
+        Design design = window.document()->design();
+        Placement placement;
+        placement.id = newObjectId();
+        placement.designator = QStringLiteral("R5");
+        design.board.placements.append(placement);
+        window.document()->change(QStringLiteral("Part"), design);
+        window.showPage(window.designItem()->boardPage());
+        window.boardEditor()->chooseAll();
+        auto *heading = window.findChild<QLabel *>(QStringLiteral("propertiesHeading"));
+        QVERIFY(heading != nullptr);
+        QVERIFY(heading->text().startsWith(QStringLiteral("R5 (")));
+    }
+
     void theBoardIn3dHasATabOfItsOwn()
     {
         MainWindow window;

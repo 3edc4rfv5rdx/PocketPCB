@@ -2054,6 +2054,10 @@
         <translation>Компонент не вибрано</translation>
     </message>
     <message>
+        <source>not on the schematic</source>
+        <translation>немає на схемі</translation>
+    </message>
+    <message>
         <source>Another component has this designator</source>
         <translation>Це позначення вже має інший компонент</translation>
     </message>
