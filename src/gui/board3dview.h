@@ -12,13 +12,16 @@ class QToolButton;
 
 namespace ppcb {
 
+class BandsTip;
 class Document;
 
 // The board of the project in three dimensions (paintBoard3d()), on a tab
 // of its own beside the board's. A drag with the left button turns it round
 // and raises or lowers the viewer, from straight over it down past its edge
 // to straight under it; one with the right or the middle button moves it;
-// the wheel zooms about the cursor. Rows of buttons on the right put the
+// the wheel zooms about the cursor. A resistor's body with colour bands
+// (resistorColourBands()) under the resting cursor shows a tip of its bands
+// drawn large, its designator, value, tolerance and the colours by name. Rows of buttons on the right put the
 // viewer at a corner, straight over it or at its side, over or under it
 // (those of where he is pressed), turn it a quarter, fit it (as a double
 // click does) and show it at its real size.
@@ -54,6 +57,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
 private:
     // A button that puts the viewer 'tilt' degrees over the board, turned
@@ -64,6 +68,9 @@ private:
         double tilt = 0;
         double turnOffset = 0;
     };
+    // Shows the tip of the bands of the resistor under 'point', at
+    // 'global'; hides it without one.
+    void showBandsTip(const QPointF &point, const QPoint &global);
     // Shows the view anew, the button of its height pressed.
     void viewChanged();
     // Zooms by 'steps' steps, the point 'about' of the widget staying where
@@ -81,6 +88,8 @@ private:
     QList<AngleButton> m_angleButtons;
     QToolButton *m_topSideButton = nullptr;
     QToolButton *m_bottomButton = nullptr;
+    // The tip of the bands; created when first shown.
+    BandsTip *m_bandsTip = nullptr;
 };
 
 } // namespace ppcb

@@ -36,7 +36,7 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Update board from schematic (F8).
 - Autoplacer: moves the parts beside the board, or those chosen, onto it, following the schematic's layout if asked.
 - Autorouter, also for one-sided boards with wire links (offered on two-sided ones too); can keep to the bottom side; narrows a track where it does not pass and shows those places.
-- 3D view of the board, turned freely with the mouse, either side.
+- 3D view of the board, turned freely with the mouse, either side; resistors carry their colour bands, shown large under the cursor.
 - Printing: one window with a page preview for schematic sheets, board layers 1:1 for toner transfer, the board in 3D and the BOM, to printer or PDF.
 - Gerber and Excellon export with a zip for the factory.
 - Updates itself from the newest GitHub release (AppImage).

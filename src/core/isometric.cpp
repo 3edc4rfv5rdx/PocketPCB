@@ -3,6 +3,7 @@
 #include "boardcopper.h"
 #include "footprintedit.h"
 #include "paint.h"
+#include "reference.h"
 
 #include <QHash>
 #include <QLineF>
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace ppcb {
 
@@ -418,7 +420,7 @@ QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, con
 }
 
 QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color,
-                            bool shortSide)
+                            bool shortSide, const QList<ColourStripe> &bands)
 {
     // Along X when the plan is wider than it is deep, else along Y; the
     // other way along its shorter side.
@@ -434,6 +436,22 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
         const double z = axisZ + radius * std::sin(angle);
         return alongX ? Point3{along, side, z} : Point3{side, along, z};
     };
+    // The pieces along it, each of its colour: the body's between the
+    // bands reaching it.
+    QList<ColourStripe> stripes;
+    double laid = from;
+    for (const ColourStripe &band : bands) {
+        const double start = std::clamp(band.from, laid, to);
+        const double end = std::clamp(band.to, start, to);
+        if (end <= start)
+            continue;
+        if (start > laid)
+            stripes.append(ColourStripe{laid, start, color});
+        stripes.append(ColourStripe{start, end, band.color});
+        laid = end;
+    }
+    if (to > laid)
+        stripes.append(ColourStripe{laid, to, color});
     QList<SolidFace> faces;
     QList<Point3> farEnd;
     QList<Point3> nearEnd;
@@ -443,7 +461,10 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
         const double middle = (a + b) / 2;
         const Point3 normal = alongX ? Point3{0, std::cos(middle), std::sin(middle)}
                                      : Point3{std::cos(middle), 0, std::sin(middle)};
-        faces.append(face({at(from, a), at(to, a), at(to, b), at(from, b)}, normal, color));
+        for (const ColourStripe &stripe : std::as_const(stripes))
+            faces.append(face({at(stripe.from, a), at(stripe.to, a), at(stripe.to, b),
+                               at(stripe.from, b)},
+                              normal, stripe.color));
         farEnd.append(at(from, a));
         nearEnd.prepend(at(to, a));
     }
@@ -530,8 +551,10 @@ QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const 
 
 namespace {
 
-// The piece 'body' of the body of 'footprint'; none when it has no plan.
-QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body)
+// The piece 'body' of the body of 'footprint', 'bands' round it when it is
+// a lying cylinder; none when it has no plan.
+QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body,
+                                const QList<ColourStripe> &bands)
 {
     const QRectF plan = bodyPlan(footprint, body);
     if (plan.isNull())
@@ -545,7 +568,7 @@ QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body)
     case BodyShape::Upright:
         return uprightFaces(plan, bottom, top, color);
     case BodyShape::Lying:
-        return lyingFaces(plan, bottom, color, body.across);
+        return lyingFaces(plan, bottom, color, body.across, bands);
     case BodyShape::Cone:
         return coneFaces(plan, bottom, top, nmToMm(body.topSize), color);
     case BodyShape::Dome:
@@ -556,11 +579,58 @@ QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body)
 
 } // namespace
 
-QList<QList<SolidFace>> bodySolids(const Footprint &footprint)
+QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands)
 {
+    // Whether a lying cylinder lies along X, as lyingFaces() lays it.
+    const auto alongX = [&footprint](const Body &body) {
+        const QRectF plan = bodyPlan(footprint, body);
+        return (plan.width() >= plan.height()) != body.across;
+    };
+    // The way the longest cylinder lying along its plan lies.
+    std::optional<bool> axisX;
+    double longest = 0;
+    if (!bands.isEmpty()) {
+        for (const Body &body : footprint.bodies) {
+            const QRectF plan = bodyPlan(footprint, body);
+            if (body.shape != BodyShape::Lying || body.across || plan.isNull())
+                continue;
+            const double length = std::max(plan.width(), plan.height());
+            if (length > longest) {
+                longest = length;
+                axisX = alongX(body);
+            }
+        }
+    }
+    // Those lying that way, end to end: the bands laid over them all.
+    const auto banded = [&](const Body &body) {
+        return axisX && body.shape == BodyShape::Lying && alongX(body) == *axisX
+               && !bodyPlan(footprint, body).isNull();
+    };
+    QList<ColourStripe> stripes;
+    if (axisX) {
+        double from = 0;
+        double to = 0;
+        bool first = true;
+        for (const Body &body : footprint.bodies) {
+            if (!banded(body))
+                continue;
+            const QRectF plan = bodyPlan(footprint, body);
+            const double start = *axisX ? plan.left() : plan.top();
+            const double end = *axisX ? plan.right() : plan.bottom();
+            from = first ? start : std::min(from, start);
+            to = first ? end : std::max(to, end);
+            first = false;
+        }
+        const QList<BandSpan> spans = bandSpans(int(bands.size()));
+        for (int k = 0; k < spans.size(); ++k)
+            stripes.append(ColourStripe{from + (to - from) * spans.at(k).from,
+                                        from + (to - from) * spans.at(k).to,
+                                        bandColour(bands.at(k))});
+    }
     QList<QList<SolidFace>> solids;
     for (const Body &body : footprint.bodies) {
-        const QList<SolidFace> faces = bodyPieceFaces(footprint, body);
+        const QList<SolidFace> faces =
+            bodyPieceFaces(footprint, body, banded(body) ? stripes : QList<ColourStripe>());
         if (!faces.isEmpty())
             solids.append(faces);
     }
@@ -842,12 +912,8 @@ public:
 
     void paint(QPainter &painter, const QRectF &target, double zoom, const QPointF &pan)
     {
-        const double fit = fitScale(target);
-        if (fit <= 0)
+        if (!fitInto(target, zoom, pan))
             return;
-        m_scale = fit * zoom;
-        // The middle of the ball, drawn at the origin, in the middle.
-        m_shift = target.center() + pan;
 
         painter.save();
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -857,6 +923,42 @@ public:
         paintNearSide(painter);
         paintSolids(painter, m_nearSolids);
         painter.restore();
+    }
+
+    // Sets how it is drawn into 'target'; false when nothing is.
+    bool fitInto(const QRectF &target, double zoom, const QPointF &pan)
+    {
+        const double fit = fitScale(target);
+        if (fit <= 0)
+            return false;
+        m_scale = fit * zoom;
+        // The middle of the ball, drawn at the origin, in the middle.
+        m_shift = target.center() + pan;
+        return true;
+    }
+
+    // The placement whose body is painted last at 'point' among the solids
+    // on the side seen, those paint() paints over all else; -1 for none.
+    int placementAt(const QRectF &target, double zoom, const QPointF &pan, const QPointF &point)
+    {
+        if (!fitInto(target, zoom, pan))
+            return -1;
+        int found = -1;
+        for (const Solid &solid : std::as_const(m_nearSolids)) {
+            for (const SolidFace &face : solid.faces) {
+                if (!seesFace(face))
+                    continue;
+                QPolygonF polygon;
+                for (const Point3 &corner : face.corners)
+                    polygon.append(m_shift + screenOf(corner) * m_scale);
+                // A lead or a wire painted over a body hides it there.
+                if (polygon.containsPoint(point, Qt::OddEvenFill)) {
+                    found = solid.group;
+                    break;
+                }
+            }
+        }
+        return found;
     }
 
 private:
@@ -1017,7 +1119,8 @@ private:
             // solid each.
             QList<QList<SolidFace>> solids = leadSolids(*footprint);
             const qsizetype leads = solids.size();
-            solids.append(bodySolids(*footprint));
+            solids.append(bodySolids(
+                *footprint, resistorColourBands(placement.designator, placement.value)));
             for (qsizetype i = 0; i < solids.size(); ++i) {
                 QList<SolidFace> &faces = solids[i];
                 if (faces.isEmpty())
@@ -1245,6 +1348,12 @@ void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill>
                   const BoardView &view, const QRectF &target, double zoom, const QPointF &pan)
 {
     BoardScene(design, view, &fills).paint(painter, target, zoom, pan);
+}
+
+int board3dPlacementAt(const Design &design, const BoardView &view, const QRectF &target,
+                       double zoom, const QPointF &pan, const QPointF &point)
+{
+    return BoardScene(design, view).placementAt(target, zoom, pan, point);
 }
 
 double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,

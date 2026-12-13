@@ -155,6 +155,40 @@ std::optional<QList<int>> resistorBands(double ohms, int digits)
     return bands;
 }
 
+QList<int> resistorColourBands(const QString &designator, const QString &value)
+{
+    if (designator.size() < 2 || designator.at(0) != QLatin1Char('R')
+        || !designator.at(1).isDigit())
+        return {};
+    const std::optional<double> ohms = parseValue(value);
+    if (!ohms || *ohms <= 0)
+        return {};
+    if (std::optional<QList<int>> bands = resistorBands(*ohms, 2)) {
+        bands->append(BAND_GOLD);
+        return *bands;
+    }
+    if (std::optional<QList<int>> bands = resistorBands(*ohms, 3)) {
+        bands->append(1);
+        return *bands;
+    }
+    return {};
+}
+
+QList<BandSpan> bandSpans(int count)
+{
+    // A band is a tenth of the body.
+    const double band = 1.0 / 10;
+    QList<BandSpan> spans;
+    double at = band * 1.5;
+    for (int i = 0; i + 1 < count; ++i) {
+        spans.append(BandSpan{at, at + band});
+        at += band * 1.6;
+    }
+    if (count > 0)
+        spans.append(BandSpan{1 - band * 2, 1 - band});
+    return spans;
+}
+
 double bandsValue(const QList<int> &digits, int multiplier)
 {
     long long mantissa = 0;

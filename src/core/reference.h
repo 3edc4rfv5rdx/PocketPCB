@@ -38,6 +38,22 @@ const QList<ToleranceBand> &toleranceBands();
 // bands (2 or 3): none when the value has more significant digits than
 // that, or needs a multiplier beyond the colours.
 std::optional<QList<int>> resistorBands(double ohms, int digits);
+// The colour bands a part of 'designator' marked 'value' is painted with
+// when it is a resistor, R and a digit: four, two digits, the multiplier and
+// gold (5%), or five, three digits, the multiplier and brown (1%) when its
+// value needs three digits. None for another part or a value that is not
+// one or does not fit.
+QList<int> resistorColourBands(const QString &designator, const QString &value);
+// Where 'count' bands lie along a resistor's body, the last the tolerance
+// one: the start and the end of each as shares of its length, the first
+// ones a band apart, the tolerance one further, near the right end.
+struct BandSpan
+{
+    double from = 0;
+    double to = 0;
+};
+QList<BandSpan> bandSpans(int count);
+
 // The value of the digit bands 'digits' and the multiplier band
 // 'multiplier'.
 double bandsValue(const QList<int> &digits, int multiplier);

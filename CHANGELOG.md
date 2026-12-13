@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Resistors in the 3D view carry their colour bands, shown large with the value under the cursor
 - N: Edit … from library also opens the part chosen on the board and the symbol of a power symbol in the Properties panel
 - N: The library editor button and Edit … from library open the footprint, symbol or part of the part shown in the Properties panel
 - N: The library editor button and Edit … from library open the footprint, symbol or part of the part shown in the Properties panel

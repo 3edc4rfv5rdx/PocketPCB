@@ -40,16 +40,6 @@ QString multiplierText(int colour)
     return QStringLiteral("×") + text;
 }
 
-// What the tolerance band 'colour' gives: ±5%.
-QString toleranceText(int colour)
-{
-    for (const ToleranceBand &band : toleranceBands()) {
-        if (band.colour == colour)
-            return QStringLiteral("±") + QString::number(band.percent) + QLatin1Char('%');
-    }
-    return {};
-}
-
 // Black or white, whichever reads on 'back'.
 QColor textOn(const QColor &back)
 {
@@ -106,6 +96,52 @@ private:
 
 } // namespace
 
+QString toleranceText(int colour)
+{
+    for (const ToleranceBand &band : toleranceBands()) {
+        if (band.colour == colour)
+            return QStringLiteral("±") + QString::number(band.percent) + QLatin1Char('%');
+    }
+    return {};
+}
+
+QRectF resistorBodyRect(const QRectF &rect)
+{
+    return QRectF(rect.left() + rect.width() * 0.15, rect.center().y() - rect.height() * 0.35,
+                  rect.width() * 0.7, rect.height() * 0.7);
+}
+
+QList<QRectF> resistorBandRects(const QRectF &rect, int count)
+{
+    const QRectF body = resistorBodyRect(rect);
+    QList<QRectF> rects;
+    for (const BandSpan &span : bandSpans(count))
+        rects.append(QRectF(body.left() + body.width() * span.from, body.top(),
+                            body.width() * (span.to - span.from), body.height()));
+    return rects;
+}
+
+void paintResistor(QPainter &painter, const QRectF &rect, const QList<int> &bands)
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const double middle = rect.center().y();
+    // The leads, and the body over them.
+    painter.setPen(QPen(Qt::gray, 3));
+    painter.drawLine(QPointF(rect.left(), middle), QPointF(rect.right(), middle));
+    const QRectF body = resistorBodyRect(rect);
+    painter.setPen(QPen(Qt::darkGray, 1));
+    painter.setBrush(QColor(225, 200, 150));
+    painter.drawRoundedRect(body, body.height() / 3, body.height() / 3);
+    const QList<QRectF> rects = resistorBandRects(rect, int(bands.size()));
+    for (int i = 0; i < rects.size(); ++i) {
+        const int colour = bands.at(i);
+        painter.setBrush(colour < 0 ? QColor(Qt::lightGray) : bandColour(colour));
+        painter.drawRect(rects.at(i));
+    }
+    painter.restore();
+}
+
 // The resistor drawn with its bands: the digit bands and the multiplier
 // together, the tolerance band apart at the right; grey when there are no
 // bands for the value. A click on a band opens the colours it may take.
@@ -137,21 +173,7 @@ protected:
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        const double middle = height() / 2.0;
-        // The leads, and the body over them.
-        painter.setPen(QPen(Qt::gray, 3));
-        painter.drawLine(QPointF(0, middle), QPointF(width(), middle));
-        const QRectF body = bodyRect();
-        painter.setPen(QPen(Qt::darkGray, 1));
-        painter.setBrush(QColor(225, 200, 150));
-        painter.drawRoundedRect(body, body.height() / 3, body.height() / 3);
-        const QList<QRectF> rects = bandRects();
-        for (int i = 0; i < rects.size(); ++i) {
-            const int colour = colourOf(i);
-            painter.setBrush(colour < 0 ? QColor(Qt::lightGray) : bandColour(colour));
-            painter.drawRect(rects.at(i));
-        }
+        paintResistor(painter, QRectF(rect()), QList<int>(m_bands) << m_tolerance);
     }
 
     void mouseMoveEvent(QMouseEvent *event) override
@@ -207,25 +229,10 @@ private:
         return QString::number(colour);
     }
 
-    QRectF bodyRect() const
-    {
-        const double middle = height() / 2.0;
-        return QRectF(width() * 0.15, middle - height() * 0.35, width() * 0.7, height() * 0.7);
-    }
-
-    // The bands, the first ones a band apart, the tolerance one further.
+    // The bands, the tolerance one last.
     QList<QRectF> bandRects() const
     {
-        const QRectF body = bodyRect();
-        const double band = body.width() / 12;
-        QList<QRectF> rects;
-        double x = body.left() + band * 1.5;
-        for (int i = 0; i < m_bands.size(); ++i) {
-            rects.append(QRectF(x, body.top(), band, body.height()));
-            x += band * 1.6;
-        }
-        rects.append(QRectF(body.right() - band * 2, body.top(), band, body.height()));
-        return rects;
+        return resistorBandRects(QRectF(rect()), int(m_bands.size()) + 1);
     }
 
     int bandAt(const QPointF &point) const
@@ -249,9 +256,6 @@ private:
 ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
 {
     setWindowTitle(title());
-    const QStringList colourNames = {tr("Black"), tr("Brown"),  tr("Red"),  tr("Orange"),
-                                     tr("Yellow"), tr("Green"), tr("Blue"), tr("Violet"),
-                                     tr("Grey"),  tr("White"),  tr("Gold"), tr("Silver")};
 
     // The resistor: its value, its bands and its SMD codes.
     // Each box named in bold on a line over it. The bands of a resistor, or
@@ -286,7 +290,7 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     count->addStretch();
     resistorGrid->addLayout(count, 0, 2, 1, 2);
     m_picture = new BandsPicture(
-        colourNames, [this](int band, int colour) { bandChosen(band, colour); }, resistor);
+        colourNames(), [this](int band, int colour) { bandChosen(band, colour); }, resistor);
     resistorGrid->addWidget(m_picture, 1, 0, 1, 4);
     m_noBands = new QLabel(tr("No bands of this count for this value"), resistor);
     m_noBands->setWordWrap(true);
@@ -392,6 +396,12 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     m_inductorCode->setText(QLatin1String(FIRST_INDUCTOR_CODE));
     inductorCodeEdited();
     resize(minimumSizeHint());
+}
+
+QStringList ReferenceDialog::colourNames()
+{
+    return {tr("Black"),  tr("Brown"), tr("Red"),  tr("Orange"), tr("Yellow"), tr("Green"),
+            tr("Blue"),   tr("Violet"), tr("Grey"), tr("White"),  tr("Gold"),   tr("Silver")};
 }
 
 QString ReferenceDialog::title()

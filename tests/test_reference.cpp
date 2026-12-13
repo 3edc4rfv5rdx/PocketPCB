@@ -21,6 +21,27 @@ private slots:
         QCOMPARE(bandsValue({1, 0}, BAND_GOLD), 1.0);
     }
 
+    void aResistorIsPaintedWithItsBands()
+    {
+        // Two digits and gold, or three and brown when two will not do.
+        QCOMPARE(resistorColourBands(QStringLiteral("R5"), QStringLiteral("4k7")),
+                 QList<int>({4, 7, 2, BAND_GOLD}));
+        QCOMPARE(resistorColourBands(QStringLiteral("R12"), QStringLiteral("4.99k")),
+                 QList<int>({4, 9, 9, 1, 1}));
+        // Not a resistor, or no value.
+        QVERIFY(resistorColourBands(QStringLiteral("C5"), QStringLiteral("4k7")).isEmpty());
+        QVERIFY(resistorColourBands(QStringLiteral("RV1"), QStringLiteral("10k")).isEmpty());
+        QVERIFY(resistorColourBands(QStringLiteral("R5"), QStringLiteral("DNP")).isEmpty());
+        // The bands lie inside the body, apart, the tolerance one last.
+        const QList<BandSpan> spans = bandSpans(5);
+        QCOMPARE(spans.size(), 5);
+        for (int i = 0; i < spans.size(); ++i) {
+            QVERIFY(spans.at(i).from > 0 && spans.at(i).to < 1);
+            if (i > 0)
+                QVERIFY(spans.at(i).from > spans.at(i - 1).to);
+        }
+    }
+
     void smdCodes()
     {
         QCOMPARE(smdCode(4700, 3), QStringLiteral("472"));

@@ -41,8 +41,17 @@ QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, con
 // A cylinder lying along the longer side of 'plan', as thick as the
 // shorter, its underside at 'bottom'; with 'shortSide', along the shorter
 // side, as thick as the longer: a disc on its edge.
+// A band of colour round a lying cylinder, from 'from' to 'to' along its
+// axis, in the X or Y of its plan.
+struct ColourStripe
+{
+    double from = 0;
+    double to = 0;
+    QColor color;
+};
+// 'stripes' are painted round it where they reach it.
 QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color,
-                            bool shortSide = false);
+                            bool shortSide = false, const QList<ColourStripe> &stripes = {});
 // A cone standing up in the square 'plan', from 'bottom' to 'top', its top
 // 'topWidth' across (0 for a point).
 QList<SolidFace> coneFaces(const QRectF &plan, double bottom, double top, double topWidth,
@@ -52,8 +61,12 @@ QList<SolidFace> coneFaces(const QRectF &plan, double bottom, double top, double
 QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const QColor &color);
 
 // The pieces of the body of 'footprint' over the board, in the footprint's
-// millimetres, a convex solid each; none when it has no body.
-QList<QList<SolidFace>> bodySolids(const Footprint &footprint);
+// millimetres, a convex solid each; none when it has no body. 'bands', the
+// colour bands of a resistor (resistorColourBands()), are painted round its
+// cylinders lying the way the longest one along its plan lies, laid over
+// their whole length from its least X or Y by bandSpans(): the first on a
+// thick end where it has one.
+QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands = {});
 
 // The leads of the body of 'footprint', in its millimetres, round wires,
 // each straight piece the faces of a convex solid: from each numbered pad
@@ -100,6 +113,11 @@ struct BoardView
 void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill> &fills,
                   const BoardView &view, const QRectF &target, double zoom = 1,
                   const QPointF &pan = QPointF());
+// The index of the placement of 'design' whose body paintBoard3d(), with
+// the same arguments, draws at 'point' on the side seen, over the rest;
+// -1 for none.
+int board3dPlacementAt(const Design &design, const BoardView &view, const QRectF &target,
+                       double zoom, const QPointF &pan, const QPointF &point);
 // The zoom of paintBoard3d() at which a millimetre across the middle of
 // the board's face is 'pixelsPerMm' long: its real size on the screen.
 double board3dActualZoom(const Design &design, const BoardView &view, const QRectF &target,

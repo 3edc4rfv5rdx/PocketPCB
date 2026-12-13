@@ -2,14 +2,18 @@
 
 #include "canvasview.h"
 #include "document.h"
+#include "referencedialog.h"
 #include "screensizedialog.h"
 #include "sheettabs.h"
 #include "toolicons.h"
 
 #include <QGridLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolButton>
+#include <QToolTip>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -33,8 +37,67 @@ const double DEGREES_PER_PIXEL = 0.25;
 const double TILT_MATCH = 0.01;
 // Behind the board.
 const QColor BACKGROUND(48, 48, 52);
+// The resistor drawn in the tip of the bands, and how far the tip is from
+// the cursor, in pixels.
+const QSize TIP_RESISTOR(320, 72);
+const QPoint TIP_OFFSET(16, 16);
 
 } // namespace
+
+// The tip of the bands of a resistor: the resistor drawn large with them,
+// and under it its designator, value and tolerance and the colours by name.
+class BandsTip : public QWidget
+{
+public:
+    explicit BandsTip(QWidget *parent) : QWidget(parent, Qt::ToolTip)
+    {
+        setObjectName(QStringLiteral("bandsTip"));
+        setPalette(QToolTip::palette());
+        setAutoFillBackground(true);
+        QVBoxLayout *layout = new QVBoxLayout(this);
+        layout->addSpacing(TIP_RESISTOR.height());
+        m_text = new QLabel(this);
+        QFont large = m_text->font();
+        large.setPointSizeF(large.pointSizeF() * 1.4);
+        m_text->setFont(large);
+        layout->addWidget(m_text);
+        setMinimumWidth(TIP_RESISTOR.width());
+    }
+
+    // 'bands' of the resistor 'designator' (resistorColourBands()).
+    void showBands(const QString &designator, const QList<int> &bands)
+    {
+        m_bands = bands;
+        const QStringList names = ReferenceDialog::colourNames();
+        QStringList colours;
+        for (const int band : bands)
+            colours.append(names.at(band));
+        const QString value = formatValue(
+            bandsValue(bands.mid(0, bands.size() - 2), bands.at(bands.size() - 2)),
+            QStringLiteral("Ω"));
+        m_text->setText(designator + QLatin1Char(' ') + value + QLatin1Char(' ')
+                        + toleranceText(bands.last()) + QLatin1Char('\n')
+                        + colours.join(QStringLiteral(", ")));
+        adjustSize();
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QWidget::paintEvent(event);
+        QPainter painter(this);
+        const int margin = layout()->contentsMargins().left();
+        paintResistor(painter,
+                      QRectF(margin, layout()->contentsMargins().top(), width() - 2 * margin,
+                             TIP_RESISTOR.height()),
+                      m_bands);
+    }
+
+private:
+    QLabel *m_text = nullptr;
+    QList<int> m_bands;
+};
 
 Board3dView::Board3dView(Document *document, QWidget *parent)
     : QWidget(parent)
@@ -42,6 +105,8 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
 {
     setObjectName(QStringLiteral("board3dView"));
     setFocusPolicy(Qt::StrongFocus);
+    // The tip of the bands follows the cursor.
+    setMouseTracking(true);
     // All the room under the tabs, as the canvas it stands in for takes.
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     const auto button = [this](const QString &text, const QString &tip) {
@@ -193,8 +258,39 @@ void Board3dView::zoomAbout(double steps, const QPointF &about)
     update();
 }
 
+void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
+{
+    const Design &design = m_document->design();
+    const int index =
+        board3dPlacementAt(design, m_view, QRectF(rect()), m_zoom, m_pan, point);
+    const Placement *placement =
+        index >= 0 ? &design.board.placements.at(index) : nullptr;
+    const QList<int> bands = placement != nullptr
+                                 ? resistorColourBands(placement->designator, placement->value)
+                                 : QList<int>();
+    if (bands.isEmpty()) {
+        if (m_bandsTip != nullptr)
+            m_bandsTip->hide();
+        return;
+    }
+    if (m_bandsTip == nullptr)
+        m_bandsTip = new BandsTip(this);
+    m_bandsTip->showBands(placement->designator, bands);
+    m_bandsTip->move(global + TIP_OFFSET);
+    m_bandsTip->show();
+}
+
+void Board3dView::leaveEvent(QEvent *event)
+{
+    if (m_bandsTip != nullptr)
+        m_bandsTip->hide();
+    QWidget::leaveEvent(event);
+}
+
 void Board3dView::mousePressEvent(QMouseEvent *event)
 {
+    if (m_bandsTip != nullptr)
+        m_bandsTip->hide();
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton
         || event->button() == Qt::RightButton) {
         m_dragFrom = event->position();
@@ -205,8 +301,10 @@ void Board3dView::mousePressEvent(QMouseEvent *event)
 
 void Board3dView::mouseMoveEvent(QMouseEvent *event)
 {
-    if (!m_dragFrom)
+    if (!m_dragFrom) {
+        showBandsTip(event->position(), event->globalPosition().toPoint());
         return;
+    }
     const QPointF moved = event->position() - *m_dragFrom;
     m_dragFrom = event->position();
     if (!m_turning) {

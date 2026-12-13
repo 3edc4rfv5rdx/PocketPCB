@@ -4,14 +4,28 @@
 
 #include <QDialog>
 #include <QList>
+#include <QRectF>
 
 class QLabel;
+class QPainter;
 class QLineEdit;
 class QRadioButton;
 
 namespace ppcb {
 
 class BandsPicture;
+
+// What the tolerance band 'colour' gives: ±5%; empty for a colour that is
+// none.
+QString toleranceText(int colour);
+// Paints a resistor lying across 'rect', its leads out to its sides and
+// 'bands' round its body (bandSpans(), the last the tolerance one), grey
+// for a band of -1.
+void paintResistor(QPainter &painter, const QRectF &rect, const QList<int> &bands);
+// Where paintResistor() paints the body of a resistor in 'rect', and its
+// 'count' bands.
+QRectF resistorBodyRect(const QRectF &rect);
+QList<QRectF> resistorBandRects(const QRectF &rect, int count);
 
 // The reference of part markings, a window beside the main one: a resistor's
 // value, its colour bands and its SMD codes, each worked out from whichever
@@ -26,6 +40,8 @@ public:
 
     // Its name, for its window and the menu.
     static QString title();
+    // The names of the band colours (BAND_COLOURS), black first.
+    static QStringList colourNames();
 
 private:
     // What of the resistor was edited: the rest is worked out from it; all
