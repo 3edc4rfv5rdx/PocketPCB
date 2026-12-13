@@ -764,12 +764,40 @@ QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int s
                 }
             }
             if (onSheet < held.size()) {
+                // Only the names of the net that the sheets holding the
+                // other pins of the group give it lead to them.
+                QSet<QString> leading;
+                for (int other = 0; other < schematic.sheets.size(); ++other) {
+                    const Sheet &there = schematic.sheets.at(other);
+                    const bool holds = other != sheet
+                                       && std::any_of(there.components.cbegin(),
+                                                      there.components.cend(),
+                                                      [&held](const Component &component) {
+                                                          return std::any_of(
+                                                              held.cbegin(), held.cend(),
+                                                              [&component](const PinRef &pin) {
+                                                                  return pin.component
+                                                                         == component.id;
+                                                              });
+                                                      });
+                    if (!holds)
+                        continue;
+                    const QSet<ObjectId> drawnThere = net.objects.value(other);
+                    for (const Label &label : there.labels) {
+                        if (drawnThere.contains(label.id))
+                            leading.insert(label.text);
+                    }
+                    for (const PowerSymbol &power : there.powerSymbols) {
+                        if (drawnThere.contains(power.id))
+                            leading.insert(power.name);
+                    }
+                }
                 for (const Label &label : on.labels) {
-                    if (drawn.contains(label.id))
+                    if (drawn.contains(label.id) && leading.contains(label.text))
                         ends.insert(keyOf(label.at));
                 }
                 for (const PowerSymbol &power : on.powerSymbols) {
-                    if (drawn.contains(power.id))
+                    if (drawn.contains(power.id) && leading.contains(power.name))
                         ends.insert(keyOf(power.at));
                 }
             }

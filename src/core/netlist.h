@@ -172,7 +172,8 @@ Project withPinGroup(const Project &project, const QList<Net> &nets, const QList
 // of a group of pins to each other, in millimetres: of each net of 'nets'
 // holding two of a group's pins or more, what of its wires on the sheet
 // lies between those of them on the sheet, and the labels and power
-// symbols of the net there when some are on other sheets. A wire is cut at
+// symbols of the net there when some are on other sheets, those of the
+// names the net has on the sheets holding them. A wire is cut at
 // its corners, at the ends of the wires joined to it and at the pins on it.
 QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int sheet);
 

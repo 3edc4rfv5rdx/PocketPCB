@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Bold wires of a group spanning sheets reach only the labels that lead to its pins
 - E: A neck in a group's wide track no longer cuts the group's copper apart
 - E: A hand-drawn track from a group of pins to a pad outside it takes the net's width, and one begun on the group's wide track its class
 - E: Board update tidies the groups of pins, and ERC warns when a group's wires were cut apart

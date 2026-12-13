@@ -678,6 +678,38 @@ private slots:
         QVERIFY(pieces().isEmpty());
     }
 
+    // A group spanning sheets: the wires to the label that leads to its pin
+    // on the other sheet, not to the one leading only to a pin outside it.
+    void theWiresOfAGroupReachOnlyLabelsLeadingToIt()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = twoPinLibrary();
+        Sheet first;
+        first.components = {part(QStringLiteral("R1"), mm(0, 0))};
+        first.wires = {wire({mm(5, 0), mm(15, 0)}), wire({mm(10, 0), mm(10, 20)})};
+        first.labels = {label(QStringLiteral("X"), mm(15, 0)),
+                        label(QStringLiteral("Y"), mm(10, 20))};
+        Sheet second;
+        second.components = {part(QStringLiteral("R2"), mm(20, 0))};
+        second.wires = {wire({mm(5, 0), mm(15, 0)})};
+        second.labels = {label(QStringLiteral("X"), mm(5, 0))};
+        Sheet third;
+        third.components = {part(QStringLiteral("R3"), mm(20, 0))};
+        third.wires = {wire({mm(5, 0), mm(15, 0)})};
+        third.labels = {label(QStringLiteral("Y"), mm(5, 0))};
+        design.schematic.sheets = {first, second, third};
+        design.project.pinGroups = {PinGroup{design.project.powerClass,
+                                             {pinOf(first, 0, "2"), pinOf(second, 0, "1")}}};
+        QList<QLineF> found = pinGroupPieces(nets(design.schematic, design.library), design, 0);
+        for (QLineF &piece : found) {
+            if (piece.p2().x() < piece.p1().x())
+                piece = QLineF(piece.p2(), piece.p1());
+        }
+        std::sort(found.begin(), found.end(),
+                  [](const QLineF &x, const QLineF &y) { return x.p1().x() < y.p1().x(); });
+        QCOMPARE(found, (QList<QLineF>{QLineF(5, 0, 10, 0), QLineF(10, 0, 15, 0)}));
+    }
+
     // A class renamed is given by its new name wherever it was given; what
     // gave a class deleted gives the default one, or nothing for a label.
     void netClassesEditedFollowEverywhere()
