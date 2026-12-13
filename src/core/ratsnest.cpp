@@ -90,7 +90,8 @@ QString pinGroupClassAt(const Board &board, const Library &library, const PinGro
         if (netClass == nullptr)
             continue;
         // Copper as wide as the class joined to a pad of the group.
-        const Board wide = copperAsWide(board, netClass->trackWidth, netClass->viaSize);
+        const Board wide =
+            copperAsWide(board, library, netClass->trackWidth, netClass->viaSize);
         const QList<int> roots = copperRoots(wide, pads);
         QSet<int> ofGroup;
         for (const int p : std::as_const(members))
@@ -302,11 +303,52 @@ RoutingProgress routingProgress(const Board &board, const Library &library,
     return progress;
 }
 
-Board copperAsWide(const Board &board, Coord trackWidth, Coord viaSize)
+Board copperAsWide(const Board &board, const Library &library, Coord trackWidth, Coord viaSize)
 {
     Board wide = board;
-    wide.tracks.removeIf([trackWidth](const Track &track) { return track.width < trackWidth; });
     wide.vias.removeIf([viaSize](const Via &via) { return via.size < viaSize; });
+    // A neck narrower than the rest, kept when both its ends go on in wide
+    // copper of its net and side: a wide track, a pad, a via or a neck kept.
+    const QList<NetPad> pads = netPads(board, library);
+    QList<bool> kept;
+    for (const Track &track : board.tracks)
+        kept.append(track.width >= trackWidth);
+    const auto goesOn = [&](int t, const Point &end) {
+        const Track &track = board.tracks.at(t);
+        for (const NetPad &pad : pads) {
+            if (pad.net == track.net && (track.side == BoardSide::Top ? pad.top : pad.bottom)
+                && onPadSquare(pad.at, pad.sizeX, pad.sizeY, end))
+                return true;
+        }
+        for (const Via &via : std::as_const(wide.vias)) {
+            if (via.net == track.net && via.at == end)
+                return true;
+        }
+        for (int o = 0; o < board.tracks.size(); ++o) {
+            const Track &other = board.tracks.at(o);
+            if (o != t && kept.at(o) && other.net == track.net && other.side == track.side
+                && QLineF(nearestOnPiece(toMm(other.from), toMm(other.to), toMm(end)), toMm(end))
+                           .length()
+                       <= nmToMm(other.width) / 2)
+                return true;
+        }
+        return false;
+    };
+    for (bool more = true; more;) {
+        more = false;
+        for (int t = 0; t < board.tracks.size(); ++t) {
+            const Track &track = board.tracks.at(t);
+            if (!kept.at(t) && track.necked && goesOn(t, track.from) && goesOn(t, track.to)) {
+                kept[t] = true;
+                more = true;
+            }
+        }
+    }
+    wide.tracks.clear();
+    for (int t = 0; t < board.tracks.size(); ++t) {
+        if (kept.at(t))
+            wide.tracks.append(board.tracks.at(t));
+    }
     return wide;
 }
 
@@ -438,7 +480,7 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
         classOfGroup.append(netClass);
         if (netClass != nullptr && !wideRoots.contains(netClass->name))
             wideRoots.insert(netClass->name,
-                             copperRoots(copperAsWide(board, netClass->trackWidth,
+                             copperRoots(copperAsWide(board, library, netClass->trackWidth,
                                                       netClass->viaSize),
                                          all));
     }

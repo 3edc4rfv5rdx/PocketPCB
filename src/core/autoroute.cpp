@@ -706,7 +706,8 @@ bool Router::route(const RatsnestLine &line)
     // it goes on neither from a thinner track of the net nor from a pad only
     // a thinner track joins: what it carries does not pass through one.
     const bool ofGroup = !line.netClass.isEmpty();
-    const Board wide = ofGroup ? copperAsWide(m_board, widths.first(), viaSize) : Board();
+    const Board wide =
+        ofGroup ? copperAsWide(m_board, library, widths.first(), viaSize) : Board();
     const Board &joining = ofGroup ? wide : m_board;
     const QList<NetPad> pads = netPads(joining, library);
     const QList<int> groups = copperRoots(joining, pads);

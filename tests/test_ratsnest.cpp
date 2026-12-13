@@ -332,6 +332,25 @@ private slots:
         QCOMPARE(thin.size(), 3);
         QCOMPARE(routingProgress(joined, library(), {}, groups).unrouted, 3);
 
+        // A neck in a wide track is part of it; a thin piece not marked as
+        // one is not.
+        Track first = track;
+        first.to = mm(25, 0);
+        Track neck = track;
+        neck.id = newObjectId();
+        neck.from = mm(25, 0);
+        neck.to = mm(45, 0);
+        neck.width = MM / 2;
+        neck.necked = true;
+        Track last = track;
+        last.id = newObjectId();
+        last.from = mm(45, 0);
+        joined.tracks = {first, neck, last};
+        for (const RatsnestLine &line : ratsnest(joined, library(), {}, groups))
+            QVERIFY(line.netClass.isEmpty());
+        joined.tracks[1].necked = false;
+        QCOMPARE(ratsnest(joined, library(), {}, groups).first().netClass, power);
+
         // One pin of the group left on the net: nothing of it.
         board.placements[3].padNets.insert(QStringLiteral("1"), QStringLiteral("B"));
         QCOMPARE(ratsnest(board, library(), {}, groups), ratsnest(board, library()));

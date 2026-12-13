@@ -40,11 +40,14 @@ struct PinGroups
     QList<NetClass> classes;
 };
 
-// 'board' with only the copper that carries a connection laid with tracks
-// 'trackWidth' wide and vias 'viaSize' big: the tracks at least as wide and
-// the vias at least as big. The pads of a group of pins (PinGroup) count as
-// joined in its class only through this copper.
-Board copperAsWide(const Board &board, Coord trackWidth, Coord viaSize);
+// 'board', its pads drawn with 'library', with only the copper that carries
+// a connection laid with tracks 'trackWidth' wide and vias 'viaSize' big:
+// the tracks at least as wide, the narrower necks (Track::necked) whose
+// ends both go on in that copper or on a pad, and the vias at least as big.
+// The pads of a group of pins (PinGroup) count as joined in its class only
+// through this copper.
+Board copperAsWide(const Board &board, const Library &library, Coord trackWidth,
+                   Coord viaSize);
 
 // The lines that show which pads of the board are still to be joined: for
 // every net, the shortest tree over the centres of its pads, each pad tied
