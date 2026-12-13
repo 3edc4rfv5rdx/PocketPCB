@@ -111,6 +111,48 @@ private slots:
         QCOMPARE(ofKind(drcProblems(d), DrcKind::Short).size(), 1);
     }
 
+    // A group of pins of a narrower class than its net's: its tracks are
+    // held to the group's class, and a thin track from it to a pad of the
+    // net outside it to the net's.
+    void aGroupOfANarrowerClassIsHeldToIt()
+    {
+        Design d = design();
+        const QString power = d.project.powerClass;
+        const QString signal = d.project.defaultClass;
+        for (NetClass &netClass : d.project.netClasses) {
+            if (netClass.name == power)
+                netClass.trackWidth = MM;
+        }
+        d.project.classOfNet.insert(QStringLiteral("A"), power);
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = mmToNm(1.5);
+        pad.hole = mmToNm(0.8);
+        Footprint footprint;
+        footprint.pads = {pad};
+        d.library.footprints.insert(QStringLiteral("one"), footprint);
+        const QList<Point> at = {mm(5, 10), mm(25, 10), mm(25, 30)};
+        for (int i = 0; i < at.size(); ++i) {
+            Placement placement;
+            placement.id = ObjectId{quint64(10 + i)};
+            placement.component = ObjectId{quint64(20 + i)};
+            placement.footprint = QStringLiteral("one");
+            placement.designator = QStringLiteral("U%1").arg(i + 1);
+            placement.at = at.at(i);
+            placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
+            d.board.placements.append(placement);
+        }
+        d.project.pinGroups = {PinGroup{signal,
+                                        {PinRef{ObjectId{20}, QStringLiteral("1")},
+                                         PinRef{ObjectId{21}, QStringLiteral("1")}}}};
+        d.board.tracks = {track(1, QStringLiteral("A"), at.at(0), at.at(1)),
+                          track(2, QStringLiteral("A"), at.at(1), at.at(2))};
+        const QList<DrcProblem> widths = ofKind(drcProblems(d), DrcKind::ClassWidth);
+        QCOMPARE(widths.size(), 1);
+        QCOMPARE(widths.first().items.first().id, ObjectId{2});
+        QCOMPARE(widths.first().required, MM);
+    }
+
     // Copper near the edge or out of it; a hole without a pad keeps copper
     // off but shorts nothing.
     void edgeAndHolesKeepCopperOff()

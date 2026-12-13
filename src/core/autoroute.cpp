@@ -706,13 +706,7 @@ bool Router::route(const RatsnestLine &line)
     // it goes on neither from a thinner track of the net nor from a pad only
     // a thinner track joins: what it carries does not pass through one.
     const bool ofGroup = !line.netClass.isEmpty();
-    Board wide;
-    if (ofGroup) {
-        wide = m_board;
-        wide.tracks.removeIf(
-            [&widths](const Track &track) { return track.width < widths.first(); });
-        wide.vias.removeIf([viaSize](const Via &via) { return via.size < viaSize; });
-    }
+    const Board wide = ofGroup ? copperAsWide(m_board, widths.first(), viaSize) : Board();
     const Board &joining = ofGroup ? wide : m_board;
     const QList<NetPad> pads = netPads(joining, library);
     const QList<int> groups = copperRoots(joining, pads);
@@ -1436,7 +1430,7 @@ QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const De
 {
     QList<RatsnestLine> lines;
     for (const RatsnestLine &line :
-         ratsnest(board, design.library, fills, design.project.pinGroups)) {
+         ratsnest(board, design.library, fills, design.project)) {
         if ((nets.isEmpty() || nets.contains(line.net)) && router.onBoard(line.from)
             && router.onBoard(line.to))
             lines.append(line);
@@ -1523,7 +1517,7 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
             trial.board = withLooseEndsTrimmed(trial.board, working.library,
                                                autoroutedOf(trial.board, nets));
             // The connections of its net that came back, laid with no link.
-            const QList<PinGroup> &groups = working.project.pinGroups;
+            const PinGroups groups(working.project);
             const QList<RatsnestLine> before = ratsnest(best, working.library, {}, groups);
             bool laidAll = true;
             for (const RatsnestLine &line : ratsnest(trial.board, working.library, {}, groups)) {
@@ -1590,8 +1584,7 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     const auto waiting = [&](const QList<RatsnestLine> &skipped) {
         QList<RatsnestLine> lines;
         for (const RatsnestLine &line :
-             ratsnest(router->board(), design.library, router->fills(),
-                      design.project.pinGroups)) {
+             ratsnest(router->board(), design.library, router->fills(), design.project)) {
             if ((nets.isEmpty() || nets.contains(line.net)) && !skipped.contains(line)
                 && router->onBoard(line.from) && router->onBoard(line.to))
                 lines.append(line);

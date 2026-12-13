@@ -1114,7 +1114,7 @@ void BoardEditor::replaceChosenLinks()
     const auto unrouted = [&design, &nets](const Board &board) {
         int count = 0;
         for (const RatsnestLine &line :
-             ratsnest(board, design.library, {}, design.project.pinGroups))
+             ratsnest(board, design.library, {}, design.project))
             count += nets.contains(line.net) ? 1 : 0;
         return count;
     };

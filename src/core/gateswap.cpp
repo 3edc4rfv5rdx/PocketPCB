@@ -76,7 +76,7 @@ double ratsnestLength(const Design &design)
 {
     double length = 0;
     for (const RatsnestLine &line :
-         ratsnest(design.board, design.library, {}, design.project.pinGroups))
+         ratsnest(design.board, design.library, {}, design.project))
         length += QLineF(toMm(line.from), toMm(line.to)).length();
     return length;
 }

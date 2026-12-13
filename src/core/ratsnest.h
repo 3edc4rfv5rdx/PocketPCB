@@ -25,6 +25,27 @@ struct RatsnestLine
 };
 bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 
+// The groups of pins of a project (Project::pinGroups) and the classes they
+// are laid in, for ratsnest().
+struct PinGroups
+{
+    PinGroups() = default;
+    // Those of 'project'.
+    PinGroups(const Project &project)
+        : groups(project.pinGroups)
+        , classes(project.netClasses)
+    {
+    }
+    QList<PinGroup> groups;
+    QList<NetClass> classes;
+};
+
+// 'board' with only the copper that carries a connection laid with tracks
+// 'trackWidth' wide and vias 'viaSize' big: the tracks at least as wide and
+// the vias at least as big. The pads of a group of pins (PinGroup) count as
+// joined in its class only through this copper.
+Board copperAsWide(const Board &board, Coord trackWidth, Coord viaSize);
+
 // The lines that show which pads of the board are still to be joined: for
 // every net, the shortest tree over the centres of its pads, each pad tied
 // to the nearest one already in the tree, with no line between pads the
@@ -32,13 +53,13 @@ bool operator==(const RatsnestLine &a, const RatsnestLine &b);
 // A piece of 'fills' (zoneFills()) joins the copper of its net and side
 // that lies in it: the middles of pads and vias, the ends of tracks; a
 // piece that joins none of it is a point of the tree of its own.
-// The pads of the pins of each of 'groups' (Project::pinGroups) on a net,
-// two or more, are tied to each other first, by a tree of their own whose
-// lines carry the group's class; the other points of the net are tied to
-// the tree after, as to copper that joins them.
+// The pads of the pins of each of 'groups' on a net, two or more, are tied
+// to each other first, by a tree of their own whose lines carry the group's
+// class, as joined only by copper as wide as that class (copperAsWide()) or
+// by a piece of a fill; the other points of the net are tied to the tree
+// after, as to copper that joins them.
 QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
-                             const QList<ZoneFill> &fills = {},
-                             const QList<PinGroup> &groups = {});
+                             const QList<ZoneFill> &fills = {}, const PinGroups &groups = {});
 // Which way each of 'lines' is bent when drawn as an arc: 1 to the left of
 // its way from 'from' to 'to', -1 to the right. At a point where lines
 // meet, each bends away from the line nearest to it in angle there, so that
@@ -47,7 +68,7 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
 QList<int> ratsnestBends(const QList<RatsnestLine> &lines);
 
 // How far the routing is: the connections still to be made (the lines of
-// the ratsnest) and all there are, one fewer than the pads of each net; the
+// the ratsnest, with 'groups') and all there are, one fewer than the pads of each net; the
 // pads of wire links are not counted, as they only join the others.
 struct RoutingProgress
 {
@@ -55,7 +76,7 @@ struct RoutingProgress
     int total = 0;
 };
 RoutingProgress routingProgress(const Board &board, const Library &library,
-                                const QList<ZoneFill> &fills = {});
+                                const QList<ZoneFill> &fills = {}, const PinGroups &groups = {});
 
 // A pad of the board on a net: its centre and its size, in nanometres.
 struct NetPad

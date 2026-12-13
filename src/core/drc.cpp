@@ -295,13 +295,62 @@ private:
         }
     }
 
-    // Tracks narrower than the rules or their class allow.
+    // The tracks narrower than the class of their net that are laid for a
+    // group of pins of a class as narrow as they are: each piece of narrow
+    // copper between pads, tracks narrower than their net's class joined to
+    // each other and by vias, reaches pads and only pads of that group.
+    QSet<ObjectId> narrowGroupTracks() const
+    {
+        QSet<ObjectId> tracks;
+        const QList<PinGroup> &groups = m_design.project.pinGroups;
+        if (groups.isEmpty())
+            return tracks;
+        Board narrow = m_board;
+        narrow.tracks.removeIf([this](const Track &track) {
+            const NetClass *netClass = m_classes.of(track.net);
+            return netClass == nullptr || track.width >= netClass->trackWidth || track.necked;
+        });
+        // Joined without the pads, which part the pieces.
+        const QList<int> roots = copperRoots(narrow, {});
+        // The groups of the pads each piece reaches; -1 for a pad of none.
+        QHash<int, QSet<int>> groupsOf;
+        for (const NetPad &pad : netPads(narrow, m_design.library)) {
+            int of = -1;
+            for (int g = 0; g < groups.size() && of < 0; ++g) {
+                if (groups.at(g).pins.contains(PinRef{pad.component, pad.number}))
+                    of = g;
+            }
+            for (int t = 0; t < narrow.tracks.size(); ++t) {
+                const Track &track = narrow.tracks.at(t);
+                if (track.net == pad.net && (track.side == BoardSide::Top ? pad.top : pad.bottom)
+                    && (onPadSquare(pad.at, pad.sizeX, pad.sizeY, track.from)
+                        || onPadSquare(pad.at, pad.sizeX, pad.sizeY, track.to)))
+                    groupsOf[roots.at(t)].insert(of);
+            }
+        }
+        for (int t = 0; t < narrow.tracks.size(); ++t) {
+            const QSet<int> of = groupsOf.value(roots.at(t));
+            if (of.size() != 1 || of.contains(-1))
+                continue;
+            const QString groupClass = groups.at(*of.cbegin()).netClass;
+            for (const NetClass &netClass : m_design.project.netClasses) {
+                if (netClass.name == groupClass
+                    && narrow.tracks.at(t).width >= netClass.trackWidth)
+                    tracks.insert(narrow.tracks.at(t).id);
+            }
+        }
+        return tracks;
+    }
+
+    // Tracks narrower than the rules or their class allow; those of a group
+    // of pins of a narrower class (narrowGroupTracks()) are held to it.
     void checkWidths()
     {
         const Coord narrowest = m_rules.trackWidths.isEmpty()
                                     ? 0
                                     : *std::min_element(m_rules.trackWidths.cbegin(),
                                                         m_rules.trackWidths.cend());
+        const QSet<ObjectId> ofNarrowGroup = narrowGroupTracks();
         for (const Track &track : m_board.tracks) {
             const Point at = toNm((toMm(track.from) + toMm(track.to)) / 2);
             const NetClass *netClass = m_classes.of(track.net);
@@ -311,7 +360,7 @@ private:
                 required = narrowest;
                 problem = add(DrcKind::MinimumWidth, m_rules.minimumWidthLevel, at);
             } else if (netClass != nullptr && track.width < netClass->trackWidth
-                       && !track.necked) {
+                       && !track.necked && !ofNarrowGroup.contains(track.id)) {
                 required = netClass->trackWidth;
                 problem = add(DrcKind::ClassWidth, m_rules.classWidthLevel, at);
             }
@@ -361,8 +410,7 @@ private:
     void checkUnrouted()
     {
         for (const RatsnestLine &line :
-             ratsnest(m_board, m_design.library, zoneFills(m_design),
-                      m_design.project.pinGroups)) {
+             ratsnest(m_board, m_design.library, zoneFills(m_design), m_design.project)) {
             if (DrcProblem *problem =
                     add(DrcKind::Unrouted, CheckLevel::Warning,
                         toNm((toMm(line.from) + toMm(line.to)) / 2)))

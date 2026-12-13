@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Pins of a group joined only by thinner tracks still show their connection, and DRC holds a narrower group to its class
 - F: The menu of the class of the chosen wires marks their class and names the net's own
 - E: Zoom in, zoom out, fit and actual size act on the 3D view while it is shown
 - E: Wires of a group of pins no longer hide the junction dots, and its tracks are laid first and only from copper as wide

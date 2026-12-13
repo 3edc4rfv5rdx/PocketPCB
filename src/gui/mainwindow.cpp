@@ -3680,7 +3680,7 @@ void MainWindow::updateUnrouted()
         return;
     const Design &design = m_document->design();
     const RoutingProgress progress =
-        routingProgress(design.board, design.library, m_document->zoneFills());
+        routingProgress(design.board, design.library, m_document->zoneFills(), design.project);
     m_unroutedLabel->setText(tr("Unrouted") + QStringLiteral(": %1/%2")
                                                   .arg(progress.unrouted)
                                                   .arg(progress.total));

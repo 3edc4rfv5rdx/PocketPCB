@@ -256,7 +256,7 @@ QList<int> ratsnestBends(const QList<RatsnestLine> &lines)
 }
 
 RoutingProgress routingProgress(const Board &board, const Library &library,
-                                const QList<ZoneFill> &fills)
+                                const QList<ZoneFill> &fills, const PinGroups &groups)
 {
     Board withoutLinks = board;
     withoutLinks.links.clear();
@@ -266,12 +266,20 @@ RoutingProgress routingProgress(const Board &board, const Library &library,
     RoutingProgress progress;
     for (const int count : std::as_const(padsOfNet))
         progress.total += count - 1;
-    progress.unrouted = int(ratsnest(board, library, fills).size());
+    progress.unrouted = int(ratsnest(board, library, fills, groups).size());
     return progress;
 }
 
+Board copperAsWide(const Board &board, Coord trackWidth, Coord viaSize)
+{
+    Board wide = board;
+    wide.tracks.removeIf([trackWidth](const Track &track) { return track.width < trackWidth; });
+    wide.vias.removeIf([viaSize](const Via &via) { return via.size < viaSize; });
+    return wide;
+}
+
 QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
-                             const QList<ZoneFill> &fills, const QList<PinGroup> &groups)
+                             const QList<ZoneFill> &fills, const PinGroups &groups)
 {
     // The centres of the pads of every net, in the order of the placements,
     // and the group of copper of each: of the pads, the tracks and the vias.
@@ -298,10 +306,14 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
         int group = 0;
     };
     QList<AreaPoint> areaPoints;
+    // The pieces of the fills each pad lies in, by a number of each piece.
+    QList<QList<int>> piecesOfPad(padCount);
+    int pieceCount = 0;
     for (const ZoneFill &fill : fills) {
         if (fill.net.isEmpty())
             continue;
         for (const FillPiece &piece : fill.pieces) {
+            const int pieceNumber = pieceCount++;
             int joined = -1;
             const auto take = [&](int node, const Point &at) {
                 if (!piece.contains(toMm(at)))
@@ -313,8 +325,11 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
             };
             for (int p = 0; p < padCount; ++p) {
                 const NetPad &pad = all.at(p);
-                if (pad.net == fill.net && (fill.side == BoardSide::Top ? pad.top : pad.bottom))
+                if (pad.net == fill.net && (fill.side == BoardSide::Top ? pad.top : pad.bottom)
+                    && piece.contains(toMm(pad.at))) {
                     take(p, pad.at);
+                    piecesOfPad[p].append(pieceNumber);
+                }
             }
             for (int t = 0; t < trackCount; ++t) {
                 const Track &track = board.tracks.at(t);
@@ -378,6 +393,23 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
         const double dy = double(a.y - b.y);
         return dx * dx + dy * dy;
     };
+    // The class of each group, and the groups of copper of the pads as
+    // copper as wide as each class joins them (copperAsWide()), by class.
+    QList<const NetClass *> classOfGroup;
+    QHash<QString, QList<int>> wideRoots;
+    for (const PinGroup &pinGroup : groups.groups) {
+        const NetClass *netClass = nullptr;
+        for (const NetClass &candidate : groups.classes) {
+            if (candidate.name == pinGroup.netClass)
+                netClass = &candidate;
+        }
+        classOfGroup.append(netClass);
+        if (netClass != nullptr && !wideRoots.contains(netClass->name))
+            wideRoots.insert(netClass->name,
+                             copperRoots(copperAsWide(board, netClass->trackWidth,
+                                                      netClass->viaSize),
+                                         all));
+    }
     QList<RatsnestLine> lines;
     for (const QString &net : std::as_const(netOrder)) {
         const QList<Point> &pads = padsOfNet.value(net);
@@ -400,14 +432,14 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
                 joined.join(i, first.value());
         }
         // Prim over the points 'members': the tree grows from the first,
-        // each time by the point nearest to it, its lines of 'netClass'.
-        const auto tree = [&](const QList<int> &members, const QString &netClass) {
+        // each time by the point nearest to it, its lines of 'netClass',
+        // none between points 'by' holds joined.
+        const auto tree = [&](const QList<int> &members, const QString &netClass, Joins &by) {
             const int size = int(members.size());
             const auto cost = [&](int a, int b) {
                 const int pa = members.at(a);
                 const int pb = members.at(b);
-                return joined.root(pa) == joined.root(pb) ? 0.0
-                                                          : distance(pads.at(pa), pads.at(pb));
+                return by.root(pa) == by.root(pb) ? 0.0 : distance(pads.at(pa), pads.at(pb));
             };
             QList<bool> inTree(size, false);
             QList<double> nearest(size, std::numeric_limits<double>::max());
@@ -427,7 +459,7 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
                 const int a = members.at(from.at(next));
                 const int b = members.at(next);
                 // Pads on one point, or joined already, need no line.
-                if (pads.at(b) != pads.at(a) && joined.root(b) != joined.root(a)) {
+                if (pads.at(b) != pads.at(a) && by.root(b) != by.root(a)) {
                     // A corner of a fill goes to 'to'.
                     Point lineFrom = pads.at(a);
                     Point lineTo = pads.at(b);
@@ -446,7 +478,9 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
             }
         };
         // The pads of each group of pins first, then joined as one.
-        for (const PinGroup &pinGroup : groups) {
+        for (int g = 0; g < groups.groups.size(); ++g) {
+            const PinGroup &pinGroup = groups.groups.at(g);
+            const NetClass *netClass = classOfGroup.at(g);
             QList<int> members;
             for (int i = 0; i < count; ++i) {
                 if (padOf.at(i) < 0)
@@ -457,14 +491,42 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
             }
             if (members.size() < 2)
                 continue;
-            tree(members, pinGroup.netClass);
+            // Joined in the class: by copper as wide, or in one piece of a
+            // fill; any copper, for a class the project has not.
+            Joins inClass;
+            for (int i = 0; i < count; ++i)
+                inClass.add();
+            if (netClass == nullptr) {
+                for (int i = 0; i < count; ++i)
+                    inClass.join(i, joined.root(i));
+            } else {
+                const QList<int> &wide = wideRoots.value(netClass->name);
+                QHash<int, int> firstOfRoot;
+                QHash<int, int> firstInPiece;
+                for (const int i : std::as_const(members)) {
+                    const int pad = padOf.at(i);
+                    const auto root = firstOfRoot.constFind(wide.at(pad));
+                    if (root == firstOfRoot.constEnd())
+                        firstOfRoot.insert(wide.at(pad), i);
+                    else
+                        inClass.join(i, root.value());
+                    for (const int piece : piecesOfPad.at(pad)) {
+                        const auto first = firstInPiece.constFind(piece);
+                        if (first == firstInPiece.constEnd())
+                            firstInPiece.insert(piece, i);
+                        else
+                            inClass.join(i, first.value());
+                    }
+                }
+            }
+            tree(members, pinGroup.netClass, inClass);
             for (const int i : std::as_const(members))
                 joined.join(i, members.first());
         }
         QList<int> everyPoint;
         for (int i = 0; i < count; ++i)
             everyPoint.append(i);
-        tree(everyPoint, QString());
+        tree(everyPoint, QString(), joined);
     }
     return lines;
 }
