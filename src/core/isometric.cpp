@@ -36,6 +36,9 @@ const Point3 LIGHT{0.2, 0.5, 1.0};
 const double SHADOW = 0.35;
 // The share of the target the picture fills.
 const double FILL_SHARE = 0.92;
+// How far over the top of a standing part the lead from its top rises
+// before it bends down to its pad, in millimetres.
+const double OVER_TOP_RISE = 1.0;
 const QColor HOLE_COLOR(40, 40, 40);
 // Bare wire: of wire links and of the leads of parts.
 const QColor BARE_WIRE_COLOR(200, 200, 200);
@@ -700,27 +703,65 @@ QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
                 solids.append(faces);
         }
     };
+    // The piece nearest a pad at 'at', the lowest of those over it, and how
+    // far it is.
+    struct Nearest
+    {
+        const Piece *piece = nullptr;
+        double distance = 0;
+    };
+    const auto nearestTo = [&pieces](const QPointF &at) {
+        Nearest nearest;
+        for (const Piece &piece : pieces) {
+            const double distance = distanceFrom(piece.body->shape, piece.plan, at);
+            if (nearest.piece == nullptr || distance < nearest.distance
+                || (distance == nearest.distance
+                    && piece.body->raised < nearest.piece->body->raised))
+                nearest = Nearest{&piece, distance};
+        }
+        return nearest;
+    };
+    // The leads: from the pads with holes, not those of screws.
+    QList<const Pad *> leads;
     for (const Pad &pad : footprint.pads) {
-        // Not the hole of a screw, nor a pad on the surface.
-        if (pad.hole <= 0 || pad.number.isEmpty())
-            continue;
+        if (pad.hole > 0 && !pad.number.isEmpty())
+            leads.append(&pad);
+    }
+    // A part standing on one of two leads, a standing resistor or diode:
+    // the other, beside it, comes out of the top of the upright cylinder
+    // over the first.
+    const Pad *overTop = nullptr;
+    if (leads.size() == 2) {
+        for (int i = 0; i < 2; ++i) {
+            const Nearest under = nearestTo(toMm(leads.at(i)->at));
+            const Nearest beside = nearestTo(toMm(leads.at(1 - i)->at));
+            if (under.distance <= 0 && beside.distance > 0 && under.piece == beside.piece
+                && under.piece->body->shape == BodyShape::Upright)
+                overTop = leads.at(1 - i);
+        }
+    }
+    for (const Pad *lead : std::as_const(leads)) {
+        const Pad &pad = *lead;
         const QPointF at = toMm(pad.at);
         const double width = nmToMm(pad.hole) * LEAD_SHARE;
         const Point3 foot{at.x(), at.y(), 0};
-        // The piece nearest the pad, the lowest of those over it.
-        const Piece *nearest = nullptr;
-        double nearestDistance = 0;
-        for (const Piece &piece : pieces) {
-            const double distance = distanceFrom(piece.body->shape, piece.plan, at);
-            if (nearest == nullptr || distance < nearestDistance
-                || (distance == nearestDistance && piece.body->raised < nearest->body->raised)) {
-                nearest = &piece;
-                nearestDistance = distance;
-            }
-        }
+        const Nearest found = nearestTo(at);
+        const Piece *nearest = found.piece;
+        const double nearestDistance = found.distance;
         const Body &body = *nearest->body;
         const double bottom = nmToMm(body.raised);
         const double top = bottom + nmToMm(body.height);
+        if (&pad == overTop) {
+            // Up past the top, over and down into its middle, bent round.
+            const QPointF middle = nearest->plan.center();
+            const double over = top + std::max(OVER_TOP_RISE, 2 * width);
+            wire(roundedCorners({foot, Point3{at.x(), at.y(), over},
+                                 Point3{middle.x(), middle.y(), over},
+                                 Point3{middle.x(), middle.y(), top}},
+                                LEAD_BEND * width),
+                 width);
+            continue;
+        }
         if (nearestDistance <= 0) {
             // Straight up into the body when it stands over the board.
             const double underside = undersideAt(body, nearest->plan, bottom, at);

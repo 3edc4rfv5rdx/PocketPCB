@@ -210,6 +210,36 @@ private slots:
         // (1.5 mm each way from the middle).
         QVERIFY(std::abs(high - (1.5 + 0.375)) < 0.01);
         QVERIFY(nearest > 1.5);
+
+        // A standing resistor over one of its two pads: the other lead comes
+        // out of its top, over it, and down to its pad.
+        Footprint standing;
+        standing.pads = {pad(QStringLiteral("1"), -mm, mm), pad(QStringLiteral("2"), 2 * mm, mm)};
+        Body tall;
+        tall.shape = BodyShape::Upright;
+        tall.sizeX = tall.sizeY = 2 * mm;
+        tall.height = 6 * mm;
+        tall.raised = mm / 2;
+        tall.offset = Point{-mm, 0};
+        standing.bodies = {tall};
+        high = 0;
+        for (const QList<SolidFace> &piece : leadSolids(standing)) {
+            for (const SolidFace &face : piece) {
+                for (const Point3 &corner : face.corners)
+                    high = std::max(high, corner.z);
+            }
+        }
+        QVERIFY(high > 6.5);
+        // With a third pad, as a TO-92, the leads go in from below.
+        standing.pads.append(pad(QStringLiteral("3"), -4 * mm, mm));
+        high = 0;
+        for (const QList<SolidFace> &piece : leadSolids(standing)) {
+            for (const SolidFace &face : piece) {
+                for (const Point3 &corner : face.corners)
+                    high = std::max(high, corner.z);
+            }
+        }
+        QVERIFY(high < 6.5);
     }
 
     // Touching pieces are painted the far one first, though the middle of a
