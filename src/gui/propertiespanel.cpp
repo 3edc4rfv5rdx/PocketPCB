@@ -1,5 +1,7 @@
 #include "propertiespanel.h"
 
+#include "boardeditor.h"
+
 #include "document.h"
 #include "format.h"
 #include "sheetedit.h"
@@ -26,10 +28,12 @@ const char TAKEN_STYLE[] = "QLineEdit { color: #c00000; }";
 
 } // namespace
 
-PropertiesPanel::PropertiesPanel(Document *document, SheetEditor *editor, QWidget *parent)
+PropertiesPanel::PropertiesPanel(Document *document, SheetEditor *editor, BoardEditor *board,
+                                 QWidget *parent)
     : QWidget(parent)
     , m_document(document)
     , m_editor(editor)
+    , m_board(board)
 {
     m_heading = new QLabel(this);
     m_heading->setWordWrap(true);
@@ -78,6 +82,7 @@ PropertiesPanel::PropertiesPanel(Document *document, SheetEditor *editor, QWidge
     connect(m_unit, &QComboBox::activated, this, &PropertiesPanel::commitUnit);
     connect(m_comment, &QLineEdit::editingFinished, this, &PropertiesPanel::commitComment);
     connect(m_editor, &SheetEditor::changed, this, [this] { refresh(); });
+    connect(m_board, &BoardEditor::changed, this, [this] { refresh(); });
     connect(m_document, &Document::designChanged, this, [this] { refresh(); });
     refresh(true);
 }
@@ -164,8 +169,28 @@ bool PropertiesPanel::isTyping(const QWidget *field, bool force) const
 
 void PropertiesPanel::refresh(bool force)
 {
-    const QList<Component> chosen =
-        m_editor->sheet() >= 0 ? m_editor->chosenComponents() : QList<Component>();
+    const Design &design = m_document->design();
+    // On the board, the components of the parts chosen there, and the
+    // locks of those parts.
+    const bool onBoard = m_board->isActive();
+    QList<Component> chosen;
+    QList<bool> boardLocks;
+    if (onBoard) {
+        const QSet<ObjectId> placements = m_board->chosenPlacements();
+        for (const Placement &placement : design.board.placements) {
+            if (!placements.contains(placement.id))
+                continue;
+            for (const Sheet &sheet : design.schematic.sheets) {
+                if (const Component *component = findById(sheet.components, placement.component)) {
+                    chosen.append(*component);
+                    boardLocks.append(placement.locked);
+                    break;
+                }
+            }
+        }
+    } else if (m_editor->sheet() >= 0) {
+        chosen = m_editor->chosenComponents();
+    }
     QSet<ObjectId> ids;
     for (const Component &component : chosen)
         ids.insert(component.id);
@@ -193,7 +218,6 @@ void PropertiesPanel::refresh(bool force)
     }
 
     // The unit: of one component of a part of several.
-    const Design &design = m_document->design();
     const Part *unitPart =
         chosen.size() == 1 ? design.library.findPart(chosen.first().part) : nullptr;
     m_unit->clear();
@@ -250,8 +274,8 @@ void PropertiesPanel::refresh(bool force)
 
     // Locked: the same way.
     int locked = 0;
-    for (const Component &component : chosen)
-        locked += component.locked ? 1 : 0;
+    for (int i = 0; i < chosen.size(); ++i)
+        locked += (onBoard ? boardLocks.at(i) : chosen.at(i).locked) ? 1 : 0;
     m_locked->setEnabled(!chosen.isEmpty());
     const bool lockMixed = locked > 0 && locked < chosen.size();
     m_locked->setTristate(lockMixed);
@@ -285,6 +309,14 @@ void PropertiesPanel::refresh(bool force)
     if (!isTyping(m_comment, force))
         m_comment->setText(chosen.isEmpty() || m_commentsDiffer ? QString()
                                                                 : chosen.first().comment);
+
+    // On the board only read: shown, none of it edited.
+    if (onBoard) {
+        for (QWidget *field : std::initializer_list<QWidget *>{
+                 m_designator, m_unit, m_value, m_footprint, m_offBoard, m_locked, m_power,
+                 m_comment})
+            field->setEnabled(false);
+    }
 }
 
 void PropertiesPanel::commitDesignator()

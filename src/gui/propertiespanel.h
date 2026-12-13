@@ -17,6 +17,7 @@ class QLineEdit;
 namespace ppcb {
 
 class Document;
+class BoardEditor;
 class SheetEditor;
 
 // The properties of the components chosen on the sheet: designator, value,
@@ -25,13 +26,16 @@ class SheetEditor;
 // field shows what they all have, or stays empty saying they differ, and
 // what is set there goes to them all as one step. The designator is set one
 // component at a time; one another component has is shown in red. Enter or
-// leaving a field sets what is typed, Esc takes it back.
+// leaving a field sets what is typed, Esc takes it back. On the board it
+// shows the components of the parts chosen there, the lock theirs, to be
+// read only: they are edited on the sheet.
 class PropertiesPanel : public QWidget
 {
     Q_OBJECT
 
 public:
-    PropertiesPanel(Document *document, SheetEditor *editor, QWidget *parent = nullptr);
+    PropertiesPanel(Document *document, SheetEditor *editor, BoardEditor *board,
+                    QWidget *parent = nullptr);
 
     // The panel's title, and the name of a footprint as a field and in messages.
     static QString propertiesTitle();
@@ -75,6 +79,7 @@ private:
 
     Document *m_document;
     SheetEditor *m_editor;
+    BoardEditor *m_board;
     // The components shown.
     QSet<ObjectId> m_ids;
     QLabel *m_heading = nullptr;

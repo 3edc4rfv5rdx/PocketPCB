@@ -331,7 +331,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_libraryDock->setWidget(m_libraryPanel);
     addDockWidget(Qt::RightDockWidgetArea, m_libraryDock);
     // The properties of what is chosen, under the library.
-    m_propertiesPanel = new PropertiesPanel(m_document, m_sheetEditor, this);
+    m_propertiesPanel = new PropertiesPanel(m_document, m_sheetEditor, m_boardEditor, this);
     m_propertiesDock = new QDockWidget(PropertiesPanel::propertiesTitle(), this);
     m_propertiesDock->setObjectName(QStringLiteral("propertiesDock"));
     m_propertiesDock->setWidget(m_propertiesPanel);
@@ -1503,6 +1503,13 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         // Moves them off the board (BoardEditor::deleteChosen()).
         menu.addSeparator();
         add("actionDelete");
+        // The panel of properties, shown, to read them.
+        menu.addSeparator();
+        QAction *properties = menu.addAction(PropertiesPanel::propertiesTitle());
+        connect(properties, &QAction::triggered, this, [this] {
+            m_propertiesDock->show();
+            m_propertiesDock->raise();
+        });
         break;
     }
     case BoardEditor::MenuTarget::Hole: {
