@@ -582,12 +582,18 @@ QList<QLineF> DesignViewItem::pinGroupWires() const
     const Design &design = m_document->design();
     if (design.project.pinGroups.isEmpty())
         return {};
+    if (m_groupWires && m_groupWires->page == m_page && m_groupWires->schematic == design.schematic
+        && m_groupWires->library == design.library
+        && m_groupWires->groups == design.project.pinGroups)
+        return m_groupWires->pieces;
     const SheetEditor *editor = activeEditor();
     QList<Net> found;
     if (editor == nullptr)
         found = nets(design.schematic, design.library, design.project);
     const QList<Net> &all = editor != nullptr ? editor->nets() : found;
-    return pinGroupPieces(all, design, m_page);
+    m_groupWires = GroupWires{m_page, design.schematic, design.library, design.project.pinGroups,
+                              pinGroupPieces(all, design, m_page)};
+    return m_groupWires->pieces;
 }
 
 void DesignViewItem::paintLitNet(QPainter &painter, const Sheet &sheet) const

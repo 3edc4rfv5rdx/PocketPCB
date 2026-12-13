@@ -3,6 +3,9 @@
 #include "document.h"
 
 #include <QGraphicsItem>
+#include <QLineF>
+
+#include <optional>
 
 namespace ppcb {
 
@@ -90,11 +93,24 @@ private:
     // pins.
     void paintLitNet(QPainter &painter, const Sheet &sheet) const;
     // The pieces of wire between the pins of each group of pins on the page
-    // (pinGroupPieces()), drawn bolder on the screen only.
+    // (pinGroupPieces()), drawn bolder on the screen only; found again only
+    // when the page, the schematic, the library or the groups changed.
     QList<QLineF> pinGroupWires() const;
     void paintSelection(QPainter &painter, const Sheet &sheet) const;
 
     const Document *m_document;
+    // What pinGroupWires() found last, and from what: copies that share
+    // the design's data, so that comparing them is quick while it is the
+    // same.
+    struct GroupWires
+    {
+        int page = -1;
+        Schematic schematic;
+        Library library;
+        QList<PinGroup> groups;
+        QList<QLineF> pieces;
+    };
+    mutable std::optional<GroupWires> m_groupWires;
     SheetEditor *m_editor = nullptr;
     BoardEditor *m_boardEditor = nullptr;
     BoardLayerSet m_boardLayers = BoardLayerSet::all();
