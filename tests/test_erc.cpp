@@ -143,7 +143,7 @@ QStringList describe(const QList<ErcProblem> &problems)
         QStringLiteral("NameOfAnotherNet"),
         QStringLiteral("JoinedOutputs"),    QStringLiteral("PowerPinOnOutput"),
         QStringLiteral("UnpoweredPowerPin"), QStringLiteral("UndrivenInputs"),
-        QStringLiteral("ConnectedUnusedPin"),
+        QStringLiteral("ConnectedUnusedPin"), QStringLiteral("SplitPinGroup"),
     };
     QStringList lines;
     for (const ErcProblem &problem : problems)
@@ -657,6 +657,28 @@ private slots:
         QCOMPARE(describe(problems), QStringList({QStringLiteral("TwoNames A, B")}));
         QCOMPARE(problems.first().sheet, 0);
         QVERIFY(problems.first().object == sheet.labels.at(0).id);
+    }
+
+    // A group of pins given a class whose wires were cut apart.
+    void aGroupOfPinsOnTwoNets()
+    {
+        Schematic schematic;
+        Sheet sheet = cleanSheet();
+        sheet.components.append(part(QStringLiteral("R3"), mm(0, 20)));
+        sheet.components.append(part(QStringLiteral("R4"), mm(20, 20)));
+        sheet.wires.append(wire({mm(5, 20), mm(15, 20)}));
+        sheet.noConnects.append(noConnect(mm(-5, 20)));
+        sheet.noConnects.append(noConnect(mm(25, 20)));
+        schematic.sheets = {sheet};
+        const PinRef r1{sheet.components.at(0).id, QStringLiteral("2")};
+        const PinRef r2{sheet.components.at(1).id, QStringLiteral("1")};
+        const PinRef r3{sheet.components.at(2).id, QStringLiteral("2")};
+        Project project;
+        project.pinGroups = {PinGroup{QStringLiteral("Power"), {r1, r2}}};
+        QVERIFY(check(schematic, project).isEmpty());
+        project.pinGroups.first().pins.append(r3);
+        QCOMPARE(describe(check(schematic, project)),
+                 QStringList({QStringLiteral("SplitPinGroup Power")}));
     }
 
     void namesOfTheTableOfNets()

@@ -104,6 +104,12 @@ Project withNetClass(const Project &project, const QList<Net> &all, const Net &n
 // its nets by these, so that they stay when the schematic is edited.
 Project withNetsNamedByPins(const Project &project, const QList<Net> &all);
 
+// 'project' with its groups of pins (Project::pinGroups) brought in line
+// with the nets 'all': a pin on no net any more (its component or its
+// number gone, or no wire left on it) goes, two groups of one class with
+// pins on one net become one, and a group left with no pins goes.
+Project withPinGroupsKept(const Project &project, const QList<Net> &all);
+
 // A net class as edited in the project properties: 'original' is the name
 // it had, empty for a class added there.
 struct NetClassEdit

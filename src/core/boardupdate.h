@@ -73,7 +73,8 @@ struct BoardUpdate
 {
     Board board;
     // The project with a lasting name for every net with no name of its own
-    // (withNetsNamedByPins()): the board's pads are on nets by these names.
+    // (withNetsNamedByPins()): the board's pads are on nets by these names;
+    // its groups of pins in line with the nets (withPinGroupsKept()).
     Project project;
     // In the order of the designators (designatorLess()); for one
     // placement, its kinds in the order of BoardChangeKind.

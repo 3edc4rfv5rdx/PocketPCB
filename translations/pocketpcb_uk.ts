@@ -778,6 +778,10 @@
         <translation>В імені кола %1 не залишилося виводів</translation>
     </message>
     <message>
+        <source>Pins given class %1 are on different nets</source>
+        <translation>Виводи з класом %1 опинилися в різних колах</translation>
+    </message>
+    <message>
         <source>Name %1 belongs to another net</source>
         <translation>Ім&apos;я %1 зайняте іншим колом</translation>
     </message>

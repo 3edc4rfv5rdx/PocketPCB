@@ -107,6 +107,8 @@ QString ErcPanel::problemText(const ErcProblem &problem)
         return tr("Net has two names") + QStringLiteral(": ") + problem.subject;
     case ErcKind::LostTableName:
         return tr("Net name %1 has no pins left").arg(problem.subject);
+    case ErcKind::SplitPinGroup:
+        return tr("Pins given class %1 are on different nets").arg(problem.subject);
     case ErcKind::NameOfAnotherNet:
         return tr("Name %1 belongs to another net").arg(problem.subject);
     case ErcKind::JoinedOutputs:

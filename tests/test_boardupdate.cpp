@@ -96,6 +96,19 @@ class TestBoardUpdate : public QObject
     Q_OBJECT
 
 private slots:
+    // The update leaves the groups of pins in line with the nets: a pin of
+    // a component gone is dropped.
+    void pinGroupsFollowTheNets()
+    {
+        Design design = twoResistors();
+        const ObjectId r1 = design.schematic.sheets.first().components.at(1).id;
+        const PinRef joined{r1, QStringLiteral("2")};
+        const PinRef gone{newObjectId(), QStringLiteral("1")};
+        design.project.pinGroups = {PinGroup{design.project.powerClass, {joined, gone}}};
+        QCOMPARE(boardUpdatedFromSchematic(design).project.pinGroups,
+                 (QList<PinGroup>{PinGroup{design.project.powerClass, {joined}}}));
+    }
+
     void newComponentsArePlaced()
     {
         const Design design = twoResistors();

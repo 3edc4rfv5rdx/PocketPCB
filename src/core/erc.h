@@ -94,6 +94,9 @@ enum class ErcKind {
     // problem for each, about the pin. One joined to nothing is no
     // UnconnectedPin.
     ConnectedUnusedPin,
+    // A group of pins given a class (Project::pinGroups) whose pins are on
+    // more than one net: the wires between them were cut. About the class.
+    SplitPinGroup,
 };
 
 struct ErcProblem

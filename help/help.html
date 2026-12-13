@@ -418,7 +418,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
     piece given the same class joins the group. On the board the pins on those wires are tied and routed to each other in that class, the other pins of the net in its own: two emitters and the
     output capacitor thick, a bias resistor on the same net thin. Those wires are drawn bolder. Joined on the board only by thinner tracks, the pins still show
     their connection to route, and DRC holds the tracks of a narrower class to that class. <b>The net's class</b>
-    there, with the net's own class beside it, gives them back to the net; the menu marks the class the chosen wires have. A pin standing on another with no wire between needs a short wire.</li>
+    there, with the net's own class beside it, gives them back to the net; the menu marks the class the chosen wires have. A pin standing on another with no wire between needs a short wire. Updating the board drops the
+    pins of deleted parts and joins groups of one class on one net; ERC tells when the wires of a group were cut apart.</li>
 </ul>
 
 <h3 id="erc">ERC</h3>

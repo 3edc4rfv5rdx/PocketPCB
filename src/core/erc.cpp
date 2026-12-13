@@ -703,6 +703,22 @@ void checkPinTypes(const Schematic &schematic, const Library &library, const QLi
     }
 }
 
+void checkPinGroups(const Project &project, const QHash<QString, int> &netOfPin,
+                    QList<ErcProblem> &problems)
+{
+    for (const PinGroup &group : project.pinGroups) {
+        QSet<int> nets;
+        for (const PinRef &pin : group.pins) {
+            const int net = netOfPin.value(pinKey(pin.component, pin.number), -1);
+            if (net >= 0)
+                nets.insert(net);
+        }
+        if (nets.size() > 1)
+            problems.append(
+                problem(ErcKind::SplitPinGroup, -1, Point(), ObjectId(), group.netClass));
+    }
+}
+
 void checkTableNames(const Project &project, const QList<Net> &all, QList<ErcProblem> &problems)
 {
     for (const NetByPins &byPins : project.netsByPins) {
@@ -752,6 +768,7 @@ bool ercIsError(ErcKind kind)
     case ErcKind::UnpoweredPowerPin:
     case ErcKind::UndrivenInputs:
     case ErcKind::ConnectedUnusedPin:
+    case ErcKind::SplitPinGroup:
         break;
     }
     return false;
@@ -787,6 +804,7 @@ QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &libr
     checkNames(schematic, all, problems);
     checkPinTypes(schematic, library, all, givers, problems);
     checkTableNames(project, all, problems);
+    checkPinGroups(project, netOfPin, problems);
 
     // Sheet by sheet, the project's own last; kind by kind on each.
     std::stable_sort(problems.begin(), problems.end(),

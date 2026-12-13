@@ -105,8 +105,9 @@ BoardUpdate boardUpdatedFromSchematic(const Design &design)
     const Library &library = design.library;
     // Every net with pins gets a name that stays when the schematic is
     // edited, then the nets are found again by those names.
-    const Project project =
-        withNetsNamedByPins(design.project, nets(design.schematic, library, design.project));
+    // The groups of pins are brought in line with the nets the same way.
+    const QList<Net> found = nets(design.schematic, library, design.project);
+    const Project project = withPinGroupsKept(withNetsNamedByPins(design.project, found), found);
     // Two nets with pins under one name would be one net on the board: the
     // update waits until a label or a power symbol is named otherwise.
     // The units of a part of several are one placement, tied to the unit

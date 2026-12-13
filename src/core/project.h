@@ -179,8 +179,10 @@ struct Project
     // with no name of their own; the names do not repeat.
     QList<NetByPins> netsByPins;
     // No pin is in two of them, and of a net and a class there is one
-    // (withPinGroup()); one with a single pin on a net waits for more and
-    // does nothing yet. Not written when empty.
+    // (withPinGroup(); edits of the schematic may part or join nets, and the
+    // board update brings them in line again, withPinGroupsKept(), while ERC
+    // tells of one parted); one with a single pin on a net waits for more
+    // and does nothing yet. Not written when empty.
     QList<PinGroup> pinGroups;
 
     Rules rules;

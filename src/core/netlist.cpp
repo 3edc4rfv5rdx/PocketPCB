@@ -609,6 +609,47 @@ Project withNetsNamedByPins(const Project &project, const QList<Net> &all)
     return result;
 }
 
+Project withPinGroupsKept(const Project &project, const QList<Net> &all)
+{
+    Project result = project;
+    QList<PinGroup> &groups = result.pinGroups;
+    // The net of each pin.
+    QHash<QPair<ObjectId, QString>, int> netOfPin;
+    for (int n = 0; n < all.size(); ++n) {
+        for (const NetPin &pin : all.at(n).pins)
+            netOfPin.insert({pin.component, pin.number}, n);
+    }
+    QList<QSet<int>> netsOf;
+    for (PinGroup &group : groups) {
+        group.pins.removeIf([&netOfPin](const PinRef &pin) {
+            return !netOfPin.contains({pin.component, pin.number});
+        });
+        QSet<int> nets;
+        for (const PinRef &pin : std::as_const(group.pins))
+            nets.insert(netOfPin.value({pin.component, pin.number}));
+        netsOf.append(nets);
+    }
+    // A later group of a class sharing a net with an earlier one goes into
+    // it, which may then share a net with another: until none does.
+    for (bool merged = true; merged;) {
+        merged = false;
+        for (int i = 0; i < groups.size(); ++i) {
+            for (int j = i + 1; j < groups.size(); ++j) {
+                if (groups.at(j).pins.isEmpty() || groups.at(i).pins.isEmpty()
+                    || groups.at(j).netClass != groups.at(i).netClass
+                    || !netsOf.at(i).intersects(netsOf.at(j)))
+                    continue;
+                groups[i].pins += groups.at(j).pins;
+                groups[j].pins.clear();
+                netsOf[i].unite(netsOf.at(j));
+                merged = true;
+            }
+        }
+    }
+    groups.removeIf([](const PinGroup &group) { return group.pins.isEmpty(); });
+    return result;
+}
+
 WiresPinGroup pinGroupOfWires(const QList<Net> &nets, const Schematic &schematic,
                               const Library &library, int sheet,
                               const QList<QPair<ObjectId, QList<Point>>> &lines)

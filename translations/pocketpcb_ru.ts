@@ -778,6 +778,10 @@
         <translation>У имени цепи %1 не осталось выводов</translation>
     </message>
     <message>
+        <source>Pins given class %1 are on different nets</source>
+        <translation>Выводы с классом %1 оказались в разных цепях</translation>
+    </message>
+    <message>
         <source>Name %1 belongs to another net</source>
         <translation>Имя %1 занято другой цепью</translation>
     </message>

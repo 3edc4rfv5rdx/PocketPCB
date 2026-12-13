@@ -615,6 +615,29 @@ private slots:
         QCOMPARE(project.pinGroups, (QList<PinGroup>{PinGroup{power, {d}}}));
     }
 
+    // Brought in line with the nets: a pin of a component gone goes, two
+    // groups of one class on one net become one, one of each class stays.
+    void pinGroupsAreKeptInLineWithTheNets()
+    {
+        const Schematic schematic = twoUnnamedNets();
+        const Sheet &sheet = schematic.sheets.at(0);
+        const QList<Net> all = nets(schematic, twoPinLibrary());
+        const PinRef a = pinOf(sheet, 0, "2");
+        const PinRef b = pinOf(sheet, 1, "1");
+        const PinRef c = pinOf(sheet, 2, "2");
+        const PinRef d = pinOf(sheet, 3, "1");
+        const PinRef gone{newObjectId(), QStringLiteral("1")};
+        Project project = newDesign(QStringLiteral("t")).project;
+        const QString power = project.powerClass;
+        const QString signal = project.defaultClass;
+        project.pinGroups = {PinGroup{power, {a, gone}}, PinGroup{power, {b}},
+                             PinGroup{signal, {c}}, PinGroup{power, {d}},
+                             PinGroup{signal, {gone}}};
+        QCOMPARE(withPinGroupsKept(project, all).pinGroups,
+                 (QList<PinGroup>{PinGroup{power, {a, b}}, PinGroup{signal, {c}},
+                                  PinGroup{power, {d}}}));
+    }
+
     // The wires between the pins of a group are what lies on the way from
     // one to another: the branch to a pin outside the group is not.
     void theWiresOfAGroupLieBetweenItsPins()
