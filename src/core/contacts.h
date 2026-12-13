@@ -39,6 +39,15 @@ PlacedContacts withContactsPlaced(const Design &design, const Library &source,
 QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
                                 const QSet<ObjectId> &ids);
 
+// The off-board components of 'ids' that a locked contact on one of their
+// pins holds where they are: they do not move, turn or mirror, as if
+// locked themselves, since the contact may not go with them.
+QSet<ObjectId> heldByLockedContacts(const Sheet &sheet, const Library &library,
+                                    const QSet<ObjectId> &ids);
+// Those locked contacts.
+QSet<ObjectId> lockedContactsOnPinsOf(const Sheet &sheet, const Library &library,
+                                      const QSet<ObjectId> &ids);
+
 // True when 'placement' of 'design' is a wire pad, a contact for the wire
 // of another part: its component is of a connector part, on WIRE_PAD_PART
 // or one of its kin ("wire-pads-2"). A part on such a footprint that is

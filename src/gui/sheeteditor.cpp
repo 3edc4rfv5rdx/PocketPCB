@@ -852,16 +852,16 @@ void SheetEditor::move(const QPointF &at, bool detached)
         if (m_pressOnSelection) {
             // Nothing chosen may move: said once, nothing dragged.
             if (dragsWhole() && hasLockable(*sheet, m_selection)
-                && movableIds(*sheet, m_selection).isEmpty()) {
+                && movingIds(*sheet).isEmpty()) {
                 m_pressed = false;
-                flashLocked(*sheet);
+                flashLocked(*sheet, true);
                 emit message(partLockedMessage());
                 return;
             }
             // The locked ones chosen stay behind, unless only a text, a
             // piece of wire or a joint is dragged.
             if (dragsWhole())
-                flashLocked(*sheet);
+                flashLocked(*sheet, true);
             m_dragging = true;
             m_dragStart = *sheet;
             m_dragBase = *sheet;
@@ -984,11 +984,19 @@ Point SheetEditor::selectionCenter(const Sheet &sheet) const
     return m_canvas->snapped(selectionBounds(found, m_selection).center());
 }
 
+QSet<ObjectId> SheetEditor::movingIds(const Sheet &sheet) const
+{
+    const QSet<ObjectId> movable = movableIds(sheet, m_selection);
+    return QSet<ObjectId>(movable).subtract(
+        heldByLockedContacts(sheet, m_document->design().library, movable));
+}
+
 QSet<ObjectId> SheetEditor::carriedIds(const Sheet &sheet) const
 {
-    return QSet<ObjectId>(m_selection)
-        .unite(contactsOnPinsOf(sheet, m_document->design().library,
-                                movableIds(sheet, m_selection)));
+    // Those held by a locked contact stay, as the locked ones do.
+    const QSet<ObjectId> moving = movingIds(sheet);
+    return QSet<ObjectId>(moving).unite(
+        contactsOnPinsOf(sheet, m_document->design().library, moving));
 }
 
 void SheetEditor::transformDragged(Sheet (*transform)(const Sheet &, const QSet<ObjectId> &,
@@ -1069,7 +1077,7 @@ void SheetEditor::rotateSelection()
         return;
     }
     const Sheet *sheet = currentSheet();
-    if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
+    if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet, true))
         return;
     bool refused = false;
     const QSet<ObjectId> carried = carriedIds(*sheet);
@@ -1109,7 +1117,7 @@ void SheetEditor::transformSelection(
         return;
     }
     const Sheet *sheet = currentSheet();
-    if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet))
+    if (sheet == nullptr || m_selection.isEmpty() || refuseLocked(*sheet, true))
         return;
     bool refused = false;
     const QSet<ObjectId> carried = carriedIds(*sheet);
@@ -1181,15 +1189,24 @@ QString SheetEditor::joinsText(const QList<NetsJoined> &joins) const
     return told.join(QStringLiteral("; "));
 }
 
-void SheetEditor::flashLocked(const Sheet &sheet)
+void SheetEditor::flashLocked(const Sheet &sheet, bool moving)
 {
-    m_lockFlash.flash(QSet<ObjectId>(m_selection).subtract(movableIds(sheet, m_selection)));
+    if (!moving) {
+        m_lockFlash.flash(QSet<ObjectId>(m_selection).subtract(movableIds(sheet, m_selection)));
+        return;
+    }
+    // Moving, the parts held by locked contacts too, and those contacts.
+    const Library &library = m_document->design().library;
+    QSet<ObjectId> shown = QSet<ObjectId>(m_selection).subtract(movingIds(sheet));
+    shown.unite(lockedContactsOnPinsOf(sheet, library, movableIds(sheet, m_selection)));
+    m_lockFlash.flash(shown);
 }
 
-bool SheetEditor::refuseLocked(const Sheet &sheet)
+bool SheetEditor::refuseLocked(const Sheet &sheet, bool moving)
 {
-    flashLocked(sheet);
-    if (!hasLockable(sheet, m_selection) || !movableIds(sheet, m_selection).isEmpty())
+    flashLocked(sheet, moving);
+    if (!hasLockable(sheet, m_selection)
+        || !(moving ? movingIds(sheet) : movableIds(sheet, m_selection)).isEmpty())
         return false;
     emit message(partLockedMessage());
     return true;

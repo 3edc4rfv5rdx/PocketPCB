@@ -209,6 +209,25 @@ private slots:
         QVERIFY(contactsOnPinsOf(moved, library, {amp.otherJack}).isEmpty());
     }
 
+    // A locked contact holds its off-board part where it is, as if the part
+    // were locked; unlocked, it goes with the part.
+    void aLockedContactHoldsItsPart()
+    {
+        const Amplifier amp = amplifier();
+        const PlacedContacts placed = withContactsPlaced(amp.design, source(), {amp.otherJack});
+        Sheet sheet = placed.design.schematic.sheets.first();
+        const Library &library = placed.design.library;
+        QVERIFY(heldByLockedContacts(sheet, library, {amp.otherJack}).isEmpty());
+        const ObjectId one = *placed.placed.cbegin();
+        for (Component &each : sheet.components) {
+            if (each.id == one)
+                each.locked = true;
+        }
+        QCOMPARE(heldByLockedContacts(sheet, library, {amp.otherJack, amp.jack}),
+                 QSet<ObjectId>({amp.otherJack}));
+        QCOMPARE(lockedContactsOnPinsOf(sheet, library, {amp.otherJack}), QSet<ObjectId>({one}));
+    }
+
     // A pin with a wire pad on its end gets no other.
     void aPinWithAPadGetsNoMore()
     {

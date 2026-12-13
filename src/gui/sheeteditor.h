@@ -407,8 +407,8 @@ private:
     // anchor, else the middle of the selection.
     Point selectionCenter(const Sheet &sheet) const;
     // What moving, turning or mirroring the selection on 'sheet' takes: the
-    // selection and the contacts on the pins of the off-board parts in it
-    // that may move (contactsOnPinsOf()).
+    // selection that may move (movingIds()) and the contacts on the pins of
+    // the off-board parts in it (contactsOnPinsOf()).
     QSet<ObjectId> carriedIds(const Sheet &sheet) const;
     // The selected objects of 'sheet', placed about the point they are
     // turned about, which comes to lie at the origin.
@@ -454,10 +454,15 @@ private:
     // Says in the status bar that what is chosen is locked when all of it
     // that may be is, and nothing else would move; true then. The locked
     // ones chosen are shown red for a moment either way (flashLocked()).
-    bool refuseLocked(const Sheet &sheet);
+    // 'moving': for a move, turn or mirror, where an off-board part a
+    // locked contact holds (heldByLockedContacts()) counts as locked.
+    bool refuseLocked(const Sheet &sheet, bool moving = false);
     // The locked objects chosen, which a move, a turn or a delete leaves,
     // shown red for a moment.
-    void flashLocked(const Sheet &sheet);
+    void flashLocked(const Sheet &sheet, bool moving = false);
+    // The ones chosen that a move takes: not locked, nor held by a locked
+    // contact.
+    QSet<ObjectId> movingIds(const Sheet &sheet) const;
     // Tells that an edit was not done: the wires could not follow it
     // without changing which pins are joined (see wiring.h).
     void tellWiresRefused();

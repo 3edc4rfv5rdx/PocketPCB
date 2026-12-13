@@ -71,6 +71,31 @@ QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
     return found;
 }
 
+QSet<ObjectId> lockedContactsOnPinsOf(const Sheet &sheet, const Library &library,
+                                      const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> locked;
+    for (const ObjectId &id : ids) {
+        for (const ObjectId &contact : contactsOnPinsOf(sheet, library, {id})) {
+            const Component *found = findById(sheet.components, contact);
+            if (found != nullptr && found->locked)
+                locked.insert(contact);
+        }
+    }
+    return locked;
+}
+
+QSet<ObjectId> heldByLockedContacts(const Sheet &sheet, const Library &library,
+                                    const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> held;
+    for (const ObjectId &id : ids) {
+        if (!lockedContactsOnPinsOf(sheet, library, {id}).isEmpty())
+            held.insert(id);
+    }
+    return held;
+}
+
 PlacedContacts withContactsPlaced(const Design &design, const Library &source,
                                   const QSet<ObjectId> &only)
 {
