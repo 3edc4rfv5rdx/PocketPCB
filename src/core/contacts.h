@@ -49,10 +49,9 @@ bool isWirePad(const Placement &placement, const Design &design);
 bool isWirePadComponent(const Component &component, const Library &library);
 // Where the wire of the wire pad 'placement' goes, by the nets of its
 // pads in their order: the off-board pin its pin stands on in the
-// schematic ("SA1.2"); for a pin standing on none, the name its net was
-// given (a power symbol, a label, the table of nets), else the pins of
-// off-board components on it ("BA1.1, SA1.2"), else its name; each once.
-// Empty for a pad on no net.
+// schematic ("SA1.2"); for a pin standing on none, what a connector's
+// contact on its net says (contactLabel()); each once. Empty for a pad on
+// no net or on a net of a name made up with no off-board pin.
 QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
                      const Schematic &schematic, const Library &library);
 // What the label of a connector's contact on the net 'netName' says: the

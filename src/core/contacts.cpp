@@ -223,6 +223,17 @@ PinsTouching offBoardPinsTouching(const Schematic &schematic, const Library &lib
     return result;
 }
 
+// What a contact on 'net' is labelled with (contactLabel()): the pins of
+// the components 'offBoard' on it, else the name it was given; empty for a
+// name made up.
+QString netLabel(const Net &net, const QSet<ObjectId> &offBoard)
+{
+    const QString far = offBoardPinsText(net, offBoard);
+    if (!far.isEmpty())
+        return far;
+    return net.named ? net.name : QString();
+}
+
 // wirePadLabel() with what it needs of the schematic made once.
 QString wirePadLabelOf(const Placement &placement, const QList<Net> &nets,
                        const QSet<ObjectId> &offBoard, const PinsTouching &touching)
@@ -234,11 +245,9 @@ QString wirePadLabelOf(const Placement &placement, const QList<Net> &nets,
     for (auto it = placement.padNets.cbegin(); it != placement.padNets.cend(); ++it) {
         QString text = pinsText(own.value(it.key()));
         if (text.isEmpty()) {
-            // Standing apart: the name a net was given says it shortest.
+            // Standing apart: as a connector's contact on that net.
             const Net *net = netNamed(nets, it.value());
-            const QString far = net != nullptr && !net->named ? offBoardPinsText(*net, offBoard)
-                                                              : QString();
-            text = far.isEmpty() ? it.value() : far;
+            text = net != nullptr ? netLabel(*net, offBoard) : QString();
         }
         if (!text.isEmpty() && !parts.contains(text))
             parts.append(text);
@@ -258,12 +267,7 @@ QString wirePadLabel(const Placement &placement, const QList<Net> &nets,
 QString contactLabel(const QString &netName, const QList<Net> &nets, const Schematic &schematic)
 {
     const Net *net = netNamed(nets, netName);
-    if (net == nullptr)
-        return QString();
-    const QString far = offBoardPinsText(*net, offBoardComponents(schematic));
-    if (!far.isEmpty())
-        return far;
-    return net->named ? net->name : QString();
+    return net != nullptr ? netLabel(*net, offBoardComponents(schematic)) : QString();
 }
 
 bool hasContactLabels(const Placement &placement, const Design &design)

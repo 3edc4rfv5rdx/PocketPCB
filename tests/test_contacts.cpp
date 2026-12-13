@@ -233,7 +233,8 @@ private slots:
     }
 
     // A wire pad on the board is labelled with the off-board pins of its
-    // net, or the net's name when it has none; other parts are not.
+    // net, or the name given to the net when it has none; other parts are
+    // not.
     void wirePadsAreLabelledWhereTheirWireGoes()
     {
         Amplifier amp = amplifier();
@@ -273,18 +274,36 @@ private slots:
         pad.padNets.insert(QStringLiteral("1"), jackNet);
         QCOMPARE(wirePadLabel(pad, all, amp.design.schematic, amp.design.library),
                  QStringLiteral("XS1.1"));
-        // A net with no off-board pin is told by its name.
+        // A net with no off-board pin is told by the name it was given; a
+        // name made up says nothing, as on a connector's contact.
+        QList<Net> withGround = all;
+        Net ground;
+        ground.name = QStringLiteral("GND");
+        ground.named = true;
+        withGround.append(ground);
+        Net temp;
+        temp.name = QStringLiteral("Temp5");
+        withGround.append(temp);
         Placement other = pad;
         other.padNets.insert(QStringLiteral("1"), QStringLiteral("GND"));
-        QCOMPARE(wirePadLabel(other, all, amp.design.schematic, amp.design.library),
+        QCOMPARE(wirePadLabel(other, withGround, amp.design.schematic, amp.design.library),
                  QStringLiteral("GND"));
-        // Standing apart on a net given a name: the name.
+        QCOMPARE(contactLabel(QStringLiteral("GND"), withGround, amp.design.schematic),
+                 QStringLiteral("GND"));
+        other.padNets.insert(QStringLiteral("1"), QStringLiteral("Temp5"));
+        QVERIFY(wirePadLabel(other, withGround, amp.design.schematic, amp.design.library)
+                    .isEmpty());
+        QVERIFY(contactLabel(QStringLiteral("Temp5"), withGround, amp.design.schematic).isEmpty());
+        // Standing apart on a net given a name: its off-board pins still
+        // come first, as on a connector's contact.
         QList<Net> named = all;
         for (Net &net : named) {
             if (net.name == jackNet)
                 net.named = true;
         }
-        QCOMPARE(wirePadLabel(pad, named, amp.design.schematic, amp.design.library), jackNet);
+        QCOMPARE(wirePadLabel(pad, named, amp.design.schematic, amp.design.library),
+                 QStringLiteral("XS1.1"));
+        QCOMPARE(contactLabel(jackNet, named, amp.design.schematic), QStringLiteral("XS1.1"));
         // A wire pad whose pin stands on an off-board pin is labelled with
         // that pin alone, whatever else its net holds.
         Component onToggle = padComponent;
