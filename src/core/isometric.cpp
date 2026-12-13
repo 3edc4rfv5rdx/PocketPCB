@@ -937,6 +937,34 @@ public:
         return true;
     }
 
+    // The zoom and the pan that fit all it draws into 'target', in the
+    // middle; zoom 1 and no pan when nothing is drawn.
+    Board3dFit fitAll(const QRectF &target)
+    {
+        if (!fitInto(target, 1, QPointF()))
+            return {};
+        // Where everything is drawn at zoom 1, from the middle of 'target'.
+        double left = 0;
+        double right = 0;
+        double top = 0;
+        double bottom = 0;
+        bool first = true;
+        for (const Point3 &corner : corners()) {
+            const QPointF at = screenOf(corner) * m_scale;
+            left = first ? at.x() : std::min(left, at.x());
+            right = first ? at.x() : std::max(right, at.x());
+            top = first ? at.y() : std::min(top, at.y());
+            bottom = first ? at.y() : std::max(bottom, at.y());
+            first = false;
+        }
+        if (first || right - left <= 0 || bottom - top <= 0)
+            return {};
+        const double zoom = FILL_SHARE
+                            * std::min(target.width() / (right - left),
+                                       target.height() / (bottom - top));
+        return Board3dFit{zoom, -QPointF((left + right) / 2, (top + bottom) / 2) * zoom};
+    }
+
     // The placement whose body is painted last at 'point' among the solids
     // on the side seen, those paint() paints over all else; -1 for none.
     int placementAt(const QRectF &target, double zoom, const QPointF &pan, const QPointF &point)
@@ -1348,6 +1376,11 @@ void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill>
                   const BoardView &view, const QRectF &target, double zoom, const QPointF &pan)
 {
     BoardScene(design, view, &fills).paint(painter, target, zoom, pan);
+}
+
+Board3dFit board3dFit(const Design &design, const BoardView &view, const QRectF &target)
+{
+    return BoardScene(design, view).fitAll(target);
 }
 
 int board3dPlacementAt(const Design &design, const BoardView &view, const QRectF &target,

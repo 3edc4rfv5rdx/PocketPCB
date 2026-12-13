@@ -208,8 +208,9 @@ void Board3dView::setBottom(bool bottom)
 
 void Board3dView::fit()
 {
-    m_zoom = 1;
-    m_pan = QPointF();
+    const Board3dFit fitted = board3dFit(m_document->design(), m_view, QRectF(rect()));
+    m_zoom = fitted.zoom;
+    m_pan = fitted.pan;
     update();
 }
 

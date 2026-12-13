@@ -113,6 +113,14 @@ struct BoardView
 void paintBoard3d(QPainter &painter, const Design &design, const QList<ZoneFill> &fills,
                   const BoardView &view, const QRectF &target, double zoom = 1,
                   const QPointF &pan = QPointF());
+// The zoom and the pan of paintBoard3d() that fit what it draws of 'design',
+// as 'view' sees it now, into 'target', in its middle.
+struct Board3dFit
+{
+    double zoom = 1;
+    QPointF pan;
+};
+Board3dFit board3dFit(const Design &design, const BoardView &view, const QRectF &target);
 // The index of the placement of 'design' whose body paintBoard3d(), with
 // the same arguments, draws at 'point' on the side seen, over the rest;
 // -1 for none.

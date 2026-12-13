@@ -42,7 +42,7 @@ public:
     void turn(int step);
     // Puts the viewer as high on the side 'bottom' says.
     void setBottom(bool bottom);
-    // Fits the board into the widget again.
+    // Fits the board, as it is seen now, into the widget, in its middle.
     void fit();
     // Shows the middle of the board at its real size, in the middle.
     void showActualSize();

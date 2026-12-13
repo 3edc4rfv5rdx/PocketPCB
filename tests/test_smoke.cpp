@@ -482,7 +482,9 @@ private slots:
         QVERIFY(board3d->zoom() > 1);
         QCOMPARE(window.canvas()->pixelsPerMm(), canvasZoom);
         window.findChild<QAction *>(QStringLiteral("actionZoomFit"))->trigger();
-        QCOMPARE(board3d->zoom(), 1.0);
+        QCOMPARE(board3d->zoom(), board3dFit(window.document()->design(), board3d->view(),
+                                             QRectF(board3d->rect()))
+                                      .zoom);
 
         // The board's tab shows the board again, the tab staying.
         tabs->setCurrentIndex(1);

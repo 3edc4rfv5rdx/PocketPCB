@@ -356,6 +356,36 @@ private slots:
         const double one = board3dActualZoom(design, view, target, 4);
         QVERIFY(one > 0.1 && one < 10);
         QVERIFY(std::abs(board3dActualZoom(design, view, target, 8) - 2 * one) < 1e-9);
+
+        // Fitted as seen: what is drawn fills a wide target across its
+        // height or its width, in its middle, larger than the ball fitted.
+        const QRectF wide(0, 0, 600, 240);
+        const Board3dFit fitted = board3dFit(design, view, wide);
+        QVERIFY(fitted.zoom > 1);
+        QImage image(600, 240, QImage::Format_RGB32);
+        image.fill(Qt::black);
+        {
+            QPainter painter(&image);
+            paintBoard3d(painter, design, {}, view, wide, fitted.zoom, fitted.pan);
+        }
+        int left = image.width();
+        int right = -1;
+        int top = image.height();
+        int bottom = -1;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixelColor(x, y) == QColor(Qt::black))
+                    continue;
+                left = std::min(left, x);
+                right = std::max(right, x);
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
+            }
+        }
+        QVERIFY(right > left && bottom > top);
+        QVERIFY(bottom - top > 0.85 * image.height() || right - left > 0.85 * image.width());
+        QVERIFY(std::abs((left + right) / 2.0 - image.width() / 2.0) < 10);
+        QVERIFY(std::abs((top + bottom) / 2.0 - image.height() / 2.0) < 10);
     }
 };
 
