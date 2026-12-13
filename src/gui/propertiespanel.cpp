@@ -13,6 +13,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPalette>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -310,11 +311,25 @@ void PropertiesPanel::refresh(bool force)
         m_comment->setText(chosen.isEmpty() || m_commentsDiffer ? QString()
                                                                 : chosen.first().comment);
 
-    // On the board only read: shown, none of it edited.
+    // On the board only read: shown, none of it edited, its text greyed
+    // less than that of a field with nothing to show, to be read.
+    QPalette readable = palette();
     if (onBoard) {
-        for (QWidget *field : std::initializer_list<QWidget *>{
-                 m_designator, m_unit, m_value, m_footprint, m_offBoard, m_locked, m_power,
-                 m_comment})
+        for (const QPalette::ColorRole role :
+             {QPalette::Text, QPalette::ButtonText, QPalette::WindowText}) {
+            const QColor normal = readable.color(QPalette::Active, role);
+            const QColor grey = readable.color(QPalette::Disabled, role);
+            readable.setColor(QPalette::Disabled, role,
+                              QColor((normal.red() + grey.red()) / 2,
+                                     (normal.green() + grey.green()) / 2,
+                                     (normal.blue() + grey.blue()) / 2));
+        }
+    }
+    for (QWidget *field : std::initializer_list<QWidget *>{
+             m_designator, m_unit, m_value, m_footprint, m_offBoard, m_locked, m_power,
+             m_comment}) {
+        field->setPalette(readable);
+        if (onBoard)
             field->setEnabled(false);
     }
 }
