@@ -688,8 +688,34 @@ bool Router::route(const RatsnestLine &line)
     if (m_laid.contains(lineKey(line)))
         return false;
     const Library &library = m_design.library;
-    const QList<NetPad> pads = netPads(m_board, library);
-    const QList<int> groups = copperRoots(m_board, pads);
+    // The tracks of the class of the net and the narrower ones they may
+    // take (neckWidths()), and the levels of the grid for them.
+    // A connection of a group of pins is laid in the group's class.
+    const NetClass *netClass = trackClass(m_design, line.net, line.netClass);
+    const Rules &boardRules = m_design.project.rules;
+    QList<Coord> widths{netClass != nullptr ? netClass->trackWidth
+                                            : boardRules.defaultTrackWidth};
+    widths.append(neckWidths(m_design.project, netClass, widths.first()));
+    QList<int> levels;
+    for (const Coord width : std::as_const(widths))
+        levels.append(levelOf(width));
+    const Coord viaSize = netClass != nullptr ? netClass->viaSize : boardRules.viaSize;
+    const int viaLevel = levelOf(viaSize);
+    // The copper the way may start from and end on. A connection of a group
+    // of pins counts only the tracks and the vias as big as its own, so that
+    // it goes on neither from a thinner track of the net nor from a pad only
+    // a thinner track joins: what it carries does not pass through one.
+    const bool ofGroup = !line.netClass.isEmpty();
+    Board wide;
+    if (ofGroup) {
+        wide = m_board;
+        wide.tracks.removeIf(
+            [&widths](const Track &track) { return track.width < widths.first(); });
+        wide.vias.removeIf([viaSize](const Via &via) { return via.size < viaSize; });
+    }
+    const Board &joining = ofGroup ? wide : m_board;
+    const QList<NetPad> pads = netPads(joining, library);
+    const QList<int> groups = copperRoots(joining, pads);
     const auto padAt = [&pads, &line](const Point &at) {
         for (int i = 0; i < pads.size(); ++i) {
             if (pads.at(i).at == at && pads.at(i).net == line.net)
@@ -710,28 +736,12 @@ bool Router::route(const RatsnestLine &line)
     const int fromGroup = from >= 0 ? groups.at(from) : -1;
     const int toGroup = to >= 0 ? groups.at(to) : -1;
     const int net = netIndex(line.net);
-    // The tracks of the class of the net and the narrower ones they may
-    // take (neckWidths()), and the levels of the grid for them.
-    // A connection of a group of pins is laid in the group's class.
-    const NetClass *netClass = trackClass(m_design, line.net, line.netClass);
-    const Rules &boardRules = m_design.project.rules;
-    QList<Coord> widths{netClass != nullptr ? netClass->trackWidth
-                                            : boardRules.defaultTrackWidth};
-    widths.append(neckWidths(m_design.project, netClass, widths.first()));
-    QList<int> levels;
-    for (const Coord width : std::as_const(widths))
-        levels.append(levelOf(width));
-    const Coord viaSize = netClass != nullptr ? netClass->viaSize : boardRules.viaSize;
-    const int viaLevel = levelOf(viaSize);
 
     // The copper of the two groups the line joins: the way may start from
     // and end on any of it, the pads, the vias and the tracks laid, whatever
     // lies round it, so a connection goes on from a track there instead of
     // running beside it. Each node is tied to the point of copper it stands
-    // for, the middle of a pad, or itself on a track. A connection of a
-    // group of pins goes on only from tracks and vias as big as its own, so
-    // that what it carries does not pass through a thinner track of the net.
-    const bool ofGroup = !line.netClass.isEmpty();
+    // for, the middle of a pad, or itself on a track.
     QList<GridNode> starts;
     QList<GridNode> goals;
     QHash<qint64, Point> own;
@@ -750,11 +760,9 @@ bool Router::route(const RatsnestLine &line)
         if (pads.at(i).bottom)
             take(groups.at(i), pads.at(i).at, layerOf(BoardSide::Bottom), pads.at(i).at);
     }
-    const int trackCount = int(m_board.tracks.size());
+    const int trackCount = int(joining.tracks.size());
     for (int t = 0; t < trackCount; ++t) {
-        const Track &track = m_board.tracks.at(t);
-        if (ofGroup && track.width < widths.first())
-            continue;
+        const Track &track = joining.tracks.at(t);
         const int group = groups.at(pads.size() + t);
         const int layer = layerOf(track.side);
         // Every node along a track on the grid, else its ends.
@@ -769,12 +777,10 @@ bool Router::route(const RatsnestLine &line)
             take(group, at, layer, onGrid ? m_grid->point(m_grid->nearest(at, layer)) : at);
         }
     }
-    for (int v = 0; v < m_board.vias.size(); ++v) {
-        if (ofGroup && m_board.vias.at(v).size < viaSize)
-            continue;
+    for (int v = 0; v < joining.vias.size(); ++v) {
         const int group = groups.at(pads.size() + trackCount + v);
         for (int layer = 0; layer < m_grid->layers(); ++layer)
-            take(group, m_board.vias.at(v).at, layer, m_board.vias.at(v).at);
+            take(group, joining.vias.at(v).at, layer, joining.vias.at(v).at);
     }
     // A line to an area ends where the way first comes into its piece: the
     // nodes of it a track may go through with one beside them outside it;
@@ -1406,6 +1412,21 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     return after;
 }
 
+// Which of 'lines', not empty, to lay next: those of a group of pins first,
+// so that the wider tracks find their way before the thinner ones of their
+// net close it; then the shortest.
+RatsnestLine nextLine(const QList<RatsnestLine> &lines)
+{
+    const auto rank = [](const RatsnestLine &line) {
+        return std::make_pair(line.netClass.isEmpty(),
+                              QLineF(toMm(line.from), toMm(line.to)).length());
+    };
+    return *std::min_element(lines.cbegin(), lines.cend(),
+                             [&rank](const RatsnestLine &a, const RatsnestLine &b) {
+                                 return rank(a) < rank(b);
+                             });
+}
+
 // The connections of 'board' still to lay, of the nets 'nets' (of every
 // net when it is empty), with both ends on the board of 'router'; what the
 // fills of its copper areas, 'fills', join is not. The library and the
@@ -1423,7 +1444,7 @@ QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const De
     return lines;
 }
 
-// Each connection still to lay on 'working' laid once, the shortest first,
+// Each connection still to lay on 'working' laid once, in the order of nextLine(),
 // without taking any up: the board, and how many found no way.
 std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets, WireLinks links,
                                const std::function<bool()> &keepGoing)
@@ -1439,12 +1460,7 @@ std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets,
         }
         if (lines.isEmpty() || !keepGoing())
             break;
-        const auto length = [](const RatsnestLine &line) {
-            return QLineF(toMm(line.from), toMm(line.to)).length();
-        };
-        const RatsnestLine line = *std::min_element(
-            lines.cbegin(), lines.cend(),
-            [&length](const RatsnestLine &a, const RatsnestLine &b) { return length(a) < length(b); });
+        const RatsnestLine line = nextLine(lines);
         if (!router.route(line))
             failed.append(line);
     }
@@ -1632,13 +1648,7 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
                 break;
             continue;
         }
-        // The shortest first.
-        const auto length = [](const RatsnestLine &line) {
-            return QLineF(toMm(line.from), toMm(line.to)).length();
-        };
-        const RatsnestLine line = *std::min_element(
-            lines.cbegin(), lines.cend(),
-            [&length](const RatsnestLine &a, const RatsnestLine &b) { return length(a) < length(b); });
+        const RatsnestLine line = nextLine(lines);
         if (!router->route(line) && !stop)
             failed.append(line);
     }

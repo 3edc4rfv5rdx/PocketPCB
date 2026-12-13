@@ -233,9 +233,11 @@ struct ComponentShown
 // everything placed on the sheet. Texts stay readable whatever way a symbol
 // is turned or mirrored. An index out of range draws nothing. Symbols come
 // from 'library'; one it lacks is drawn as a red square with a question mark.
-// Rated powers are shown as 'power' says.
+// Rated powers are shown as 'power' says. 'boldWires', pieces of wires in
+// millimetres, are drawn twice as thick, under the dots where wires join.
 void paintSheet(QPainter &painter, const Schematic &schematic, const Library &library,
-                int index, const TitleBlock &titleBlock, const ComponentShown &power);
+                int index, const TitleBlock &titleBlock, const ComponentShown &power,
+                const QList<QLineF> &boldWires = {});
 // A red ring around each of 'problems' on sheet 'index'.
 void paintErcMarks(QPainter &painter, const QList<ErcProblem> &problems, int index);
 // A ring around each of the board's 'problems': red for an error, orange

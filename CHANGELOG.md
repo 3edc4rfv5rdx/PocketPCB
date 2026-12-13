@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Wires of a group of pins no longer hide the junction dots, and its tracks are laid first and only from copper as wide
 - N: Edit > Class of the chosen wires routes the pins those wires join in another class than the rest of their net
 ## v0.29.629 (2026-12-11)
 - E: Update board carries tracks, vias, wire links and copper areas along when their net is renamed or joined to another

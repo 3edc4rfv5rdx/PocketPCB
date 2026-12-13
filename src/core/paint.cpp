@@ -1639,7 +1639,8 @@ QRectF paperRect(const Sheet &sheet)
 }
 
 void paintSheet(QPainter &painter, const Schematic &schematic, const Library &library,
-                int index, const TitleBlock &titleBlock, const ComponentShown &power)
+                int index, const TitleBlock &titleBlock, const ComponentShown &power,
+                const QList<QLineF> &boldWires)
 {
     if (index < 0 || index >= schematic.sheets.size())
         return;
@@ -1668,6 +1669,9 @@ void paintSheet(QPainter &painter, const Schematic &schematic, const Library &li
         painter.setPen(linePen(paintcolor::wire(), WIRE_WIDTH));
         painter.drawPolyline(toPolygon(wire.points));
     }
+    painter.setPen(linePen(paintcolor::wire(), 2 * WIRE_WIDTH));
+    for (const QLineF &piece : boldWires)
+        painter.drawLine(piece);
     painter.setPen(Qt::NoPen);
     painter.setBrush(inked(paintcolor::junction()));
     for (const Point &dot : junctions(sheet, library))

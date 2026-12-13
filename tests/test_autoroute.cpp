@@ -146,6 +146,52 @@ class TestAutoroute : public QObject
     Q_OBJECT
 
 private slots:
+    // Pad 1 of the left part and of the right one are a group of pins of
+    // the power class; a third pad of A, nearer the right part, joins the
+    // left one by a thin track laid by hand. The group's connection is laid
+    // in its class, from the left pad itself: not from the third pad, which
+    // only the thin track joins.
+    void aGroupOfPinsIsLaidInItsClassFromItsOwnCopper()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(60), mmToNm(30));
+        design.board.placements = {
+            placement(mm(10.16, 15.24), QStringLiteral("A"), QStringLiteral("X")),
+            placement(mm(40.64, 15.24), QStringLiteral("A"), QStringLiteral("Y")),
+            placement(mm(20.32, 22.86), QStringLiteral("A"), QStringLiteral("Z"))};
+        for (Placement &placement : design.board.placements)
+            placement.component = newObjectId();
+        const Point third = mm(17.78, 22.86);
+        Track thin;
+        thin.id = newObjectId();
+        thin.side = BoardSide::Bottom;
+        thin.net = QStringLiteral("A");
+        thin.width = mmToNm(0.5);
+        thin.from = mm(7.62, 15.24);
+        thin.to = third;
+        design.board.tracks = {thin};
+        const QString power = design.project.powerClass;
+        design.project.pinGroups = {
+            PinGroup{power,
+                     {PinRef{design.board.placements.at(0).component, QStringLiteral("1")},
+                      PinRef{design.board.placements.at(1).component, QStringLiteral("1")}}}};
+        const NetClass *powerClass = nullptr;
+        for (const NetClass &netClass : design.project.netClasses) {
+            if (netClass.name == power)
+                powerClass = &netClass;
+        }
+        QVERIFY(powerClass != nullptr);
+        const AutorouteResult result = autorouted(design, {QStringLiteral("A")});
+        QCOMPARE(result.unrouted, 0);
+        const QList<Track> laid = newTracks(design.board, result.board);
+        QVERIFY(!laid.isEmpty());
+        for (const Track &track : laid) {
+            QCOMPARE(track.width, powerClass->trackWidth);
+            QVERIFY(track.from != third && track.to != third);
+        }
+    }
+
     void aConnectionIsLaidOnOneSideAroundAPad()
     {
         const Design design = twoParts();
