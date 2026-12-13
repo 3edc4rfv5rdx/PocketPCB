@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Place wire pads puts one pad where pins of two off-board parts meet, not two
 - E: Edit … from library opens the part of several of its units chosen on a sheet
 - E: The Properties panel names a part chosen on the board that is not on the schematic
 - F: The part under the cursor in 3D is told from the picture painted, not by building the board again

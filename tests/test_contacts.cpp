@@ -134,12 +134,20 @@ class TestContacts : public QObject
 
 private slots:
     // Every pin of an off-board part gets a wire pad, whatever it is joined
-    // to: the two jacks and the switch, two pins each.
+    // to: the two jacks and the switch, two pins each, but the jack's pin 2
+    // and the switch's pin 1 meet at (5, 0) and share one.
     void everyPinOfAnOffBoardPartGetsAPad()
     {
         const Amplifier amp = amplifier();
         const PlacedContacts placed = withContactsPlaced(amp.design, source());
-        QCOMPARE(placed.placed.size(), 6);
+        QCOMPARE(placed.placed.size(), 5);
+        int atMeeting = 0;
+        for (const Component &each : placed.design.schematic.sheets.first().components) {
+            if (placed.placed.contains(each.id)
+                && componentPoint(each, Point{-PIN_GRID, 0}) == mm(5, 0))
+                ++atMeeting;
+        }
+        QCOMPARE(atMeeting, 1);
         QVERIFY(placed.design.library.parts.contains(QLatin1String(WIRE_PAD_PART)));
 
         // On the jack's pin, its body further left, on the wire.
@@ -157,7 +165,7 @@ private slots:
         QVERIFY(down != nullptr);
         QCOMPARE(down->rotation, 90);
 
-        // Numbered on: J1 to J6.
+        // Numbered on: J1 to J5.
         QSet<QString> designators;
         for (const Component &each : placed.design.schematic.sheets.first().components) {
             if (placed.placed.contains(each.id))
@@ -165,7 +173,7 @@ private slots:
         }
         QCOMPARE(designators, QSet<QString>({QStringLiteral("J1"), QStringLiteral("J2"),
                                              QStringLiteral("J3"), QStringLiteral("J4"),
-                                             QStringLiteral("J5"), QStringLiteral("J6")}));
+                                             QStringLiteral("J5")}));
     }
 
     // A pin marked not connected gets none.

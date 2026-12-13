@@ -22,6 +22,7 @@ struct PlacedContacts
 // 'design' with a contact (WIRE_PAD_PART, taken from 'source' into the
 // project's library when it lacks it) on every pin of an off-board
 // component that has no wire pad on its end yet and no no-connect mark,
+// one for all the pins ending at one point,
 // of the components 'only'
 // when it is not empty: a pad for the wire of each pin, whether the wire
 // is soldered to it or not is the user's to say. A contact joins its pin's

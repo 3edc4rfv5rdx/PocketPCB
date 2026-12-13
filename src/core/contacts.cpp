@@ -124,6 +124,8 @@ PlacedContacts withContactsPlaced(const Design &design, const Library &source,
                                changed.project.designatorStyle, links);
             changed.schematic.sheets[s].components.append(piece.components.first());
             result.placed.insert(contact.id);
+            // Another off-board pin ending here takes this one.
+            padded.insert({pin.at.x, pin.at.y});
         }
     }
     if (result.placed.isEmpty())
