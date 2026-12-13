@@ -249,20 +249,42 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
             around.add(other);
             continue;
         }
-        // Each end goes exactly where the segment takes it: on the grid it
-        // could otherwise end on any wire of its net instead, leaving what
-        // it was joined to there (ledTo() 'exact').
+        // An end led to 'to' may stop short of it on a segment through it,
+        // as on the step the moved segment leaves at its end; elsewhere on
+        // its net, where the grid may end it (ledTo() not 'exact'), it would
+        // leave what it was joined to, so there it goes exactly to 'to'.
+        const auto stopsBy = [&result, i](const Point &end, const Point &to) {
+            if (end == to)
+                return true;
+            for (int j = 0; j < result.wires.size(); ++j) {
+                if (j == i)
+                    continue;
+                const Wire &on = result.wires.at(j);
+                for (int k = 1; k < on.points.size(); ++k) {
+                    const QList<Point> piece = {on.points.at(k - 1), on.points.at(k)};
+                    if (isOnWire(piece, to) && isOnWire(piece, end))
+                        return true;
+                }
+            }
+            return false;
+        };
         const Obstacles own = around.laying(sheet, other.id);
+        const auto led = [&](const QList<Point> &points, const Point &to, const QList<Point> &kept,
+                             bool rejoin) {
+            const QList<Point> loose = ledTo(points, to, kept, rejoin, own);
+            if (!loose.isEmpty() && stopsBy(loose.last(), to))
+                return loose;
+            return ledTo(points, to, kept, rejoin, own, nullptr, true);
+        };
         QList<Point> moving = other.points;
         if (last)
-            moving = ledTo(moving, *last, jointsOn(sheet, other, {wire}, {lastEnd}), !first, own,
-                           nullptr, true);
+            moving = led(moving, *last, jointsOn(sheet, other, {wire}, {lastEnd}), !first);
         if (first && moving.size() >= 2) {
             QList<Point> kept = jointsOn(sheet, other, {wire}, {firstEnd});
             if (last)
                 kept.append(*last);
             std::reverse(moving.begin(), moving.end());
-            moving = ledTo(moving, *first, kept, !last, own, nullptr, true);
+            moving = led(moving, *first, kept, !last);
             std::reverse(moving.begin(), moving.end());
         }
         other.points = moving;

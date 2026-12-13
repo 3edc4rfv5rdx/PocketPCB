@@ -544,6 +544,25 @@ private slots:
             const Wire *followed = findById(moved.wires, branch);
             QVERIFY(followed != nullptr);
             QVERIFY2(followed->points == QList<Point>({h(26, 16), h(26, 0)}), name);
+
+            // Ending where the moved segment leaves a step, it stays straight
+            // and joined to the wire instead of going round the step in a
+            // loop: on the grid it stays where it is, on the step.
+            Sheet stepped;
+            stepped.wires = {wire({h(0, 2), h(14, 2), h(40, 2), h(40, 22)}),
+                             wire({h(14, 10), h(14, 2)})};
+            const Sheet up =
+                withSegmentMoved(stepped, library, stepped.wires.first().id, 0, h(0, -2), routing);
+            QCOMPARE(up.wires.size(), 2);
+            QVERIFY2(up.wires.first().points
+                         == QList<Point>({h(0, 0), h(14, 0), h(14, 2), h(40, 2), h(40, 22)}),
+                     name);
+            const QList<Point> &stays = up.wires.at(1).points;
+            QVERIFY2(stays.size() == 2 && stays.first() == h(14, 10)
+                         && isOnWire(up.wires.first(), stays.last()),
+                     name);
+            if (routing == WireRouting::Grid)
+                QCOMPARE(stays, QList<Point>({h(14, 10), h(14, 2)}));
         }
     }
 

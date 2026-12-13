@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A wire ending where a dragged piece of wire leaves a step stays joined there instead of looping round it
 - E: Dragging a piece of wire with grid routing no longer moves a wire joined at its corner onto another wire of the net, leaving a stub
 - E: DRC no longer flags a group's narrower tracks when a thin branch leaves the group at one of its pads
 - F: The bold wires of groups of pins are no longer worked out again on every repaint
