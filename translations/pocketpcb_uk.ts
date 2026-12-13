@@ -1495,6 +1495,14 @@
         <translation>Змінити посадкове місце з бібліотеки</translation>
     </message>
     <message>
+        <source>%1 has no footprint</source>
+        <translation>У %1 немає посадкового місця</translation>
+    </message>
+    <message>
+        <source>The part of %1 is not in the library</source>
+        <translation>Деталі %1 немає в бібліотеці</translation>
+    </message>
+    <message>
         <source>Choose a part in the library panel first</source>
         <translation>Спершу виберіть деталь на панелі бібліотеки</translation>
     </message>
