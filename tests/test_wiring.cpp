@@ -523,6 +523,30 @@ private slots:
                  QList<Point>({mm(5, 0), mm(7, 0), mm(7, -9), mm(8, -10)}));
     }
 
+    // A wire ending on a corner of the segment moved goes on to where the
+    // corner went, though another wire of its net lies nearer: on the grid
+    // too it does not jump across to that one.
+    void aWireOnTheMovedCornerFollowsIt()
+    {
+        const Library library;
+        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
+            Sheet sheet;
+            sheet.wires = {wire({h(0, 2), h(0, 0), h(26, 0), h(26, 2), h(40, 2), h(40, 22)}),
+                           wire({h(26, 16), h(26, 2)})};
+            const ObjectId branch = sheet.wires.at(1).id;
+            const Sheet moved =
+                withSegmentMoved(sheet, library, sheet.wires.first().id, 3, h(0, -2), routing);
+            const char *name = routing == WireRouting::Hand ? "hand" : "grid";
+            QCOMPARE(moved.wires.size(), 2);
+            QVERIFY2(moved.wires.first().points
+                         == QList<Point>({h(0, 2), h(0, 0), h(40, 0), h(40, 22)}),
+                     name);
+            const Wire *followed = findById(moved.wires, branch);
+            QVERIFY(followed != nullptr);
+            QVERIFY2(followed->points == QList<Point>({h(26, 16), h(26, 0)}), name);
+        }
+    }
+
     // A segment carries a wire whose both ends lie on it, whole; a wire
     // ending on the middle of that one goes along and stays joined, one only
     // crossing it does not become joined.

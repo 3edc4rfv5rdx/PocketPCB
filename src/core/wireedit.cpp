@@ -249,16 +249,20 @@ static Sheet segmentMoved(const Sheet &sheet, const Library &library, const Obje
             around.add(other);
             continue;
         }
+        // Each end goes exactly where the segment takes it: on the grid it
+        // could otherwise end on any wire of its net instead, leaving what
+        // it was joined to there (ledTo() 'exact').
         const Obstacles own = around.laying(sheet, other.id);
         QList<Point> moving = other.points;
         if (last)
-            moving = ledTo(moving, *last, jointsOn(sheet, other, {wire}, {lastEnd}), !first, own);
+            moving = ledTo(moving, *last, jointsOn(sheet, other, {wire}, {lastEnd}), !first, own,
+                           nullptr, true);
         if (first && moving.size() >= 2) {
             QList<Point> kept = jointsOn(sheet, other, {wire}, {firstEnd});
             if (last)
                 kept.append(*last);
             std::reverse(moving.begin(), moving.end());
-            moving = ledTo(moving, *first, kept, !last, own);
+            moving = ledTo(moving, *first, kept, !last, own, nullptr, true);
             std::reverse(moving.begin(), moving.end());
         }
         other.points = moving;
