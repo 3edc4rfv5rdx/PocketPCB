@@ -3,6 +3,7 @@
 #include "boardcopper.h"
 #include "coppershape.h"
 #include "footprintedit.h"
+#include "joins.h"
 #include "paint.h"
 #include "ratsnest.h"
 #include "trackedit.h"
@@ -310,26 +311,64 @@ private:
             const NetClass *netClass = m_classes.of(track.net);
             return netClass == nullptr || track.width >= netClass->trackWidth || track.necked;
         });
-        // Joined without the pads, which part the pieces.
-        const QList<int> roots = copperRoots(narrow, {});
+        const QList<NetPad> pads = netPads(narrow, m_design.library);
+        const auto onPadOf = [&pads](const Track &track, const Point &at) {
+            for (int p = 0; p < pads.size(); ++p) {
+                const NetPad &pad = pads.at(p);
+                if (track.net == pad.net && (track.side == BoardSide::Top ? pad.top : pad.bottom)
+                    && onPadSquare(pad.at, pad.sizeX, pad.sizeY, at))
+                    return p;
+            }
+            return -1;
+        };
+        // The pieces: tracks joined where one ends on another or on a via,
+        // but not on a pad, which parts them.
+        Joins joins;
+        for (int t = 0; t < narrow.tracks.size(); ++t)
+            joins.add();
+        for (int t = 0; t < narrow.tracks.size(); ++t) {
+            const Track &track = narrow.tracks.at(t);
+            for (const Point &end : {track.from, track.to}) {
+                if (onPadOf(track, end) >= 0)
+                    continue;
+                for (int o = 0; o < narrow.tracks.size(); ++o) {
+                    const Track &other = narrow.tracks.at(o);
+                    if (o == t || other.net != track.net)
+                        continue;
+                    const bool onVia = std::any_of(
+                        narrow.vias.cbegin(), narrow.vias.cend(), [&](const Via &via) {
+                            return via.net == track.net && via.at == end
+                                   && (other.from == end || other.to == end);
+                        });
+                    const bool onIt =
+                        other.side == track.side
+                        && QLineF(nearestOnPiece(toMm(other.from), toMm(other.to), toMm(end)),
+                                  toMm(end))
+                                   .length()
+                               <= nmToMm(other.width) / 2;
+                    if (onVia || onIt)
+                        joins.join(t, o);
+                }
+            }
+        }
         // The groups of the pads each piece reaches; -1 for a pad of none.
         QHash<int, QSet<int>> groupsOf;
-        for (const NetPad &pad : netPads(narrow, m_design.library)) {
-            int of = -1;
-            for (int g = 0; g < groups.size() && of < 0; ++g) {
-                if (groups.at(g).pins.contains(PinRef{pad.component, pad.number}))
-                    of = g;
-            }
-            for (int t = 0; t < narrow.tracks.size(); ++t) {
-                const Track &track = narrow.tracks.at(t);
-                if (track.net == pad.net && (track.side == BoardSide::Top ? pad.top : pad.bottom)
-                    && (onPadSquare(pad.at, pad.sizeX, pad.sizeY, track.from)
-                        || onPadSquare(pad.at, pad.sizeX, pad.sizeY, track.to)))
-                    groupsOf[roots.at(t)].insert(of);
+        for (int t = 0; t < narrow.tracks.size(); ++t) {
+            const Track &track = narrow.tracks.at(t);
+            for (const Point &end : {track.from, track.to}) {
+                const int p = onPadOf(track, end);
+                if (p < 0)
+                    continue;
+                int of = -1;
+                for (int g = 0; g < groups.size() && of < 0; ++g) {
+                    if (groups.at(g).pins.contains(PinRef{pads.at(p).component, pads.at(p).number}))
+                        of = g;
+                }
+                groupsOf[joins.root(t)].insert(of);
             }
         }
         for (int t = 0; t < narrow.tracks.size(); ++t) {
-            const QSet<int> of = groupsOf.value(roots.at(t));
+            const QSet<int> of = groupsOf.value(joins.root(t));
             if (of.size() != 1 || of.contains(-1))
                 continue;
             const QString groupClass = groups.at(*of.cbegin()).netClass;

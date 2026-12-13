@@ -710,7 +710,7 @@ private slots:
             placement.component = newObjectId();
             placement.footprint = QStringLiteral("one");
             placement.designator = QStringLiteral("U%1").arg(i + 1);
-            placement.at = toNm(at.at(i));
+            placement.at = Point{mmToNm(at.at(i).x()), mmToNm(at.at(i).y())};
             placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
             design.board.placements.append(placement);
         }

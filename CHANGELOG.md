@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: DRC no longer flags a group's narrower tracks when a thin branch leaves the group at one of its pads
 - F: The bold wires of groups of pins are no longer worked out again on every repaint
 - F: Bold wires of a group spanning sheets reach only the labels that lead to its pins
 - E: A neck in a group's wide track no longer cuts the group's copper apart

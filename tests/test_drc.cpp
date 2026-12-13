@@ -116,14 +116,14 @@ private slots:
     // net outside it to the net's.
     void aGroupOfANarrowerClassIsHeldToIt()
     {
+        // Net A, of no net of the schematic, is of the default class, here
+        // 1 mm; the group's class is 0.5 mm.
         Design d = design();
-        const QString power = d.project.powerClass;
-        const QString signal = d.project.defaultClass;
+        const QString narrower = d.project.powerClass;
         for (NetClass &netClass : d.project.netClasses) {
-            if (netClass.name == power)
+            if (netClass.name == d.project.defaultClass)
                 netClass.trackWidth = MM;
         }
-        d.project.classOfNet.insert(QStringLiteral("A"), power);
         Pad pad;
         pad.number = QStringLiteral("1");
         pad.sizeX = pad.sizeY = mmToNm(1.5);
@@ -142,7 +142,7 @@ private slots:
             placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
             d.board.placements.append(placement);
         }
-        d.project.pinGroups = {PinGroup{signal,
+        d.project.pinGroups = {PinGroup{narrower,
                                         {PinRef{ObjectId{20}, QStringLiteral("1")},
                                          PinRef{ObjectId{21}, QStringLiteral("1")}}}};
         d.board.tracks = {track(1, QStringLiteral("A"), at.at(0), at.at(1)),
