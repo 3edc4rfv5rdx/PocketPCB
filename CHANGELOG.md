@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The menu of the class of the chosen wires marks their class and names the net's own
 - E: Zoom in, zoom out, fit and actual size act on the 3D view while it is shown
 - E: Wires of a group of pins no longer hide the junction dots, and its tracks are laid first and only from copper as wide
 - N: Edit > Class of the chosen wires routes the pins those wires join in another class than the rest of their net

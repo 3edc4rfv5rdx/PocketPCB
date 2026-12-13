@@ -686,6 +686,67 @@ private slots:
         QVERIFY(window.statusText().contains(QStringLiteral("/nonexistent/pocketpcb")));
     }
 
+    // The menu of the class of the wires chosen marks their class: their
+    // net's, named, until a class is chosen for them; then that one.
+    void theClassOfTheChosenWiresIsMarked()
+    {
+        MainWindow window;
+        window.newProject();
+        Design design = window.document()->design();
+        Symbol symbol;
+        for (const QString &number : {QStringLiteral("1"), QStringLiteral("2")}) {
+            Pin pin;
+            pin.number = number;
+            pin.at = Point{0, Coord(symbol.pins.size()) * 2540000};
+            symbol.pins.append(pin);
+        }
+        design.library.symbols.insert(QStringLiteral("rs"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("rs");
+        design.library.parts.insert(QStringLiteral("res"), part);
+        Component first;
+        first.id = ObjectId{1};
+        first.part = QStringLiteral("res");
+        first.designator = QStringLiteral("R1");
+        Component second = first;
+        second.id = ObjectId{2};
+        second.designator = QStringLiteral("R2");
+        second.at = Point{20000000, 0};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {Point{0, 0}, Point{0, -10000000}, Point{20000000, -10000000},
+                       Point{20000000, 0}};
+        design.schematic.sheets[0].components = {first, second};
+        design.schematic.sheets[0].wires = {wire};
+        window.document()->change(QStringLiteral("Set up"), design);
+        window.showPage(0);
+        window.sheetEditor()->setSelection({wire.id});
+
+        QMenu *menu = window.findChild<QAction *>(QStringLiteral("actionWiresClass"))->menu();
+        QVERIFY(menu != nullptr);
+        const auto checked = [menu] {
+            QMetaObject::invokeMethod(menu, "aboutToShow");
+            QStringList texts;
+            for (const QAction *action : menu->actions()) {
+                if (action->isChecked())
+                    texts.append(action->text());
+            }
+            return texts;
+        };
+        const QString signal = design.project.defaultClass;
+        const QString power = design.project.powerClass;
+        QCOMPARE(checked(), QStringList({QStringLiteral("The net's class (") + signal
+                                         + QLatin1Char(')')}));
+        for (QAction *action : menu->actions()) {
+            if (action->text() == power)
+                action->trigger();
+        }
+        QCOMPARE(window.document()->design().project.pinGroups,
+                 (QList<PinGroup>{PinGroup{power, {PinRef{ObjectId{1}, QStringLiteral("1")},
+                                                   PinRef{ObjectId{2}, QStringLiteral("1")}}}}));
+        QCOMPARE(checked(), QStringList({power}));
+    }
+
     // Autoplace with the board out of line with the schematic says it did
     // not shorten the connections, and why.
     void autoplaceSaysWhyItDidNotShorten()

@@ -705,14 +705,23 @@ void MainWindow::createMenus()
     wiresClassMenu->menuAction()->setObjectName(QStringLiteral("actionWiresClass"));
     connect(wiresClassMenu, &QMenu::aboutToShow, this, [this, wiresClassMenu] {
         wiresClassMenu->clear();
-        for (const NetClass &netClass : m_document->design().project.netClasses) {
+        const Design &design = m_document->design();
+        const WiresClass current = chosenWiresClass();
+        for (const NetClass &netClass : design.project.netClasses) {
             const QString name = netClass.name;
-            connect(wiresClassMenu->addAction(name), &QAction::triggered, this,
-                    [this, name] { chooseWiresClass(name); });
+            QAction *choice = wiresClassMenu->addAction(name);
+            choice->setCheckable(true);
+            choice->setChecked(current.known && !current.ofNet && current.netClass == name);
+            connect(choice, &QAction::triggered, this, [this, name] { chooseWiresClass(name); });
         }
         wiresClassMenu->addSeparator();
-        connect(wiresClassMenu->addAction(tr("The net's class")), &QAction::triggered, this,
-                [this] { chooseWiresClass(QString()); });
+        QString ofNet = tr("The net's class");
+        if (!current.netsClass.isEmpty())
+            ofNet += QStringLiteral(" (") + current.netsClass + QLatin1Char(')');
+        QAction *netsChoice = wiresClassMenu->addAction(ofNet);
+        netsChoice->setCheckable(true);
+        netsChoice->setChecked(current.known && current.ofNet);
+        connect(netsChoice, &QAction::triggered, this, [this] { chooseWiresClass(QString()); });
     });
     addEditAction(SheetEditor::actionName(SheetEditor::Action::Wire), "actionWire",
                   QKeySequence(Qt::Key_W), &SheetEditor::startWiring);
@@ -2942,6 +2951,42 @@ void MainWindow::chooseWiresClass(const QString &netClass)
     m_document->change(wiresClassTitle() + QStringLiteral(": ") + shown, changed);
     if (!status.isEmpty())
         showStatus(status);
+}
+
+MainWindow::WiresClass MainWindow::chosenWiresClass() const
+{
+    WiresClass current;
+    const int sheet = m_sheetEditor->sheet();
+    const QList<QPair<ObjectId, QList<Point>>> lines = m_sheetEditor->chosenWireLines();
+    if (sheet < 0 || lines.isEmpty())
+        return current;
+    const Design &design = m_document->design();
+    const QList<Net> &all = m_sheetEditor->nets();
+    const WiresPinGroup group = pinGroupOfWires(all, design.schematic, design.library, sheet, lines);
+    if (group.problem != PinGroupProblem::None)
+        return current;
+    const PinRef &first = group.pins.first();
+    for (const Net &net : all) {
+        if (netHasPin(net, first.component, first.number))
+            current.netsClass = netClassOf(net, design.project, design.schematic);
+    }
+    // The class of the group of each pin, empty for none: one for all, or
+    // the pins differ and none is marked.
+    QSet<QString> classes;
+    for (const PinRef &pin : group.pins) {
+        QString of;
+        for (const PinGroup &pinGroup : design.project.pinGroups) {
+            if (pinGroup.pins.contains(pin))
+                of = pinGroup.netClass;
+        }
+        classes.insert(of);
+    }
+    if (classes.size() == 1) {
+        current.known = true;
+        current.netClass = *classes.cbegin();
+        current.ofNet = current.netClass.isEmpty();
+    }
+    return current;
 }
 
 QString MainWindow::wiresClassTitle()

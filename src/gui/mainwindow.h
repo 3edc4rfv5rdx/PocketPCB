@@ -255,6 +255,19 @@ private:
     // class 'netClass' (withPinGroup()) as one step, or with an empty class
     // left to their net's; why not in the status bar.
     void chooseWiresClass(const QString &netClass);
+    // The class of the wires chosen on the sheet, as the menu of classes
+    // marks it: of the group their pins are in, or their net's own.
+    struct WiresClass
+    {
+        // The pins on them all have the same: 'netClass', or their net's
+        // with 'ofNet'.
+        bool known = false;
+        bool ofNet = false;
+        QString netClass;
+        // The class of their net (netClassOf()); empty when no pin is on them.
+        QString netsClass;
+    };
+    WiresClass chosenWiresClass() const;
     // A swap, 'swapped', made the step 'title' of the document, the
     // components 'ids' chosen; the tracks it took back to the ratsnest
     // counted in the status bar.
