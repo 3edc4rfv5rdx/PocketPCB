@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A hand-drawn track from a group of pins to a pad outside it takes the net's width, and one begun on the group's wide track its class
 - E: Board update tidies the groups of pins, and ERC warns when a group's wires were cut apart
 - E: Pins of a group joined only by thinner tracks still show their connection, and DRC holds a narrower group to its class
 - F: The menu of the class of the chosen wires marks their class and names the net's own

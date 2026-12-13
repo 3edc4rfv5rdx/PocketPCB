@@ -64,22 +64,54 @@ QList<NetPad> netPads(const Board &board, const Library &library)
     return pads;
 }
 
-QString pinGroupClassAt(const Board &board, const Library &library,
-                        const QList<PinGroup> &groups, const Point &at, const QString &net)
+QString pinGroupClassAt(const Board &board, const Library &library, const PinGroups &groups,
+                        const Point &at, const QString &net)
 {
-    if (groups.isEmpty() || net.isEmpty())
+    if (groups.groups.isEmpty() || net.isEmpty())
         return QString();
     const QList<NetPad> pads = netPads(board, library);
-    for (const NetPad &pad : pads) {
-        if (pad.at != at || pad.net != net || pad.number.isEmpty())
+    for (const PinGroup &group : groups.groups) {
+        QList<int> members;
+        for (int p = 0; p < pads.size(); ++p) {
+            if (pads.at(p).net == net
+                && group.pins.contains(PinRef{pads.at(p).component, pads.at(p).number}))
+                members.append(p);
+        }
+        if (members.size() < 2)
             continue;
-        for (const PinGroup &group : groups) {
-            if (!group.pins.contains(PinRef{pad.component, pad.number}))
-                continue;
-            const auto held = std::count_if(pads.cbegin(), pads.cend(), [&](const NetPad &other) {
-                return other.net == net && group.pins.contains(PinRef{other.component, other.number});
-            });
-            if (held >= 2)
+        if (std::any_of(members.cbegin(), members.cend(),
+                        [&](int p) { return pads.at(p).at == at; }))
+            return group.netClass;
+        const NetClass *netClass = nullptr;
+        for (const NetClass &candidate : groups.classes) {
+            if (candidate.name == group.netClass)
+                netClass = &candidate;
+        }
+        if (netClass == nullptr)
+            continue;
+        // Copper as wide as the class joined to a pad of the group.
+        const Board wide = copperAsWide(board, netClass->trackWidth, netClass->viaSize);
+        const QList<int> roots = copperRoots(wide, pads);
+        QSet<int> ofGroup;
+        for (const int p : std::as_const(members))
+            ofGroup.insert(roots.at(p));
+        for (int p = 0; p < pads.size(); ++p) {
+            if (pads.at(p).at == at && pads.at(p).net == net && ofGroup.contains(roots.at(p)))
+                return group.netClass;
+        }
+        const int padCount = int(pads.size());
+        for (int t = 0; t < wide.tracks.size(); ++t) {
+            const Track &track = wide.tracks.at(t);
+            const double apart =
+                QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), toMm(at)), toMm(at))
+                    .length();
+            if (track.net == net && apart <= nmToMm(track.width) / 2
+                && ofGroup.contains(roots.at(padCount + t)))
+                return group.netClass;
+        }
+        for (int v = 0; v < wide.vias.size(); ++v) {
+            if (wide.vias.at(v).at == at && wide.vias.at(v).net == net
+                && ofGroup.contains(roots.at(padCount + int(wide.tracks.size()) + v)))
                 return group.netClass;
         }
     }

@@ -298,12 +298,10 @@ private slots:
                         {mm(55, 0), mm(35, 0), QStringLiteral("A")}}));
         // As many lines as without the group.
         QCOMPARE(ratsnest(board, library()).size(), 3);
-        const QList<PinGroup> &pinGroups = groups.groups;
-        QCOMPARE(pinGroupClassAt(board, library(), pinGroups, mm(5, 0), QStringLiteral("A")),
-                 power);
-        QVERIFY(pinGroupClassAt(board, library(), pinGroups, mm(15, 0), QStringLiteral("A"))
+        QCOMPARE(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("A")), power);
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(15, 0), QStringLiteral("A"))
                     .isEmpty());
-        QVERIFY(pinGroupClassAt(board, library(), pinGroups, mm(5, 0), QStringLiteral("B"))
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("B"))
                     .isEmpty());
 
         // Copper as wide as the class already joining the two: no line of
@@ -319,10 +317,15 @@ private slots:
         joined.tracks = {track};
         for (const RatsnestLine &line : ratsnest(joined, library(), {}, groups))
             QVERIFY(line.netClass.isEmpty());
+        // Along it, the copper is the group's.
+        QCOMPARE(pinGroupClassAt(joined, library(), groups, mm(30, 0), QStringLiteral("A")),
+                 power);
 
         // A thinner track joins them for the net but not for the group: its
         // line stays, the rest of the net tied as before.
         joined.tracks[0].width = MM / 2;
+        QVERIFY(pinGroupClassAt(joined, library(), groups, mm(30, 0), QStringLiteral("A"))
+                    .isEmpty());
         const QList<RatsnestLine> thin = ratsnest(joined, library(), {}, groups);
         QCOMPARE(thin.first(),
                  (RatsnestLine{mm(5, 0), mm(55, 0), QStringLiteral("A"), false, power}));
@@ -332,7 +335,7 @@ private slots:
         // One pin of the group left on the net: nothing of it.
         board.placements[3].padNets.insert(QStringLiteral("1"), QStringLiteral("B"));
         QCOMPARE(ratsnest(board, library(), {}, groups), ratsnest(board, library()));
-        QVERIFY(pinGroupClassAt(board, library(), pinGroups, mm(5, 0), QStringLiteral("A"))
+        QVERIFY(pinGroupClassAt(board, library(), groups, mm(5, 0), QStringLiteral("A"))
                     .isEmpty());
     }
 

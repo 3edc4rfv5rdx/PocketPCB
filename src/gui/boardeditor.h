@@ -577,8 +577,11 @@ private:
     // The pieces from the last point to 'target'.
     QList<Point> trackPieces(const Point &target) const;
     // Lays the pieces to 'target' as tracks, and 'via' with them when
-    // given, as one step named after 'action'.
-    void layTrack(const Point &target, Action action, const std::optional<Via> &via);
+    // given, as one step named after 'action'. With 'width', the pieces of
+    // the track laid since it began, as wide as it is laid, and these take
+    // that width instead, in the same step.
+    void layTrack(const Point &target, Action action, const std::optional<Via> &via,
+                  const std::optional<Coord> &width = std::nullopt);
     // A press in choosing on a placement's text, a hole or a placement;
     // false when there is none of them under 'at'.
     bool pressChoosable(const QPointF &at, bool adding, bool joined);
@@ -745,8 +748,9 @@ private:
     // clicked; the track goes on from that end.
     std::optional<Point> m_linkFrom;
     QString m_trackNet;
-    // The class of the group of pins whose pad the track starts on
-    // (pinGroupClassAt()), which it is laid in; empty for the net's own.
+    // The class of the group of pins whose copper the track starts on
+    // (pinGroupClassAt()), which it is laid in until it ends on copper
+    // outside the group; empty for the net's own.
     QString m_trackGroupClass;
     Coord m_trackWidth = 0;
     BoardSide m_trackSide = BoardSide::Top;

@@ -112,12 +112,13 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads);
 // laid of its part of the net. Empty when there is no such track or via.
 QSet<ObjectId> joinedCopper(const Board &board, const Library &library, const ObjectId &id);
 
-// The class of the group of pins of 'groups' (Project::pinGroups) that
-// holds the pin of a pad of 'board' on 'net' whose middle is 'at', when two
-// pads of the group or more are on that net, as ratsnest() ties them; empty
+// The class of the group of pins of 'groups' whose copper on 'net' is at
+// 'at': the middle of a pad of the group, or a pad, a track or a via that
+// copper as wide as the class (copperAsWide()) joins to one; only for a
+// group with two pads or more on that net, as ratsnest() ties them. Empty
 // when there is none.
-QString pinGroupClassAt(const Board &board, const Library &library,
-                        const QList<PinGroup> &groups, const Point &at, const QString &net);
+QString pinGroupClassAt(const Board &board, const Library &library, const PinGroups &groups,
+                        const Point &at, const QString &net);
 
 // Where the pad at 'padAt' of a footprint stands on the board when the
 // footprint is placed by 'placement': flipped for the bottom side, turned,

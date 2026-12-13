@@ -556,10 +556,22 @@ QList<Track> BoardEditor::trackPreview() const
     return preview;
 }
 
-void BoardEditor::layTrack(const Point &target, Action action, const std::optional<Via> &via)
+void BoardEditor::layTrack(const Point &target, Action action, const std::optional<Via> &via,
+                           const std::optional<Coord> &width)
 {
     Board board = m_document->design().board;
     QSet<ObjectId> ids;
+    if (width && !m_laid.isEmpty()) {
+        // The pieces laid since the track began, as wide as it was laid.
+        const QList<Track> &before = m_laid.first().design.board.tracks;
+        for (Track &track : board.tracks) {
+            if (track.width == m_trackWidth && findById(before, track.id) == nullptr) {
+                track.width = *width;
+                ids.insert(track.id);
+            }
+        }
+        m_trackWidth = *width;
+    }
     const QList<Point> points = trackPieces(target);
     for (int i = 1; i < points.size(); ++i) {
         Track track;
@@ -639,8 +651,8 @@ void BoardEditor::trackClick(const QPointF &at)
         m_trackFrom = copper->at;
         m_laid = {LaidPoint{copper->at, trackSide(), design}};
         m_trackNet = copper->net;
-        m_trackGroupClass = pinGroupClassAt(design.board, design.library,
-                                            design.project.pinGroups, copper->at, m_trackNet);
+        m_trackGroupClass =
+            pinGroupClassAt(design.board, design.library, design.project, copper->at, m_trackNet);
         const NetClass *netClass = trackClass(design, m_trackNet, m_trackGroupClass);
         m_trackWidth =
             netClass != nullptr ? netClass->trackWidth : design.project.rules.defaultTrackWidth;
@@ -664,7 +676,21 @@ void BoardEditor::trackClick(const QPointF &at)
         emit changed();
         return;
     }
-    layTrack(target, Action::LayTrack, std::nullopt);
+    // Begun on the copper of a group of pins and ended on copper outside
+    // it: the track joins the group to the rest of its net, laid in the
+    // net's class, unless its width was changed while it was laid.
+    std::optional<Coord> netWidth;
+    if (ending && !m_trackGroupClass.isEmpty()
+        && pinGroupClassAt(design.board, design.library, design.project, copper->at, m_trackNet)
+               != m_trackGroupClass) {
+        const NetClass *groupClass = trackClass(design, m_trackNet, m_trackGroupClass);
+        const NetClass *netClass = trackClass(design, m_trackNet);
+        const Coord width =
+            netClass != nullptr ? netClass->trackWidth : design.project.rules.defaultTrackWidth;
+        if (groupClass != nullptr && m_trackWidth == groupClass->trackWidth)
+            netWidth = width;
+    }
+    layTrack(target, Action::LayTrack, std::nullopt, netWidth);
     // On copper of its own side the track ends; else it goes on from there.
     if (ending) {
         m_trackFrom.reset();

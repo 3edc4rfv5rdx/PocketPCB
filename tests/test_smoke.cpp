@@ -686,6 +686,76 @@ private slots:
         QVERIFY(window.statusText().contains(QStringLiteral("/nonexistent/pocketpcb")));
     }
 
+    // A track begun on a pad of a group of pins is laid in the group's
+    // class; ended on a pad outside the group, in its net's.
+    void aHandTrackOfAGroupTakesItsClass()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.newProject();
+        Design design = window.document()->design();
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = 1600000;
+        pad.hole = 800000;
+        Footprint footprint;
+        footprint.pads = {pad};
+        design.library.footprints.insert(QStringLiteral("one"), footprint);
+        const QList<QPointF> at = {QPointF(5.08, 10.16), QPointF(25.4, 10.16),
+                                   QPointF(25.4, 30.48)};
+        for (int i = 0; i < at.size(); ++i) {
+            Placement placement;
+            placement.id = newObjectId();
+            placement.component = newObjectId();
+            placement.footprint = QStringLiteral("one");
+            placement.designator = QStringLiteral("U%1").arg(i + 1);
+            placement.at = toNm(at.at(i));
+            placement.padNets = {{QStringLiteral("1"), QStringLiteral("A")}};
+            design.board.placements.append(placement);
+        }
+        design.board.outline = {OutlineCorner{Point{0, 0}, 0},
+                                OutlineCorner{Point{40000000, 0}, 0},
+                                OutlineCorner{Point{40000000, 40000000}, 0},
+                                OutlineCorner{Point{0, 40000000}, 0}};
+        const QString power = design.project.powerClass;
+        design.project.pinGroups = {
+            PinGroup{power,
+                     {PinRef{design.board.placements.at(0).component, QStringLiteral("1")},
+                      PinRef{design.board.placements.at(1).component, QStringLiteral("1")}}}};
+        Coord powerWidth = 0;
+        Coord netWidth = 0;
+        for (const NetClass &netClass : design.project.netClasses) {
+            if (netClass.name == power)
+                powerWidth = netClass.trackWidth;
+            if (netClass.name == design.project.defaultClass)
+                netWidth = netClass.trackWidth;
+        }
+        QVERIFY(powerWidth > netWidth);
+        window.document()->change(QStringLiteral("Set up"), design);
+        window.showPage(window.designItem()->boardPage());
+        BoardEditor *editor = window.boardEditor();
+        QVERIFY(editor->isActive());
+
+        const auto lay = [&](const QPointF &from, const QPointF &to) {
+            editor->startLayingTracks();
+            editor->press(from);
+            editor->release(from);
+            editor->press(to);
+            editor->release(to);
+            return window.document()->design().board.tracks;
+        };
+        QList<Track> tracks = lay(at.at(0), at.at(1));
+        QVERIFY(!tracks.isEmpty());
+        for (const Track &track : std::as_const(tracks))
+            QCOMPARE(track.width, powerWidth);
+        const qsizetype laid = tracks.size();
+        tracks = lay(at.at(1), at.at(2));
+        QVERIFY(tracks.size() > laid);
+        for (qsizetype i = laid; i < tracks.size(); ++i)
+            QCOMPARE(tracks.at(i).width, netWidth);
+    }
+
     // The menu of the class of the wires chosen marks their class: their
     // net's, named, until a class is chosen for them; then that one.
     void theClassOfTheChosenWiresIsMarked()
