@@ -395,8 +395,37 @@ QList<SolidFace> boxFaces(const QRectF &plan, double bottom, double top, const Q
     };
 }
 
-QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, const QColor &color)
+namespace {
+
+// The pieces of a cylinder from 'from' to 'to' along its axis, each of its
+// colour: 'color' between the bands of 'bands' (in order along it) that
+// reach it.
+QList<ColourStripe> stripesAlong(double from, double to, const QColor &color,
+                                 const QList<ColourStripe> &bands)
 {
+    QList<ColourStripe> stripes;
+    double laid = from;
+    for (const ColourStripe &band : bands) {
+        const double start = std::clamp(band.from, laid, to);
+        const double end = std::clamp(band.to, start, to);
+        if (end <= start)
+            continue;
+        if (start > laid)
+            stripes.append(ColourStripe{laid, start, color});
+        stripes.append(ColourStripe{start, end, band.color});
+        laid = end;
+    }
+    if (to > laid)
+        stripes.append(ColourStripe{laid, to, color});
+    return stripes;
+}
+
+} // namespace
+
+QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, const QColor &color,
+                              const QList<ColourStripe> &bands)
+{
+    const QList<ColourStripe> stripes = stripesAlong(bottom, top, color, bands);
     const QPointF center = plan.center();
     const double radius = std::min(plan.width(), plan.height()) / 2;
     QList<SolidFace> faces;
@@ -408,9 +437,10 @@ QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, con
         const double middle = (a + b) / 2;
         const Point3 pa{center.x() + radius * std::cos(a), center.y() + radius * std::sin(a), 0};
         const Point3 pb{center.x() + radius * std::cos(b), center.y() + radius * std::sin(b), 0};
-        faces.append(face({{pa.x, pa.y, bottom}, {pb.x, pb.y, bottom}, {pb.x, pb.y, top},
-                           {pa.x, pa.y, top}},
-                          {std::cos(middle), std::sin(middle), 0}, color));
+        for (const ColourStripe &stripe : stripes)
+            faces.append(face({{pa.x, pa.y, stripe.from}, {pb.x, pb.y, stripe.from},
+                               {pb.x, pb.y, stripe.to}, {pa.x, pa.y, stripe.to}},
+                              {std::cos(middle), std::sin(middle), 0}, stripe.color));
         topRing.append(Point3{pa.x, pa.y, top});
         bottomRing.prepend(Point3{pa.x, pa.y, bottom});
     }
@@ -436,22 +466,7 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
         const double z = axisZ + radius * std::sin(angle);
         return alongX ? Point3{along, side, z} : Point3{side, along, z};
     };
-    // The pieces along it, each of its colour: the body's between the
-    // bands reaching it.
-    QList<ColourStripe> stripes;
-    double laid = from;
-    for (const ColourStripe &band : bands) {
-        const double start = std::clamp(band.from, laid, to);
-        const double end = std::clamp(band.to, start, to);
-        if (end <= start)
-            continue;
-        if (start > laid)
-            stripes.append(ColourStripe{laid, start, color});
-        stripes.append(ColourStripe{start, end, band.color});
-        laid = end;
-    }
-    if (to > laid)
-        stripes.append(ColourStripe{laid, to, color});
+    const QList<ColourStripe> stripes = stripesAlong(from, to, color, bands);
     QList<SolidFace> faces;
     QList<Point3> farEnd;
     QList<Point3> nearEnd;
@@ -552,7 +567,7 @@ QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const 
 namespace {
 
 // The piece 'body' of the body of 'footprint', 'bands' round it when it is
-// a lying cylinder; none when it has no plan.
+// a cylinder; none when it has no plan.
 QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body,
                                 const QList<ColourStripe> &bands)
 {
@@ -566,7 +581,7 @@ QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body,
     case BodyShape::Box:
         return boxFaces(plan, bottom, top, color);
     case BodyShape::Upright:
-        return uprightFaces(plan, bottom, top, color);
+        return uprightFaces(plan, bottom, top, color, bands);
     case BodyShape::Lying:
         return lyingFaces(plan, bottom, color, body.across, bands);
     case BodyShape::Cone:
@@ -601,8 +616,21 @@ QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> 
             }
         }
     }
-    // Those lying that way, end to end: the bands laid over them all.
+    // Without one, the tallest upright cylinder.
+    const Body *upright = nullptr;
+    if (!bands.isEmpty() && !axisX) {
+        for (const Body &body : footprint.bodies) {
+            if (body.shape == BodyShape::Upright && body.height > 0
+                && !bodyPlan(footprint, body).isNull()
+                && (upright == nullptr || body.height > upright->height))
+                upright = &body;
+        }
+    }
+    // Those lying that way, end to end: the bands laid over them all; or
+    // that upright one.
     const auto banded = [&](const Body &body) {
+        if (upright != nullptr)
+            return &body == upright;
         return axisX && body.shape == BodyShape::Lying && alongX(body) == *axisX
                && !bodyPlan(footprint, body).isNull();
     };
@@ -625,6 +653,15 @@ QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> 
         for (int k = 0; k < spans.size(); ++k)
             stripes.append(ColourStripe{from + (to - from) * spans.at(k).from,
                                         from + (to - from) * spans.at(k).to,
+                                        bandColour(bands.at(k))});
+    } else if (upright != nullptr) {
+        // Up from its bottom.
+        const double bottom = nmToMm(upright->raised);
+        const double height = nmToMm(upright->height);
+        const QList<BandSpan> spans = bandSpans(int(bands.size()));
+        for (int k = 0; k < spans.size(); ++k)
+            stripes.append(ColourStripe{bottom + height * spans.at(k).from,
+                                        bottom + height * spans.at(k).to,
                                         bandColour(bands.at(k))});
     }
     QList<QList<SolidFace>> solids;

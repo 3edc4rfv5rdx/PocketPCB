@@ -1,4 +1,5 @@
 #include "isometric.h"
+#include "reference.h"
 
 #include <QImage>
 #include <QPainter>
@@ -63,6 +64,34 @@ private slots:
                 top = std::max(top, corner.z);
         }
         QVERIFY(std::abs(top - 2) < 1e-9);
+    }
+
+    void anUprightResistorCarriesItsBandsFromTheBottom()
+    {
+        Footprint footprint;
+        Body body;
+        body.shape = BodyShape::Upright;
+        body.sizeX = body.sizeY = 2500000;
+        body.height = 6000000;
+        body.color = QStringLiteral("#e6c2ac");
+        footprint.bodies = {body};
+        // Brown, black, orange, gold: 10k.
+        const QList<int> bands = {1, 0, 3, BAND_GOLD};
+        const QList<QList<SolidFace>> solids = bodySolids(footprint, bands);
+        QCOMPARE(solids.size(), 1);
+        // The lowest band face is brown, the highest gold.
+        double brownZ = -1;
+        double goldZ = 100;
+        for (const SolidFace &face : solids.first()) {
+            if (face.color == bandColour(1))
+                brownZ = std::max(brownZ, face.corners.first().z);
+            if (face.color == bandColour(BAND_GOLD))
+                goldZ = std::min(goldZ, face.corners.first().z);
+        }
+        QVERIFY(brownZ > 0 && goldZ < 100);
+        QVERIFY(brownZ < goldZ);
+        // Without bands it is one colour, as before.
+        QCOMPARE(bodySolids(footprint).first().size(), 34);
     }
 
     void aFootprintStandsOnABoardWithItsBody()

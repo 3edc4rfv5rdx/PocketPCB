@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A standing resistor in the 3D view carries its colour bands too, from the bottom
 - E: Fit in the 3D view fills the window with the board as seen, not with a ball round it
 - F: The read-only fields of a part chosen on the board are greyed less, to read them better
 - N: The Properties panel shows the parts chosen on the board, read only, and opens from their menu

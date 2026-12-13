@@ -36,19 +36,22 @@ struct SolidFace
 
 // The faces of a box over 'plan' (millimetres) from 'bottom' to 'top'.
 QList<SolidFace> boxFaces(const QRectF &plan, double bottom, double top, const QColor &color);
-// A cylinder standing up in the square 'plan', from 'bottom' to 'top'.
-QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, const QColor &color);
-// A cylinder lying along the longer side of 'plan', as thick as the
-// shorter, its underside at 'bottom'; with 'shortSide', along the shorter
-// side, as thick as the longer: a disc on its edge.
-// A band of colour round a lying cylinder, from 'from' to 'to' along its
-// axis, in the X or Y of its plan.
+// A band of colour round a cylinder, from 'from' to 'to' along its axis:
+// the X or Y of its plan for a lying one, Z for an upright one.
 struct ColourStripe
 {
     double from = 0;
     double to = 0;
     QColor color;
 };
+// A cylinder standing up in the square 'plan', from 'bottom' to 'top';
+// 'stripes' (ColourStripe, along Z) are painted round it where they reach
+// it.
+QList<SolidFace> uprightFaces(const QRectF &plan, double bottom, double top, const QColor &color,
+                              const QList<ColourStripe> &stripes = {});
+// A cylinder lying along the longer side of 'plan', as thick as the
+// shorter, its underside at 'bottom'; with 'shortSide', along the shorter
+// side, as thick as the longer: a disc on its edge.
 // 'stripes' are painted round it where they reach it.
 QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &color,
                             bool shortSide = false, const QList<ColourStripe> &stripes = {});
@@ -65,7 +68,8 @@ QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const 
 // colour bands of a resistor (resistorColourBands()), are painted round its
 // cylinders lying the way the longest one along its plan lies, laid over
 // their whole length from its least X or Y by bandSpans(): the first on a
-// thick end where it has one.
+// thick end where it has one. Without such a cylinder they go round its
+// tallest upright one, the first at its bottom.
 QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands = {});
 
 // The leads of the body of 'footprint', in its millimetres, round wires,
