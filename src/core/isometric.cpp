@@ -595,40 +595,66 @@ QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body,
     return {};
 }
 
+// Whether a lying cylinder of 'footprint' lies along X, as lyingFaces()
+// lays it.
+bool liesAlongX(const Footprint &footprint, const Body &body)
+{
+    const QRectF plan = bodyPlan(footprint, body);
+    return (plan.width() >= plan.height()) != body.across;
+}
+
+// The cylinders of a footprint that carry the colour bands of a resistor:
+// those lying the way the longest one along its plan lies ('axisX'), or
+// without one the tallest upright one ('upright'); neither for a body
+// without such cylinders.
+struct BandCarriers
+{
+    std::optional<bool> axisX;
+    const Body *upright = nullptr;
+    bool any() const { return axisX.has_value() || upright != nullptr; }
+};
+
+BandCarriers bandCarriers(const Footprint &footprint)
+{
+    BandCarriers carriers;
+    double longest = 0;
+    for (const Body &body : footprint.bodies) {
+        const QRectF plan = bodyPlan(footprint, body);
+        if (body.shape != BodyShape::Lying || body.across || plan.isNull())
+            continue;
+        const double length = std::max(plan.width(), plan.height());
+        if (length > longest) {
+            longest = length;
+            carriers.axisX = liesAlongX(footprint, body);
+        }
+    }
+    if (carriers.axisX)
+        return carriers;
+    for (const Body &body : footprint.bodies) {
+        if (body.shape == BodyShape::Upright && body.height > 0
+            && !bodyPlan(footprint, body).isNull()
+            && (carriers.upright == nullptr || body.height > carriers.upright->height))
+            carriers.upright = &body;
+    }
+    return carriers;
+}
+
 } // namespace
+
+QList<int> placementBands(const Placement &placement, const Library &library)
+{
+    const Footprint *footprint = library.findFootprint(placement.footprint);
+    if (footprint == nullptr || !bandCarriers(*footprint).any())
+        return {};
+    return resistorColourBands(placement.designator, placement.value);
+}
 
 QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands)
 {
-    // Whether a lying cylinder lies along X, as lyingFaces() lays it.
-    const auto alongX = [&footprint](const Body &body) {
-        const QRectF plan = bodyPlan(footprint, body);
-        return (plan.width() >= plan.height()) != body.across;
-    };
-    // The way the longest cylinder lying along its plan lies.
-    std::optional<bool> axisX;
-    double longest = 0;
-    if (!bands.isEmpty()) {
-        for (const Body &body : footprint.bodies) {
-            const QRectF plan = bodyPlan(footprint, body);
-            if (body.shape != BodyShape::Lying || body.across || plan.isNull())
-                continue;
-            const double length = std::max(plan.width(), plan.height());
-            if (length > longest) {
-                longest = length;
-                axisX = alongX(body);
-            }
-        }
-    }
-    // Without one, the tallest upright cylinder.
-    const Body *upright = nullptr;
-    if (!bands.isEmpty() && !axisX) {
-        for (const Body &body : footprint.bodies) {
-            if (body.shape == BodyShape::Upright && body.height > 0
-                && !bodyPlan(footprint, body).isNull()
-                && (upright == nullptr || body.height > upright->height))
-                upright = &body;
-        }
-    }
+    const auto alongX = [&footprint](const Body &body) { return liesAlongX(footprint, body); };
+    const BandCarriers carriers = bands.isEmpty() ? BandCarriers() : bandCarriers(footprint);
+    const std::optional<bool> axisX = carriers.axisX;
+    const Body *upright = carriers.upright;
     // Those lying that way, end to end: the bands laid over them all; or
     // that upright one.
     const auto banded = [&](const Body &body) {
@@ -1225,8 +1251,7 @@ private:
             // solid each.
             QList<QList<SolidFace>> solids = leadSolids(*footprint);
             const qsizetype leads = solids.size();
-            solids.append(bodySolids(
-                *footprint, resistorColourBands(placement.designator, placement.value)));
+            solids.append(bodySolids(*footprint, placementBands(placement, m_design.library)));
             for (qsizetype i = 0; i < solids.size(); ++i) {
                 QList<SolidFace> &faces = solids[i];
                 if (faces.isEmpty())

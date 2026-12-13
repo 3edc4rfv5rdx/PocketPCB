@@ -266,9 +266,8 @@ void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
         board3dPlacementAt(design, m_view, QRectF(rect()), m_zoom, m_pan, point);
     const Placement *placement =
         index >= 0 ? &design.board.placements.at(index) : nullptr;
-    const QList<int> bands = placement != nullptr
-                                 ? resistorColourBands(placement->designator, placement->value)
-                                 : QList<int>();
+    const QList<int> bands =
+        placement != nullptr ? placementBands(*placement, design.library) : QList<int>();
     if (bands.isEmpty()) {
         if (m_bandsTip != nullptr)
             m_bandsTip->hide();

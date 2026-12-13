@@ -72,6 +72,11 @@ QList<SolidFace> domeFaces(const QRectF &plan, double bottom, double top, const 
 // tallest upright one, the first at its bottom.
 QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands = {});
 
+// The colour bands bodySolids() paints round the body of 'placement': its
+// resistorColourBands() when its footprint has cylinders to carry them;
+// none else.
+QList<int> placementBands(const Placement &placement, const Library &library);
+
 // The leads of the body of 'footprint', in its millimetres, round wires,
 // each straight piece the faces of a convex solid: from each numbered pad
 // with a hole into the piece of the body nearest it, straight up into the

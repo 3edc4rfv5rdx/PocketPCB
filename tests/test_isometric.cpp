@@ -66,6 +66,30 @@ private slots:
         QVERIFY(std::abs(top - 2) < 1e-9);
     }
 
+    // Bands are told only for a body that is painted with them.
+    void onlyACylinderCarriesBands()
+    {
+        Library library;
+        Placement placement;
+        placement.designator = QStringLiteral("R1");
+        placement.value = QStringLiteral("10k");
+        placement.footprint = QStringLiteral("fp");
+        Footprint footprint;
+        Body body;
+        body.sizeX = 6000000;
+        body.sizeY = 2000000;
+        body.height = 2000000;
+        for (const BodyShape shape : {BodyShape::Box, BodyShape::Lying, BodyShape::Upright}) {
+            body.shape = shape;
+            footprint.bodies = {body};
+            library.footprints.insert(QStringLiteral("fp"), footprint);
+            QCOMPARE(placementBands(placement, library).isEmpty(), shape == BodyShape::Box);
+        }
+        // No footprint, no bands.
+        library.footprints.clear();
+        QVERIFY(placementBands(placement, library).isEmpty());
+    }
+
     void anUprightResistorCarriesItsBandsFromTheBottom()
     {
         Footprint footprint;
