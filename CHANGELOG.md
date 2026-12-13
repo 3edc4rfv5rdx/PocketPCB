@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Deleting or cutting an off-board part takes the wire pads on its pins with it
 - E: A locked wire pad holds its off-board part on the sheet, as if the part were locked
 - E: A wire pad standing apart is labelled as a connector contact is, never with a name the program made up
 - E: Place wire pads puts one pad where pins of two off-board parts meet, not two

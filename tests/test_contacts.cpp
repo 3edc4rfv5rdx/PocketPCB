@@ -209,6 +209,35 @@ private slots:
         QVERIFY(contactsOnPinsOf(moved, library, {amp.otherJack}).isEmpty());
     }
 
+    // Deleting off-board parts takes the contacts on their pins, but not a
+    // locked one, nor one another off-board part's pin still ends on.
+    void contactsAreDeletedWithTheirPart()
+    {
+        Amplifier amp = amplifier();
+        ObjectId toggle;
+        for (const Component &each : amp.design.schematic.sheets.first().components) {
+            if (each.designator == QStringLiteral("SA1"))
+                toggle = each.id;
+        }
+        const PlacedContacts placed = withContactsPlaced(amp.design, source());
+        Sheet sheet = placed.design.schematic.sheets.first();
+        const Library &library = placed.design.library;
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.otherJack}),
+                 contactsOnPinsOf(sheet, library, {amp.otherJack}));
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.otherJack}).size(), 2);
+        // The jack's pin 2 meets the switch's pin 1: that pad stays with the
+        // switch.
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.jack}).size(), 1);
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.jack, toggle}).size(), 3);
+        const ObjectId one = *contactsOnPinsOf(sheet, library, {amp.otherJack}).cbegin();
+        for (Component &each : sheet.components) {
+            if (each.id == one)
+                each.locked = true;
+        }
+        QCOMPARE(contactsDeletedWith(sheet, library, {amp.otherJack}).size(), 1);
+        QVERIFY(!contactsDeletedWith(sheet, library, {amp.otherJack}).contains(one));
+    }
+
     // A locked contact holds its off-board part where it is, as if the part
     // were locked; unlocked, it goes with the part.
     void aLockedContactHoldsItsPart()

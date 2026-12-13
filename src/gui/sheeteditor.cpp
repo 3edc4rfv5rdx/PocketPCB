@@ -1269,10 +1269,12 @@ void SheetEditor::removeSelection(Action action)
     // Named before the objects are gone.
     const QString name = stepName(actionName(action));
     Design design = m_document->design();
-    // The no-connect marks on the pins of the parts go with them.
-    const QSet<ObjectId> deleted =
-        QSet<ObjectId>(m_selection)
-            .unite(marksOnPinsOf(*sheet, m_selection, m_document->design().library));
+    // The no-connect marks on the pins of the parts go with them, and the
+    // wire pads on the pins of the off-board ones.
+    const Library &library = m_document->design().library;
+    const QSet<ObjectId> deleted = QSet<ObjectId>(m_selection)
+                                       .unite(marksOnPinsOf(*sheet, m_selection, library))
+                                       .unite(contactsDeletedWith(*sheet, library, m_selection));
     design.schematic.sheets[m_sheet] = withoutObjects(*sheet, deleted);
     m_selection.clear();
     dropSegment();
@@ -1414,6 +1416,8 @@ void SheetEditor::cutSelection()
         if (refuseLocked(*sheet))
             return;
         m_selection = movableIds(*sheet, m_selection);
+        // The wire pads of the off-board parts go with them.
+        m_selection.unite(contactsDeletedWith(*sheet, m_document->design().library, m_selection));
     }
     copySelection();
     removeSelection(Action::Cut);

@@ -39,6 +39,12 @@ PlacedContacts withContactsPlaced(const Design &design, const Library &source,
 QSet<ObjectId> contactsOnPinsOf(const Sheet &sheet, const Library &library,
                                 const QSet<ObjectId> &ids);
 
+// The contacts on the pins of the off-board components of 'ids'
+// (contactsOnPinsOf()) that go when those are deleted: not locked, and not
+// standing on a pin of another off-board component, which keeps them.
+QSet<ObjectId> contactsDeletedWith(const Sheet &sheet, const Library &library,
+                                   const QSet<ObjectId> &ids);
+
 // The off-board components of 'ids' that a locked contact on one of their
 // pins holds where they are: they do not move, turn or mirror, as if
 // locked themselves, since the contact may not go with them.
