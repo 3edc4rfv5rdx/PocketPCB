@@ -652,9 +652,13 @@ QList<int> placementBands(const Placement &placement, const Library &library)
 QList<QList<SolidFace>> bodySolids(const Footprint &footprint, const QList<int> &bands)
 {
     const auto alongX = [&footprint](const Body &body) { return liesAlongX(footprint, body); };
-    const BandCarriers carriers = bands.isEmpty() ? BandCarriers() : bandCarriers(footprint);
-    const std::optional<bool> axisX = carriers.axisX;
-    const Body *upright = carriers.upright;
+    std::optional<bool> axisX;
+    const Body *upright = nullptr;
+    if (!bands.isEmpty()) {
+        const BandCarriers carriers = bandCarriers(footprint);
+        axisX = carriers.axisX;
+        upright = carriers.upright;
+    }
     // Those lying that way, end to end: the bands laid over them all; or
     // that upright one.
     const auto banded = [&](const Body &body) {
@@ -1068,6 +1072,135 @@ public:
                             * std::min(target.width() / (right - left),
                                        target.height() / (bottom - top));
         return Board3dFit{zoom, -QPointF((left + right) / 2, (top + bottom) / 2) * zoom};
+    }
+
+private:
+    // 'p' of the board in the viewer's space.
+    Point3 seen(const Point3 &p) const
+    {
+        const QPointF xy = m_xy.map(QPointF(p.x, p.y));
+        return tilted(Point3{xy.x(), xy.y(), m_bottom ? -BOARD_THICKNESS - p.z : p.z});
+    }
+    Point3 seenNormal(const Point3 &n) const
+    {
+        const QPointF xy = m_xy.map(QPointF(n.x, n.y)) - m_xy.map(QPointF(0, 0));
+        return tilted(Point3{xy.x(), xy.y(), m_bottom ? -n.z : n.z});
+    }
+    // 'p', already on the board's side seen, in the space of an isometric
+    // drawing that has the viewer where the BoardView puts him: its right,
+    // down and way to him the picture's across, down and way to its viewer.
+    Point3 tilted(const Point3 &p) const
+    {
+        return inBasis(p, m_right, m_down, m_towards, PICTURE_ACROSS, PICTURE_DOWN,
+                       PICTURE_TOWARDS);
+    }
+    // The other way: from that space back to the board's side seen.
+    Point3 untilted(const Point3 &p) const
+    {
+        return inBasis(p, PICTURE_ACROSS, PICTURE_DOWN, PICTURE_TOWARDS, m_right, m_down,
+                       m_towards);
+    }
+    // 'p' measured along the square axes 'a', 'b' and 'c', made of 'x',
+    // 'y' and 'z' as much.
+    static Point3 inBasis(const Point3 &p, const Point3 &a, const Point3 &b, const Point3 &c,
+                          const Point3 &x, const Point3 &y, const Point3 &z)
+    {
+        const double along = dot(p, a);
+        const double down = dot(p, b);
+        const double up = dot(p, c);
+        return Point3{along * x.x + down * y.x + up * z.x, along * x.y + down * y.y + up * z.y,
+                      along * x.z + down * y.z + up * z.z};
+    }
+    // 'faces' of the board as a solid in the viewer's space.
+    Solid seenSolid(const QList<SolidFace> &faces) const
+    {
+        Solid solid;
+        Point3 sum;
+        int count = 0;
+        for (const SolidFace &face : faces) {
+            SolidFace turned = face;
+            turned.normal = seenNormal(face.normal);
+            for (Point3 &corner : turned.corners) {
+                corner = seen(corner);
+                sum = Point3{sum.x + corner.x, sum.y + corner.y, sum.z + corner.z};
+                ++count;
+            }
+            solid.faces.append(turned);
+        }
+        if (count > 0)
+            solid.middle = Point3{sum.x / count, sum.y / count, sum.z / count};
+        return solid;
+    }
+
+    // The corners of everything drawn, and those of the board's rectangle
+    // on the side seen, in the viewer's space.
+    QList<Point3> corners() const
+    {
+        QList<Point3> result;
+        for (const QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids}) {
+            for (const Solid &solid : *solids) {
+                for (const SolidFace &face : solid.faces)
+                    result.append(face.corners);
+            }
+        }
+        for (const QPointF &corner : boardRectCorners())
+            result.append(onPlane(corner, 0));
+        return result;
+    }
+    QList<QPointF> boardRectCorners() const
+    {
+        const QRectF board = boardBounds(m_design.board, m_design.library);
+        return {board.topLeft(), board.topRight(), board.bottomRight(), board.bottomLeft()};
+    }
+    // The point 'xy' of the board 'lift' over the side seen, in the
+    // viewer's space.
+    Point3 onPlane(const QPointF &xy, double lift) const
+    {
+        const QPointF at = m_xy.map(xy);
+        return tilted(Point3{at.x(), at.y(), lift});
+    }
+
+    // The viewer looks at the middle of everything drawn from where an
+    // isometric drawing looks, EYE_DISTANCE times the width of the ball
+    // round it away; the middle and the ball are taken on the board, not
+    // as it is seen, so that they stay wherever it is seen from. The solids
+    // are put in the order they are painted, the farthest first.
+    void placeEye()
+    {
+        const QList<Point3> all = corners();
+        if (all.isEmpty())
+            return;
+        Point3 low = untilted(all.first());
+        Point3 high = low;
+        for (const Point3 &each : std::as_const(all)) {
+            const Point3 p = untilted(each);
+            low = Point3{std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+            high = Point3{std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        }
+        m_middle =
+            tilted(Point3{(low.x + high.x) / 2, (low.y + high.y) / 2, (low.z + high.z) / 2});
+        m_radius = 0;
+        for (const Point3 &each : std::as_const(all))
+            m_radius = std::max(m_radius, length(minus(each, m_middle)));
+        m_eyeDistance = std::max(EYE_DISTANCE * 2 * m_radius, 1.0);
+        const double step = m_eyeDistance / std::sqrt(3.0);
+        m_eye = Point3{m_middle.x + step, m_middle.y + step, m_middle.z + step};
+        const auto farFirst = [this](const Solid &a, const Solid &b) {
+            return length(minus(a.middle, m_eye)) > length(minus(b.middle, m_eye));
+        };
+        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids}) {
+            std::stable_sort(solids->begin(), solids->end(), farFirst);
+            QList<int> groups;
+            for (const Solid &solid : std::as_const(*solids))
+                groups.append(solid.group);
+            orderWithinGroups(
+                *solids, groups,
+                [](const Solid &solid) -> const QList<SolidFace> & { return solid.faces; },
+                [this](const SolidFace &face) {
+                    return !face.corners.isEmpty()
+                           && dot(face.normal, minus(m_eye, face.corners.first())) > 0;
+                });
+        }
     }
 
     // Where 'p' of the viewer's space is drawn, before it is fitted: the
