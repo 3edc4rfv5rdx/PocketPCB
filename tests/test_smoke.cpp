@@ -1,5 +1,6 @@
 #include "alerts.h"
 #include "appsettings.h"
+#include "board3dview.h"
 #include "boardeditor.h"
 #include "bompanel.h"
 #include "boardupdate.h"
@@ -472,6 +473,16 @@ private slots:
         window.document()->change(QStringLiteral("Outline"), design);
         QCOMPARE(tabs->currentIndex(), 2);
         QVERIFY(view->isVisible());
+
+        // The zoom of the View menu zooms it, not the canvas behind.
+        auto *board3d = qobject_cast<Board3dView *>(view);
+        QVERIFY(board3d != nullptr);
+        const double canvasZoom = window.canvas()->pixelsPerMm();
+        window.findChild<QAction *>(QStringLiteral("actionZoomIn"))->trigger();
+        QVERIFY(board3d->zoom() > 1);
+        QCOMPARE(window.canvas()->pixelsPerMm(), canvasZoom);
+        window.findChild<QAction *>(QStringLiteral("actionZoomFit"))->trigger();
+        QCOMPARE(board3d->zoom(), 1.0);
 
         // The board's tab shows the board again, the tab staying.
         tabs->setCurrentIndex(1);

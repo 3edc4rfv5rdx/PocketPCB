@@ -292,13 +292,14 @@ private:
     void routeBoard(bool chosen);
     // The box of what the last routing did (m_lastRouteReport).
     void showRouteReport();
-    // The whole page, or the library file, fills the canvas.
+    // The whole page, or the library file, fills the canvas; the board in
+    // 3D, while shown, fills its view.
     void fitView();
     // What is drawn on the page, without the empty paper round it, or the
-    // library file, fills the canvas.
+    // library file, fills the canvas; the board in 3D, while shown, its view.
     void fitDrawing();
     // The canvas shows millimetres as millimetres on the screen, as far as
-    // the screen tells its size.
+    // the screen tells its size; the board in 3D, while shown, too.
     void showActualSize();
     // Help > About: the name and version of the program, the day of its
     // build, what it is, its license.

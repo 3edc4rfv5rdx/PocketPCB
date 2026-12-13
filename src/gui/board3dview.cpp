@@ -172,14 +172,22 @@ void Board3dView::wheelEvent(QWheelEvent *event)
     const int delta = event->angleDelta().y();
     if (delta == 0)
         return;
+    zoomAbout(double(delta) / QWheelEvent::DefaultDeltasPerStep, event->position());
+}
+
+void Board3dView::zoomBy(double steps)
+{
+    zoomAbout(steps, QRectF(rect()).center());
+}
+
+void Board3dView::zoomAbout(double steps, const QPointF &about)
+{
     // Within the limits, or those widened by the real size.
-    const double zoom =
-        std::clamp(m_zoom * std::pow(CanvasView::ZOOM_STEP,
-                                     double(delta) / QWheelEvent::DefaultDeltasPerStep),
-                   std::min(MIN_ZOOM, m_zoom), std::max(MAX_ZOOM, m_zoom));
-    // The point under the cursor stays there: it is drawn this far from
-    // the middle moved by the pan, a distance that grows with the zoom.
-    const QPointF away = event->position() - QRectF(rect()).center();
+    const double zoom = std::clamp(m_zoom * std::pow(CanvasView::ZOOM_STEP, steps),
+                                   std::min(MIN_ZOOM, m_zoom), std::max(MAX_ZOOM, m_zoom));
+    // The point 'about' stays there: it is drawn this far from the middle
+    // moved by the pan, a distance that grows with the zoom.
+    const QPointF away = about - QRectF(rect()).center();
     m_pan = away - (away - m_pan) * (zoom / m_zoom);
     m_zoom = zoom;
     update();

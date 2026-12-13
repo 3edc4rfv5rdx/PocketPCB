@@ -923,13 +923,21 @@ void MainWindow::createMenus()
     zoomInAction->setObjectName(QStringLiteral("actionZoomIn"));
     zoomInAction->setShortcut(QKeySequence::ZoomIn);
     connect(zoomInAction, &QAction::triggered, this, [this] {
-        m_canvas->setView(m_canvas->viewCenter(), m_canvas->pixelsPerMm() * CanvasView::ZOOM_STEP);
+        if (m_board3dShown)
+            m_board3d->zoomBy(1);
+        else
+            m_canvas->setView(m_canvas->viewCenter(),
+                              m_canvas->pixelsPerMm() * CanvasView::ZOOM_STEP);
     });
     QAction *zoomOutAction = viewMenu->addAction(zoomOutTitle());
     zoomOutAction->setObjectName(QStringLiteral("actionZoomOut"));
     zoomOutAction->setShortcut(QKeySequence::ZoomOut);
     connect(zoomOutAction, &QAction::triggered, this, [this] {
-        m_canvas->setView(m_canvas->viewCenter(), m_canvas->pixelsPerMm() / CanvasView::ZOOM_STEP);
+        if (m_board3dShown)
+            m_board3d->zoomBy(-1);
+        else
+            m_canvas->setView(m_canvas->viewCenter(),
+                              m_canvas->pixelsPerMm() / CanvasView::ZOOM_STEP);
     });
     QAction *fitAction = viewMenu->addAction(tr("Fit the page"));
     fitAction->setObjectName(QStringLiteral("actionZoomFit"));
@@ -3284,7 +3292,9 @@ void MainWindow::showRouteReport()
 
 void MainWindow::fitView()
 {
-    if (m_libraryItem != nullptr && m_libraryItem->isVisible())
+    if (m_board3dShown)
+        m_board3d->fit();
+    else if (m_libraryItem != nullptr && m_libraryItem->isVisible())
         m_canvas->fitRect(m_libraryItem->boundingRect());
     else
         m_canvas->fitRect(m_designItem->pageBounds());
@@ -3292,7 +3302,9 @@ void MainWindow::fitView()
 
 void MainWindow::fitDrawing()
 {
-    if (m_libraryItem != nullptr && m_libraryItem->isVisible())
+    if (m_board3dShown)
+        m_board3d->fit();
+    else if (m_libraryItem != nullptr && m_libraryItem->isVisible())
         m_canvas->fitRect(m_libraryItem->boundingRect());
     else
         m_canvas->fitRect(m_designItem->drawingBounds());
@@ -3300,6 +3312,10 @@ void MainWindow::fitDrawing()
 
 void MainWindow::showActualSize()
 {
+    if (m_board3dShown) {
+        m_board3d->showActualSize();
+        return;
+    }
     const QScreen *screen = m_canvas->screen();
     if (screen == nullptr)
         return;

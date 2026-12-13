@@ -32,6 +32,8 @@ public:
     explicit Board3dView(Document *document, QWidget *parent = nullptr);
 
     const BoardView &view() const { return m_view; }
+    // How much nearer than fitted it is seen.
+    double zoom() const { return m_zoom; }
     // Turns the board a quarter: to the left with 'step' -1, to the right
     // with 1.
     void turn(int step);
@@ -41,6 +43,9 @@ public:
     void fit();
     // Shows the middle of the board at its real size, in the middle.
     void showActualSize();
+    // Zooms by 'steps' steps of the canvas (CanvasView::ZOOM_STEP), in when
+    // more than 0, about the middle of the widget.
+    void zoomBy(double steps);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -61,6 +66,9 @@ private:
     };
     // Shows the view anew, the button of its height pressed.
     void viewChanged();
+    // Zooms by 'steps' steps, the point 'about' of the widget staying where
+    // it is.
+    void zoomAbout(double steps, const QPointF &about);
 
     Document *m_document;
     BoardView m_view;
