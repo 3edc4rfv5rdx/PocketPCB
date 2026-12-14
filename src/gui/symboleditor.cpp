@@ -444,7 +444,7 @@ void SymbolEditor::rotatePlacing()
 void SymbolEditor::editTerminal(int pin)
 {
     // The edit is tied to this pin as the symbol stands now: a step made
-    // meanwhile closes it first (press() does), so the index holds.
+    // meanwhile, Undo too, drops it first (applyStep()), so the index holds.
     disconnect(m_textEdit, &InPlaceEdit::accepted, this, nullptr);
     connect(m_textEdit, &InPlaceEdit::accepted, this, [this, pin](const QString &text) {
         if (pin >= m_item.pins.size())

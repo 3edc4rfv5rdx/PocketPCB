@@ -311,7 +311,7 @@ bool FootprintEditor::startPasting(const ItemClip &clip)
 void FootprintEditor::editTerminal(int pad)
 {
     // The edit is tied to this pad as the footprint stands now: a step made
-    // meanwhile closes it first (press() does), so the index holds.
+    // meanwhile, Undo too, drops it first (applyStep()), so the index holds.
     disconnect(m_textEdit, &InPlaceEdit::accepted, this, nullptr);
     connect(m_textEdit, &InPlaceEdit::accepted, this, [this, pad](const QString &text) {
         if (pad >= m_item.pads.size())

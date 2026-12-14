@@ -703,6 +703,10 @@ void ItemEditorOf<Item>::change(const QString &text, const Item &changed, ItemCh
 template <class Item>
 void ItemEditorOf<Item>::applyStep(const Item &item)
 {
+    // A number or text typed in place is tied to its object by its index,
+    // which the item changed may give to another: dropped. Its own step
+    // closes it before it comes here.
+    m_textEdit->close(false);
     m_item = item;
     m_dragging = false;
     m_chosen = ItemChoice();

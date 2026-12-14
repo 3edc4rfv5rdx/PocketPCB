@@ -1185,6 +1185,21 @@ private slots:
         editor->move(QPointF(3.9, 1.2));
         editor->release(QPointF(3.9, 1.2));
         QCOMPARE(editor->footprint().pads.at(1).at, (Point{3810000, 1270000}));
+        // Undo while its number is typed in place ends the typing: Enter
+        // then changes nothing.
+        editor->doubleClick(QPointF(3.81, 1.27));
+        QLineEdit *number = nullptr;
+        for (QLineEdit *line : editor->canvas()->findChildren<QLineEdit *>()) {
+            if (!line->isHidden())
+                number = line;
+        }
+        QVERIFY(number != nullptr);
+        number->setText(QStringLiteral("9"));
+        editor->undoStack()->undo();
+        QTest::keyClick(number, Qt::Key_Return);
+        QVERIFY(editor->undoStack()->canRedo());
+        QCOMPARE(editor->footprint().pads.at(1).number, QStringLiteral("2"));
+        editor->undoStack()->redo();
 
         // The silkscreen: a line from click to click, a rectangle by its
         // corners, one of which is then dragged.
