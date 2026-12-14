@@ -553,6 +553,75 @@ private slots:
                  QList<Point>({mm(5, 0), mm(7, 0), mm(7, -9), mm(8, -10)}));
     }
 
+    // A segment of one net dragged onto a wire of another (as in a drawing
+    // where a riser was moved onto the line of the next wire): it would
+    // join the two nets, so the drag is not done.
+    void aSegmentDroppedOnAnotherNetIsNotMoved()
+    {
+        const Library library = twoPinLibrary();
+        Sheet sheet;
+        sheet.components = {twoPin(mm(0, 0)), twoPin(mm(0, 20))};
+        sheet.wires = {wire({mm(5, 0), mm(30, 0)}),
+                       wire({mm(5, 20), mm(10, 20), mm(10, 10), mm(30, 10), mm(30, 30)})};
+        bool refused = false;
+        const Sheet moved =
+            withSegmentMoved(sheet, library, sheet.wires.at(1).id, 2, mm(0, -10), WireRouting::Hand,
+                             &refused);
+        QVERIFY(refused);
+        QCOMPARE(moved.wires, sheet.wires);
+        // Short of the other wire it goes, the wire on both sides following.
+        const Sheet near =
+            withSegmentMoved(sheet, library, sheet.wires.at(1).id, 2, mm(0, -5), WireRouting::Hand,
+                             &refused);
+        QVERIFY(!refused);
+        QCOMPARE(near.wires.at(0).points, sheet.wires.at(0).points);
+        QCOMPARE(runShapes(near, library),
+                 QList<QList<Point>>({{mm(5, 0), mm(30, 0)},
+                                      {mm(5, 20), mm(10, 20), mm(10, 5), mm(30, 5), mm(30, 30)}}));
+    }
+
+    // Wire pads, a ring round a pin of no length, one above another. The
+    // last segment of a wire into the upper one is dragged down past the
+    // lower one: the wire before it follows the corner, the segment's end
+    // goes back round the lower pad into the upper one, and no stub is left
+    // where the corner was.
+    void aSegmentIntoAWirePadGoesRoundTheNextOne()
+    {
+        Symbol symbol;
+        Pin pin;
+        pin.number = QStringLiteral("1");
+        pin.side = PinSide::Left;
+        symbol.pins = {pin};
+        Graphic ring;
+        ring.kind = GraphicKind::Rect;
+        ring.a = Point{-1016000, -1016000};
+        ring.b = Point{1016000, 1016000};
+        symbol.graphics = {ring};
+        Library library;
+        library.symbols.insert(QStringLiteral("pad"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("pad");
+        library.parts.insert(QStringLiteral("pad"), part);
+        Component upper = twoPin(h(0, 0));
+        upper.part = QStringLiteral("pad");
+        Component lower = twoPin(h(0, 2));
+        lower.part = QStringLiteral("pad");
+        Sheet sheet;
+        sheet.components = {upper, lower};
+        sheet.wires = {wire({h(-58, 2), h(-34, 2), h(-34, 0), h(0, 0)})};
+        bool refused = true;
+        const Sheet moved = withSegmentMoved(sheet, library, sheet.wires.first().id, 2, h(0, 4),
+                                             WireRouting::Grid, &refused);
+        QVERIFY(!refused);
+        QVERIFY(std::any_of(moved.wires.cbegin(), moved.wires.cend(), [](const Wire &w) {
+            return w.points.first() == h(0, 0) || w.points.last() == h(0, 0);
+        }));
+        for (const Wire &w : moved.wires) {
+            QVERIFY(!isOnWire(w, h(-34, 1)));
+            QVERIFY(!isOnWire(w, h(0, 2)));
+        }
+    }
+
     // A wire ending on a corner of the segment moved goes on to where the
     // corner went, though another wire of its net lies nearer: on the grid
     // too it does not jump across to that one.
@@ -575,24 +644,18 @@ private slots:
             QVERIFY(followed != nullptr);
             QVERIFY2(followed->points == QList<Point>({h(26, 16), h(26, 0)}), name);
 
-            // Ending where the moved segment leaves a step, it stays straight
-            // and joined to the wire instead of going round the step in a
-            // loop: on the grid it stays where it is, on the step.
+            // Ending where the moved segment ends, where the wire goes on
+            // straight, it goes along with that end, and so does the rest of
+            // the wire, its corner going across with it.
             Sheet stepped;
             stepped.wires = {wire({h(0, 2), h(14, 2), h(40, 2), h(40, 22)}),
                              wire({h(14, 10), h(14, 2)})};
             const Sheet up =
                 withSegmentMoved(stepped, library, stepped.wires.first().id, 0, h(0, -2), routing);
             QCOMPARE(up.wires.size(), 2);
-            QVERIFY2(up.wires.first().points
-                         == QList<Point>({h(0, 0), h(14, 0), h(14, 2), h(40, 2), h(40, 22)}),
+            QVERIFY2(up.wires.first().points == QList<Point>({h(0, 0), h(40, 0), h(40, 22)}),
                      name);
-            const QList<Point> &stays = up.wires.at(1).points;
-            QVERIFY2(stays.size() == 2 && stays.first() == h(14, 10)
-                         && isOnWire(up.wires.first(), stays.last()),
-                     name);
-            if (routing == WireRouting::Grid)
-                QCOMPARE(stays, QList<Point>({h(14, 10), h(14, 2)}));
+            QVERIFY2(up.wires.at(1).points == QList<Point>({h(14, 10), h(14, 0)}), name);
         }
     }
 
@@ -1358,20 +1421,22 @@ private slots:
     {
         const Library library = twoPinLibrary();
         Sheet sheet;
-        // A wire from (0, 0) to (10, 0), another one ending on its middle.
-        sheet.wires = {wire({mm(0, 0), mm(10, 0)}), wire({mm(5, 0), mm(5, 5)})};
+        // A wire from (0, 0) to (10, 0), another one going on down from its
+        // last end.
+        sheet.wires = {wire({mm(0, 0), mm(10, 0)}), wire({mm(10, 0), mm(10, 5)})};
         const ObjectId id = sheet.wires.first().id;
         const auto ended = [&](bool last, const Point &to) {
             return withWireEndAt(sheet, library, id, last, to).wires;
         };
-        QCOMPARE(ended(true, mm(10, 5)).first().points,
-                 QList<Point>({mm(0, 0), mm(10, 0), mm(10, 5)}));
+        // Along it, it only goes further; across, a corner leads to the end.
         QCOMPARE(ended(false, mm(-5, 0)).first().points, QList<Point>({mm(-5, 0), mm(10, 0)}));
+        QCOMPARE(ended(false, mm(0, 5)).first().points,
+                 QList<Point>({mm(0, 5), mm(0, 0), mm(10, 0)}));
         // The other wire stays as it was.
-        QCOMPARE(ended(true, mm(10, 5)).at(1).points, sheet.wires.at(1).points);
+        QCOMPARE(ended(false, mm(0, 5)).at(1).points, sheet.wires.at(1).points);
         // Onto the other end: no length left, so no wire.
-        QCOMPARE(ended(true, mm(0, 0)).size(), 1);
-        QVERIFY(ended(true, mm(0, 0)).first().id == sheet.wires.at(1).id);
+        QCOMPARE(ended(false, mm(10, 0)).size(), 1);
+        QVERIFY(ended(false, mm(10, 0)).first().id == sheet.wires.at(1).id);
         // A wire it does not have: the sheet as it is.
         QCOMPARE(withWireEndAt(sheet, library, newObjectId(), true, mm(3, 3)).wires.size(), 2);
     }
@@ -1440,13 +1505,20 @@ private slots:
         QList<Wire> wires = moved(1, mm(3, 4));
         QCOMPARE(wires.at(0).points, QList<Point>({mm(5, 0), mm(18, 0), mm(18, 10), mm(25, 10)}));
         QCOMPARE(wires.at(1).points, QList<Point>({mm(30, 5), mm(18, 5)}));
-        // The first one ends on a pin: a bend leads back to it.
-        wires = moved(0, mm(0, -3));
-        QCOMPARE(wires.at(0).points,
-                 QList<Point>({mm(5, 0), mm(5, -3), mm(15, -3), mm(15, 10), mm(25, 10)}));
+        // The first one ends on a pin: a bend leads back to it. The joint on
+        // the middle one stays, as what lies past it does not go.
+        Sheet after = sheet;
+        after.wires = moved(0, mm(0, -3));
+        QCOMPARE(runShapes(after, library),
+                 QList<QList<Point>>({{mm(5, 0), mm(5, -3), mm(15, -3), mm(15, 5)},
+                                      {mm(15, 5), mm(15, 10), mm(25, 10)},
+                                      {mm(15, 5), mm(30, 5)}}));
         // The last one ends free: it just goes.
-        wires = moved(2, mm(0, 2));
-        QCOMPARE(wires.at(0).points, QList<Point>({mm(5, 0), mm(15, 0), mm(15, 12), mm(25, 12)}));
+        after.wires = moved(2, mm(0, 2));
+        QCOMPARE(runShapes(after, library),
+                 QList<QList<Point>>({{mm(5, 0), mm(15, 0), mm(15, 5)},
+                                      {mm(15, 5), mm(15, 12), mm(25, 12)},
+                                      {mm(15, 5), mm(30, 5)}}));
         // Along itself: nothing.
         QCOMPARE(moved(2, mm(4, 0)), sheet.wires);
     }
@@ -1698,8 +1770,11 @@ private slots:
                 withSegmentMoved(corner, library, corner.wires.first().id, 1, h(-4, 0), routing)
                     .wires;
             QCOMPARE(wires.size(), 2);
-            QCOMPARE(wires.at(0).points, QList<Point>({h(0, 0), h(6, 0), h(6, 10)}));
-            QCOMPARE(wires.at(1).points, QList<Point>({h(10, 0), h(6, 0)}));
+            Sheet after = corner;
+            after.wires = wires;
+            QCOMPARE(runShapes(after, library),
+                     QList<QList<Point>>(
+                         {{h(0, 0), h(6, 0)}, {h(6, 0), h(6, 10)}, {h(6, 0), h(10, 0)}}));
             // Along it: the upper pin of an upright part under it.
             Sheet along;
             along.components = {gridPart(h(10, 4))};
@@ -1709,11 +1784,16 @@ private slots:
                         .wires;
             QCOMPARE(wires.size(), 2);
             QCOMPARE(wires.at(0).points, QList<Point>({h(0, -2), h(20, -2)}));
-            QCOMPARE(wires.at(1).points, QList<Point>({h(10, 0), h(10, -2)}));
-            // Still on it after the move: nothing is added.
-            wires = withSegmentMoved(corner, library, corner.wires.first().id, 1, h(2, 0), routing)
-                        .wires;
-            QCOMPARE(wires.size(), 1);
+            QCOMPARE(wires.at(1).points, QList<Point>({h(10, -2), h(10, 0)}));
+            // Moved onto the line of the pin: done or not, the pin stays
+            // joined to the wire.
+            bool refused = false;
+            const Sheet onPin = withSegmentMoved(corner, library, corner.wires.first().id, 1,
+                                                 h(2, 0), routing, &refused);
+            const SheetPin pin = sheetPins(onPin, library).first();
+            QVERIFY(std::any_of(onPin.wires.cbegin(), onPin.wires.cend(), [&pin](const Wire &w) {
+                return isOnWire(w, pin.at) && pinJoinsWire(pin, w.points);
+            }));
         }
     }
 

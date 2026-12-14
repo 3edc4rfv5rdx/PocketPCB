@@ -39,6 +39,10 @@ struct Obstacles
 {
     QList<QPair<Point, Point>> pins;
     QList<QRectF> bodies;
+    // The bodies with a pin inside, as a wire pad's ring round its pin: only
+    // reached through them, so no obstacle, but a wire laid on the grid
+    // keeps a step off them where it can.
+    QList<QRectF> pads;
     // The segments of the wires, with the wire they belong to.
     QList<QPair<ObjectId, QPair<Point, Point>>> wires;
     // The two ends of each wire, with the wire: a wire laid through one
@@ -173,6 +177,21 @@ Sheet checkedEdit(const Sheet &sheet, const Sheet &result, const MeantNets &mean
                   const std::function<Sheet()> &plain, const Library &library, bool *refused);
 
 // wirefollow.cpp
+// An end of a wire the user takes off what it lies on to 'to': the last end
+// of 'wire' when 'last', else the first. The wire is led there as drawn,
+// kept as it is with a leg added, when 'asDrawn', else stretched as a
+// rubber band.
+struct PulledEnd
+{
+    ObjectId wire;
+    bool last = false;
+    Point to;
+    bool asDrawn = false;
+};
+// withWiresFollowing() without the check, with the ends 'pulls' taken off
+// their nodes too, each run they end led to where it goes.
+Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                     const Library &library, const QList<PulledEnd> &pulls = {});
 Sheet withBusEntriesKept(const Sheet &before, const Sheet &after);
 Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                        const Library &library);

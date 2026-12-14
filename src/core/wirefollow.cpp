@@ -124,6 +124,23 @@ QList<Point> extendedTo(const QList<Point> &points, const Point &to)
     return straightened(p);
 }
 
+// The wire 'points' with its last point dragged to 'to' as it is drawn: a
+// last segment with a square segment before it goes across with the end
+// (stretchedTo()), any other only goes further or less far along itself,
+// or a corner leads across to the end (extendedTo()).
+QList<Point> drawnTo(const QList<Point> &points, const Point &to)
+{
+    const int m = int(points.size());
+    if (m >= 3) {
+        const Point b = points.at(m - 3);
+        const Point a = points.at(m - 2);
+        const Point e = points.last();
+        if ((a.y == e.y && b.x == a.x && b.y != a.y) || (a.x == e.x && b.y == a.y && b.x != a.x))
+            return stretchedTo(points, to);
+    }
+    return extendedTo(points, to);
+}
+
 // The wire 'points' with its first point taken to 'first' and its last to
 // 'last' by 'way', told which end it takes (stretchedTo() or extendedTo()),
 // the last first.
@@ -219,7 +236,7 @@ std::pair<Sheet, Sheet> cutAsRuns(const Sheet &sheetBefore, const Sheet &sheetAf
                 ++j;
             // Where the point is on the wire in 'after'.
             Point there = at;
-            if (j < after.wires.size() && moved.contains(wire.id)
+            if (j < after.wires.size() && moved.contains(pieceOf.value(wire.id, wire.id))
                 && after.wires.at(j).points.size() == wire.points.size()) {
                 const QList<Point> &now = after.wires.at(j).points;
                 for (int k = 1; k < wire.points.size(); ++k) {
@@ -248,7 +265,8 @@ class RunsFollowing
 {
 public:
     RunsFollowing(const Sheet &sheetBefore, const Sheet &sheetAfter, const QSet<ObjectId> &moved,
-                  const Library &library, const QSet<ObjectId> &busLines)
+                  const Library &library, const QSet<ObjectId> &busLines,
+                  const QList<PulledEnd> &pulls = {})
         : m_original(sheetAfter),
           m_cut(cutAsRuns(sheetBefore, sheetAfter, moved, library, busLines, m_pieceOf)),
           m_before(m_cut.first),
@@ -262,6 +280,21 @@ public:
             m_wiresBefore.insert(wire.id, &wire);
         for (const Wire &wire : m_after.wires)
             m_wiresAfter.insert(wire.id, &wire);
+        // Each end pulled is on the piece of its wire that ends where it was.
+        for (const PulledEnd &pull : pulls) {
+            const Wire *was = findById(sheetBefore.wires, pull.wire);
+            if (was == nullptr || was->points.size() < 2)
+                continue;
+            const Point at = pull.last ? was->points.last() : was->points.first();
+            for (const Wire &wire : m_before.wires) {
+                if (wire.points.size() >= 2 && m_pieceOf.value(wire.id, wire.id) == pull.wire
+                    && (pull.last ? wire.points.last() : wire.points.first()) == at) {
+                    m_pulled.insert(qMakePair(wire.id, pull.last), pull.to);
+                    if (pull.asDrawn)
+                        m_drawn.insert(qMakePair(wire.id, pull.last));
+                }
+            }
+        }
     }
 
     Sheet result()
@@ -300,6 +333,9 @@ private:
         // It lies on a bus left in place, which holds it unless what moved
         // takes it along that bus.
         bool onBus = false;
+        // A moved wire passed through it and a pin left in place held it:
+        // it goes with the wire, and the pin gets a wire of its own to it.
+        bool tiesStill = false;
         std::optional<Point> target;
     };
 
@@ -317,6 +353,12 @@ private:
     const QList<MovedPin> m_movedPins;
     QHash<ObjectId, const Wire *> m_wiresBefore;
     QHash<ObjectId, const Wire *> m_wiresAfter;
+    // The ends the user pulled off their nodes, by wire and whether it is
+    // the last end, with where each goes.
+    QHash<QPair<ObjectId, bool>, Point> m_pulled;
+    // Those of them the wire is led to as drawn, a leg added (extendedTo()),
+    // not stretched.
+    QSet<QPair<ObjectId, bool>> m_drawn;
     QList<Node> m_nodes;
     QHash<quint64, int> m_nodeAt;
     // The wires as they are laid.
@@ -380,6 +422,13 @@ private:
         return m_nodes.at(*found).target.value_or(point);
     }
 
+    // Where the end of the wire 'id' of 'before' at 'point', its last when
+    // 'last', goes: where it was pulled to, else where its node goes.
+    Point endTarget(const ObjectId &id, bool last, const Point &point) const
+    {
+        return m_pulled.value(qMakePair(id, last), targetOf(point));
+    }
+
     // Where the end at 'point' of a moved wire, which took it to 'now', is
     // held: where its node goes (targetOf()), unless 'now' lies on a wire
     // not moved that ends there and stays as it is, which joins it there.
@@ -398,10 +447,19 @@ private:
         return target;
     }
 
-    // Where the end of a wire of 'before' at 'point' goes into a moved pin,
-    // whether the line of that pin is level; nothing for any other end.
-    std::optional<bool> levelInto(const Point &point) const
+    // Where the end of the wire 'id' of 'before' at 'point', its last when
+    // 'last', goes into a moved pin, or is pulled onto a pin, whether the
+    // line of that pin is level; nothing for any other end.
+    std::optional<bool> levelInto(const ObjectId &id, bool last, const Point &point) const
     {
+        const auto pulled = m_pulled.constFind(qMakePair(id, last));
+        if (pulled != m_pulled.constEnd()) {
+            for (const SheetPin &pin : m_stillPins) {
+                if (pin.at == *pulled && pin.bodyEnd != pin.at)
+                    return pin.bodyEnd.y == pin.at.y;
+            }
+            return std::nullopt;
+        }
         const auto found = m_nodeAt.constFind(key(point));
         if (found == m_nodeAt.constEnd() || !m_nodes.at(*found).target)
             return std::nullopt;
@@ -422,6 +480,8 @@ private:
             if (wire.points.size() < 2)
                 continue;
             for (const bool last : {false, true}) {
+                if (m_pulled.contains(qMakePair(wire.id, last)))
+                    continue;
                 const int n = nodeIndex(last ? wire.points.last() : wire.points.first());
                 (m_moved.contains(wire.id) ? m_nodes[n].movedEnds : m_nodes[n].free)
                     .append(End(i, last));
@@ -524,8 +584,10 @@ private:
         }
     }
 
-    // Where each node goes: a node held by a pin left in place stays, and
-    // so does one on a bus unless what moved takes it along the bus; one
+    // Where each node goes: a node held by a pin left in place stays, but
+    // for one a moved wire only passed through, which goes with it, and so
+    // does one on a bus unless what moved takes it along the bus, or it is
+    // where a wire alone enters the bus slanted, which slides along it; one
     // that what moved takes goes with it, or slides along the line of the
     // two wires through it, when that is all that lies on it (slidAlong());
     // one on a straight line of wires whose two far ends go the same way
@@ -540,14 +602,46 @@ private:
             for (const End &end : std::as_const(node.movedEnds))
                 drives.append(movedEnd(end));
             drives += node.carried;
-            if (node.fixed
-                || (node.onBus && (drives.isEmpty() || !isOnBus(m_after, drives.first())))) {
+            const bool passedThrough = node.free.isEmpty() && node.movedEnds.size() >= 2
+                                       && node.pins.isEmpty() && node.carried.isEmpty();
+            if (node.fixed && !node.onBus && passedThrough) {
+                node.target = drives.first();
+                node.tiesStill = true;
+            } else if (node.fixed
+                       || (node.onBus
+                           && (drives.isEmpty() || !isOnBus(m_after, drives.first())))) {
                 node.target = node.at;
             } else if (!drives.isEmpty()) {
                 const std::optional<QPair<int, int>> line =
                     node.free.size() == 2 ? lineOf(node.free) : std::nullopt;
                 node.target =
                     line ? slidAlong(node, *line, drives.first() - node.at) : drives.first();
+            }
+        }
+        // A wire entering a bus slanted, alone on its point there, whose
+        // other end goes: the point slides along the bus by as much of the
+        // move as goes along it, staying on the bus.
+        for (Node &node : m_nodes) {
+            if (!node.onBus || node.fixed || node.free.size() != 1 || !node.movedEnds.isEmpty()
+                || !node.pins.isEmpty() || !node.carried.isEmpty() || node.target != node.at)
+                continue;
+            const End end = node.free.first();
+            const QList<Point> &p = m_before.wires.at(end.first).points;
+            const Point leg = legOf(end);
+            if (p.size() != 2 || leg.x == 0 || leg.y == 0)
+                continue;
+            const Point far = end.second ? p.first() : p.last();
+            const Point pull = endTarget(m_before.wires.at(end.first).id, !end.second, far) - far;
+            for (const Bus &bus : m_before.buses) {
+                for (int k = 1; k < bus.points.size(); ++k) {
+                    const Point &a = bus.points.at(k - 1);
+                    const Point &b = bus.points.at(k);
+                    if (!isOnSegment(a, b, node.at) || (a.x != b.x && a.y != b.y))
+                        continue;
+                    const Point slid = node.at + (a.y == b.y ? Point{pull.x, 0} : Point{0, pull.y});
+                    if (isOnSegment(a, b, slid))
+                        node.target = slid;
+                }
             }
         }
         // A node on a straight line of wires whose two far ends go the same
@@ -567,6 +661,28 @@ private:
         }
         for (auto it = shifted.cbegin(); it != shifted.cend(); ++it)
             m_nodes[it.key()].target = it.value();
+        // A node on a straight line of wires, one of them a straight wire
+        // whose far end the user pulls along the line onto the node or past
+        // it: the wire shrinks away under it, and it goes to that end.
+        for (Node &node : m_nodes) {
+            if (node.target)
+                continue;
+            const std::optional<QPair<int, int>> line = lineOf(node.free);
+            if (!line)
+                continue;
+            for (const int side : {line->first, line->second}) {
+                const End end = node.free.at(side);
+                const QList<Point> &p = m_before.wires.at(end.first).points;
+                const Point far = end.second ? p.first() : p.last();
+                const ObjectId id = m_before.wires.at(end.first).id;
+                const Point to = endTarget(id, !end.second, far);
+                if (p.size() == 2 && m_pulled.contains(qMakePair(id, !end.second)) && to != far && cross(far - node.at, to - node.at) == 0
+                    && dot(far - node.at, to - node.at) <= 0) {
+                    node.target = to;
+                    break;
+                }
+            }
+        }
         // A branch square to a line, whose far end goes: its node slides.
         for (Node &node : m_nodes) {
             if (node.target || node.free.size() != 3)
@@ -607,15 +723,48 @@ private:
 
     // What the wire 'index' of 'm_laid' keeps off where it is laid, the
     // wires 'left' out, which are still to be laid again.
+    // Its own, which it may join, are the wires joined to it at its ends,
+    // and for a moved wire where the user put them, one through another, as
+    // Obstacles::laying() finds them: not those it only comes onto where it
+    // is laid now.
     Obstacles obstaclesFor(int index, const QSet<ObjectId> &left = {}) const
     {
+        const Wire &laid = m_laid.at(index);
         Sheet now = m_after;
         now.wires = m_laid;
         now.wires.removeIf([&](const Wire &wire) {
-            return left.contains(wire.id) && wire.id != m_laid.at(index).id;
+            return left.contains(wire.id) && wire.id != laid.id;
         });
-        return obstaclesOf(now, m_library, WireRouting::Grid, m_busLines)
-            .laying(now, m_laid.at(index).id);
+        Obstacles obstacles = obstaclesOf(now, m_library, WireRouting::Grid, m_busLines)
+                                  .laying(now, laid.id);
+        obstacles.own = {laid.id};
+        if (laid.points.size() < 2)
+            return obstacles;
+        QList<Point> ends = {laid.points.first(), laid.points.last()};
+        const Wire *put = m_wiresAfter.value(laid.id);
+        if (m_moved.contains(laid.id) && put != nullptr && put->points.size() >= 2)
+            ends += QList<Point>{put->points.first(), put->points.last()};
+        QList<ObjectId> waiting;
+        for (const Wire &other : std::as_const(now.wires)) {
+            if (other.id != laid.id && other.points.size() >= 2
+                && std::any_of(ends.cbegin(), ends.cend(),
+                               [&other](const Point &end) { return isOnWire(other, end); })) {
+                obstacles.own.insert(other.id);
+                waiting.append(other.id);
+            }
+        }
+        while (!waiting.isEmpty()) {
+            const Wire *wire = findById(now.wires, waiting.takeLast());
+            if (wire == nullptr || m_busLines.contains(wire->id))
+                continue;
+            for (const Wire &other : std::as_const(now.wires)) {
+                if (!obstacles.own.contains(other.id) && wiresJoined(wire->points, other.points)) {
+                    obstacles.own.insert(other.id);
+                    waiting.append(other.id);
+                }
+            }
+        }
+        return obstacles;
     }
 
     // True when 'points', laid among 'obstacles', goes through no pin, body
@@ -724,10 +873,11 @@ private:
                 if (was == nullptr || was->points.size() < 2 || wire.points.size() < 2
                     || m_moved.contains(wire.id) != movedOnes)
                     continue;
-                const Point first = movedOnes ? heldAt(was->points.first(), wire.points.first())
-                                              : targetOf(was->points.first());
+                const Point first = movedOnes
+                                        ? heldAt(was->points.first(), wire.points.first())
+                                        : endTarget(was->id, false, was->points.first());
                 const Point last = movedOnes ? heldAt(was->points.last(), wire.points.last())
-                                             : targetOf(was->points.last());
+                                             : endTarget(was->id, true, was->points.last());
                 QList<Point> base = movedOnes ? wire.points : was->points;
                 if (base.first() == first && base.last() == last)
                     continue;
@@ -743,15 +893,19 @@ private:
                     for (const Point &point : base)
                         points.append(point + (first - base.first()));
                 } else {
-                    const QList<Point> &wasPoints = was->points;
-                    points = withEndsAt(base, first, last,
-                                        [&](const QList<Point> &p, const Point &to, bool atLast) {
-                                            if (movedOnes)
-                                                return extendedTo(p, to);
-                                            return stretchedTo(p, to,
-                                                               levelInto(atLast ? wasPoints.last()
-                                                                                : wasPoints.first()));
-                                        });
+                    const Wire &old = *was;
+                    points = withEndsAt(
+                        base, first, last,
+                        [&](const QList<Point> &p, const Point &to, bool atLast) {
+                            if (movedOnes)
+                                return extendedTo(p, to);
+                            if (m_drawn.contains(qMakePair(old.id, atLast)))
+                                return drawnTo(p, to);
+                            return stretchedTo(
+                                p, to,
+                                levelInto(old.id, atLast,
+                                          atLast ? old.points.last() : old.points.first()));
+                        });
                 }
                 wire.points = points;
                 changed.append(i);
@@ -881,8 +1035,9 @@ private:
 
     // A new wire to each moved pin from the node it left, where the node did
     // not go with it: held by a pin left in place, or slid along its line;
-    // and to each pin whose run could not be laid, from where the run's
-    // other end is held.
+    // to each pin whose run could not be laid, from where the run's other
+    // end is held; and to each pin left in place that a moved wire passed
+    // through, from where that point went.
     void addTies()
     {
         QSet<QPair<quint64, quint64>> tied;
@@ -897,6 +1052,13 @@ private:
         }
         for (const Node &node : std::as_const(m_nodes)) {
             const Point from = node.target.value_or(node.at);
+            for (const SheetPin &pin : m_stillPins) {
+                if (!node.tiesStill || pin.at != node.at || netReaches(from, pin.at))
+                    continue;
+                m_laid.append(newWire({from}));
+                const Obstacles obstacles = obstaclesFor(int(m_laid.size()) - 1);
+                m_laid.last().points = tieLaid(from, pin.at, pin.bodyEnd.y == pin.at.y, obstacles);
+            }
             for (const int k : node.pins) {
                 const MovedPin &pin = m_movedPins.at(k);
                 const QPair<quint64, quint64> pair = qMakePair(key(from), key(pin.to));
@@ -1305,13 +1467,8 @@ Sheet wiresAsBuses(const Sheet &edited, const Sheet &original, const QList<Objec
     return result;
 }
 
-} // namespace wiring
-
-namespace {
-
-// withWiresFollowing() without the check.
 Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
-                     const Library &library, WireRouting routing)
+                     const Library &library, const QList<PulledEnd> &pulls)
 {
     // A moved bus takes the wires that enter it and its branches along, as
     // a moved wire does the wires on it; it goes itself just as it was
@@ -1325,12 +1482,15 @@ Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectI
     const Sheet from = busesAsWires(before, buses);
     const Sheet to = busesAsWires(after, buses);
     const QSet<ObjectId> busLines(buses.cbegin(), buses.cend());
-    Sheet followed = RunsFollowing(from, to, moved, library, busLines).result();
+    Sheet followed = RunsFollowing(from, to, moved, library, busLines, pulls).result();
     followed = wiresAsBuses(followed, after, buses, movedBuses);
     followed = withBusEntriesKept(before, followed);
-    followed = withPinsKept(before, followed, library, routing, moved);
     return withMarksCarried(before, followed, moved, library);
 }
+
+} // namespace wiring
+
+namespace {
 
 // Where the points of 'before' that the objects 'moved' took along went in
 // 'after': the pins and power symbols of the moved ones, by owner and
@@ -1403,7 +1563,7 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
         }
         return withMarksCarried(before, result, moved, library);
     };
-    return checkedEdit(before, wiresFollowing(before, after, moved, library, routing), meant,
+    return checkedEdit(before, wiresFollowing(before, after, moved, library), meant,
                        plain, library, refused);
 }
 

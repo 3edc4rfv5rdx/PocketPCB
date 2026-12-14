@@ -474,9 +474,7 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
         return checkedEdit(sheet, sheet, {sheet, {}, {}}, {}, library, refused);
     // The end the user takes off what it lay on.
     const QList<Point> takenOff = {last ? dragged->points.last() : dragged->points.first()};
-    const Sheet laid = withPinsKept(sheet, wireEndAt(sheet, library, wire, last, to, routing),
-                                    library, routing, {}, takenOff);
-    const Sheet result = withMarksCarried(sheet, laid, QSet<ObjectId>(), library);
+    const Sheet result = wiresFollowing(sheet, sheet, {}, library, {{wire, last, to, true}});
     // What the user did: the end taken off what it lay on, a nanometre back
     // along the wire, and joined to what lies at 'to'.
     QList<Point> points = dragged->points;
@@ -519,27 +517,96 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
                        refused);
 }
 
-Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectId &wire,
-                       int index, const Point &delta, WireRouting routing, bool *refused)
+// 'sheet' with the wires 'pieces', in that order, made the one wire 'id'
+// again, in place of the first, where each still ends where the next one
+// begins; one gone, left with no length, is passed over. As it is where
+// they do not meet so.
+static Sheet withPiecesJoined(const Sheet &sheet, const QList<ObjectId> &pieces,
+                              const ObjectId &id)
 {
-    const Sheet laid =
-        withPinsKept(sheet, segmentMoved(sheet, library, wire, index, delta, routing), library,
-                     routing);
-    const Sheet moved = withBusEntriesKept(sheet, laid);
-    const Sheet result = withMarksCarried(sheet, moved, QSet<ObjectId>(), library);
+    QList<Point> chain;
+    for (const ObjectId &piece : pieces) {
+        const Wire *wire = findById(sheet.wires, piece);
+        if (wire == nullptr)
+            continue;
+        if (!chain.isEmpty() && chain.last() != wire->points.first())
+            return sheet;
+        chain += chain.isEmpty() ? wire->points : wire->points.mid(1);
+    }
+    if (chain.size() < 2)
+        return sheet;
+    Sheet result = sheet;
+    result.wires.clear();
+    bool placed = false;
+    for (const Wire &wire : sheet.wires) {
+        if (!pieces.contains(wire.id)) {
+            result.wires.append(wire);
+        } else if (!placed) {
+            Wire whole = wire;
+            whole.id = id;
+            whole.points = straightened(chain);
+            result.wires.append(whole);
+            placed = true;
+        }
+    }
+    return result;
+}
+
+Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectId &wire,
+                       int index, const Point &delta, WireRouting routing, bool *refused,
+                       Sheet *tried)
+{
     const Wire *dragged = findById(sheet.wires, wire);
     if (dragged == nullptr || index < 0 || index + 1 >= dragged->points.size())
-        return checkedEdit(sheet, result, {sheet, {}, {}}, {}, library, refused);
-    // What the user did: the segment also where it went, its ends joined to
-    // where they were.
+        return checkedEdit(sheet, sheet, {sheet, {}, {}}, {}, library, refused);
     const QList<Point> &p = dragged->points;
     const Point a = p.at(index);
     const Point b = p.at(index + 1);
     const Point d = acrossMove(a, b, delta);
-    // The segment where it went is what moved.
-    const Wire went = newWire({a + d, b + d});
-    Sheet expected = sheet;
-    expected.wires.append(went);
+    if (d == Point())
+        return checkedEdit(sheet, sheet, {sheet, {}, {}}, {}, library, refused);
+    // The wire as three, each a copy of it, the first keeping its id: the
+    // segment, which the user moves, and the wire before and after it,
+    // which follow it as rubber bands.
+    const auto piece = [&](const QList<Point> &points) {
+        Wire result = *dragged;
+        result.id = newObjectId();
+        result.points = points;
+        return result;
+    };
+    QList<Wire> pieces;
+    if (index > 0)
+        pieces.append(piece(p.mid(0, index + 1)));
+    const qsizetype segmentAt = pieces.size();
+    pieces.append(piece({a, b}));
+    if (index + 2 < p.size())
+        pieces.append(piece(p.mid(index + 1)));
+    pieces.first().id = wire;
+    const ObjectId segment = pieces.at(segmentAt).id;
+    Sheet before = sheet;
+    const auto at = std::find_if(before.wires.begin(), before.wires.end(),
+                                 [&wire](const Wire &w) { return w.id == wire; });
+    const qsizetype place = at - before.wires.begin();
+    before.wires.removeAt(place);
+    for (int i = 0; i < pieces.size(); ++i)
+        before.wires.insert(place + i, pieces.at(i));
+    Sheet after = before;
+    for (Wire &each : after.wires) {
+        if (each.id == segment)
+            each.points = {a + d, b + d};
+    }
+    // The wire before and after the segment goes with its ends, whatever
+    // else lies there: a pin there keeps a leg from the segment.
+    QList<PulledEnd> pulls;
+    if (index > 0)
+        pulls.append({pieces.first().id, true, a + d});
+    if (index + 2 < p.size())
+        pulls.append({pieces.last().id, false, b + d});
+    QList<ObjectId> ids;
+    for (const Wire &each : std::as_const(pieces))
+        ids.append(each.id);
+    const Sheet result = withPiecesJoined(
+        wiresFollowing(before, after, {segment}, library, pulls), ids, wire);
     // The plain way: the wire as it was, but for a step out from each end of
     // the segment to where the segment went and back, as wires that do not
     // turn back over themselves.
@@ -560,8 +627,15 @@ Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectI
         }
         return withMarksCarried(sheet, laidPlain, QSet<ObjectId>(), library);
     };
-    return checkedEdit(sheet, result, {expected, {went.id}, {{a, a + d}, {b, b + d}}}, plain,
-                       library, refused);
+    // The user moved the segment along its net: it joins nothing new where
+    // it went, nor leaves anything.
+    bool notDone = false;
+    const Sheet checked = checkedEdit(sheet, result, {sheet, {}, {}}, plain, library, &notDone);
+    if (refused != nullptr)
+        *refused = notDone;
+    if (notDone && tried != nullptr)
+        *tried = result;
+    return checked;
 }
 
 // The joint of 'sheet' at 'point' (jointWire()): the sheet with the line
@@ -628,6 +702,8 @@ ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &poin
 Sheet withJointMoved(const Sheet &original, const Library &library, const Point &from,
                      const Point &to, WireRouting routing, bool *refused)
 {
+    // The wires are led as runs, the same either way.
+    Q_UNUSED(routing);
     if (refused != nullptr)
         *refused = false;
     // The line through the joint as one wire: it stays as it is.
@@ -648,11 +724,10 @@ Sheet withJointMoved(const Sheet &original, const Library &library, const Point 
         else if (other.points.first() == from)
             ending.append(qMakePair(other.id, false));
     }
-    Sheet result = sheet;
+    QList<PulledEnd> pulls;
     for (const auto &[id, last] : ending)
-        result = wireEndAt(result, library, id, last, target, routing, true);
-    result = withPinsKept(sheet, result, library, routing, {}, {from});
-    return checkedEdit(sheet, withMarksCarried(sheet, result, QSet<ObjectId>(), library),
+        pulls.append({id, last, target});
+    return checkedEdit(sheet, wiresFollowing(sheet, sheet, {}, library, pulls),
                        {sheet, {}, {}}, {}, library, refused);
 }
 

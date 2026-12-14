@@ -864,8 +864,16 @@ private slots:
             const Sheet after =
                 withWireEndAt(sheet, library, wire.id, true, at(-4, 28), routing, &refused);
             QVERIFY(!refused);
-            QCOMPARE(int(after.wires.size()), 1);
-            QCOMPARE(after.wires.at(0).points, QList<Point>({at(28, 58), at(28, 28), at(-4, 28)}));
+            // As runs, cut at the pins it passes.
+            Sheet expected = sheet;
+            expected.wires.first().points = {at(28, 58), at(28, 28), at(-4, 28)};
+            const auto shapes = [&library](const Sheet &each) {
+                QList<QList<Point>> result;
+                for (const Wire &w : withWiresAsRuns(each, library).wires)
+                    result.append(w.points);
+                return result;
+            };
+            QCOMPARE(shapes(after), shapes(expected));
         }
     }
 

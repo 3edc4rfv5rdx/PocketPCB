@@ -1016,12 +1016,13 @@ void SheetEditor::transformDragged(Sheet (*transform)(const Sheet &, const QSet<
 void SheetEditor::updateDrag()
 {
     previewDrag();
-    m_dragJoins = joinsMade(m_preview);
+    m_dragJoins = joinsMade(m_dragRefused && m_refusedTry ? *m_refusedTry : m_preview);
 }
 
 void SheetEditor::previewDrag()
 {
     m_dragRefused = false;
+    m_refusedTry.reset();
     if (!m_leaderText.isNull()) {
         m_preview = withLeaderAt(m_dragStart, m_leaderText, m_dragAnchor + m_dragDelta);
         return;
@@ -1052,12 +1053,16 @@ void SheetEditor::previewDrag()
         return;
     }
     if (hasSegment()) {
-        m_preview = isBus(m_segmentLine)
-                        ? withBusSegmentMoved(m_dragStart, library, m_segmentLine,
-                                              m_dragSegment, m_dragDelta, m_wireRouting,
-                                              &m_dragRefused)
-                        : withSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
-                                           m_dragDelta, m_wireRouting, &m_dragRefused);
+        if (isBus(m_segmentLine)) {
+            m_preview = withBusSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
+                                            m_dragDelta, m_wireRouting, &m_dragRefused);
+            return;
+        }
+        Sheet tried;
+        m_preview = withSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
+                                     m_dragDelta, m_wireRouting, &m_dragRefused, &tried);
+        if (m_dragRefused)
+            m_refusedTry = tried;
         return;
     }
     const QSet<ObjectId> carried = carriedIds(m_dragStart);

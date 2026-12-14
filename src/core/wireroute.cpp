@@ -39,6 +39,14 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting ro
         const QRectF body = symbolBodyBounds(*symbol);
         if (body.isNull())
             continue;
+        // A body with a pin inside it, as a wire pad's ring round its pin,
+        // is only reached through it (Obstacles::pads).
+        const bool pad =
+            std::any_of(symbol->pins.cbegin(), symbol->pins.cend(), [&body](const Pin &pin) {
+                const double x = nmToMm(pin.at.x);
+                const double y = nmToMm(pin.at.y);
+                return x > body.left() && x < body.right() && y > body.top() && y < body.bottom();
+            });
         // The corners of the body turned and mirrored with the component.
         Coord left = 0, top = 0, right = 0, bottom = 0;
         bool first = true;
@@ -51,7 +59,8 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting ro
             bottom = first ? p.y : qMax(bottom, p.y);
             first = false;
         }
-        obstacles.bodies.append(QRectF(QPointF(left, top), QPointF(right, bottom)));
+        (pad ? obstacles.pads : obstacles.bodies)
+            .append(QRectF(QPointF(left, top), QPointF(right, bottom)));
     }
     for (const Wire &wire : sheet.wires)
         obstacles.add(wire);
@@ -486,9 +495,9 @@ QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
             }
         }
     }
-    // The nodes outside a body but nearer to it than BEND_GRID.
+    // The nodes outside a body, or a pad, but nearer to it than BEND_GRID.
     QSet<qint64> nearBody;
-    for (const QRectF &body : obstacles.bodies) {
+    for (const QRectF &body : obstacles.bodies + obstacles.pads) {
         const QRectF around = body.adjusted(-step, -step, step, step);
         const int firstColumn =
             int(qMax<Coord>(0, floorDiv(Coord(std::floor(around.left())) - left, step)));

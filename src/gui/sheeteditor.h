@@ -544,6 +544,9 @@ private:
     Point m_dragDelta;
     // The preview is the sheet as it was: the wires could not follow.
     bool m_dragRefused = false;
+    // What a refused drag would have made, when known: where it would join
+    // nets (joinsMade()).
+    std::optional<Sheet> m_refusedTry;
     // Where the preview joins nets that were apart (joinsMade()).
     QList<NetsJoined> m_dragJoins;
 
