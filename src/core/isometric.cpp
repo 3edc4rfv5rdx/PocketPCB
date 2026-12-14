@@ -15,7 +15,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <optional>
+#include <queue>
 
 namespace ppcb {
 
@@ -938,6 +940,9 @@ struct Solid
     // The pieces of one body have one, the index of their placement; -1
     // for the others.
     int group = -1;
+    // The box it fills, on the board as footprints are placed on it.
+    Point3 low;
+    Point3 high;
 };
 
 // A footprint's point 'p' on the board as 'placement' puts it: turned over
@@ -1120,7 +1125,19 @@ private:
         Solid solid;
         Point3 sum;
         int count = 0;
+        bool first = true;
         for (const SolidFace &face : faces) {
+            for (const Point3 &corner : face.corners) {
+                solid.low = first ? corner
+                                  : Point3{std::min(solid.low.x, corner.x),
+                                           std::min(solid.low.y, corner.y),
+                                           std::min(solid.low.z, corner.z)};
+                solid.high = first ? corner
+                                   : Point3{std::max(solid.high.x, corner.x),
+                                            std::max(solid.high.y, corner.y),
+                                            std::max(solid.high.z, corner.z)};
+                first = false;
+            }
             SolidFace turned = face;
             turned.normal = seenNormal(face.normal);
             for (Point3 &corner : turned.corners) {
@@ -1188,22 +1205,116 @@ private:
         m_eyeDistance = std::max(EYE_DISTANCE * 2 * m_radius, 1.0);
         const double step = m_eyeDistance / std::sqrt(3.0);
         m_eye = Point3{m_middle.x + step, m_middle.y + step, m_middle.z + step};
-        const auto farFirst = [this](const Solid &a, const Solid &b) {
-            return length(minus(a.middle, m_eye)) > length(minus(b.middle, m_eye));
-        };
-        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids}) {
-            std::stable_sort(solids->begin(), solids->end(), farFirst);
-            QList<int> groups;
-            for (const Solid &solid : std::as_const(*solids))
-                groups.append(solid.group);
-            orderWithinGroups(
-                *solids, groups,
-                [](const Solid &solid) -> const QList<SolidFace> & { return solid.faces; },
-                [this](const SolidFace &face) {
-                    return !face.corners.isEmpty()
-                           && dot(face.normal, minus(m_eye, face.corners.first())) > 0;
-                });
+        for (QList<Solid> *solids : {&m_far, &m_walls, &m_nearSolids})
+            *solids = inPaintOrder(*solids);
+    }
+
+    // 'p' of the viewer's space back on the board (seen() undone).
+    Point3 onBoard(const Point3 &p) const
+    {
+        const Point3 q = untilted(p);
+        const QPointF xy = m_xy.inverted().map(QPointF(q.x, q.y));
+        return Point3{xy.x(), xy.y(), m_bottom ? -BOARD_THICKNESS - q.z : q.z};
+    }
+    // Where the picture of 'solid' lies, before it is fitted.
+    QRectF pictureOf(const Solid &solid) const
+    {
+        QPolygonF points;
+        for (const SolidFace &face : solid.faces) {
+            for (const Point3 &corner : face.corners)
+                points.append(screenOf(corner));
         }
+        return points.boundingRect();
+    }
+    // Which of 'a' and 'b' is painted first: -1 for 'a', 1 for 'b', 0 when
+    // nothing tells. A plane square to an axis of the board between their
+    // boxes is tried first, then the planes of their faces (paintOrder()).
+    int paintedFirst(const Solid &a, const Solid &b, const Point3 &eye) const
+    {
+        const auto axis = [](const Point3 &p, int k) { return k == 0 ? p.x : k == 1 ? p.y : p.z; };
+        for (int k = 0; k < 3; ++k) {
+            // The one on the viewer's side of the plane is the nearer.
+            if (axis(a.high, k) <= axis(b.low, k) + PLANE_TOLERANCE)
+                return axis(eye, k) > (axis(a.high, k) + axis(b.low, k)) / 2 ? -1 : 1;
+            if (axis(b.high, k) <= axis(a.low, k) + PLANE_TOLERANCE)
+                return axis(eye, k) > (axis(b.high, k) + axis(a.low, k)) / 2 ? 1 : -1;
+        }
+        return paintOrder(a.faces, b.faces, [this](const SolidFace &face) {
+            return !face.corners.isEmpty()
+                   && dot(face.normal, minus(m_eye, face.corners.first())) > 0;
+        });
+    }
+    // 'solids' in the order they are painted, the nearer over the farther:
+    // of two whose pictures overlap, the one paintedFirst() says, across
+    // parts and for leads too; else, and in a ring, the one whose middle
+    // is farther from the viewer.
+    QList<Solid> inPaintOrder(QList<Solid> solids) const
+    {
+        std::stable_sort(solids.begin(), solids.end(), [this](const Solid &a, const Solid &b) {
+            return length(minus(a.middle, m_eye)) > length(minus(b.middle, m_eye));
+        });
+        const qsizetype count = solids.size();
+        const Point3 eye = onBoard(m_eye);
+        QList<QRectF> pictures;
+        for (const Solid &solid : std::as_const(solids))
+            pictures.append(pictureOf(solid));
+        // The pairs whose pictures overlap, met from left to right.
+        QList<qsizetype> byLeft(count);
+        std::iota(byLeft.begin(), byLeft.end(), 0);
+        std::sort(byLeft.begin(), byLeft.end(), [&pictures](qsizetype a, qsizetype b) {
+            return pictures.at(a).left() < pictures.at(b).left();
+        });
+        QList<QList<qsizetype>> later(count);
+        QList<int> waiting(count, 0);
+        for (qsizetype n = 0; n < count; ++n) {
+            const qsizetype i = byLeft.at(n);
+            const QRectF &picture = pictures.at(i);
+            for (qsizetype m = n + 1; m < count; ++m) {
+                const qsizetype j = byLeft.at(m);
+                const QRectF &other = pictures.at(j);
+                if (other.left() > picture.right())
+                    break;
+                if (other.top() > picture.bottom() || other.bottom() < picture.top())
+                    continue;
+                const int order = paintedFirst(solids.at(i), solids.at(j), eye);
+                if (order < 0) {
+                    later[i].append(j);
+                    ++waiting[j];
+                } else if (order > 0) {
+                    later[j].append(i);
+                    ++waiting[i];
+                }
+            }
+        }
+        // Each time the farthest that waits for none.
+        std::priority_queue<qsizetype, std::vector<qsizetype>, std::greater<>> ready;
+        for (qsizetype i = 0; i < count; ++i) {
+            if (waiting.at(i) == 0)
+                ready.push(i);
+        }
+        QList<bool> painted(count, false);
+        qsizetype farthest = 0;
+        QList<Solid> result;
+        while (result.size() < count) {
+            qsizetype i = -1;
+            while (!ready.empty() && i < 0) {
+                if (!painted.at(ready.top()))
+                    i = ready.top();
+                ready.pop();
+            }
+            if (i < 0) {
+                while (painted.at(farthest))
+                    ++farthest;
+                i = farthest;
+            }
+            painted[i] = true;
+            result.append(solids.at(i));
+            for (const qsizetype j : std::as_const(later.at(i))) {
+                if (--waiting[j] == 0 && !painted.at(j))
+                    ready.push(j);
+            }
+        }
+        return result;
     }
 
     // Where 'p' of the viewer's space is drawn, before it is fitted: the

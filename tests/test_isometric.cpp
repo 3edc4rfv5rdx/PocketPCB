@@ -515,6 +515,51 @@ private slots:
                  design.board.placements.at(0).id);
         QVERIFY(hits.placementAt(QPointF(0.5, 0.5)).isNull());
     }
+
+    // A tall part behind a low one is painted first, though its middle,
+    // high up, is nearer the viewer than the low one's.
+    void aTallPartBehindALowOneIsPaintedFirst()
+    {
+        Design design;
+        const Coord mm = 1000000;
+        for (const Point &at : {Point{0, 0}, Point{40 * mm, 0}, Point{40 * mm, 40 * mm},
+                                Point{0, 40 * mm}})
+            design.board.outline.append(OutlineCorner{at, 0});
+        Footprint tall;
+        Body can;
+        can.shape = BodyShape::Upright;
+        can.sizeX = can.sizeY = 10 * mm;
+        can.height = 30 * mm;
+        tall.bodies = {can};
+        Footprint low;
+        Body resistor;
+        resistor.shape = BodyShape::Lying;
+        resistor.sizeX = 8 * mm;
+        resistor.sizeY = 2 * mm;
+        resistor.height = 2 * mm;
+        low.bodies = {resistor};
+        design.library.footprints.insert(QStringLiteral("tall"), tall);
+        design.library.footprints.insert(QStringLiteral("low"), low);
+        // The viewer stands towards +X and +Y: the low one is in front.
+        Placement behind;
+        behind.id = newObjectId();
+        behind.footprint = QStringLiteral("tall");
+        behind.at = Point{14 * mm, 14 * mm};
+        Placement front;
+        front.id = newObjectId();
+        front.footprint = QStringLiteral("low");
+        front.at = Point{16 * mm, 21 * mm};
+        design.board.placements = {behind, front};
+        Board3dHits hits;
+        QImage image(300, 300, QImage::Format_RGB32);
+        {
+            QPainter painter(&image);
+            paintBoard3d(painter, design, {}, BoardView(), QRectF(0, 0, 300, 300), 1, QPointF(),
+                         &hits);
+        }
+        QVERIFY(hits.placements.contains(behind.id) && hits.placements.contains(front.id));
+        QVERIFY(hits.placements.lastIndexOf(behind.id) < hits.placements.indexOf(front.id));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestIsometric)

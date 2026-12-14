@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: On the 3D tab a tall part behind a low one is no longer painted over it
 - E: Leads of a radial part laid on the board enter its end side by side in 3D
 - E: A negative length typed for the next pins is refused as it is for a pin
 - E: Add a piece on top stacks it right on a lying cylinder laid across or sized by the silkscreen
