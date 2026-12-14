@@ -80,6 +80,14 @@ QList<PadGap> padsTooNear(const Footprint &footprint, Coord clearance);
 // silkscreen, moved by its offset; a square for a round one
 // (isRoundBody()), the circle in it. Null with no size and no drawing.
 QRectF bodyPlan(const Footprint &footprint, const Body &body);
+// Whether a lying cylinder over 'plan' lies along X: along the longer side
+// of its plan, or along the shorter when it lies 'across'.
+bool lyingAlongX(const QRectF &plan, bool across);
+// How thick a lying cylinder over 'plan' is: its plan across its axis.
+double lyingThickness(const QRectF &plan, bool across);
+// How high the piece 'body' of 'footprint' is drawn from its underside, in
+// millimetres: a lying cylinder by its thickness, any other by its height.
+double bodyThickness(const Footprint &footprint, const Body &body);
 // The plans of all the pieces of the body of 'footprint' together; null
 // for none.
 QRectF bodiesPlan(const Footprint &footprint);

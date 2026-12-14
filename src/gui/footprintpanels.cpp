@@ -460,10 +460,7 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
         Body added = newBody();
         if (const Body *body = shownBody()) {
             added = *body;
-            const Coord thickness = body->shape == BodyShape::Lying
-                                        ? std::min(body->sizeX, body->sizeY)
-                                        : body->height;
-            added.raised = body->raised + thickness;
+            added.raised = body->raised + mmToNm(bodyThickness(m_editor->footprint(), *body));
         }
         bodies.append(added);
         commit(bodies, int(bodies.size()) - 1);

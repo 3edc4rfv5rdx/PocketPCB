@@ -331,8 +331,8 @@ double undersideAt(const Body &body, const QRectF &plan, double bottom, const QP
 {
     if (body.shape != BodyShape::Lying)
         return bottom;
-    const bool alongX = (plan.width() >= plan.height()) != body.across;
-    const double radius = (alongX ? plan.height() : plan.width()) / 2;
+    const bool alongX = lyingAlongX(plan, body.across);
+    const double radius = lyingThickness(plan, body.across) / 2;
     const double off = alongX ? at.y() - plan.center().y() : at.x() - plan.center().x();
     return bottom + radius - std::sqrt(std::max(radius * radius - off * off, 0.0));
 }
@@ -356,8 +356,8 @@ Point3 leadEntry(const Body &body, const QRectF &plan, double bottom, double top
         return Point3{in.x(), in.y(), (bottom + top) / 2};
     }
     case BodyShape::Lying: {
-        const bool alongX = (plan.width() >= plan.height()) != body.across;
-        const double radius = (alongX ? plan.height() : plan.width()) / 2;
+        const bool alongX = lyingAlongX(plan, body.across);
+        const double radius = lyingThickness(plan, body.across) / 2;
         const double from = (alongX ? plan.left() : plan.top()) + width / 2;
         const double to = (alongX ? plan.right() : plan.bottom()) - width / 2;
         const double along = std::clamp(alongX ? at.x() : at.y(), std::min(from, to),
@@ -457,8 +457,8 @@ QList<SolidFace> lyingFaces(const QRectF &plan, double bottom, const QColor &col
 {
     // Along X when the plan is wider than it is deep, else along Y; the
     // other way along its shorter side.
-    const bool alongX = (plan.width() >= plan.height()) != shortSide;
-    const double radius = (alongX ? plan.height() : plan.width()) / 2;
+    const bool alongX = lyingAlongX(plan, shortSide);
+    const double radius = lyingThickness(plan, shortSide) / 2;
     const double from = alongX ? plan.left() : plan.top();
     const double to = alongX ? plan.right() : plan.bottom();
     const double across = alongX ? plan.center().y() : plan.center().x();
@@ -599,8 +599,7 @@ QList<SolidFace> bodyPieceFaces(const Footprint &footprint, const Body &body,
 // lays it.
 bool liesAlongX(const Footprint &footprint, const Body &body)
 {
-    const QRectF plan = bodyPlan(footprint, body);
-    return (plan.width() >= plan.height()) != body.across;
+    return lyingAlongX(bodyPlan(footprint, body), body.across);
 }
 
 // The cylinders of a footprint that carry the colour bands of a resistor:
@@ -780,7 +779,7 @@ QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
         const double nearestDistance = found.distance;
         const Body &body = *nearest->body;
         const double bottom = nmToMm(body.raised);
-        const double top = bottom + nmToMm(body.height);
+        const double top = bottom + bodyThickness(footprint, body);
         if (&pad == overTop) {
             // Up past the top, over and down into its middle, bent round.
             const QPointF middle = nearest->plan.center();

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Add a piece on top stacks it right on a lying cylinder laid across or sized by the silkscreen
 - E: Undo or Redo while a number or text is typed on a footprint or symbol drops the typing instead of giving it to another object
 - E: Open part tabs follow a renamed item, and a tab of an item saved over from another tab takes the new one
 - E: A value typed in a footprint or symbol editor field is kept when saving or closing without pressing Enter

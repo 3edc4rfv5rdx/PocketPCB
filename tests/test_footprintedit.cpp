@@ -122,6 +122,36 @@ private slots:
                  QStringList({QStringLiteral("7"), QStringLiteral("2")}));
     }
 
+    // As thick as it is drawn: a lying cylinder across its axis, whichever
+    // way it lies, sized or by the silkscreen; another by its height.
+    void aPieceIsAsThickAsItIsDrawn()
+    {
+        Footprint footprint;
+        Body end;
+        end.shape = BodyShape::Lying;
+        end.sizeX = 1500000;
+        end.sizeY = 2500000;
+        end.height = 2500000;
+        QCOMPARE(bodyThickness(footprint, end), 1.5);
+        end.across = true;
+        QCOMPARE(bodyThickness(footprint, end), 2.5);
+        Body unsized;
+        unsized.shape = BodyShape::Lying;
+        unsized.height = 0;
+        Graphic outline;
+        outline.kind = GraphicKind::Rect;
+        outline.a = mm(0, 0);
+        outline.b = mm(8, 3);
+        outline.width = 0;
+        footprint.graphics = {outline};
+        QCOMPARE(bodyThickness(footprint, unsized), 3.0);
+        Body box;
+        box.sizeX = 1500000;
+        box.sizeY = 2500000;
+        box.height = 4000000;
+        QCOMPARE(bodyThickness(footprint, box), 4.0);
+    }
+
     void theOriginMovesEverythingAndTheMiddleIsTheBody()
     {
         Footprint footprint;

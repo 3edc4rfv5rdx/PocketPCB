@@ -242,6 +242,23 @@ QRectF bodyPlan(const Footprint &footprint, const Body &body)
     return QRectF(plan.center() - QPointF(across / 2, across / 2), QSizeF(across, across));
 }
 
+bool lyingAlongX(const QRectF &plan, bool across)
+{
+    return (plan.width() >= plan.height()) != across;
+}
+
+double lyingThickness(const QRectF &plan, bool across)
+{
+    return lyingAlongX(plan, across) ? plan.height() : plan.width();
+}
+
+double bodyThickness(const Footprint &footprint, const Body &body)
+{
+    if (body.shape == BodyShape::Lying)
+        return lyingThickness(bodyPlan(footprint, body), body.across);
+    return nmToMm(body.height);
+}
+
 QRectF bodiesPlan(const Footprint &footprint)
 {
     QRectF all;
