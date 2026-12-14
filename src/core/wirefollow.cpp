@@ -735,7 +735,7 @@ private:
         now.wires.removeIf([&](const Wire &wire) {
             return left.contains(wire.id) && wire.id != laid.id;
         });
-        Obstacles obstacles = obstaclesOf(now, m_library, WireRouting::Grid, m_busLines)
+        Obstacles obstacles = obstaclesOf(now, m_library, m_busLines)
                                   .laying(now, laid.id);
         obstacles.own = {laid.id};
         if (laid.points.size() < 2)
@@ -943,7 +943,7 @@ private:
             if (m_moved.contains(component.id))
                 parts.components.append(component);
         }
-        return obstaclesOf(parts, m_library, WireRouting::Grid);
+        return obstaclesOf(parts, m_library);
     }
 
     // Each wire left as it is, not 'changed', that a moved component has
@@ -1513,13 +1513,18 @@ Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectI
 {
     // A moved bus takes the wires that enter it and its branches along, as
     // a moved wire does the wires on it; it goes itself just as it was
-    // moved.
+    // moved. A bus whose end is pulled is laid as a wire is.
     QSet<ObjectId> movedBuses;
+    QSet<ObjectId> laidBuses;
     for (const Bus &bus : before.buses) {
         if (moved.contains(bus.id))
             movedBuses.insert(bus.id);
+        if (moved.contains(bus.id)
+            || std::any_of(pulls.cbegin(), pulls.cend(),
+                           [&bus](const PulledEnd &pull) { return pull.wire == bus.id; }))
+            laidBuses.insert(bus.id);
     }
-    const QList<ObjectId> buses = busGroups(before, movedBuses);
+    const QList<ObjectId> buses = busGroups(before, laidBuses);
     const Sheet from = busesAsWires(before, buses);
     const Sheet to = busesAsWires(after, buses);
     const QSet<ObjectId> busLines(buses.cbegin(), buses.cend());
@@ -1568,7 +1573,7 @@ Links movedPoints(const Sheet &before, const Sheet &after, const QSet<ObjectId> 
 } // namespace
 
 Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
-                         const Library &library, WireRouting routing, bool *refused)
+                         const Library &library, bool *refused)
 {
     // What the user did: the moved objects where he put them, every other
     // wire where it was, each point that went joined to where it was.
@@ -1584,7 +1589,7 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
         staying.wires.removeIf([&](const Wire &w) { return moved.contains(w.id); });
         staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
         Sheet result = after;
-        Obstacles obstacles = obstaclesOf(result, library, routing);
+        Obstacles obstacles = obstaclesOf(result, library);
         // Two pins on one point that go together, or a pin and a wire's
         // end, are one link: one wire, not two laid round each other.
         QSet<QPair<quint64, quint64>> laid;

@@ -1036,8 +1036,8 @@ void SheetEditor::previewDrag()
         return findById(m_dragStart.buses, id) != nullptr;
     };
     if (m_joint) {
-        m_preview = withJointMoved(m_dragStart, library, *m_joint, *m_joint + m_dragDelta,
-                                   m_wireRouting, &m_dragRefused);
+        m_preview =
+            withJointMoved(m_dragStart, library, *m_joint, *m_joint + m_dragDelta, &m_dragRefused);
         return;
     }
     if (!m_endLine.isNull()) {
@@ -1046,21 +1046,19 @@ void SheetEditor::previewDrag()
             const Point to = (m_endIsLast ? line.last() : line.first()) + m_dragDelta;
             m_preview = isBus(m_endLine)
                             ? withBusEndAt(m_dragStart, library, m_endLine, m_endIsLast, to,
-                                           m_wireRouting, &m_dragRefused)
+                                           &m_dragRefused)
                             : withWireEndAt(m_dragStart, library, m_endLine, m_endIsLast, to,
-                                            m_wireRouting, &m_dragRefused);
+                                            &m_dragRefused);
         }
         return;
     }
     if (hasSegment()) {
-        if (isBus(m_segmentLine)) {
-            m_preview = withBusSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
-                                            m_dragDelta, m_wireRouting, &m_dragRefused);
-            return;
-        }
         Sheet tried;
-        m_preview = withSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
-                                     m_dragDelta, m_wireRouting, &m_dragRefused, &tried);
+        m_preview = isBus(m_segmentLine)
+                        ? withBusSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
+                                              m_dragDelta, &m_dragRefused, &tried)
+                        : withSegmentMoved(m_dragStart, library, m_segmentLine, m_dragSegment,
+                                           m_dragDelta, &m_dragRefused, &tried);
         if (m_dragRefused)
             m_refusedTry = tried;
         return;
@@ -1071,7 +1069,7 @@ void SheetEditor::previewDrag()
     m_preview = m_dragDetached
                     ? moved
                     : withWiresFollowing(m_dragStart, withLinesFollowing(m_dragStart, moved, movable),
-                                         movable, m_document->design().library, m_wireRouting,
+                                         movable, m_document->design().library,
                                          &m_dragRefused);
 }
 
@@ -1095,7 +1093,7 @@ void SheetEditor::rotateSelection()
     const Sheet rotated =
         withWiresFollowing(*sheet, rotatedObjects(*sheet, carried, selectionCenter(*sheet)),
                            movableIds(*sheet, carried), m_document->design().library,
-                           m_wireRouting, &refused);
+                           &refused);
     const QString joined = joinsText(joinsMade(rotated));
     apply(actionName(Action::Rotate), rotated);
     if (refused)
@@ -1135,7 +1133,7 @@ void SheetEditor::transformSelection(
     const Sheet transformed =
         withWiresFollowing(*sheet, transform(*sheet, carried, selectionCenter(*sheet)),
                            movableIds(*sheet, carried), m_document->design().library,
-                           m_wireRouting, &refused);
+                           &refused);
     const QString joined = joinsText(joinsMade(transformed));
     apply(actionName(action), transformed);
     if (refused)

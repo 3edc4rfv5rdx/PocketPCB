@@ -70,11 +70,6 @@ public:
     static double screenDotsPerMm();
     static void setScreenDotsPerMm(double dots);
 
-    // How wires are laid again when what they are joined to goes; on the
-    // grid by default.
-    static WireRouting wireRouting();
-    static void setWireRouting(WireRouting routing);
-
     // true: the point under the cursor is moved to the view centre on zoom
     // and the mouse cursor follows it; false: the point stays where it is.
     static bool zoomCenterAndWarp();

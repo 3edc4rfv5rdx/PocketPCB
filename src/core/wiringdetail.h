@@ -23,9 +23,6 @@ quint64 key(const Point &point);
 QList<Point> straightened(const QList<Point> &points);
 bool overlap(const Point &a, const Point &b, const Point &c, const Point &d);
 bool passesThrough(const Wire &wire, const Point &point);
-bool passesThroughAny(const Wire &wire, const QList<Point> &points);
-bool shiftsClear(const Sheet &sheet, const Wire &wire, const Point &shift,
-                 const QList<SheetPin> &pins, const QSet<ObjectId> &moving);
 void splitAt(QList<Wire> &wires, int index, const Point &point, const ObjectId &restId);
 void cutAt(QList<Wire> &wires, const Point &point);
 void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd);
@@ -55,11 +52,8 @@ struct Obstacles
     // (busesAsWires()): they join nothing, so the wires on one are not of
     // one net through it.
     QSet<ObjectId> busLines;
-    // The segments of the buses, which only a wire laid on the grid keeps
-    // off.
+    // The segments of the buses, which a wire laid keeps off.
     QList<QPair<Point, Point>> buses;
-    // How a wire is laid among them.
-    WireRouting routing = WireRouting::Hand;
 
     // The same without the segments of the wire 'id': what that wire keeps
     // off when it is laid again.
@@ -99,7 +93,7 @@ struct Obstacles
 
 // The obstacles of 'sheet', with 'busLines' the wires of it that are buses
 // laid as wires (Obstacles::busLines).
-Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting routing,
+Obstacles obstaclesOf(const Sheet &sheet, const Library &library,
                       const QSet<ObjectId> &busLines = {});
 // How bad a wire is, less is better (see badness() in wireroute.cpp), and
 // whether it is clear: it joins no pin or wire it should not, goes through
@@ -107,9 +101,6 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, WireRouting ro
 using Badness = std::tuple<int, int, int, int, qint64>;
 Badness badness(const QList<Point> &points, const Obstacles &obstacles);
 bool isClear(const Badness &badness);
-QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<Point> &kept,
-                   bool rejoin, const Obstacles &obstacles, QList<Point> *branch = nullptr,
-                   bool exact = false);
 QList<Point> laidBetween(const Point &from, const Point &to, bool upright,
                          const Obstacles &obstacles);
 // The wire 'kept' (one point or more) laid on from its last point to 'to'
@@ -122,13 +113,6 @@ QList<Point> gridLaidOn(const QList<Point> &kept, const Point &to, const Obstacl
 // by hand: the ways of routesBetween() with the ways aside, each the whole
 // wire, straightened.
 QList<QList<Point>> waysOn(const QList<Point> &kept, const Point &to);
-QList<Point> laidToJoint(const Point &from, const Point &to, const QList<Wire> &wires,
-                         const Obstacles &obstacles);
-QList<Point> jointsOn(const Sheet &sheet, const Wire &wire, const QList<ObjectId> &skip,
-                      const QList<Point> &except);
-QList<Point> ledBack(const QList<Point> &points, const Point &to, const Obstacles &obstacles);
-Point slidAlongWires(const QList<Wire> &wires, const QSet<ObjectId> &skip, const Point &point,
-                     const Point &to);
 
 // wireedit.cpp
 // 'after', where wires of 'before' have been laid again by an edit, with
@@ -136,8 +120,7 @@ Point slidAlongWires(const QList<Wire> &wires, const QSet<ObjectId> &skip, const
 // wireedit.cpp): the pins and wires of 'moved' left out, which the user
 // moved, and the wire ends at 'parted', which the user took off.
 Sheet withPinsKept(const Sheet &before, const Sheet &after, const Library &library,
-                   WireRouting routing, const QSet<ObjectId> &moved = {},
-                   const QList<Point> &parted = {});
+                   const QSet<ObjectId> &moved = {}, const QList<Point> &parted = {});
 
 // wireguard.cpp
 // A point an edit took along: the things not moved at 'left', where it
@@ -189,7 +172,8 @@ struct PulledEnd
     bool asDrawn = false;
 };
 // withWiresFollowing() without the check, with the ends 'pulls' taken off
-// their nodes too, each run they end led to where it goes.
+// their nodes too, each run they end led to where it goes; a pulled bus is
+// laid as a wire is.
 Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                      const Library &library, const QList<PulledEnd> &pulls = {});
 Sheet withBusEntriesKept(const Sheet &before, const Sheet &after);

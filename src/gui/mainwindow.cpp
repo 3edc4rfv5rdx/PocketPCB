@@ -222,7 +222,6 @@ MainWindow::MainWindow(QWidget *parent)
     m_designItem = new DesignViewItem(m_document, m_canvas->scene()->sceneRect());
     m_canvas->scene()->addItem(m_designItem);
     m_sheetEditor = new SheetEditor(m_document, m_canvas, this);
-    m_sheetEditor->setWireRouting(AppSettings::wireRouting());
     m_boardEditor = new BoardEditor(m_document, m_canvas, this);
 
     // The pages of the project as tabs over the canvas.
@@ -1084,20 +1083,6 @@ void MainWindow::createMenus()
     screenAction->setObjectName(QStringLiteral("actionScreenSize"));
     connect(screenAction, &QAction::triggered, this, &MainWindow::chooseScreenSize);
 
-    // How wires follow what they are joined to: a few ways tried, or the
-    // cheapest way round everything on the grid.
-    QMenu *routingMenu = settingsMenu->addMenu(tr("Wire routing"));
-    QActionGroup *routingGroup = new QActionGroup(this);
-    const WireRouting routing = AppSettings::wireRouting();
-    QAction *handAction = addChoice(routingMenu, routingGroup, tr("Simple"),
-                                    routing == WireRouting::Hand);
-    connect(handAction, &QAction::triggered, this,
-            [this] { applyWireRouting(WireRouting::Hand); });
-    QAction *gridAction = addChoice(routingMenu, routingGroup, tr("Around obstacles"),
-                                    routing == WireRouting::Grid);
-    connect(gridAction, &QAction::triggered, this,
-            [this] { applyWireRouting(WireRouting::Grid); });
-
     QAction *projectsAction = settingsMenu->addAction(tr("Projects folder") + QStringLiteral("…"));
     projectsAction->setObjectName(QStringLiteral("actionProjectsFolder"));
     connect(projectsAction, &QAction::triggered, this, &MainWindow::chooseProjectsFolder);
@@ -1745,12 +1730,6 @@ void MainWindow::applyZoomCenterAndWarp(bool on)
 {
     m_canvas->setZoomCenterAndWarp(on);
     AppSettings::setZoomCenterAndWarp(on);
-}
-
-void MainWindow::applyWireRouting(WireRouting routing)
-{
-    m_sheetEditor->setWireRouting(routing);
-    AppSettings::setWireRouting(routing);
 }
 
 void MainWindow::newProject()
@@ -3689,8 +3668,7 @@ void MainWindow::recordStep(const QString &text, int page, const Design &before)
     if (!AppSettings::keepStepHistory() || m_document->projectPath().isEmpty())
         return;
     const QString folder = DesignFiles::historyPath(m_document->projectPath());
-    if (!writeStep(folder, text, page, m_document->projectPath(), AppSettings::wireRouting(),
-                   before.schematic, m_document->design().schematic, before.board,
+    if (!writeStep(folder, text, page, m_document->projectPath(), before.schematic, m_document->design().schematic, before.board,
                    m_document->design().board)) {
         // Once a session in a box: it would come again at every step.
         const QString text = tr("Cannot write the history of steps into") + QLatin1Char(' ')

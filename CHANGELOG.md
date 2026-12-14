@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A bus is dragged by a segment or an end as a wire is, and the Wire routing setting is gone: wires are always laid round obstacles
 - F: A wire a moved part is put onto is laid round the part
 - F: The net lit on the sheet is a stronger orange
 - F: A dragged wire segment, end or junction pulls its wires like rubber bands, and a segment joins nothing where it lands; wires reach wire pads through their ring but pass other pads a step off

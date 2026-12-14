@@ -14,8 +14,8 @@
 using namespace ppcb;
 
 // Random sheets of two- and four-pin parts, wires, a bus with wires entering
-// it and labels on wires, edited at random in every way a drag edits them,
-// under both ways of laying wires: every wire keeps the shape rules, pins
+// it and labels on wires, edited at random in every way a drag edits them:
+// every wire keeps the shape rules, pins
 // joined before stay joined, no pins of two nets are joined but by where
 // the user put what he moved, and every label stays on a wire or a pin.
 
@@ -356,7 +356,7 @@ private slots:
             return Point{x * G, between(-4, 4) * G};
         };
         int sheets = 0;
-        // Each failure by what failed, the edit and the routing.
+        // Each failure by what failed and the edit.
         QMap<QString, int> failures;
         // How often each edit changed the sheet: each must, or it tests nothing.
         QMap<QString, int> changed;
@@ -462,7 +462,7 @@ private slots:
             {
                 QString name;
                 bool usersJoins = false;
-                std::function<Sheet(WireRouting)> done;
+                std::function<Sheet()> done;
                 // The user took off what he moved from where it joined.
                 bool usersParting = false;
             };
@@ -470,9 +470,8 @@ private slots:
             const auto following = [&](const QString &name, const Sheet &transformed,
                                        const QSet<ObjectId> &ids) {
                 edits.append({name, putOnSomething(sheet, transformed, library, ids),
-                              [&sheet, &library, transformed, ids](WireRouting routing) {
-                                  return withWiresFollowing(sheet, transformed, ids, library,
-                                                            routing);
+                              [&sheet, &library, transformed, ids]() {
+                                  return withWiresFollowing(sheet, transformed, ids, library);
                               }});
             };
             const Component part = sheet.components.at(pick(sheet.components.size()));
@@ -508,9 +507,9 @@ private slots:
             edits.append({QStringLiteral("segment"),
                           segmentPutOnSomething(sheet, library, dragged.points, dragged.id,
                                                 segment, segmentDelta),
-                          [&](WireRouting routing) {
+                          [&]() {
                               return withSegmentMoved(sheet, library, dragged.id, segment,
-                                                      segmentDelta, routing);
+                                                      segmentDelta);
                           }});
 
             const Wire ended = sheet.wires.at(pick(sheet.wires.size()));
@@ -519,8 +518,8 @@ private slots:
             const Point endFrom = last ? ended.points.last() : ended.points.first();
             edits.append({QStringLiteral("wire end"),
                           lineOnSomething(sheet, library, {endTo}, {}, ended.id),
-                          [&](WireRouting routing) {
-                              return withWireEndAt(sheet, library, ended.id, last, endTo, routing);
+                          [&]() {
+                              return withWireEndAt(sheet, library, ended.id, last, endTo);
                           },
                           lineOnSomething(sheet, library, {endFrom}, {}, ended.id)});
 
@@ -535,8 +534,8 @@ private slots:
             if (!joints.isEmpty()) {
                 const Point from = joints.at(pick(joints.size()));
                 const Point to = from + step();
-                edits.append({QStringLiteral("joint"), false, [&, from, to](WireRouting routing) {
-                                  return withJointMoved(sheet, library, from, to, routing);
+                edits.append({QStringLiteral("joint"), false, [&, from, to]() {
+                                  return withJointMoved(sheet, library, from, to);
                               }});
             }
 
@@ -546,42 +545,37 @@ private slots:
                 const Point busTo = (busLast ? bus.points.last() : bus.points.first()) + step();
                 edits.append({QStringLiteral("bus end"),
                               lineOnSomething(sheet, library, {busTo}, {}),
-                              [&, bus, busLast, busTo](WireRouting routing) {
-                                  return withBusEndAt(sheet, library, bus.id, busLast, busTo,
-                                                      routing);
+                              [&, bus, busLast, busTo]() {
+                                  return withBusEndAt(sheet, library, bus.id, busLast, busTo);
                               }});
                 const int busSegment = pick(bus.points.size() - 1);
                 const Point busDelta = step();
                 edits.append({QStringLiteral("bus segment"),
                               segmentPutOnSomething(sheet, library, bus.points, bus.id,
                                                     busSegment, busDelta),
-                              [&, bus, busSegment, busDelta](WireRouting routing) {
+                              [&, bus, busSegment, busDelta]() {
                                   return withBusSegmentMoved(sheet, library, bus.id, busSegment,
-                                                             busDelta, routing);
+                                                             busDelta);
                               }});
                 const QSet<ObjectId> busAndPart = {bus.id, part.id};
                 following(QStringLiteral("bus and part"),
                           movedObjects(sheet, busAndPart, step()), busAndPart);
             }
 
-            for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-                const QString way = routing == WireRouting::Hand ? QStringLiteral("hand")
-                                                                 : QStringLiteral("grid");
-                for (const Edit &edit : std::as_const(edits)) {
-                    const Sheet after = edit.done(routing);
-                    if (!(after == sheet))
-                        ++changed[edit.name];
-                    const QString where = QStringLiteral(" %1 %2").arg(edit.name, way);
-                    if (!keepsTheShapeRules(after))
-                        ++failures[QStringLiteral("shape") + where];
-                    const auto netsAfter = pinNets(after, library);
-                    if (const int lost = lostJoins(netsBefore, netsAfter); lost && !edit.usersParting)
-                        failures[QStringLiteral("lost") + where] += lost;
-                    if (const int made = newJoins(netsBefore, netsAfter); made && !edit.usersJoins)
-                        failures[QStringLiteral("made") + where] += made;
-                    if (const int off = labelsOff(after, library))
-                        failures[QStringLiteral("label") + where] += off;
-                }
+            for (const Edit &edit : std::as_const(edits)) {
+                const Sheet after = edit.done();
+                if (!(after == sheet))
+                    ++changed[edit.name];
+                const QString where = QLatin1Char(' ') + edit.name;
+                if (!keepsTheShapeRules(after))
+                    ++failures[QStringLiteral("shape") + where];
+                const auto netsAfter = pinNets(after, library);
+                if (const int lost = lostJoins(netsBefore, netsAfter); lost && !edit.usersParting)
+                    failures[QStringLiteral("lost") + where] += lost;
+                if (const int made = newJoins(netsBefore, netsAfter); made && !edit.usersJoins)
+                    failures[QStringLiteral("made") + where] += made;
+                if (const int off = labelsOff(after, library))
+                    failures[QStringLiteral("label") + where] += off;
             }
         }
         QStringList report;
@@ -594,8 +588,8 @@ private slots:
             QVERIFY2(changed.value(QLatin1String(name)) > 100, name);
     }
 
-    // Cases the edits above found, in half pin steps, a segment dragged under
-    // both ways of laying wires: the segment beside it, laid again, runs
+    // Cases the edits above found, in half pin steps, a segment dragged: the
+    // segment beside it, laid again, runs
     // through the other pin of a part; a wire between two points on one line
     // runs through a pin on that line; the wire to a pin a wire left ends
     // where that wire crosses another net. Two more from a real schematic:
@@ -679,14 +673,12 @@ private slots:
             QCOMPARE(segmentPutOnSomething(item.sheet, library, dragged.points, dragged.id,
                                            item.segment, item.delta),
                      item.putOnItsNet);
-            for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-                const Sheet after = withSegmentMoved(item.sheet, library, dragged.id, item.segment,
-                                                     item.delta, routing);
-                const auto netsAfter = pinNets(after, library);
-                QVERIFY(keepsTheShapeRules(after));
-                QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
-                QCOMPARE(newJoins(netsBefore, netsAfter), 0);
-            }
+            const Sheet after = withSegmentMoved(item.sheet, library, dragged.id, item.segment,
+                                                 item.delta);
+            const auto netsAfter = pinNets(after, library);
+            QVERIFY(keepsTheShapeRules(after));
+            QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
+            QCOMPARE(newJoins(netsBefore, netsAfter), 0);
         }
     }
 
@@ -721,42 +713,40 @@ private slots:
             const auto netsAfter = pinNets(after, library);
             return lostJoins(netsBefore, netsAfter) == 0 && newJoins(netsBefore, netsAfter) == 0;
         };
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            Sheet bus;
-            bus.components = {part("four", 60, 24, 0), part("two", 48, 0, 90)};
-            bus.wires = {wire({at(64, 26), at(64, -4), at(44, -4), at(44, 18)})};
-            Bus line;
-            line.id = newObjectId();
-            line.points = {at(18, 18), at(54, 18), at(54, 42)};
-            bus.buses = {line};
-            // The wire laid again keeps the pins it passed: the drag is done,
-            // not refused.
-            bool refused = true;
-            const Sheet busMoved =
-                withBusSegmentMoved(bus, library, line.id, 0, at(0, 6), routing, &refused);
-            QVERIFY(!refused);
-            QVERIFY(!(busMoved == bus));
-            QVERIFY(keepsNets(bus, busMoved));
+        Sheet bus;
+        bus.components = {part("four", 60, 24, 0), part("two", 48, 0, 90)};
+        bus.wires = {wire({at(64, 26), at(64, -4), at(44, -4), at(44, 18)})};
+        Bus line;
+        line.id = newObjectId();
+        line.points = {at(18, 18), at(54, 18), at(54, 42)};
+        bus.buses = {line};
+        // The wire laid again keeps the pins it passed: the drag is done,
+        // not refused.
+        bool refused = true;
+        const Sheet busMoved =
+            withBusSegmentMoved(bus, library, line.id, 0, at(0, 6), &refused);
+        QVERIFY(!refused);
+        QVERIFY(!(busMoved == bus));
+        QVERIFY(keepsNets(bus, busMoved));
 
-            Sheet two;
-            two.components = {part("four", 36, 12, 90), part("two", 0, 60, 90),
-                              part("two", 36, 60, 90), part("two", 12, 24, 0)};
-            two.wires = {wire({at(0, 56), at(0, 8), at(34, 8)})};
-            const QSet<ObjectId> both = {two.components.at(0).id, two.components.at(1).id};
-            QVERIFY(keepsNets(two, withWiresFollowing(two, movedObjects(two, both, at(8, -6)),
-                                                      both, library, routing)));
+        Sheet two;
+        two.components = {part("four", 36, 12, 90), part("two", 0, 60, 90),
+                          part("two", 36, 60, 90), part("two", 12, 24, 0)};
+        two.wires = {wire({at(0, 56), at(0, 8), at(34, 8)})};
+        const QSet<ObjectId> both = {two.components.at(0).id, two.components.at(1).id};
+        QVERIFY(keepsNets(two, withWiresFollowing(two, movedObjects(two, both, at(8, -6)),
+                                                  both, library)));
 
-            Sheet mirror;
-            mirror.components = {part("four", 36, 24, 0), part("four", 60, 48, 90)};
-            mirror.wires = {wire({at(58, 44), at(62, 44)}),
-                            wire({at(40, 22), at(60, 22), at(60, 44)})};
-            const QSet<ObjectId> one = {mirror.components.at(1).id};
-            QVERIFY(keepsNets(mirror,
-                              withWiresFollowing(mirror,
-                                                 mirroredObjects(mirror, one,
-                                                                 mirror.components.at(1).at),
-                                                 one, library, routing)));
-        }
+        Sheet mirror;
+        mirror.components = {part("four", 36, 24, 0), part("four", 60, 48, 90)};
+        mirror.wires = {wire({at(58, 44), at(62, 44)}),
+                        wire({at(40, 22), at(60, 22), at(60, 44)})};
+        const QSet<ObjectId> one = {mirror.components.at(1).id};
+        QVERIFY(keepsNets(mirror,
+                          withWiresFollowing(mirror,
+                                             mirroredObjects(mirror, one,
+                                                             mirror.components.at(1).at),
+                                             one, library)));
     }
 
     // A pin put on a wire of another net joins it, and that is the user's
@@ -800,11 +790,10 @@ private slots:
             return found != nullptr && isOnWire(*found, a) && isOnWire(*found, b)
                    && isOnWire(*found, Point{(a.x + b.x) / 2, (a.y + b.y) / 2});
         };
-        const auto segmentDragged = [&](const Sheet &sheet, const Point &delta,
-                                        WireRouting routing) {
+        const auto segmentDragged = [&](const Sheet &sheet, const Point &delta) {
             bool refused = true;
             const Wire &dragged = sheet.wires.at(0);
-            const Sheet after = withSegmentMoved(sheet, library, dragged.id, 0, delta, routing,
+            const Sheet after = withSegmentMoved(sheet, library, dragged.id, 0, delta,
                                                  &refused);
             QVERIFY(!refused);
             QVERIFY(keepsNets(sheet, after));
@@ -814,14 +803,13 @@ private slots:
         Sheet slanted;
         slanted.components = {part("two", 24, 24, 0), part("four", 12, 60, 90)};
         slanted.wires = {wire({{28, 24}, {6, 2}}), wire({{10, 64}, {24, 64}, {24, 30}})};
-        segmentDragged(slanted, at(-8, 6), WireRouting::Hand);
+        segmentDragged(slanted, at(-8, 6));
 
         Sheet next;
         next.components = {part("two", 36, 48, 90), part("two", 24, 36, 0),
                            part("four", 60, 0, 90)};
         next.wires = {wire({{36, 44}, {36, 26}, {58, 4}}), wire({{28, 36}, {28, 6}, {30, 6}})};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid})
-            segmentDragged(next, at(-6, 0), routing);
+        segmentDragged(next, at(-6, 0));
 
         Sheet turned;
         turned.components = {part("four", 12, 0, 0), part("two", 24, 12, 90)};
@@ -830,7 +818,7 @@ private slots:
         bool refused = true;
         const Sheet after =
             withWiresFollowing(turned, rotatedObjects(turned, one, turned.components.at(0).at), one,
-                               library, WireRouting::Hand, &refused);
+                               library, &refused);
         QVERIFY(!refused);
         QVERIFY(keepsNets(turned, after));
     }
@@ -859,22 +847,20 @@ private slots:
         wire.id = newObjectId();
         wire.points = {at(28, 58), at(28, 28), at(-2, 28)};
         sheet.wires = {wire};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            bool refused = true;
-            const Sheet after =
-                withWireEndAt(sheet, library, wire.id, true, at(-4, 28), routing, &refused);
-            QVERIFY(!refused);
-            // As runs, cut at the pins it passes.
-            Sheet expected = sheet;
-            expected.wires.first().points = {at(28, 58), at(28, 28), at(-4, 28)};
-            const auto shapes = [&library](const Sheet &each) {
-                QList<QList<Point>> result;
-                for (const Wire &w : withWiresAsRuns(each, library).wires)
-                    result.append(w.points);
-                return result;
-            };
-            QCOMPARE(shapes(after), shapes(expected));
-        }
+        bool refused = true;
+        const Sheet after =
+            withWireEndAt(sheet, library, wire.id, true, at(-4, 28), &refused);
+        QVERIFY(!refused);
+        // As runs, cut at the pins it passes.
+        Sheet expected = sheet;
+        expected.wires.first().points = {at(28, 58), at(28, 28), at(-4, 28)};
+        const auto shapes = [&library](const Sheet &each) {
+            QList<QList<Point>> result;
+            for (const Wire &w : withWiresAsRuns(each, library).wires)
+                result.append(w.points);
+            return result;
+        };
+        QCOMPARE(shapes(after), shapes(expected));
     }
 
     // A wire a drag leaves no length or cuts short on the grid
@@ -920,8 +906,8 @@ private slots:
         segment.buses = {bus};
         bool refused = true;
         const Wire &dragged = segment.wires.at(1);
-        const Sheet segmentAfter = withSegmentMoved(segment, library, dragged.id, 1, at(-8, 0),
-                                                    WireRouting::Grid, &refused);
+        const Sheet segmentAfter =
+            withSegmentMoved(segment, library, dragged.id, 1, at(-8, 0), &refused);
         QVERIFY(!refused);
         QVERIFY(keepsNets(segment, segmentAfter));
         // Not the plain way, which keeps the dragged segment where it was.
@@ -939,7 +925,7 @@ private slots:
                                     mirroredObjects(cut, one, cut.components.at(1).at)}) {
             refused = true;
             const Sheet after =
-                withWiresFollowing(cut, edited, one, library, WireRouting::Grid, &refused);
+                withWiresFollowing(cut, edited, one, library, &refused);
             QVERIFY(!refused);
             QVERIFY(keepsNets(cut, after));
         }
@@ -986,20 +972,18 @@ private slots:
             });
         };
         const QSet<ObjectId> both = {bus.id, sheet.components.at(0).id};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            bool refused = true;
-            const Sheet dragged =
-                withBusSegmentMoved(sheet, library, bus.id, 0, at(0, -2), routing, &refused);
-            QVERIFY(!refused);
-            QCOMPARE(newJoins(pinNets(sheet, library), pinNets(dragged, library)), 0);
-            QVERIFY(entersTheBus(dragged));
-            refused = true;
-            const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, both, at(0, -2)),
-                                                   both, library, routing, &refused);
-            QVERIFY(!refused);
-            QCOMPARE(newJoins(pinNets(sheet, library), pinNets(moved, library)), 0);
-            QVERIFY(entersTheBus(moved));
-        }
+        bool refused = true;
+        const Sheet dragged =
+            withBusSegmentMoved(sheet, library, bus.id, 0, at(0, -2), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(newJoins(pinNets(sheet, library), pinNets(dragged, library)), 0);
+        QVERIFY(entersTheBus(dragged));
+        refused = true;
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, both, at(0, -2)),
+                                               both, library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(newJoins(pinNets(sheet, library), pinNets(moved, library)), 0);
+        QVERIFY(entersTheBus(moved));
     }
 
     // A wire between two parts moved together (ADD/tofix8.md finding 6), in
@@ -1027,19 +1011,17 @@ private slots:
         wire.points = {at(0, 56), at(0, 8), at(34, 8)};
         sheet.wires = {wire};
         const QSet<ObjectId> both = {sheet.components.at(0).id, sheet.components.at(1).id};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            bool refused = true;
-            const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, both, at(8, -6)),
-                                                   both, library, routing, &refused);
-            QVERIFY(!refused);
-            const auto netsBefore = pinNets(sheet, library);
-            const auto netsAfter = pinNets(after, library);
-            QCOMPARE(newJoins(netsBefore, netsAfter), 0);
-            QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
-            // Laid again as one wire, not the plain way, which leaves it and
-            // adds a wire from each pin that went.
-            QCOMPARE(int(after.wires.size()), 1);
-        }
+        bool refused = true;
+        const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, both, at(8, -6)),
+                                               both, library, &refused);
+        QVERIFY(!refused);
+        const auto netsBefore = pinNets(sheet, library);
+        const auto netsAfter = pinNets(after, library);
+        QCOMPARE(newJoins(netsBefore, netsAfter), 0);
+        QCOMPARE(lostJoins(netsBefore, netsAfter), 0);
+        // Laid again as one wire, not the plain way, which leaves it and
+        // adds a wire from each pin that went.
+        QCOMPARE(int(after.wires.size()), 1);
     }
 
     // A part moved with its wire, which is led back to its end held by a
@@ -1074,25 +1056,23 @@ private slots:
         Sheet cutShort;
         cutShort.components = {part("four", 24, 24, 90), part("four", 24, 12, 0)};
         cutShort.wires = {wire({{22, 20}, {28, 20}, {28, 14}})};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            QSet<ObjectId> chosen = {onePoint.components.at(1).id, onePoint.wires.at(0).id};
-            bool refused = true;
-            Sheet after = withWiresFollowing(onePoint, movedObjects(onePoint, chosen, at(8, 4)),
-                                             chosen, library, routing, &refused);
-            QVERIFY(!refused);
-            QVERIFY(keepsTheShapeRules(after));
-            QVERIFY(after.wires.isEmpty());
-            QCOMPARE(lostJoins(pinNets(onePoint, library), pinNets(after, library)), 0);
+        QSet<ObjectId> chosen = {onePoint.components.at(1).id, onePoint.wires.at(0).id};
+        bool refused = true;
+        Sheet after = withWiresFollowing(onePoint, movedObjects(onePoint, chosen, at(8, 4)),
+                                         chosen, library, &refused);
+        QVERIFY(!refused);
+        QVERIFY(keepsTheShapeRules(after));
+        QVERIFY(after.wires.isEmpty());
+        QCOMPARE(lostJoins(pinNets(onePoint, library), pinNets(after, library)), 0);
 
-            chosen = {cutShort.components.at(0).id, cutShort.wires.at(0).id};
-            refused = true;
-            after = withWiresFollowing(cutShort, movedObjects(cutShort, chosen, at(4, -6)), chosen,
-                                       library, routing, &refused);
-            QVERIFY(!refused);
-            QVERIFY(keepsTheShapeRules(after));
-            QCOMPARE(lostJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
-            QCOMPARE(newJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
-        }
+        chosen = {cutShort.components.at(0).id, cutShort.wires.at(0).id};
+        refused = true;
+        after = withWiresFollowing(cutShort, movedObjects(cutShort, chosen, at(4, -6)), chosen,
+                                   library, &refused);
+        QVERIFY(!refused);
+        QVERIFY(keepsTheShapeRules(after));
+        QCOMPARE(lostJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
+        QCOMPARE(newJoins(pinNets(cutShort, library), pinNets(after, library)), 0);
     }
 
     // A label on a wire a drag removes (ADD/tofix8.md finding 8), in half
@@ -1133,18 +1113,16 @@ private slots:
         line.id = newObjectId();
         line.points = {at(18, 54), at(42, 54), at(42, 78)};
         bus.buses = {line};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            const Sheet shrunk = withWireEndAt(end, library, wire.id, true, at(-4, 0), routing);
-            QVERIFY(shrunk.wires.isEmpty());
-            QCOMPARE(labelsOff(shrunk, library), 0);
-            const Sheet dragged = withBusSegmentMoved(bus, library, line.id, 0, at(0, -6), routing);
-            QVERIFY(dragged.wires.isEmpty());
-            QCOMPARE(labelsOff(dragged, library), 0);
-            // Laid again, not removed: the label stays on it.
-            const Sheet longer = withWireEndAt(end, library, wire.id, true, at(-4, -8), routing);
-            QCOMPARE(int(longer.labels.size()), 1);
-            QVERIFY(isOnWire(longer.wires.first(), longer.labels.first().at));
-        }
+        const Sheet shrunk = withWireEndAt(end, library, wire.id, true, at(-4, 0));
+        QVERIFY(shrunk.wires.isEmpty());
+        QCOMPARE(labelsOff(shrunk, library), 0);
+        const Sheet dragged = withBusSegmentMoved(bus, library, line.id, 0, at(0, -6));
+        QVERIFY(dragged.wires.isEmpty());
+        QCOMPARE(labelsOff(dragged, library), 0);
+        // Laid again, not removed: the label stays on it.
+        const Sheet longer = withWireEndAt(end, library, wire.id, true, at(-4, -8));
+        QCOMPARE(int(longer.labels.size()), 1);
+        QVERIFY(isOnWire(longer.wires.first(), longer.labels.first().at));
     }
 
     // A level part laid on a level wire (ADD/tofix8.md finding 9), in half
@@ -1177,20 +1155,18 @@ private slots:
                        && netHasPin(net, part.id, QStringLiteral("2"));
             });
         };
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            bool refused = true;
-            const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, at(0, -6)),
-                                                   {part.id}, library, routing, &refused);
-            QVERIFY(!refused);
-            QCOMPARE(int(after.wires.size()), 1);
-            const Wire &round = after.wires.first();
-            QCOMPARE(round.points.first(), wire.points.first());
-            QCOMPARE(round.points.last(), wire.points.last());
-            for (const SheetPin &pin : sheetPins(after, library))
-                QVERIFY(!isOnWire(round, pin.at));
-            QVERIFY(apart(after));
-            QVERIFY(junctions(after, library).isEmpty());
-        }
+        bool refused = true;
+        const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, at(0, -6)),
+                                               {part.id}, library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.wires.size()), 1);
+        const Wire &round = after.wires.first();
+        QCOMPARE(round.points.first(), wire.points.first());
+        QCOMPARE(round.points.last(), wire.points.last());
+        for (const SheetPin &pin : sheetPins(after, library))
+            QVERIFY(!isOnWire(round, pin.at));
+        QVERIFY(apart(after));
+        QVERIFY(junctions(after, library).isEmpty());
         // Square on: the upright wire through the first pin joins it.
         Sheet square = sheet;
         square.components.first().at = at(0, 0);
@@ -1232,15 +1208,13 @@ private slots:
         sheet.components = {part(36, 24, 0), part(60, 48, 90)};
         sheet.wires = {wire({at(58, 44), at(62, 44)}), wire({at(40, 22), at(60, 22), at(60, 44)})};
         const QSet<ObjectId> one = {sheet.components.at(1).id};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            bool refused = true;
-            const Sheet after =
-                withWiresFollowing(sheet, mirroredObjects(sheet, one, sheet.components.at(1).at),
-                                   one, library, routing, &refused);
-            QVERIFY(!refused);
-            QCOMPARE(after.wires, sheet.wires);
-            QCOMPARE(lostJoins(pinNets(sheet, library), pinNets(after, library)), 0);
-        }
+        bool refused = true;
+        const Sheet after =
+            withWiresFollowing(sheet, mirroredObjects(sheet, one, sheet.components.at(1).at),
+                               one, library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(after.wires, sheet.wires);
+        QCOMPARE(lostJoins(pinNets(sheet, library), pinNets(after, library)), 0);
     }
 
     // An upright part moved up one pin step, its top pin's wire going off
@@ -1263,7 +1237,7 @@ private slots:
         bool refused = true;
         const Sheet after =
             withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{0, -G}), {part.id},
-                               library, WireRouting::Grid, &refused);
+                               library, &refused);
         QVERIFY(!refused);
         QCOMPARE(lostJoins(pinNets(sheet, library), pinNets(after, library)), 0);
         for (const Wire &laid : after.wires) {
@@ -1293,7 +1267,7 @@ private slots:
         sheet.components = {part};
         sheet.wires = {own, other};
         const Sheet onto = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{0, G}),
-                                              {part.id}, library, WireRouting::Grid);
+                                              {part.id}, library);
         const QList<NetsJoined> joins = netsJoined(sheet, onto, library);
         QCOMPARE(int(joins.size()), 1);
         QCOMPARE(joins.first().at, (Point{0, 3 * G}));
@@ -1304,7 +1278,7 @@ private slots:
         QVERIFY(std::any_of(members.cbegin(), members.cend(),
                             [&](const NetMember &m) { return m.id == other.id; }));
         const Sheet clear = withWiresFollowing(sheet, movedObjects(sheet, {part.id}, Point{G, 0}),
-                                               {part.id}, library, WireRouting::Grid);
+                                               {part.id}, library);
         QVERIFY(netsJoined(sheet, clear, library).isEmpty());
     }
 
@@ -1324,7 +1298,7 @@ private slots:
         sheet.graphics = {note};
         const auto leaderAfter = [&](const Sheet &from, const ObjectId &id, const Point &delta) {
             const Sheet moved = withWiresFollowing(from, movedObjects(from, {id}, delta), {id},
-                                                   library, WireRouting::Grid);
+                                                   library);
             return moved.graphics.first().leader;
         };
         QCOMPARE(leaderAfter(sheet, note.id, Point{G, -G}), std::optional<Point>(Point{2 * G, 0}));
@@ -1401,7 +1375,7 @@ private slots:
         const QSet<ObjectId> moved = {sheet.components.first().id};
         const auto netsBefore = pinNets(sheet, library);
         const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, moved, at(-8, 2)),
-                                               moved, library, WireRouting::Grid);
+                                               moved, library);
         QCOMPARE(lostJoins(netsBefore, pinNets(after, library)), 0);
         QCOMPARE(newJoins(netsBefore, pinNets(after, library)), 0);
         QVERIFY(keepsTheShapeRules(after));

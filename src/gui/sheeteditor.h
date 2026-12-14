@@ -96,9 +96,6 @@ public:
     // The name of a line style, as the menu of the line tool offers it.
     static QString lineStyleName(LineStyle style);
 
-    // How wires are laid again when what they are joined to goes.
-    void setWireRouting(WireRouting routing) { m_wireRouting = routing; }
-
     // The sheet being edited, or -1 when the page shown is not a sheet.
     int sheet() const { return m_sheet; }
     // Drops the selection and any drag in progress.
@@ -491,7 +488,6 @@ private:
 
     Document *m_document;
     CanvasView *m_canvas;
-    WireRouting m_wireRouting = WireRouting::Hand;
     LockFlash m_lockFlash;
     int m_sheet = -1;
     QSet<ObjectId> m_selection;

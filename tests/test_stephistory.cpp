@@ -43,8 +43,8 @@ private slots:
         board.outline = {OutlineCorner{Point{0, 0}, 0}, OutlineCorner{Point{1000000, 0}, 0},
                          OutlineCorner{Point{0, 1000000}, 0}};
         QVERIFY(writeStep(folder, QStringLiteral("Move R1/R2"), 1, QStringLiteral("/p/amp.ppcb"),
-                          WireRouting::Grid, titled(QStringLiteral("a")),
-                          titled(QStringLiteral("b")), Board(), board));
+                          titled(QStringLiteral("a")), titled(QStringLiteral("b")), Board(),
+                          board));
         QCOMPARE(stepFiles(folder), QStringList({QStringLiteral("000001 Move R1_R2.json")}));
 
         QFile file(QDir(folder).filePath(stepFiles(folder).first()));
@@ -53,7 +53,6 @@ private slots:
         QCOMPARE(root.value(QStringLiteral("step")).toString(), QStringLiteral("Move R1/R2"));
         QCOMPARE(root.value(QStringLiteral("page")).toInt(), 1);
         QCOMPARE(root.value(QStringLiteral("project")).toString(), QStringLiteral("/p/amp.ppcb"));
-        QCOMPARE(root.value(QStringLiteral("routing")).toString(), QStringLiteral("grid"));
         QCOMPARE(root.value(QStringLiteral("before")).toObject(),
                  schematicToJson(titled(QStringLiteral("a"))));
         QCOMPARE(root.value(QStringLiteral("after")).toObject(),
@@ -69,7 +68,7 @@ private slots:
         QTemporaryDir temp;
         const QString folder = temp.path();
         for (int i = 0; i < STEP_HISTORY_KEPT + 2; ++i) {
-            QVERIFY(writeStep(folder, QStringLiteral("Wire"), 0, QString(), WireRouting::Hand,
+            QVERIFY(writeStep(folder, QStringLiteral("Wire"), 0, QString(),
                               Schematic(), Schematic(), Board(), Board()));
         }
         const QStringList files = stepFiles(folder);

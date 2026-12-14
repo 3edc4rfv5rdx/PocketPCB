@@ -38,7 +38,6 @@ const char KEY_ZOOM_WARP[] = "view/zoomCenterAndWarp";
 const char KEY_DRAWING_COORDINATES[] = "view/drawingCoordinates";
 const char KEY_RATSNEST_ARCS[] = "view/ratsnestArcs";
 const char KEY_SCREEN_DOTS[] = "view/screenDotsPerMm";
-const char KEY_WIRE_ROUTING[] = "schematic/wireRouting";
 const char KEY_STEP_HISTORY[] = "debug/keepStepHistory";
 const char KEY_CHECK_UPDATES[] = "update/check";
 const char KEY_UPDATE_DECLINED[] = "update/declined";
@@ -84,9 +83,6 @@ const char GRID_DOTS[] = "dots";
 const char CURSOR_ARROW[] = "arrow";
 const char CURSOR_SMALL_CROSS[] = "smallCross";
 const char CURSOR_FULL_CROSS[] = "fullCross";
-
-const char ROUTING_HAND[] = "hand";
-const char ROUTING_GRID[] = "grid";
 
 QVariant readValue(const char *key, const QVariant &defaultValue)
 {
@@ -344,22 +340,6 @@ double AppSettings::screenDotsPerMm()
 void AppSettings::setScreenDotsPerMm(double dots)
 {
     writeValue(KEY_SCREEN_DOTS, dots);
-}
-
-WireRouting AppSettings::wireRouting()
-{
-    const QString text = readValue(KEY_WIRE_ROUTING, QLatin1String(ROUTING_GRID)).toString();
-    if (text == QLatin1String(ROUTING_HAND))
-        return WireRouting::Hand;
-    return WireRouting::Grid;
-}
-
-void AppSettings::setWireRouting(WireRouting routing)
-{
-    const char *text = ROUTING_GRID;
-    if (routing == WireRouting::Hand)
-        text = ROUTING_HAND;
-    writeValue(KEY_WIRE_ROUTING, QLatin1String(text));
 }
 
 bool AppSettings::zoomCenterAndWarp()

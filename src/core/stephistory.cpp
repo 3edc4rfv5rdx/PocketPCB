@@ -32,7 +32,7 @@ QString fileNamePart(const QString &name)
 } // namespace
 
 bool writeStep(const QString &folder, const QString &name, int page, const QString &projectPath,
-               WireRouting routing, const Schematic &before, const Schematic &after,
+               const Schematic &before, const Schematic &after,
                const Board &boardBefore, const Board &boardAfter)
 {
     QDir dir(folder);
@@ -45,9 +45,6 @@ bool writeStep(const QString &folder, const QString &name, int page, const QStri
     root.insert(QStringLiteral("step"), name);
     root.insert(QStringLiteral("page"), page);
     root.insert(QStringLiteral("project"), projectPath);
-    root.insert(QStringLiteral("routing"), routing == WireRouting::Hand
-                                               ? QStringLiteral("hand")
-                                               : QStringLiteral("grid"));
     root.insert(QStringLiteral("before"), schematicToJson(before));
     root.insert(QStringLiteral("after"), schematicToJson(after));
     root.insert(QStringLiteral("boardBefore"), boardToJson(boardBefore));

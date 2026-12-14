@@ -357,7 +357,6 @@ private:
     // A sheet of the project is on the canvas, not the board or a library file.
     bool isSheetShown() const;
     void applyZoomCenterAndWarp(bool on);
-    void applyWireRouting(WireRouting routing);
     // Asks for the common folder of the project folders.
     void chooseProjectsFolder();
     void chooseScreenSize();
