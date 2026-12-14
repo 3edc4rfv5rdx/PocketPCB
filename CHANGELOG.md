@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Electrolytic capacitor footprints lying on the board, leads 5.08 mm apart, 5x11 to 12.5x20 mm
 ## v0.30.652 (2026-12-13)
 - E: Unchecking Off board removes the wire pads on the part's pins
 - E: A locked wire pad is deleted or cut with its off-board part too
