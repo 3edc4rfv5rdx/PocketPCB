@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The net lit on the sheet is a stronger orange
 - F: A dragged wire segment, end or junction pulls its wires like rubber bands, and a segment joins nothing where it lands; wires reach wire pads through their ring but pass other pads a step off
 - I: The build script shows each passed test as a dot and only the failed ones in full
 - F: Wires follow a moved part like rubber bands: joints go with it or slide along their wire, a wire steps into a pin along its line, and only what runs into something is laid round it

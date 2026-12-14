@@ -110,7 +110,7 @@ inline QColor sheetTextGuide() { return QColor(90, 40, 0); }
 // The edge and the hatching of a keep-out area on the board.
 inline QColor keepOut() { return QColor(230, 40, 60); }
 // The net lit: under the mouse, or chosen in the table of nets.
-inline QColor litNet() { return QColor(255, 140, 0); }
+inline QColor litNet() { return QColor(255, 115, 0); }
 // The question mark of a question asked before deleting much.
 inline QColor deleteQuestion() { return QColor(255, 140, 0); }
 // The ring around a problem the rules check found.

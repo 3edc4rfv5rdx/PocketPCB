@@ -32,8 +32,10 @@ const double CHOSEN_TRACK_PIXELS = 3;
 
 // The band drawn along a selected wire or bus, in millimetres.
 const double SELECTED_LINE_WIDTH = 0.8;
-// How opaque the net lit is drawn over the sheet, of 255.
+// How opaque the net lit is drawn over the board, of 255.
 const int LIT_NET_ALPHA = 110;
+// The same over the white sheet, where it would look pale.
+const int LIT_SHEET_NET_ALPHA = 180;
 // The radius of the dot on a pin of the net lit, in millimetres.
 const double LIT_PIN_RADIUS = 0.6;
 // The ring round a point where a drag would join two nets, millimetres, and
@@ -608,7 +610,7 @@ void DesignViewItem::paintLitNet(QPainter &painter, const Sheet &sheet) const
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     QColor color = paintcolor::litNet();
-    color.setAlpha(LIT_NET_ALPHA);
+    color.setAlpha(LIT_SHEET_NET_ALPHA);
     const QPen band(color, SELECTED_LINE_WIDTH, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     for (const SheetObjectShape &shape : sheetObjectShapes(
              sheet, library, componentShown(design.project, design.schematic, library))) {
