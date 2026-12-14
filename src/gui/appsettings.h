@@ -37,8 +37,9 @@ public:
     // Moves the settings and the library from the folders an earlier
     // version kept them in (~/.config/PocketPCB, ~/.local/share/PocketPCB)
     // into homeFolder() when it is not there yet, and removes those and
-    // ~/.cache/PocketPCB. Call once, after initApplication(), before any
-    // setting is read; 'error' names what could not be moved.
+    // ~/.cache/PocketPCB; all or nothing, so that a move that fails is tried
+    // again at the next start. Call once, after initApplication(), before
+    // any setting is read; 'error' names what could not be moved.
     static OldFolders moveOldFolders(QString &error);
     // The same from the folders given, whatever the test mode; the old ones
     // are removed only when named PocketPCB.

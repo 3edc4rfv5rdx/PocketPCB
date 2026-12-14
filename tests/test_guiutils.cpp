@@ -274,6 +274,18 @@ private slots:
 
         QVERIFY(QDir(AppSettings::homeFolder()).removeRecursively());
         QString error;
+        // The settings cannot be read: nothing is moved, nothing left
+        // behind, and the next time it is done.
+        const QString oldSettings = QDir(config).filePath(QStringLiteral("pocketpcb.ini"));
+        const QFile::Permissions readable = QFile::permissions(oldSettings);
+        QVERIFY(QFile::setPermissions(oldSettings, QFile::Permissions()));
+        if (!QFile(oldSettings).open(QIODevice::ReadOnly)) {
+            QCOMPARE(AppSettings::moveFolders(config, data, cache, error),
+                     AppSettings::OldFolders::Failed);
+            QVERIFY(!QFileInfo::exists(AppSettings::homeFolder()));
+            QVERIFY(QFileInfo::exists(QDir(oldLibrary).filePath(QStringLiteral("parts/mine.json"))));
+        }
+        QVERIFY(QFile::setPermissions(oldSettings, readable));
         QCOMPARE(AppSettings::moveFolders(config, data, cache, error),
                  AppSettings::OldFolders::Moved);
         const QString library = QDir(AppSettings::homeFolder()).filePath(QStringLiteral("library"));

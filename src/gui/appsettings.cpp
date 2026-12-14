@@ -156,20 +156,9 @@ bool copyFolder(const QString &from, const QString &to)
     return true;
 }
 
-// Moves the file or folder 'from' to 'to': renamed, or across disks copied
-// and the original removed.
-bool moveEntry(const QString &from, const QString &to)
-{
-    if (QDir().rename(from, to))
-        return true;
-    if (QFileInfo(from).isDir()) {
-        if (!copyFolder(from, to))
-            return false;
-        QDir(from).removeRecursively();
-        return true;
-    }
-    return QFile::copy(from, to) && QFile::remove(from);
-}
+// Where the old folders are gathered before the whole is put in place as
+// the home folder of the program, beside it.
+const char MOVING_SUFFIX[] = ".moving";
 
 } // namespace
 
@@ -216,28 +205,37 @@ AppSettings::OldFolders AppSettings::moveFolders(const QString &oldConfig, const
     if (std::none_of(oldFolders.cbegin(), oldFolders.cend(),
                      [](const QString &folder) { return QFileInfo::exists(folder); }))
         return OldFolders::None;
-    if (!QDir().mkpath(home)) {
-        error = home;
+    // Copied into a folder beside the home folder, which becomes it only
+    // when all is there: a move that fails leaves no home folder and the
+    // old folders as they were, and the next start tries again.
+    const QString moving = home + QLatin1String(MOVING_SUFFIX);
+    const auto failed = [&moving, &error](const QString &what) {
+        QDir(moving).removeRecursively();
+        error = what;
         return OldFolders::Failed;
-    }
-    // The library first: when it cannot be moved, nothing is, and the next
-    // start tries again.
-    if (QFileInfo(oldLibrary).isDir() && !moveEntry(oldLibrary, defaultLibraryFolder())) {
-        QDir().rmdir(home);
-        error = oldLibrary;
-        return OldFolders::Failed;
-    }
+    };
+    // What a move that failed before left.
+    QDir(moving).removeRecursively();
+    if (!QDir().mkpath(moving))
+        return failed(moving);
+    if (QFileInfo(oldLibrary).isDir()
+        && !copyFolder(oldLibrary, QDir(moving).filePath(QLatin1String(USER_LIBRARY_FOLDER))))
+        return failed(oldLibrary);
     if (QFileInfo::exists(oldSettings)) {
-        if (!moveEntry(oldSettings, filePath())) {
-            error = oldSettings;
-            return OldFolders::Failed;
-        }
+        const QString movingSettings = QDir(moving).filePath(QLatin1String(SETTINGS_FILE));
+        if (!QFile::copy(oldSettings, movingSettings))
+            return failed(oldSettings);
         // The library the settings name, when it was the old default.
-        QSettings settings(filePath(), QSettings::IniFormat);
+        QSettings settings(movingSettings, QSettings::IniFormat);
         const QString library = settings.value(QLatin1String(KEY_USER_LIBRARY_FOLDER)).toString();
         if (!library.isEmpty() && isInside(library, oldLibrary))
             settings.setValue(QLatin1String(KEY_USER_LIBRARY_FOLDER), defaultLibraryFolder());
+        settings.sync();
+        if (settings.status() != QSettings::NoError)
+            return failed(oldSettings);
     }
+    if (!QDir().rename(moving, home))
+        return failed(home);
     // The old folders go, but one the settings still keep the library in.
     const QString library = userLibraryFolder();
     for (const QString &folder : oldFolders) {
