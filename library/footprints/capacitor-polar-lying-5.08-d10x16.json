@@ -12,7 +12,7 @@
   "refAt": [0, -2.4],
   "valueAt": [0, 18.9],
   "bodies": [
-    {"shape": "lying", "size": [10, 16], "height": 10, "color": "#155f8c", "offset": [0.454, 1.165]},
-    {"shape": "lying", "size": [9.6, 0.3], "height": 9.6, "raised": 0.2, "color": "#b4b4b4", "offset": [0.454, 9.315], "across": true}
+    {"shape": "lying", "size": [10, 16], "height": 10, "color": "#155f8c", "middle": [0, 9.5]},
+    {"shape": "lying", "size": [9.6, 0.3], "height": 9.6, "raised": 0.2, "color": "#b4b4b4", "middle": [0, 17.65], "across": true}
   ]
 }

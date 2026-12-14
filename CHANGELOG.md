@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- R: Built-in footprints place their 3D bodies from the origin
 - E: Editing a footprint's silkscreen no longer moves the pieces of its 3D body
 - E: Lying electrolytic footprints show their 3D body over their outline, the + beside pad 1
 - F: Electrolytic capacitor footprints lying on the board, leads 5.08 mm apart, 5x11 to 12.5x20 mm

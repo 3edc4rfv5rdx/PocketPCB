@@ -24,19 +24,19 @@
   "valueAt": [1.27, 17.51],
   "bodies": [
     {"shape": "box", "height": 2.5, "color": "#272727"},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -7.62]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -7.62]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -5.08]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -5.08]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, -2.54]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, -2.54]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 0]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 0]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 2.54]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 2.54]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 5.08]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 5.08]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [-1.27, 7.62]},
-    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "offset": [1.27, 7.62]}
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 0]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 0]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 2.54]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 2.54]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 5.08]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 5.08]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 7.62]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 7.62]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 10.16]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 10.16]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 12.7]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 12.7]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [0, 15.24]},
+    {"shape": "box", "size": [0.64, 0.64], "height": 6, "raised": 2.5, "color": "#d4b04c", "middle": [2.54, 15.24]}
   ]
 }
