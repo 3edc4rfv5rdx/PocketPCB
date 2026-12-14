@@ -3752,6 +3752,10 @@
         <source>from an imported library</source>
         <translation>з імпортованої бібліотеки</translation>
     </message>
+    <message>
+        <source>%1 was saved from another tab. Open that one and drop the changes made here</source>
+        <translation>%1 збережено з іншої вкладки. Відкрити його й відкинути зміни, зроблені тут</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SymbolEditor</name>

@@ -542,6 +542,11 @@ const char *FootprintEditor::libraryFolder() const
     return LIBRARY_FOOTPRINTS_FOLDER;
 }
 
+void FootprintEditor::setLibraryItem(const LibraryItem &item)
+{
+    applyStep(item.footprint);
+}
+
 LibraryItem FootprintEditor::libraryItem() const
 {
     LibraryItem item;

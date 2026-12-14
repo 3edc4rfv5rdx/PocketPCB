@@ -48,6 +48,10 @@ public:
     void change(const Part &changed);
     // Undo and Redo put 'part' back.
     void applyStep(const Part &part);
+    // An item it lists renamed: the part, and each step of its Undo
+    // history, made by 'rename' so that Undo does not bring the old name
+    // back; nothing is marked unsaved.
+    void followRename(const std::function<Part(const Part &)> &rename);
     // The library it reads, or the same one changed: the drawings and the
     // check are made again. It must outlive the tab, or be set again
     // before it goes.
@@ -75,6 +79,7 @@ protected:
     void takeTyping() override { takeFields(); }
     const char *libraryFolder() const override;
     LibraryItem libraryItem() const override;
+    void setLibraryItem(const LibraryItem &item) override;
     QString saveProblem() const override;
     QString saveWarning() const override;
     QStringList partsUsing(const Library &library, const QString &name) const override;

@@ -1309,9 +1309,16 @@ private slots:
         const QString renamedPath = userLibrary.filePath(QStringLiteral("footprints/") + renamed
                                                          + QStringLiteral(".json"));
         QFile::remove(renamedPath);
+        // The part open in a tab follows as well, nothing left unsaved.
+        LibraryEditor *partWindow = window.libraryEditor();
+        PartEditor *partTab =
+            partWindow->openPart(QStringLiteral("test-editor-part"), partItem.part, true);
         QVERIFY(editor->canRename());
         QVERIFY(editor->renameTo(renamed));
         QCOMPARE(editor->name(), renamed);
+        QCOMPARE(partTab->part().footprints, QStringList({renamed}));
+        QVERIFY(partTab->isSaved());
+        QVERIFY(partWindow->closeTab(partWindow->tabs()->indexOf(partTab)));
         QVERIFY(!QFileInfo::exists(path));
         QVERIFY(QFileInfo::exists(renamedPath));
         LibraryItem readBack;
@@ -1347,9 +1354,17 @@ private slots:
         // Dropped without asking.
         copy->undoStack()->setClean();
         QVERIFY(saveButton->styleSheet().isEmpty());
+        // Saved over the item of the first tab: that one, all saved, takes it.
+        Footprint changedCopy = copy->footprint();
+        changedCopy.refAt = changedCopy.refAt + Point{1270000, 0};
+        copy->change(QStringLiteral("Moved"), changedCopy, {});
+        QVERIFY(copy->saveAs(editor->name(), true));
+        QCOMPARE(editor->footprint(), changedCopy);
+        QVERIFY(editor->isSaved());
         QVERIFY(libraryWindow->closeTab(1));
         libraryWindow->close();
         QFile::remove(path);
+        QFile::remove(renamedPath);
     }
 
     // Items opened go first in the recent ones; one gone from the library

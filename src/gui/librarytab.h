@@ -81,6 +81,16 @@ public:
     bool renameTo(const QString &name);
     // Only one of the user's library can be renamed or deleted.
     bool canRename() const { return m_inUserLibrary && !m_name.isEmpty(); }
+    // True when the user's library has the item, not only the built-in one
+    // or the project.
+    bool inUserLibrary() const { return m_inUserLibrary; }
+    // 'item', just written under this tab's name by another tab, taken in
+    // place of what the tab holds, its Undo history dropped; with changes
+    // not saved, only when the user agrees.
+    void takeWritten(const LibraryItem &item);
+    // 'part' listing 'to' in the place of 'from', an item of this kind
+    // renamed; the same for a kind no part lists.
+    virtual Part partRenamed(const Part &part, const QString &from, const QString &to) const = 0;
 
     // Puts 'text' into the status bar of the window.
     void showStatus(const QString &text);
@@ -92,6 +102,11 @@ public:
 signals:
     // The item was written into the user's library as 'name'.
     void saved(const QString &name);
+    // Written by saveAs() as 'name', in the place of any item so named:
+    // once for each write, unlike saved().
+    void written(const QString &name);
+    // Renamed by renameTo() from 'from' to 'to'.
+    void renamed(const QString &from, const QString &to);
     // What its tab shows changed: its name or whether all is saved.
     void titleChanged();
     // A message for the status bar of the window.
@@ -129,10 +144,10 @@ protected:
     // What is wrong with the item, told once it is written all the same;
     // empty for nothing.
     virtual QString saveWarning() const { return QString(); }
-    // The parts of 'library' that list the item 'name', and one of them
-    // listing 'to' in its place; none for a part.
+    // The parts of 'library' that list the item 'name' (partRenamed()).
     virtual QStringList partsUsing(const Library &library, const QString &name) const = 0;
-    virtual Part partRenamed(const Part &part, const QString &from, const QString &to) const = 0;
+    // 'item' becomes the tab's (takeWritten()).
+    virtual void setLibraryItem(const LibraryItem &item) = 0;
     // The words of the kind: the label the name is asked with, the
     // question before a name taken is replaced, before built-in parts are
     // left with the old name, before unsaved changes are lost, and what

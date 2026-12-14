@@ -283,6 +283,11 @@ const char *SymbolEditor::libraryFolder() const
     return LIBRARY_SYMBOLS_FOLDER;
 }
 
+void SymbolEditor::setLibraryItem(const LibraryItem &item)
+{
+    applyStep(item.symbol);
+}
+
 LibraryItem SymbolEditor::libraryItem() const
 {
     LibraryItem item;

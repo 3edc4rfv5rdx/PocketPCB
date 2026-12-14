@@ -43,6 +43,12 @@ public:
 
     void undo() override { m_editor->applyStep(m_before); }
     void redo() override { m_editor->applyStep(m_after); }
+    // Both sides made by 'rename' (PartEditor::followRename()).
+    void follow(const std::function<Part(const Part &)> &rename)
+    {
+        m_before = rename(m_before);
+        m_after = rename(m_after);
+    }
 
 private:
     PartEditor *m_editor;
@@ -257,6 +263,21 @@ void PartEditor::applyStep(const Part &part)
 {
     m_part = part;
     refresh();
+}
+
+void PartEditor::followRename(const std::function<Part(const Part &)> &rename)
+{
+    takeFields();
+    // Every step is a PartStep (change()).
+    for (int i = 0; i < m_undoStack.count(); ++i)
+        static_cast<PartStep *>(const_cast<QUndoCommand *>(m_undoStack.command(i)))->follow(rename);
+    m_part = rename(m_part);
+    refresh();
+}
+
+void PartEditor::setLibraryItem(const LibraryItem &item)
+{
+    applyStep(item.part);
 }
 
 void PartEditor::setLibrary(const Library *library)

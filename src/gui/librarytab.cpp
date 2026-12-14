@@ -252,6 +252,7 @@ bool LibraryTab::saveAs(const QString &name, bool replace)
     m_inUserLibrary = true;
     m_undoStack.setClean();
     emit titleChanged();
+    emit written(name);
     showStatus(writtenMessage(path));
     const QString warning = saveWarning();
     if (!warning.isEmpty())
@@ -311,8 +312,26 @@ bool LibraryTab::renameTo(const QString &name)
     }
     QFile::remove(LibraryFolder::itemPath(userFolder, libraryFolder(), old));
     showStatus(renamedMessage(old, name));
+    emit renamed(old, name);
     emit saved(name);
     return true;
+}
+
+void LibraryTab::takeWritten(const LibraryItem &item)
+{
+    takeTyping();
+    if (!m_undoStack.isClean()
+        && QMessageBox::question(this, editorTitle(),
+                                 tr("%1 was saved from another tab. Open that one and drop the "
+                                    "changes made here")
+                                         .arg(m_name)
+                                     + QLatin1Char('?'))
+               != QMessageBox::Yes)
+        return;
+    setLibraryItem(item);
+    m_undoStack.clear();
+    m_inUserLibrary = true;
+    emit titleChanged();
 }
 
 bool LibraryTab::confirmClose()

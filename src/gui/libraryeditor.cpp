@@ -325,6 +325,29 @@ void LibraryEditor::addEditorTab(LibraryTab *editor)
     connect(editor, &LibraryTab::saved, this, [editor](const QString &name) {
         AppSettings::addRecentLibraryItem(tabKind(editor), name);
     });
+    // Another tab of the item written in its place takes it.
+    connect(editor, &LibraryTab::written, this, [this, editor](const QString &name) {
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            LibraryTab *other = qobject_cast<LibraryTab *>(m_tabs->widget(i));
+            if (other != nullptr && other != editor && other->name() == name
+                && tabKind(other) == tabKind(editor))
+                other->takeWritten(editor->libraryItem());
+        }
+    });
+    // Parts open listing the item renamed follow it, as their files did;
+    // built-in ones keep the old name (LibraryTab::renameItem()).
+    connect(editor, &LibraryTab::renamed, this,
+            [this, editor](const QString &from, const QString &to) {
+                for (int i = 0; i < m_tabs->count(); ++i) {
+                    PartEditor *part = qobject_cast<PartEditor *>(m_tabs->widget(i));
+                    if (part == nullptr || part == editor
+                        || (!part->name().isEmpty() && !part->inUserLibrary()))
+                        continue;
+                    part->followRename([editor, &from, &to](const Part &listing) {
+                        return editor->partRenamed(listing, from, to);
+                    });
+                }
+            });
     connect(editor, &LibraryTab::deleteAsked, this,
             [this, editor] { deleteFromLibrary(tabKind(editor), editor->name()); });
     AppSettings::addRecentLibraryItem(tabKind(editor), editor->name());

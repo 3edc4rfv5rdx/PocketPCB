@@ -70,6 +70,7 @@ protected:
     QRectF shownBounds() const override;
     const char *libraryFolder() const override;
     LibraryItem libraryItem() const override;
+    void setLibraryItem(const LibraryItem &item) override;
     QString saveProblem() const override { return symbolProblem(m_item); }
     QStringList partsUsing(const Library &library, const QString &name) const override;
     Part partRenamed(const Part &part, const QString &from, const QString &to) const override;
