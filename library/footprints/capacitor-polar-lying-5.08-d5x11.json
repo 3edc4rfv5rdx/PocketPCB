@@ -7,12 +7,12 @@
   ],
   "graphics": [
     {"kind": "rect", "from": [-2.5, 1.5], "to": [2.5, 12.5]},
-    {"kind": "text", "at": [-4.6, 0], "text": "+", "height": 1.5}
+    {"kind": "text", "at": [-4.9, 0], "text": "+", "height": 1.5}
   ],
   "refAt": [0, -2.4],
   "valueAt": [0, 13.9],
   "bodies": [
-    {"shape": "lying", "size": [5, 11], "height": 5, "color": "#155f8c", "offset": [0, 7.0]},
-    {"shape": "lying", "size": [4.6, 0.3], "height": 4.6, "raised": 0.2, "color": "#b4b4b4", "offset": [0, 12.65], "across": true}
+    {"shape": "lying", "size": [5, 11], "height": 5, "color": "#155f8c", "offset": [1.704, 1.165]},
+    {"shape": "lying", "size": [4.6, 0.3], "height": 4.6, "raised": 0.2, "color": "#b4b4b4", "offset": [1.704, 6.815], "across": true}
   ]
 }
