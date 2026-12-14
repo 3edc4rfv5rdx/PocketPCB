@@ -35,6 +35,18 @@ step() { # step <name> <command...>
     "$@" || { status=$?; echo ">>> $name FAILED (exit $status)"; }
 }
 
+# The tests, each one that passed shown as a dot, eighty to a line; a
+# failed one shows its output. The exit status is ctest's (pipefail).
+run_tests() {
+    ctest --test-dir "$BUILD_DIR" --output-on-failure -j"$(nproc)" | awk '
+        /^ *Start +[0-9]+:/ { next }
+        /Test +#[0-9]+: .* +Passed/ {
+            printf "."; if (++dots % 80 == 0) printf "\n"; fflush(); next
+        }
+        { if (dots % 80) printf "\n"; dots = 0; print; fflush() }
+        END { if (dots % 80) printf "\n" }'
+}
+
 # The next build number, and the next line when a feature waits in the
 # changelog (version_bump in 98-common). Done before configuring, so the binary
 # carries the new number.
@@ -43,7 +55,7 @@ step() { # step <name> <command...>
 step "Version" version_bump
 [[ $status -eq 0 ]] && step "Configure" cmake -S . -B "$BUILD_DIR" "${GENERATOR[@]}" -DCMAKE_BUILD_TYPE=Release
 [[ $status -eq 0 ]] && step "Build" cmake --build "$BUILD_DIR" --parallel
-[[ $status -eq 0 ]] && step "Test" ctest --test-dir "$BUILD_DIR" --output-on-failure -j"$(nproc)"
+[[ $status -eq 0 ]] && step "Test" run_tests
 # Only a tested build gets out; after a failure OUT keeps the last good one.
 [[ $status -eq 0 ]] && step "Copy to $OUT_DIR" install -D "$BUILD_DIR/$BINARY" "$OUT_DIR/pocketpcb"
 
