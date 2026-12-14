@@ -858,7 +858,8 @@ private:
     // ends as a rubber band, shifted whole when both go the same way. The
     // moved ones first, as the others keep off them. Those that come onto
     // what they should not are laid round it, in turn, each keeping off
-    // the others laid already and those that are fine.
+    // the others laid already and those that are fine. A wire a moved
+    // component has come onto is laid round it too (layRoundMovedParts()).
     void layRuns()
     {
         m_laid = m_after.wires;
@@ -918,6 +919,7 @@ private:
             if (!isFine(m_laid.at(i).points, keptOn(m_laid.at(i).id), obstaclesFor(i)))
                 left.insert(m_laid.at(i).id);
         }
+        layRoundMovedParts(QSet<int>(changed.cbegin(), changed.cend()), left);
         for (const int i : std::as_const(changed)) {
             const ObjectId id = m_laid.at(i).id;
             if (!left.contains(id))
@@ -930,6 +932,45 @@ private:
             else
                 untieFromPin(i, bases.value(i), ends.value(i).first, ends.value(i).second);
             left.remove(id);
+        }
+    }
+
+    // The bodies and pins of the components moved, as they are in 'sheet'.
+    Obstacles movedPartsIn(const Sheet &sheet) const
+    {
+        Sheet parts;
+        for (const Component &component : sheet.components) {
+            if (m_moved.contains(component.id))
+                parts.components.append(component);
+        }
+        return obstaclesOf(parts, m_library, WireRouting::Grid);
+    }
+
+    // Each wire left as it is, not 'changed', that a moved component has
+    // come onto, its body over the wire or a pin along it, laid again round
+    // it from as far along it as it is kept, keeping off the wires laid but
+    // those 'left' to be laid again; left as it is when no way is fine.
+    void layRoundMovedParts(const QSet<int> &changed, const QSet<ObjectId> &left)
+    {
+        const Obstacles now = movedPartsIn(m_after);
+        const Obstacles then = movedPartsIn(m_before);
+        if (now.bodies.isEmpty() && now.pins.isEmpty())
+            return;
+        for (int i = 0; i < m_laid.size(); ++i) {
+            const Wire &wire = m_laid.at(i);
+            if (changed.contains(i) || m_moved.contains(wire.id) || wire.points.size() < 2)
+                continue;
+            const Badness onNow = badness(wire.points, now);
+            const Badness onThen = badness(wire.points, then);
+            if (std::get<1>(onNow) <= std::get<1>(onThen) && std::get<2>(onNow) <= std::get<2>(onThen))
+                continue;
+            const Obstacles obstacles = obstaclesFor(i, left);
+            const QList<Point> round =
+                bestFine(waysFrom(wire.points.mid(0, wire.points.size() - 1), 1,
+                                  wire.points.last(), obstacles),
+                         keptOn(wire.id), obstacles);
+            if (!round.isEmpty())
+                m_laid[i].points = round;
         }
     }
 

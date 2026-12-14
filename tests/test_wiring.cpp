@@ -580,6 +580,28 @@ private slots:
                                       {mm(5, 20), mm(10, 20), mm(10, 5), mm(30, 5), mm(30, 30)}}));
     }
 
+    // A part put down onto a wire it was apart from, its body over the wire
+    // and its pins along it: the wire is laid round it, between its ends.
+    void aWireAPartIsPutOntoGoesRoundIt()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        sheet.components = {gridPart(h(0, 10))};
+        sheet.wires = {wire({h(-20, 0), h(20, 0)})};
+        const QSet<ObjectId> part = {sheet.components.first().id};
+        bool refused = true;
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, part, h(0, -10)), part,
+                                               library, WireRouting::Grid, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.wires.size(), 1);
+        const QList<Point> &round = moved.wires.first().points;
+        QCOMPARE(round.first(), h(-20, 0));
+        QCOMPARE(round.last(), h(20, 0));
+        QVERIFY(!passesInside(round, h(-2, -1), h(2, 1)));
+        for (Coord x = -4; x <= 4; ++x)
+            QVERIFY(!isOnWire(round, h(x, 0)));
+    }
+
     // Wire pads, a ring round a pin of no length, one above another. The
     // last segment of a wire into the upper one is dragged down past the
     // lower one: the wire before it follows the corner, the segment's end
@@ -1065,8 +1087,9 @@ private slots:
     }
 
     // Part A at the origin and part B touch pin to pin at (5, 0). B goes
-    // up, and its pin lands on a wire that has nothing to do with A: the
-    // pins still get their wire, which ends on that one.
+    // up, and its pin lands on a wire that has nothing to do with A, along
+    // its line: the pins still get their wire, and that wire is laid round
+    // the pin, keeping its ends.
     void aPinLandingOnAnotherWireKeepsThePinItTouched()
     {
         const Library library = twoPinLibrary();
@@ -1077,7 +1100,11 @@ private slots:
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, b, mm(0, -6)), b, library);
         QCOMPARE(moved.wires.size(), 2);
-        QCOMPARE(moved.wires.at(0).points, sheet.wires.at(0).points);
+        const QList<Point> &round = moved.wires.at(0).points;
+        QCOMPARE(round.first(), mm(0, -6));
+        QCOMPARE(round.last(), mm(8, -6));
+        QVERIFY(!isOnWire(round, mm(5, -6)));
+        QVERIFY(!isOnWire(round, mm(6, -6)));
         QCOMPARE(moved.wires.at(1).points, QList<Point>({mm(5, 0), mm(5, -6)}));
     }
 

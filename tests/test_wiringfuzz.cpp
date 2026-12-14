@@ -1150,8 +1150,9 @@ private slots:
     // A level part laid on a level wire (ADD/tofix8.md finding 9), in half
     // pin steps: the wire runs along the lines of both its pins, through the
     // part, and joins neither; the pins stay on two nets, with no dot, and
-    // moving the part there leaves the wire whole. A wire coming to a pin
-    // square on joins it, with a dot where it goes on through.
+    // moving the part there lays the wire round it, between its ends. A wire
+    // coming to a pin square on joins it, with a dot where it goes on
+    // through.
     void aWireAlongAPinDoesNotJoinIt()
     {
         const Library library = partLibrary();
@@ -1182,7 +1183,11 @@ private slots:
                                                    {part.id}, library, routing, &refused);
             QVERIFY(!refused);
             QCOMPARE(int(after.wires.size()), 1);
-            QCOMPARE(after.wires.first().points, wire.points);
+            const Wire &round = after.wires.first();
+            QCOMPARE(round.points.first(), wire.points.first());
+            QCOMPARE(round.points.last(), wire.points.last());
+            for (const SheetPin &pin : sheetPins(after, library))
+                QVERIFY(!isOnWire(round, pin.at));
             QVERIFY(apart(after));
             QVERIFY(junctions(after, library).isEmpty());
         }

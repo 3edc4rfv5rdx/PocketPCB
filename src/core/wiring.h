@@ -256,7 +256,9 @@ enum class WireRouting { Hand, Grid };
 // corners, the one that keeps most of it of those. A run to a moved pin,
 // its other end held, that finds no such way goes, and the pin gets a new
 // wire from where that end is held, as below; any other run is left as
-// stretched.
+// stretched. A wire left as it is that a moved component has come onto, its
+// body over the wire or a pin running along it, is laid round it the same
+// way, its ends kept; left as it is when no way is fine.
 // A run to a moved pin that comes onto the middle of another wire, which it
 // joins (pinJoinsWire()), is removed when the rest of the net still reaches
 // the pin: the pin cuts that wire, and is joined there. A moved pin that
