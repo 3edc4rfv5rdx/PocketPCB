@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.30.658 (2026-12-14)
 - E: The autoplacer keeps the clearance of each pad by its own net's class, not the strictest of the part
 - E: Stop in the autoplacer box is heeded while a part looks for its place, however fine the grid
 - E: SMD inductors below 100 nH are always coded in nanohenries (10N, not R01)
