@@ -56,6 +56,9 @@ const char KEY_BACKUP_COUNT[] = "project/backupCount";
 const char KEY_AUTOSAVE_MINUTES[] = "project/autosaveMinutes";
 
 const int DEFAULT_AUTOSAVE_MINUTES = 3;
+// The longest autosave interval taken, a day: the timer counts milliseconds
+// in an int.
+const int MAX_AUTOSAVE_MINUTES = 24 * 60;
 
 // Inside the home folder of the program (AppSettings::homeFolder()).
 const char USER_LIBRARY_FOLDER[] = "library";
@@ -616,7 +619,7 @@ int AppSettings::autosaveMinutes()
 {
     bool ok = false;
     const int minutes = readValueOrWriteDefault(KEY_AUTOSAVE_MINUTES, DEFAULT_AUTOSAVE_MINUTES).toInt(&ok);
-    return ok && minutes >= 0 ? minutes : DEFAULT_AUTOSAVE_MINUTES;
+    return ok && minutes >= 0 ? std::min(minutes, MAX_AUTOSAVE_MINUTES) : DEFAULT_AUTOSAVE_MINUTES;
 }
 
 int AppSettings::backupCount()

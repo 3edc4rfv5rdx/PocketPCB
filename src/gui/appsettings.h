@@ -170,8 +170,9 @@ public:
     // Document::setBackupCount()). Set in the file by hand for now; the
     // first read writes the default there.
     static int backupCount();
-    // How often the open project is autosaved, in minutes; 0: never. Set in
-    // the file by hand for now; the first read writes the default there.
+    // How often the open project is autosaved, in minutes, at most a day; 0:
+    // never. Set in the file by hand for now; the first read writes the
+    // default there.
     static int autosaveMinutes();
 
     static QByteArray windowGeometry();

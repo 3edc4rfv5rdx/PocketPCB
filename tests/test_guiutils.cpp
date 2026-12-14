@@ -249,6 +249,21 @@ private slots:
     // The settings and the library of an earlier version's folders go into
     // the one home folder, the settings naming the library there; the old
     // folders are removed. Last: it takes the home folder away first.
+    void aLongAutosaveIntervalIsADayAtMost()
+    {
+        const QString key = QStringLiteral("project/autosaveMinutes");
+        const QVariant was = QSettings(AppSettings::filePath(), QSettings::IniFormat).value(key);
+        QSettings(AppSettings::filePath(), QSettings::IniFormat).setValue(key, 40000);
+        QCOMPARE(AppSettings::autosaveMinutes(), 24 * 60);
+        QSettings(AppSettings::filePath(), QSettings::IniFormat).setValue(key, 0);
+        QCOMPARE(AppSettings::autosaveMinutes(), 0);
+        QSettings settings(AppSettings::filePath(), QSettings::IniFormat);
+        if (was.isValid())
+            settings.setValue(key, was);
+        else
+            settings.remove(key);
+    }
+
     void aLibraryFolderSetByHandIsTakenFromTheHomeFolder()
     {
         const QString key = QStringLiteral("library/folder");
