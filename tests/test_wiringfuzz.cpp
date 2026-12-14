@@ -432,7 +432,7 @@ private slots:
                     sheet.wires.append(wire);
             }
             sheet.wires.append(entries);
-            sheet = withWiresMerged(sheet);
+            sheet = withWiresAsRuns(sheet, library);
             if (sheet.wires.isEmpty() || !keepsTheShapeRules(sheet) || !isPlain(sheet, library))
                 continue;
             // A label or two, each with a name of its own, on a point of a

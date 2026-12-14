@@ -61,8 +61,8 @@ public:
     QUndoStack *undoStack() { return &m_undoStack; }
 
     // Replaces the content as one step of the history, named 'text' for the
-    // menu ("Undo <text>"), its wires that just go on from each other made
-    // one first (withWiresMerged()). Does nothing when 'changed' brings no
+    // menu ("Undo <text>"), its wires made runs from node to node first
+    // (withWiresAsRuns()). Does nothing when 'changed' brings no
     // change.
     // 'page' (the sheets, then the board, as on the tabs; -1 for none) and
     // 'ids' tell where the step was made and what it touched: undoing and
@@ -159,8 +159,8 @@ private:
 
     // Makes 'design' the content, keeping the file names (see above).
     void install(const Design &design);
-    // Makes the content, taken as it is, the one of a project just read or
-    // just started: no history, not modified.
+    // Makes the content, its wires made runs (withWiresAsRuns()), the one
+    // of a project just read or just started: no history, not modified.
     void reset(const Design &design, const QString &projectPath);
     bool write(const QString &projectPath, bool everything, QString &error);
     // Emits modifiedChanged() when the answer of isModified() has changed.

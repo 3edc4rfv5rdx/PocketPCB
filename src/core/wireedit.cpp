@@ -564,38 +564,80 @@ Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectI
                        library, refused);
 }
 
-ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &point)
+// The joint of 'sheet' at 'point' (jointWire()): the sheet with the line
+// through it as one wire, two wires ending there made one when none passes
+// through, and the id of that wire; null when there is no joint.
+static std::pair<Sheet, ObjectId> jointLine(const Sheet &sheet, const Library &library,
+                                            const Point &point)
 {
     if (isOnBus(sheet, point) || pinPoints(sheet, library).contains(point))
-        return ObjectId();
+        return {sheet, ObjectId()};
     ObjectId through;
-    bool ending = false;
-    for (const Wire &wire : sheet.wires) {
+    QList<int> ending;
+    for (int i = 0; i < sheet.wires.size(); ++i) {
+        const Wire &wire = sheet.wires.at(i);
         if (wire.points.size() < 2 || !isOnWire(wire, point))
             continue;
-        if (wire.points.first() == point || wire.points.last() == point) {
-            ending = true;
+        const bool atFirst = wire.points.first() == point;
+        const bool atLast = wire.points.last() == point;
+        if (atFirst && atLast)
+            return {sheet, ObjectId()};
+        if (atFirst || atLast) {
+            ending.append(i);
         } else {
             if (!through.isNull())
-                return ObjectId();
+                return {sheet, ObjectId()};
             through = wire.id;
         }
     }
-    return ending ? through : ObjectId();
+    if (!through.isNull())
+        return {sheet, ending.isEmpty() ? ObjectId() : through};
+    if (ending.size() < 3)
+        return {sheet, ObjectId()};
+    // The way each wire ending there leaves it.
+    const auto legOf = [&](int i) {
+        const QList<Point> &p = sheet.wires.at(i).points;
+        return p.first() == point ? p.at(1) - point : p.at(p.size() - 2) - point;
+    };
+    for (int a = 0; a < ending.size(); ++a) {
+        for (int b = a + 1; b < ending.size(); ++b) {
+            const Point legA = legOf(ending.at(a));
+            const Point legB = legOf(ending.at(b));
+            if (cross(legA, legB) != 0 || dot(legA, legB) >= 0)
+                continue;
+            Sheet result = sheet;
+            QList<Point> into = sheet.wires.at(ending.at(a)).points;
+            if (into.last() != point)
+                std::reverse(into.begin(), into.end());
+            QList<Point> on = sheet.wires.at(ending.at(b)).points;
+            if (on.first() != point)
+                std::reverse(on.begin(), on.end());
+            result.wires[ending.at(a)].points = simplifiedWire(into + on.mid(1));
+            result.wires.removeAt(ending.at(b));
+            return {result, sheet.wires.at(ending.at(a)).id};
+        }
+    }
+    return {sheet, ObjectId()};
 }
 
-Sheet withJointMoved(const Sheet &sheet, const Library &library, const Point &from,
+ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &point)
+{
+    return jointLine(sheet, library, point).second;
+}
+
+Sheet withJointMoved(const Sheet &original, const Library &library, const Point &from,
                      const Point &to, WireRouting routing, bool *refused)
 {
     if (refused != nullptr)
         *refused = false;
-    const ObjectId through = jointWire(sheet, library, from);
+    // The line through the joint as one wire: it stays as it is.
+    const auto [sheet, through] = jointLine(original, library, from);
     if (through.isNull())
-        return sheet;
+        return original;
     const Wire *wire = findById(sheet.wires, through);
     const Point target = nearestOnWire(*wire, to);
     if (target == from)
-        return sheet;
+        return original;
     // The wires ending at the joint, with which of their ends is there.
     QList<QPair<ObjectId, bool>> ending;
     for (const Wire &other : sheet.wires) {

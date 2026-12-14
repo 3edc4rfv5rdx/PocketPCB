@@ -2066,24 +2066,38 @@ private slots:
         const auto wires = [&window]() {
             return window.document()->design().schematic.sheets.at(0).wires;
         };
-        const Wire through = wires().at(1);
-        const Wire out = wires().at(2);
-        const Point joint = out.points.first();
-        QCOMPARE(through.points.at(1), joint);
-        editor->press(toMm(joint) + QPointF(0.3, 0), false);
-        editor->move(toMm(joint) + QPointF(0.3, 5.2), false);
-        editor->release(toMm(joint) + QPointF(0.3, 5.2), false);
-        const auto now = [&wires](const ObjectId &id) {
+        // The joint of a level line from (106.68, 76.2) to (127, 76.2), held
+        // as two wires ending there, and a wire going down from it.
+        const auto at = [](double x, double y) { return Point{mmToNm(x), mmToNm(y)}; };
+        const Point joint = at(116.84, 76.2);
+        const Point down = at(116.84, 83.82);
+        const auto onLine = [&wires](const Point &point) {
             const QList<Wire> list = wires();
-            return *std::find_if(list.cbegin(), list.cend(),
-                                 [&id](const Wire &w) { return w.id == id; });
+            return std::any_of(list.cbegin(), list.cend(),
+                               [&point](const Wire &w) { return isOnWire(w, point); });
         };
-        QCOMPARE(now(through.id).points, through.points);
-        QCOMPARE(now(out.id).points.first(), joint + Point({0, 5080000}));
-        QCOMPARE(now(out.id).points.last(), out.points.last());
-        // Its label stays on it.
+        const auto wireTo = [&wires](const Point &end) {
+            const QList<Wire> list = wires();
+            return *std::find_if(list.cbegin(), list.cend(), [&end](const Wire &w) {
+                return w.points.first() == end || w.points.last() == end;
+            });
+        };
+        QVERIFY(wireTo(down).points.contains(joint));
+        editor->press(toMm(joint) + QPointF(0.3, 0), false);
+        editor->move(toMm(joint) + QPointF(2.9, 0), false);
+        editor->release(toMm(joint) + QPointF(2.9, 0), false);
+        // The line stays; the wire down starts where the joint went.
+        for (const Point &point : {at(106.68, 76.2), at(116.84, 76.2), at(127, 76.2)})
+            QVERIFY(onLine(point));
+        const Point moved = joint + Point({2540000, 0});
+        const QList<Point> led = wireTo(down).points;
+        QVERIFY(led.first() == moved || led.last() == moved);
+        QVERIFY(junctions(window.document()->design().schematic.sheets.at(0),
+                          window.document()->design().library)
+                    .contains(moved));
+        // The label stays on the line.
         const Label label = window.document()->design().schematic.sheets.at(0).labels.at(0);
-        QVERIFY(isOnWire(now(out.id), label.at));
+        QVERIFY(onLine(label.at));
     }
 
     void partsArePlacedUntilEsc()
@@ -2399,11 +2413,11 @@ private slots:
                  QList<Point>({at(10.16, 10.16), at(20.32, 10.16), at(20.32, 15.24)}));
 
         // A wire that reaches the middle of another ends there by itself,
-        // with a dot, and drawing goes on.
+        // with a dot, and drawing goes on; the wire it reaches is cut there.
         window.findChild<QAction *>(QStringLiteral("actionWireCorner"))->trigger();
         editor->press(QPointF(15.24, 20.32), false);
         editor->press(QPointF(15.24, 10.16), false);
-        QCOMPARE(sheet().wires.size(), 2);
+        QCOMPARE(sheet().wires.size(), 3);
         QCOMPARE(junctions(sheet(), window.document()->design().library),
                  QList<Point>({at(15.24, 10.16)}));
         QVERIFY(editor->isWiring());
@@ -2416,7 +2430,7 @@ private slots:
         QVERIFY(editor->preview() == nullptr);
         deselect->trigger();
         QVERIFY(!editor->isWiring());
-        QCOMPARE(sheet().wires.size(), 2);
+        QCOMPARE(sheet().wires.size(), 3);
 
         // Each wire is a step.
         window.document()->undoStack()->undo();

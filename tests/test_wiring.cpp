@@ -694,10 +694,12 @@ private slots:
                  Pieces({{mm(0, 5), mm(0, 0)}, {mm(10, 0), mm(-5, 0)}}));
         QCOMPARE(wiresNotTurningBack({mm(0, 0), mm(10, 0), mm(-5, 0), mm(-5, 5)}),
                  Pieces({{mm(10, 0), mm(-5, 0), mm(-5, 5)}}));
-        // Wires that would go back along each other are not merged.
+        // Wires that would go back along each other are not merged: the
+        // doubled piece is cut off, and the first wire cut where the second
+        // now ends on it.
         Sheet sheet;
         sheet.wires = {wire({mm(0, 0), mm(10, 0)}), wire({mm(10, 0), mm(5, 0), mm(5, 5)})};
-        QCOMPARE(withWiresMerged(sheet).wires.size(), 2);
+        QCOMPARE(withWiresAsRuns(sheet, Library()).wires.size(), 3);
     }
 
     // A wire from (-20, 0) to the left pin of a part at the origin.
@@ -1163,9 +1165,9 @@ private slots:
     }
 
     // Two wires where just their ends meet become one, the first keeping
-    // its id, also on a pin; at a fork or a bus, and where a wire passes,
-    // they stay.
-    void wiresGoingOnFromEachOtherAreMerged()
+    // its id; at a fork, a bus or a pin they stay, and a wire passing where
+    // others end is cut there.
+    void wiresAreRunsFromNodeToNode()
     {
         Sheet sheet;
         // A and B meet end to end, B drawn backwards and going on straight;
@@ -1184,20 +1186,39 @@ private slots:
         sheet.buses = {bus};
         const ObjectId a = sheet.wires.at(0).id;
 
-        const Sheet merged = withWiresMerged(sheet);
-        QCOMPARE(int(merged.wires.size()), int(sheet.wires.size()) - 2);
-        QVERIFY(merged.wires.at(0).id == a);
-        QCOMPARE(merged.wires.at(0).points, QList<Point>({mm(0, 0), mm(10, 0), mm(10, 10)}));
-        for (int i = 2; i < 10; ++i)
-            QVERIFY(merged.wires.at(i - 1) == sheet.wires.at(i));
-        // (55, 0) is the left pin of the part at (60, 0).
-        QVERIFY(merged.wires.last().id == sheet.wires.at(10).id);
-        QCOMPARE(merged.wires.last().points, QList<Point>({mm(50, 0), mm(55, 0), mm(55, 10)}));
+        const Library library = twoPinLibrary();
+        const Sheet runs = withWiresAsRuns(sheet, library);
+        // A and B one wire, H cut in two.
+        QCOMPARE(int(runs.wires.size()), int(sheet.wires.size()));
+        QVERIFY(runs.wires.at(0).id == a);
+        QCOMPARE(runs.wires.at(0).points, QList<Point>({mm(0, 0), mm(10, 0), mm(10, 10)}));
+        for (int i = 2; i < 7; ++i)
+            QVERIFY(runs.wires.at(i - 1) == sheet.wires.at(i));
+        QVERIFY(runs.wires.at(6).id == sheet.wires.at(7).id);
+        QCOMPARE(runs.wires.at(6).points, QList<Point>({mm(10, 35), mm(10, 40)}));
+        QCOMPARE(runs.wires.at(7).points, QList<Point>({mm(10, 40), mm(10, 45)}));
+        // (55, 0) is the left pin of the part at (60, 0): I and J stay two.
+        for (int i = 8; i < 12; ++i)
+            QVERIFY(runs.wires.at(i) == sheet.wires.at(i));
+        // Done again, nothing changes.
+        QVERIFY(withWiresAsRuns(runs, library) == runs);
+        // A wire passing through a pin is cut there.
+        Sheet throughPin;
+        throughPin.components = {twoPin(mm(60, 0))};
+        throughPin.wires = {wire({mm(50, 0), mm(55, 0), mm(55, 10)})};
+        const Sheet cut = withWiresAsRuns(throughPin, library);
+        QCOMPARE(int(cut.wires.size()), 2);
+        QCOMPARE(cut.wires.at(0).points, QList<Point>({mm(50, 0), mm(55, 0)}));
+        QCOMPARE(cut.wires.at(1).points, QList<Point>({mm(55, 0), mm(55, 10)}));
+        // Wires that only cross stay whole.
+        Sheet crossing;
+        crossing.wires = {wire({mm(0, 0), mm(20, 0)}), wire({mm(10, -10), mm(10, 10)})};
+        QVERIFY(withWiresAsRuns(crossing, library) == crossing);
         // A chain of three is one wire, the straight joints gone.
         Sheet line;
         line.wires = {wire({mm(0, 0), mm(5, 0)}), wire({mm(10, 0), mm(15, 0)}),
                       wire({mm(5, 0), mm(10, 0)})};
-        const Sheet one = withWiresMerged(line);
+        const Sheet one = withWiresAsRuns(line, library);
         QCOMPARE(int(one.wires.size()), 1);
         QCOMPARE(one.wires.at(0).points, QList<Point>({mm(0, 0), mm(15, 0)}));
     }
@@ -1210,13 +1231,13 @@ private slots:
     {
         Sheet doubled;
         doubled.wires = {wire({mm(0, 0), mm(15, 0)}), wire({mm(13, 0), mm(20, 0), mm(20, 5)})};
-        const Sheet one = withWiresMerged(doubled);
+        const Sheet one = withWiresAsRuns(doubled, Library());
         QCOMPARE(int(one.wires.size()), 1);
         QCOMPARE(one.wires.at(0).points, QList<Point>({mm(0, 0), mm(20, 0), mm(20, 5)}));
 
         Sheet inside;
         inside.wires = {wire({mm(0, 0), mm(10, 0)}), wire({mm(2, 0), mm(5, 0)})};
-        const Sheet kept = withWiresMerged(inside);
+        const Sheet kept = withWiresAsRuns(inside, Library());
         QCOMPARE(int(kept.wires.size()), 1);
         QCOMPARE(kept.wires.at(0).points, QList<Point>({mm(0, 0), mm(10, 0)}));
     }
@@ -1255,8 +1276,9 @@ private slots:
         QCOMPARE(junctions(joined, library), QList<Point>({at}));
         QVERIFY(!canJoinWiresAt(joined, library, at));
         QVERIFY(canSeparateWiresAt(joined, library, at));
-        // The document merges wires after every step; the cut stays.
-        QCOMPARE(int(withWiresMerged(joined).wires.size()), 3);
+        // The document keeps wires as runs after every step: the cut stays,
+        // and the other wire is cut there too.
+        QCOMPARE(int(withWiresAsRuns(joined, library).wires.size()), 4);
 
         // Separated: the two halves one wire again, crossing with no dot.
         const Sheet separated = withWiresSeparatedAt(joined, library, at);

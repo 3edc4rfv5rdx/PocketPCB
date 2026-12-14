@@ -558,16 +558,55 @@ static void cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet)
     wires.removeIf([](const Wire &wire) { return wire.points.size() < 2; });
 }
 
-Sheet withWiresMerged(const Sheet &sheet)
+// 'wires' cut at every point inside one of them where a run ends: where the
+// end of a wire lies, or the end of one of 'pins' that joins it
+// (pinJoinsWire()). The part after each cut has a new id.
+static void cutAtNodes(QList<Wire> &wires, const QList<SheetPin> &pins)
+{
+    // Each node with the other end of its line: a wire's end has none, so
+    // it joins any wire it lies on.
+    QList<QPair<Point, Point>> nodes;
+    for (const Wire &wire : std::as_const(wires)) {
+        if (wire.points.size() < 2)
+            continue;
+        nodes.append(qMakePair(wire.points.first(), wire.points.first()));
+        nodes.append(qMakePair(wire.points.last(), wire.points.last()));
+    }
+    for (const SheetPin &pin : pins)
+        nodes.append(qMakePair(pin.at, pin.bodyEnd));
+    for (const auto &[at, bodyEnd] : std::as_const(nodes)) {
+        // A wire passing the point twice is cut at the first pass; its
+        // second part, next in the list, at the other.
+        for (int i = 0; i < wires.size(); ++i) {
+            if (passesThrough(wires.at(i), at) && pinJoinsWire(at, bodyEnd, wires.at(i).points))
+                splitAt(wires, i, at, newObjectId());
+        }
+    }
+}
+
+Sheet withWiresAsRuns(const Sheet &sheet, const Library &library)
 {
     Sheet result = sheet;
     QList<Wire> &wires = result.wires;
     cutDoubledEnds(wires, result);
+    const QList<SheetPin> pins = sheetPins(result, library);
+    cutAtNodes(wires, pins);
     // Whether wire 'i' may be joined at its end 'at' (its first point when
     // not 'last') to another one: the index of that one, or -1.
     const auto partnerAt = [&](int i, const Point &at) {
         if (isOnBus(result, at))
             return -1;
+        // A pin joining either of them there is a node the run ends at.
+        for (const SheetPin &pin : pins) {
+            if (pin.at != at)
+                continue;
+            for (const Wire &wire : std::as_const(wires)) {
+                if (!wire.points.isEmpty()
+                    && (wire.points.first() == at || wire.points.last() == at)
+                    && pinJoinsWire(pin, wire.points))
+                    return -1;
+            }
+        }
         int partner = -1;
         for (int j = 0; j < wires.size(); ++j) {
             if (j == i || wires.at(j).points.isEmpty() || !isOnWire(wires.at(j), at))

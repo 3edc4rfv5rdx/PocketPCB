@@ -113,16 +113,22 @@ QSet<ObjectId> joinedLines(const Sheet &sheet, const ObjectId &line);
 // joined.
 Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved);
 
-// 'sheet' with every two wires that end where the other begins made one,
-// where just their two ends meet: no other wire on the point and no bus,
-// and the second does not go straight back along the first; a pin there
-// stays on the wire, as on any wire passing it. The wire first in
-// the list keeps its id and place; corners going on straight are dropped
-// (simplifiedWire()). So a line between forks and buses is one wire however
-// it was drawn. First an end piece of a wire running along another wire
-// it ends on is cut off up to where it leaves it, and a wire lying wholly
-// on others is dropped: the piece only doubled the other wire.
-Sheet withWiresMerged(const Sheet &sheet);
+// 'sheet' with its wires as runs: each wire goes from one node to another,
+// a node being a pin that joins it (pinJoinsWire()), a point where another
+// wire ends, a bus, or a free end, with only corners between. So a wire
+// is cut at every point inside it where another wire ends or a pin joins
+// it, the part after the cut with a new id; and every two wires that end
+// where the other begins are made one where just their two ends meet: no
+// other wire on the point, no pin joining either, no bus, and the second
+// does not go straight back along the first. The wire first in the list
+// keeps its id and place; corners going on straight are dropped
+// (simplifiedWire()). So the same lines are the same wires however they
+// were drawn, and wires that only cross stay whole. First an end piece of
+// a wire running along another wire it ends on is cut off up to where it
+// leaves it, and a wire lying wholly on others is dropped: the piece only
+// doubled the other wire. The document keeps its sheets so after every
+// step.
+Sheet withWiresAsRuns(const Sheet &sheet, const Library &library);
 
 // Buses joined to each other as wires are: where an end of one lies on
 // another. A bus drawn on to another is a branch of it, with its name.
@@ -335,12 +341,17 @@ Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const Obje
                           bool *refused = nullptr);
 
 // A joint of 'sheet' at 'point': the one wire passing through it, with the
-// end of one other wire or more there. Its id; null when no wire or more
-// than one passes through, no wire ends there, or a pin or a bus is there.
+// end of one other wire or more there; or, where wires are runs
+// (withWiresAsRuns()) and none passes through, three wire ends or more
+// there, two of them going on straight across it, which make the line
+// through it, the first of those two in the list counting. The id of that
+// wire, or of the first of the two; null when there is no such wire or
+// more than one passes through, or a pin or a bus is there.
 ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &point);
 
 // 'sheet' with the joint at 'from' (jointWire()) slid along the wire passing
-// through it to the point of that wire nearest 'to', on whatever segment:
+// through it, the two wires making the line through it made that one wire
+// first, the first keeping its id, to the point of that wire nearest 'to', on whatever segment:
 // that wire stays as it is, and each wire ending at the joint has that end
 // led there as withWireEndAt() leads it, keeping the pins it passed through. 'sheet' as it is when 'from' is no
 // joint or the point is 'from'. The joint stays on its net: the nets the
