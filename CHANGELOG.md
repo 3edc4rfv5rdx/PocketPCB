@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A capacitor or inductor value with no code empties the code in the reference instead of leaving the old one
 - E: SMD inductors of 10 to 99 nH get their code in the reference (47N)
 - R: A library tab takes an item saved over it straight from the tab that saved it
 - E: On the 3D tab a tall part behind a low one is no longer painted over it

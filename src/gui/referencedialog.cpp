@@ -315,7 +315,9 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     capacitorTitle->setFont(bold);
     QHBoxLayout *capacitorRow = new QHBoxLayout(capacitor);
     m_capacitorCode = new QLineEdit(capacitor);
+    m_capacitorCode->setObjectName(QStringLiteral("capacitorCode"));
     m_capacitorValue = new QLineEdit(capacitor);
+    m_capacitorValue->setObjectName(QStringLiteral("capacitorValue"));
     m_capacitorMicrofarads = new QLabel(capacitor);
     m_capacitorTolerance = new QLabel(capacitor);
     capacitorRow->addWidget(new QLabel(tr("Code"), capacitor));
@@ -331,7 +333,9 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     inductorTitle->setFont(bold);
     QHBoxLayout *inductorRow = new QHBoxLayout(inductor);
     m_inductorCode = new QLineEdit(inductor);
+    m_inductorCode->setObjectName(QStringLiteral("inductorCode"));
     m_inductorValue = new QLineEdit(inductor);
+    m_inductorValue->setObjectName(QStringLiteral("inductorValue"));
     m_inductorTolerance = new QLabel(inductor);
     inductorRow->addWidget(new QLabel(tr("Code"), inductor));
     inductorRow->addWidget(m_inductorCode);
@@ -491,11 +495,11 @@ void ReferenceDialog::capacitorCodeEdited()
 void ReferenceDialog::capacitorValueEdited()
 {
     const std::optional<double> farads = parseValue(m_capacitorValue->text());
-    const QString code = farads ? capacitorCode(*farads) : QString();
-    markUnreadable(m_capacitorValue, code.isEmpty());
-    if (code.isEmpty())
+    markUnreadable(m_capacitorValue, !farads);
+    if (!farads)
         return;
-    m_capacitorCode->setText(code);
+    // A value with no code leaves the code empty, not another's.
+    m_capacitorCode->setText(capacitorCode(*farads));
     markUnreadable(m_capacitorCode, false);
     m_capacitorMicrofarads->setText(QStringLiteral("= ") + formatMicrofarads(*farads));
     m_capacitorTolerance->clear();
@@ -515,11 +519,11 @@ void ReferenceDialog::inductorCodeEdited()
 void ReferenceDialog::inductorValueEdited()
 {
     const std::optional<double> henries = parseValue(m_inductorValue->text());
-    const QString code = henries ? inductorCode(*henries) : QString();
-    markUnreadable(m_inductorValue, code.isEmpty());
-    if (code.isEmpty())
+    markUnreadable(m_inductorValue, !henries);
+    if (!henries)
         return;
-    m_inductorCode->setText(code);
+    // A value with no code leaves the code empty, not another's.
+    m_inductorCode->setText(inductorCode(*henries));
     markUnreadable(m_inductorCode, false);
     m_inductorTolerance->clear();
 }

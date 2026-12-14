@@ -12,6 +12,7 @@
 #include "symboleditor.h"
 #include "libraryeditor.h"
 #include "parteditor.h"
+#include "referencedialog.h"
 #include "format.h"
 #include "gerberexport.h"
 #include "projectversions.h"
@@ -2734,6 +2735,24 @@ private slots:
         QVERIFY(window.openLibraryFile(path));
         const QString message = window.statusText();
         QVERIFY2(message.contains(QStringLiteral("diode-7.62, diode-10.16")), qPrintable(message));
+    }
+
+    // A capacitor or inductor value read but with no code empties the code,
+    // and is not marked as unreadable.
+    void aValueWithoutACodeEmptiesTheCode()
+    {
+        ReferenceDialog dialog;
+        for (const QString &kind : {QStringLiteral("capacitor"), QStringLiteral("inductor")}) {
+            auto *code = dialog.findChild<QLineEdit *>(kind + QStringLiteral("Code"));
+            auto *value = dialog.findChild<QLineEdit *>(kind + QStringLiteral("Value"));
+            QVERIFY(code != nullptr && value != nullptr);
+            QVERIFY(!code->text().isEmpty());
+            value->setText(QStringLiteral("4.75n"));
+            emit value->textEdited(value->text());
+            QVERIFY(code->text().isEmpty());
+            QCOMPARE(value->palette().color(QPalette::Text),
+                     dialog.palette().color(QPalette::Text));
+        }
     }
 };
 
