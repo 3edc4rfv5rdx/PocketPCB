@@ -1566,6 +1566,15 @@ private slots:
         QCOMPARE(editor->symbol().graphics.at(0).a, (Point{-1270000, -1270000}));
         editor->escape();
 
+        // A negative length for the pins placed next is refused, as for a pin.
+        editor->setChosen(ItemChoice());
+        QLineEdit *length = editor->findChild<QLineEdit *>(QStringLiteral("pinLength"));
+        QVERIFY(length != nullptr && length->isEnabled());
+        const Coord nextLength = editor->nextPin().length;
+        length->setText(QStringLiteral("-1"));
+        emit length->editingFinished();
+        QCOMPARE(editor->nextPin().length, nextLength);
+
         // A number taken already is refused; a name is set.
         ItemChoice second;
         second.terminals = {1};

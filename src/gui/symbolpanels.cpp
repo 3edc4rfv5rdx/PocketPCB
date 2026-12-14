@@ -190,13 +190,14 @@ void PinPanel::commit(Apply apply)
         changed.append(symbol.pins.at(i));
     for (Pin &pin : changed)
         apply(pin);
-    if (indices.isEmpty()) {
-        // The pins placed next.
-        m_editor->setNextPin(changed.first());
-        refresh(true);
-        return;
-    }
-    const Symbol result = withPinsReplaced(symbol, indices, changed);
+    // The pins placed next, held to the rule of the pins; their own number
+    // and place each is given when placed.
+    Symbol nextOnly;
+    nextOnly.pins = {changed.first()};
+    nextOnly.pins.first().number = QStringLiteral("1");
+    nextOnly.pins.first().at = Point{};
+    const Symbol result =
+        indices.isEmpty() ? nextOnly : withPinsReplaced(symbol, indices, changed);
     const QString problem = pinsProblem(result);
     if (!problem.isEmpty()) {
         m_editor->showStatus(capitalized(problem));
@@ -204,7 +205,8 @@ void PinPanel::commit(Apply apply)
         return;
     }
     m_editor->setNextPin(changed.first());
-    m_editor->change(SymbolEditor::pinPropertiesStep(), result, m_editor->chosen());
+    if (!indices.isEmpty())
+        m_editor->change(SymbolEditor::pinPropertiesStep(), result, m_editor->chosen());
     refresh(true);
 }
 
