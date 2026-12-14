@@ -222,8 +222,8 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // that point went. A node also held by a pin left in place, or by a bus
 // left in place that the point did not go along, stays; but one a moved
 // wire only passed through goes with it, the pin given a wire of its own
-// to it, and the point where a wire alone enters a bus slanted slides
-// along the bus as far as its other end goes along it. A node with only
+// to it, and the point where a wire alone enters a bus slides along the
+// bus as far as its other end goes along it, staying on the bus. A node with only
 // the ends of two wires in one straight line slides along that line, by as
 // much of the move as goes along it, no further than the first segment of
 // the wire it slides into reaches; so does a node where a straight wire
@@ -298,13 +298,14 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
 
 // 'sheet' with the segment 'index' (from point 'index' to the next) of the
 // wire 'wire' moved by 'delta', across itself only when it is level or
-// upright. The segment is a wire moved in withWiresFollowing(): it stays
+// upright; a slanted one entering a bus at an end of the wire only along
+// the bus, staying on it. The segment is a wire moved in withWiresFollowing(): it stays
 // where it is put, the wire before and after it follows its ends as rubber
 // bands, and so does each wire ending on it or where it ends, but for an
 // end held by a pin, which gets a leg back to it, or lying on a straight
 // line of two wires, which slides along that line. A pin it passed through
 // gets a wire of its own to where that point went; the end of a wire
-// entering a bus slanted slides along the bus. Labels on the wire go
+// entering a bus slides along the bus. Labels on the wire go
 // with it as in withWiresFollowing(). 'sheet' as it is when it has no such
 // segment or the move is nothing. The nets the user's edit makes: those of
 // 'sheet', the segment joining nothing new where it went. 'tried', when

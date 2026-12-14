@@ -23,6 +23,32 @@ static Point acrossMove(const Point &a, const Point &b, const Point &delta)
     return d;
 }
 
+// 'delta' for a slanted segment of 'sheet' whose end 'end' enters a bus:
+// only along the level or upright bus segment that end lies on, the one it
+// goes further along at a corner, and no further than that segment
+// reaches, so that the segment stays on the bus. 'delta' as it is when the
+// end lies on no such segment.
+static Point alongBus(const Sheet &sheet, const Point &end, const Point &delta)
+{
+    std::optional<Point> best;
+    for (const Bus &bus : sheet.buses) {
+        for (int k = 1; k < bus.points.size(); ++k) {
+            const Point &a = bus.points.at(k - 1);
+            const Point &b = bus.points.at(k);
+            if (!isOnSegment(a, b, end) || (a.x != b.x && a.y != b.y))
+                continue;
+            Point along;
+            if (a.y == b.y)
+                along.x = qBound(qMin(a.x, b.x), end.x + delta.x, qMax(a.x, b.x)) - end.x;
+            else
+                along.y = qBound(qMin(a.y, b.y), end.y + delta.y, qMax(a.y, b.y)) - end.y;
+            if (!best || std::llabs(along.x + along.y) > std::llabs(best->x + best->y))
+                best = along;
+        }
+    }
+    return best.value_or(delta);
+}
+
 namespace wiring {
 
 // Where a wire of its own from 'pin' joins the wire 'wire' of 'sheet',
@@ -364,7 +390,14 @@ Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectI
     const QList<Point> &p = dragged->points;
     const Point a = p.at(index);
     const Point b = p.at(index + 1);
-    const Point d = acrossMove(a, b, delta);
+    Point d = acrossMove(a, b, delta);
+    // A slanted segment entering a bus slides along it.
+    if (a.x != b.x && a.y != b.y) {
+        if (index == 0 && isOnBus(sheet, a))
+            d = alongBus(sheet, a, d);
+        else if (index + 2 == p.size() && isOnBus(sheet, b))
+            d = alongBus(sheet, b, d);
+    }
     if (d == Point())
         return checkedEdit(sheet, sheet, {sheet, {}, {}}, {}, library, refused);
     // The plain way: the wire as it was, but for a step out from each end of

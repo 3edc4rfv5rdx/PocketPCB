@@ -587,7 +587,7 @@ private:
     // Where each node goes: a node held by a pin left in place stays, but
     // for one a moved wire only passed through, which goes with it, and so
     // does one on a bus unless what moved takes it along the bus, or it is
-    // where a wire alone enters the bus slanted, which slides along it; one
+    // where a wire alone enters the bus, which slides along it; one
     // that what moved takes goes with it, or slides along the line of the
     // two wires through it, when that is all that lies on it (slidAlong());
     // one on a straight line of wires whose two far ends go the same way
@@ -618,18 +618,15 @@ private:
                     line ? slidAlong(node, *line, drives.first() - node.at) : drives.first();
             }
         }
-        // A wire entering a bus slanted, alone on its point there, whose
-        // other end goes: the point slides along the bus by as much of the
-        // move as goes along it, staying on the bus.
+        // A wire entering a bus, alone on its point there, whose other end
+        // goes: the point slides along the bus by as much of the move as goes
+        // along it, staying on the bus.
         for (Node &node : m_nodes) {
             if (!node.onBus || node.fixed || node.free.size() != 1 || !node.movedEnds.isEmpty()
                 || !node.pins.isEmpty() || !node.carried.isEmpty() || node.target != node.at)
                 continue;
             const End end = node.free.first();
             const QList<Point> &p = m_before.wires.at(end.first).points;
-            const Point leg = legOf(end);
-            if (p.size() != 2 || leg.x == 0 || leg.y == 0)
-                continue;
             const Point far = end.second ? p.first() : p.last();
             const Point pull = endTarget(m_before.wires.at(end.first).id, !end.second, far) - far;
             for (const Bus &bus : m_before.buses) {
@@ -639,7 +636,7 @@ private:
                     if (!isOnSegment(a, b, node.at) || (a.x != b.x && a.y != b.y))
                         continue;
                     const Point slid = node.at + (a.y == b.y ? Point{pull.x, 0} : Point{0, pull.y});
-                    if (isOnSegment(a, b, slid))
+                    if (slid != node.at && isOnSegment(a, b, slid))
                         node.target = slid;
                 }
             }

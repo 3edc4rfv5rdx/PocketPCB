@@ -479,6 +479,38 @@ private slots:
         QVERIFY(entersBusAt(moved, -5 * MM));
     }
 
+    // A wire entering a bus slides along it: its slanted entry dragged goes
+    // only along the bus, staying on it at 45 degrees; dragged by a segment
+    // further back, the end on the bus slides with it, not stepping aside.
+    void wiresSlideAlongTheBusTheyEnter()
+    {
+        const Library library;
+        Sheet sheet;
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {mm(0, 0), mm(40, 0)};
+        sheet.buses = {bus};
+        sheet.wires = {wire({mm(10, -10), mm(10, -1), mm(11, 0)})};
+        bool refused = true;
+        const Sheet entry =
+            withSegmentMoved(sheet, library, sheet.wires.first().id, 1, mm(-5, 3), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(entry.wires.size(), 1);
+        const QList<Point> &p = entry.wires.first().points;
+        QCOMPARE(p.first(), mm(10, -10));
+        QCOMPARE(p.last(), mm(6, 0));
+        QCOMPARE(p.at(p.size() - 2), mm(5, -1));
+
+        Sheet square = sheet;
+        square.wires = {wire({mm(0, -10), mm(10, -10), mm(12, -8), mm(12, 0)})};
+        const Sheet slid =
+            withSegmentMoved(square, library, square.wires.first().id, 1, mm(-2, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(slid.wires.size(), 1);
+        QCOMPARE(slid.wires.first().points,
+                 QList<Point>({mm(0, -10), mm(8, -10), mm(10, -8), mm(10, 0)}));
+    }
+
     // A bus drawn on to another is its branch: they are joined, a dot of the
     // bus colour marks the T, and the branch goes with the bus it branches
     // off.
@@ -513,8 +545,9 @@ private slots:
         QCOMPARE(moved.buses.at(1).points.first(), mm(20, -5));
     }
 
-    // A bus holds the end of a wire that enters it, and the entry stays at
-    // 45 degrees however the wire is laid again.
+    // The end of a wire that enters a bus stays on it, sliding along it with
+    // the wire, and the entry stays at 45 degrees however the wire is laid
+    // again.
     void busesHoldTheirEntries()
     {
         const Library library = twoPinLibrary();
@@ -532,11 +565,12 @@ private slots:
             return way.x != 0 && std::llabs(way.x) == std::llabs(way.y);
         };
 
-        // The part goes: the wire follows its pin and keeps its entry.
+        // The part goes along the bus: the wire goes whole with its pin, its
+        // entry sliding along the bus.
         const QSet<ObjectId> part = {sheet.components.first().id};
         Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, part, mm(3, 0)), part, library);
         QCOMPARE(moved.wires.first().points.first(), mm(8, 0));
-        QCOMPARE(moved.wires.first().points.last(), mm(6, -10));
+        QCOMPARE(moved.wires.first().points.last(), mm(9, -10));
         QVERIFY(entersSlanted(moved.wires.first()));
 
         // Its upright segment goes sideways: the pin end stays, and the wire
