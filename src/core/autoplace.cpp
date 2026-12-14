@@ -291,9 +291,12 @@ struct Item
     // on the schematic (schematicSpots()); none for a part not drawn there.
     bool hasTarget = false;
     QPointF target;
-    // In millimetres: the clearance its copper keeps, the largest of the
-    // classes of its pads' nets (copperClearance()).
-    double clearance = 0;
+    // In millimetres, by pad: half its larger side, and the clearance its
+    // net's class asks (copperClearance()); the pads that ask more than the
+    // rules, which are kept apart by themselves (Placer::padsApart()).
+    std::vector<double> padRadius;
+    std::vector<double> padClearance;
+    std::vector<int> strictPads;
     // It stood on the board, chosen to be placed again: where it stood, kept
     // when it is given no new place.
     bool stood = false;
@@ -452,8 +455,11 @@ public:
             }
             for (const Pad &pad : footprint.pads) {
                 const int net = netIndex(placement.padNets.value(pad.number));
-                item.clearance = std::max(item.clearance,
-                                          copperClearance(placement.padNets.value(pad.number)));
+                const double clearance = copperClearance(placement.padNets.value(pad.number));
+                if (clearance > m_clearance)
+                    item.strictPads.push_back(int(item.padNets.size()));
+                item.padRadius.push_back(nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2);
+                item.padClearance.push_back(clearance);
                 item.padNets.push_back(net);
                 item.padReach.push_back(padReach(pad));
                 if (net >= 0 && std::find(item.nets.begin(), item.nets.end(), net) == item.nets.end())
@@ -635,25 +641,57 @@ private:
         return m_items[item].rect[place.quarter].translated(toMm(place.grid));
     }
 
-    // No part on the board comes within the gap of 'item' at 'place'.
+    // No part on the board comes too near 'item' at 'place' (partsApart()).
     bool placeFree(int item, const PartPlace &place) const
     {
-        const QRectF rect = covers(item, place);
         for (int other = 0; other < int(m_items.size()); ++other) {
-            if (other == item || !m_active[other])
-                continue;
-            const double gap = gapBetween(item, other);
-            if (rect.adjusted(-gap, -gap, gap, gap).intersects(covers(other, m_places[other])))
+            if (other != item && m_active[other]
+                && !partsApart(item, place, other, m_places[other]))
                 return false;
         }
         return true;
     }
 
-    // The gap between two parts to place: a track's room, more when the
-    // clearance of their classes asks for it.
-    double gapBetween(int item, int other) const
+    // The square of copper of pad 'pad' of 'item' at 'place'.
+    QRectF padSquare(int item, const PartPlace &place, int pad) const
     {
-        return std::max({m_gap, m_items[item].clearance, m_items[other].clearance});
+        const Item &part = m_items[item];
+        const QPointF at = toMm(place.grid) + part.pads[place.quarter][pad];
+        const double radius = part.padRadius[pad];
+        return QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius));
+    }
+
+    // Two parts to place keep a track's room between them, and each pad
+    // whose class asks more keeps that much from the pads of the other's
+    // other nets, as DRC asks between two nets (the larger clearance).
+    bool partsApart(int item, const PartPlace &place, int other, const PartPlace &otherPlace) const
+    {
+        if (covers(item, place)
+                .adjusted(-m_gap, -m_gap, m_gap, m_gap)
+                .intersects(covers(other, otherPlace)))
+            return false;
+        return padsApart(item, place, other, otherPlace)
+               && padsApart(other, otherPlace, item, place);
+    }
+
+    // The pads of 'item' that ask more than the rules keep their clearance
+    // from the pads of 'other'.
+    bool padsApart(int item, const PartPlace &place, int other, const PartPlace &otherPlace) const
+    {
+        const Item &part = m_items[item];
+        const Item &neighbour = m_items[other];
+        for (const int pad : part.strictPads) {
+            const QRectF square = padSquare(item, place, pad);
+            for (int p = 0; p < int(neighbour.padNets.size()); ++p) {
+                if (part.padNets[pad] >= 0 && part.padNets[pad] == neighbour.padNets[p])
+                    continue;
+                const double room = std::max(part.padClearance[pad], neighbour.padClearance[p]);
+                if (square.adjusted(-room, -room, room, room)
+                        .intersects(padSquare(other, otherPlace, p)))
+                    return false;
+            }
+        }
+        return true;
     }
 
     // Where 'item' stands in 'moves', else where it stands now; null when
@@ -689,25 +727,34 @@ private:
                     return false;
             }
             const int item = moves[k].item;
-            const double clearance = m_items[item].clearance;
-            for (const Obstacle &line : m_lines) {
-                if (lineRectDistance(line.line, rect)
-                    < line.halfWidth + std::max(line.clearance, clearance))
-                    return false;
-            }
-            for (const Copper &copper : m_copper) {
-                const double room = copper.radius + std::max(copper.clearance, clearance);
-                if (rect.intersects(QRectF(copper.at - QPointF(room, room),
-                                           copper.at + QPointF(room, room))))
+            const PartPlace &moved = moves[k].place;
+            // The part as a whole keeps the clearance of what stays; each pad
+            // whose class asks more keeps that.
+            const auto keepsOff = [&](const QRectF &copper, double clearance) {
+                for (const Obstacle &line : m_lines) {
+                    if (lineRectDistance(line.line, copper)
+                        < line.halfWidth + std::max(line.clearance, clearance))
+                        return false;
+                }
+                for (const Copper &other : m_copper) {
+                    const double room = other.radius + std::max(other.clearance, clearance);
+                    if (copper.intersects(QRectF(other.at - QPointF(room, room),
+                                                 other.at + QPointF(room, room))))
+                        return false;
+                }
+                return true;
+            };
+            if (!keepsOff(rect, m_clearance))
+                return false;
+            for (const int pad : m_items[item].strictPads) {
+                if (!keepsOff(padSquare(item, moved, pad), m_items[item].padClearance[pad]))
                     return false;
             }
             for (int other = 0; other < int(m_items.size()); ++other) {
                 if (other == item)
                     continue;
                 const PartPlace *place = placeOf(other, moves);
-                const double gap = gapBetween(item, other);
-                if (place != nullptr
-                    && rect.adjusted(-gap, -gap, gap, gap).intersects(covers(other, *place)))
+                if (place != nullptr && !partsApart(item, moved, other, *place))
                     return false;
             }
         }
@@ -918,13 +965,22 @@ private:
         std::vector<bool> tried(m_items.size(), false);
         std::vector<int> nets;
         std::vector<std::vector<QLineF>> edges;
+        // Whether 'progress' stopped the search of a place.
+        bool stopped = false;
+        int asked = 0;
         // The cheapest of 'candidates' where 'item' fits, at any turn; none
-        // when it fits at none.
-        const auto cheapest = [&](int item, const std::vector<Point> &candidates) {
+        // when it fits at none, or when 'progress' stops it on the way,
+        // asked every PROGRESS_EVERY tries ('done' of the whole so far): a
+        // fine grid on a big board takes long.
+        const auto cheapest = [&](int item, const std::vector<Point> &candidates, int done) {
             double best = std::numeric_limits<double>::max();
             std::vector<Move> chosen;
             for (const Point &point : candidates) {
                 for (int q = 0; q < QUARTERS; ++q) {
+                    if (++asked % PROGRESS_EVERY == 0 && !goOn(done)) {
+                        stopped = true;
+                        return std::vector<Move>();
+                    }
                     const std::vector<Move> moves{Move{item, PartPlace{point, q}}};
                     if (!fits(moves))
                         continue;
@@ -942,8 +998,8 @@ private:
             }
             return chosen;
         };
-        for (std::size_t done = 0; done < m_items.size(); ++done) {
-            if (!goOn(int(done) * SEED_WEIGHT))
+        for (std::size_t doneCount = 0; doneCount < m_items.size(); ++doneCount) {
+            if (!goOn(int(doneCount) * SEED_WEIGHT))
                 return false;
             int item = -1;
             int itemTies = -1;
@@ -958,12 +1014,15 @@ private:
                 }
             }
             tried[item] = true;
-            std::vector<Move> chosen = cheapest(item, points);
-            if (chosen.empty() && step > m_step) {
+            const int done = int(doneCount) * SEED_WEIGHT;
+            std::vector<Move> chosen = cheapest(item, points, done);
+            if (chosen.empty() && !stopped && step > m_step) {
                 if (finePoints.empty())
                     finePoints = gridPoints(m_step);
-                chosen = cheapest(item, finePoints);
+                chosen = cheapest(item, finePoints, done);
             }
+            if (stopped)
+                return false;
             // A part that stood on the board and finds no place keeps the
             // one it had, where the parts placed after it keep off it.
             if (chosen.empty() && m_items[item].stood) {

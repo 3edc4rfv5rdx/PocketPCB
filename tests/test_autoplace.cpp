@@ -356,6 +356,70 @@ private slots:
                  mmToNm(77.47));
     }
 
+    // Each pad keeps the clearance of its own net's class: a part with one
+    // pad on a net of a wide clearance may stand with its other pad nearer
+    // a track. On a board 10 by 5 mm with a track down its right side,
+    // only so does it fit.
+    void eachPadKeepsTheClearanceOfItsOwnClass()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(10), mmToNm(5));
+        Project &project = design.project;
+        QVERIFY(project.powerClass != project.defaultClass);
+        project.rules.clearance = mmToNm(0.3);
+        for (NetClass &netClass : project.netClasses)
+            netClass.clearance = mmToNm(netClass.name == project.powerClass ? 3 : 0.3);
+        project.classOfNet.insert(QStringLiteral("HV"), project.powerClass);
+        // A symbol for the part, so that the schematic names the net of pad 1.
+        Symbol symbol;
+        Pin pin;
+        pin.number = QStringLiteral("1");
+        pin.at = mm(-5, 0);
+        pin.side = PinSide::Left;
+        symbol.pins.append(pin);
+        pin.number = QStringLiteral("2");
+        pin.at = mm(5, 0);
+        pin.side = PinSide::Right;
+        symbol.pins.append(pin);
+        design.library.symbols.insert(QStringLiteral("two"), symbol);
+        design.library.parts[QStringLiteral("res")].symbol = QStringLiteral("two");
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(30.48, 20.32), QStringLiteral("HV"), QStringLiteral("LO"));
+        Label label;
+        label.id = newObjectId();
+        label.text = QStringLiteral("HV");
+        label.at = mm(-5, 0);
+        design.schematic.sheets[0].labels.append(label);
+        Track track;
+        track.id = newObjectId();
+        track.net = QStringLiteral("X");
+        track.width = mmToNm(0.5);
+        track.from = mm(9.5, 0);
+        track.to = mm(9.5, 5);
+        design.board.tracks.append(track);
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 1);
+        Design placed = design;
+        placed.board = result.board;
+        QVERIFY(QRectF(0, 0, 10, 5).contains(
+            placementBodyRect(placementOf(placed.board, id), design.library)));
+        for (const DrcProblem &problem : drcProblems(placed))
+            QVERIFY2(problem.kind != DrcKind::Clearance, "too near the track");
+    }
+
+    // A stop while the first part looks for its place is heeded there.
+    void aStopIsHeededWhileAPlaceIsSought()
+    {
+        Design design = emptyBoard();
+        addPart(design, QStringLiteral("R1"), QStringLiteral("res"), mm(60.96, 5.08),
+                QStringLiteral("A"), QStringLiteral("B"));
+        int asked = 0;
+        const AutoplaceResult result =
+            autoplaced(design, {}, [&asked](int, int) { return ++asked < 2; });
+        QVERIFY(result.stopped);
+        QCOMPARE(result.placed, 0);
+    }
+
     // The tracks of a part placed again go; the other part keeps its place.
     void tracksOfPlacedGo()
     {

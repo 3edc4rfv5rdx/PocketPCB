@@ -3,6 +3,8 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The autoplacer keeps the clearance of each pad by its own net's class, not the strictest of the part
+- E: Stop in the autoplacer box is heeded while a part looks for its place, however fine the grid
 - E: SMD inductors below 100 nH are always coded in nanohenries (10N, not R01)
 - E: An autosave interval written into the settings by hand is taken as a day at most
 - E: A library folder written into the settings by hand with ~ or as a relative path no longer depends on where the program starts
