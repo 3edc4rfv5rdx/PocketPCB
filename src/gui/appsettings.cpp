@@ -429,7 +429,13 @@ QString AppSettings::userLibraryFolder()
 {
     const QString byDefault = defaultLibraryFolder();
     const QString folder = readValueOrWriteDefault(KEY_USER_LIBRARY_FOLDER, byDefault).toString();
-    return folder.isEmpty() ? byDefault : folder;
+    if (folder.isEmpty())
+        return byDefault;
+    // Written by hand: ~ for the user's home, a relative path from the home
+    // folder of the program, wherever the program was started from.
+    if (folder == QLatin1String("~") || folder.startsWith(QLatin1String("~/")))
+        return QDir::homePath() + folder.mid(1);
+    return QDir(homeFolder()).absoluteFilePath(folder);
 }
 
 QString AppSettings::userLibraryArchiveFolder()

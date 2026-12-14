@@ -106,7 +106,8 @@ public:
 
     // The user's library: a folder with symbols/, footprints/ and parts/.
     // By default "library" in homeFolder(); set in the file by hand for
-    // now, and the first read writes the default there.
+    // now, and the first read writes the default there. A path set so may
+    // start with ~ for the user's home; a relative one is from homeFolder().
     static QString userLibraryFolder();
     // The user's library as an archive names it: its path from the home
     // folder (.PocketPCB/library), so that unpacked there it is in place;

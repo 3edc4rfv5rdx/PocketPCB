@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A library folder written into the settings by hand with ~ or as a relative path no longer depends on where the program starts
 - E: A move of the old settings and library folders that fails is tried again at the next start, never left half done
 - E: A capacitor or inductor value with no code empties the code in the reference instead of leaving the old one
 - E: SMD inductors of 10 to 99 nH get their code in the reference (47N)

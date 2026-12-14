@@ -249,6 +249,25 @@ private slots:
     // The settings and the library of an earlier version's folders go into
     // the one home folder, the settings naming the library there; the old
     // folders are removed. Last: it takes the home folder away first.
+    void aLibraryFolderSetByHandIsTakenFromTheHomeFolder()
+    {
+        const QString key = QStringLiteral("library/folder");
+        const QVariant was = QSettings(AppSettings::filePath(), QSettings::IniFormat).value(key);
+        const auto set = [&key](const QVariant &value) {
+            QSettings settings(AppSettings::filePath(), QSettings::IniFormat);
+            if (value.isValid())
+                settings.setValue(key, value);
+            else
+                settings.remove(key);
+        };
+        set(QStringLiteral("mylib"));
+        QCOMPARE(AppSettings::userLibraryFolder(),
+                 QDir(AppSettings::homeFolder()).filePath(QStringLiteral("mylib")));
+        set(QStringLiteral("~/pcb-lib"));
+        QCOMPARE(AppSettings::userLibraryFolder(), QDir::homePath() + QStringLiteral("/pcb-lib"));
+        set(was);
+    }
+
     void oldFoldersAreMovedHome()
     {
         QTemporaryDir root;
