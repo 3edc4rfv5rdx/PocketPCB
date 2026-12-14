@@ -114,6 +114,36 @@ bool passesInside(const QList<Point> &points, const Point &a, const Point &b)
     return false;
 }
 
+// The wires 'wires', each from its lesser end (by x, then y), in order:
+// the same lines give the same list, whichever way and order they were
+// drawn.
+QList<QList<Point>> shapesOf(const QList<QList<Point>> &wires)
+{
+    const auto less = [](const Point &a, const Point &b) {
+        return a.x != b.x ? a.x < b.x : a.y < b.y;
+    };
+    QList<QList<Point>> shapes;
+    for (QList<Point> points : wires) {
+        if (!points.isEmpty() && less(points.last(), points.first()))
+            std::reverse(points.begin(), points.end());
+        shapes.append(points);
+    }
+    std::sort(shapes.begin(), shapes.end(), [&less](const QList<Point> &a, const QList<Point> &b) {
+        return std::lexicographical_compare(a.cbegin(), a.cend(), b.cbegin(), b.cend(), less);
+    });
+    return shapes;
+}
+
+// The wires of 'sheet' as runs (withWiresAsRuns()), as shapesOf() gives
+// them: what the sheet shows, however its wires are cut.
+QList<QList<Point>> runShapes(const Sheet &sheet, const Library &library)
+{
+    QList<QList<Point>> wires;
+    for (const Wire &w : withWiresAsRuns(sheet, library).wires)
+        wires.append(w.points);
+    return shapesOf(wires);
+}
+
 } // namespace
 
 class TestWiring : public QObject
@@ -327,10 +357,10 @@ private slots:
         QCOMPARE(moved.noConnects.at(0).at, mm(8, 0));
         QCOMPARE(moved.noConnects.at(1).at, mm(40, 40));
         QCOMPARE(partPinPoints(sheet, library), QList<Point>({mm(-5, 0), mm(5, 0)}));
-        // Across: the wire gets a bend, and the label stays where it is on it.
+        // Across: the wire steps over, and the label stays on it.
         moved = withWiresFollowing(sheet, movedObjects(sheet, part, mm(0, 5)), part, library);
         QCOMPARE(moved.labels.at(0).at, mm(5, 5));
-        QCOMPARE(moved.labels.at(1).at, mm(-10, 0));
+        QVERIFY(isOnWire(moved.wires.first(), moved.labels.at(1).at));
 
         // The free wire moved: its label comes along.
         const QSet<ObjectId> free = {sheet.wires.at(1).id};
@@ -715,15 +745,23 @@ private slots:
                 .wires;
         };
 
-        // Across the wire: a bend.
-        QCOMPARE(dragged(mm(0, 5)).first().points, QList<Point>({mm(-20, 0), mm(-5, 0), mm(-5, 5)}));
+        // Across the wire: a step over halfway, on the pin grid, so that it
+        // still comes into the pin along its line.
+        QCOMPARE(dragged(mm(0, 5)).first().points,
+                 QList<Point>({mm(-20, 0), Point{-12700000, 0}, Point{-12700000, 5 * MM},
+                               mm(-5, 5)}));
         // Along it: longer or shorter, still straight.
         QCOMPARE(dragged(mm(3, 0)).first().points, QList<Point>({mm(-20, 0), mm(-2, 0)}));
         QCOMPARE(dragged(mm(-3, 0)).first().points, QList<Point>({mm(-20, 0), mm(-8, 0)}));
-        // Both ways: along the wire first, then across.
-        QCOMPARE(dragged(mm(4, 6)).first().points, QList<Point>({mm(-20, 0), mm(-1, 0), mm(-1, 6)}));
-        // Past the other end: the wire turns round and does not go back over itself.
-        QCOMPARE(dragged(mm(-20, 0)).first().points, QList<Point>({mm(-20, 0), mm(-25, 0)}));
+        // Both ways: the step is halfway to where the pin went.
+        QCOMPARE(dragged(mm(4, 6)).first().points,
+                 QList<Point>({mm(-20, 0), Point{-10160000, 0}, Point{-10160000, 6 * MM},
+                               mm(-1, 6)}));
+        // Past the other end: the wire turns round, and, as it would run
+        // along the pin, steps aside round it.
+        QCOMPARE(dragged(mm(-20, 0)).first().points,
+                 QList<Point>({mm(-20, 0), Point{-20 * MM, 1270000}, Point{-25 * MM, 1270000},
+                               mm(-25, 0)}));
         // Onto the other end: no length left, so no wire.
         QVERIFY(dragged(mm(-15, 0)).isEmpty());
     }
@@ -741,15 +779,13 @@ private slots:
         QCOMPARE(moved.wires.at(0).points, QList<Point>({mm(7, 3), mm(17, 3), mm(17, 13)}));
         QCOMPARE(moved.wires.at(1).points, sheet.wires.at(1).points);
 
-        // The wire is moved itself: the parts stay, and bends lead its ends
-        // back to their pins.
+        // The wire is moved itself: the parts stay, and the wire stays where
+        // it was put, a leg from each end going across and along to its pin.
         const QSet<ObjectId> line = {sheet.wires.at(0).id};
         moved = withWiresFollowing(sheet, movedObjects(sheet, line, mm(2, 3)), line, library);
-        // Halfway down to the pin, on the half grid: 11.43 mm.
-        const Coord halfway = 11430000;
         QCOMPARE(moved.wires.at(0).points,
-                 QList<Point>({mm(5, 0), mm(5, 3), mm(17, 3), Point{17 * MM, halfway},
-                               Point{15 * MM, halfway}, mm(15, 10)}));
+                 QList<Point>({mm(5, 0), mm(7, 0), mm(7, 3), mm(17, 3), mm(17, 13), mm(15, 13),
+                               mm(15, 10)}));
         QCOMPARE(moved.components, sheet.components);
     }
 
@@ -800,8 +836,9 @@ private slots:
     }
 
     // Two wires end on the right pin of a part at the origin, one going
-    // right and one going down. The part goes up: the first is led to the
-    // pin through the old junction, and the second stays joined there.
+    // right and one going down. The part goes up: the junction goes with
+    // the pin, the second wire growing up to it and the first stepping
+    // over halfway.
     void wiresEndingTogetherKeepTheirJunction()
     {
         const Library library = twoPinLibrary();
@@ -811,16 +848,18 @@ private slots:
         const QSet<ObjectId> part = {sheet.components.first().id};
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, part, mm(0, -4)), part, library);
-        QCOMPARE(moved.wires.at(0).points, QList<Point>({mm(5, -4), mm(5, 0), mm(20, 0)}));
-        QCOMPARE(moved.wires.at(1).points, sheet.wires.at(1).points);
-        QVERIFY(junctions(moved, library).contains(mm(5, 0)));
+        QCOMPARE(moved.wires.at(0).points,
+                 QList<Point>({mm(5, -4), Point{12700000, -4 * MM}, Point{12700000, 0},
+                               mm(20, 0)}));
+        QCOMPARE(moved.wires.at(1).points, QList<Point>({mm(5, -4), mm(5, 20)}));
+        QVERIFY(junctions(moved, library).contains(mm(5, -4)));
     }
 
     // Two wires end on the right pin of a part at the origin, one going
     // right and one going down. The part goes right: the first grows short,
-    // and the second bends over where the first was, which is free now,
-    // instead of going round it.
-    void aWireLaidAgainIsNoObstacleWhereItWas()
+    // and the second steps over halfway, so that it still comes in from
+    // below.
+    void aWireGoingAcrossStepsOverHalfway()
     {
         Library library = twoPinLibrary();
         // Pins of no length, so that no wire runs along one.
@@ -833,7 +872,9 @@ private slots:
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, part, mm(3, 0)), part, library);
         QCOMPARE(moved.wires.at(0).points, QList<Point>({mm(8, 0), mm(20, 0)}));
-        QCOMPARE(moved.wires.at(1).points, QList<Point>({mm(8, 0), mm(5, 0), mm(5, 20)}));
+        QCOMPARE(moved.wires.at(1).points,
+                 QList<Point>({mm(8, 0), Point{8 * MM, 10160000}, Point{5 * MM, 10160000},
+                               mm(5, 20)}));
     }
 
     // Two wires end on the right pin of a part at the origin, one going
@@ -942,9 +983,9 @@ private slots:
     }
 
     // A wire passes through the right pin of a part at the origin without
-    // ending there. The part goes up: the wire is cut at the pin, and both
-    // parts go with it.
-    void aWirePassingThroughAPinFollowsIt()
+    // ending there. The part goes up: the pin slides along the wire, which
+    // stays as it is, and is still joined to it.
+    void aWirePassingThroughAPinSlidesAlongIt()
     {
         const Library library = twoPinLibrary();
         Sheet sheet;
@@ -953,10 +994,8 @@ private slots:
         const QSet<ObjectId> part = {sheet.components.first().id};
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, part, mm(0, -4)), part, library);
-        QCOMPARE(moved.wires.size(), 2);
-        QVERIFY(moved.wires.at(0).id == sheet.wires.at(0).id);
-        QCOMPARE(moved.wires.at(0).points, QList<Point>({mm(5, -10), mm(5, -4)}));
-        QCOMPARE(moved.wires.at(1).points, QList<Point>({mm(5, -4), mm(5, 10)}));
+        QCOMPARE(moved.wires, sheet.wires);
+        QVERIFY(pinJoinsWire(mm(5, -4), Point{2460000, -4 * MM}, moved.wires.first().points));
 
         // A part that does not move leaves the wire whole.
         QCOMPARE(withWiresFollowing(sheet, sheet, part, library), sheet);
@@ -1019,9 +1058,9 @@ private slots:
         QCOMPARE(dragged(mm(0, -5)), QList<Point>({mm(-20, -5), mm(-20, -10), mm(0, -10)}));
     }
 
-    // A wire from (-20, 0) to the left pin of part A at the origin; part B,
-    // with a body 4 by 2 mm, stands at (-5, 5), across the way down from
-    // that pin.
+    // A wire from (-20, 0) to the left pin of part A at the origin; parts B
+    // and C, with bodies 4 by 2 mm, stand at (-5, 5), across the way down
+    // from that pin, and at (-12.7, 7), across the step halfway.
     void wiresGoRoundTheBodiesOfParts()
     {
         Library library = twoPinLibrary();
@@ -1031,12 +1070,13 @@ private slots:
         body.b = mm(2, 1);
         library.symbols[QStringLiteral("two")].graphics.append(body);
         Sheet sheet;
-        sheet.components = {twoPin(mm(0, 0)), twoPin(mm(-5, 5))};
+        sheet.components = {twoPin(mm(0, 0)), twoPin(mm(-5, 5)), twoPin(Point{-12700000, 7 * MM})};
         sheet.wires = {wire({mm(-20, 0), mm(-5, 0)})};
         const QSet<ObjectId> a = {sheet.components.first().id};
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, a, mm(0, 10)), a, library);
-        // Down from the old end would cross B: the bend turns the other way.
+        // The step would cross C, down from the old end B: the wire is laid
+        // again with its bend the other way.
         QCOMPARE(moved.wires.first().points, QList<Point>({mm(-20, 0), mm(-20, 10), mm(-5, 10)}));
     }
 
@@ -1100,10 +1140,13 @@ private slots:
         const QSet<ObjectId> a = {sheet.components.first().id};
         const Sheet moved =
             withWiresFollowing(sheet, movedObjects(sheet, a, mm(0, 10)), a, library);
-        // Not down over the wire from below: round it.
-        QCOMPARE(moved.wires.at(0).points,
-                 QList<Point>({mm(30, 0), Point{5080000, 0}, Point{5080000, 5 * MM}, mm(0, 5)}));
-        QCOMPARE(moved.wires.at(1).points, sheet.wires.at(1).points);
+        // Not down over the wire from below: round it. The wire is cut
+        // where that one joins it, as runs are.
+        QCOMPARE(moved.wires.size(), 3);
+        QCOMPARE(moved.wires.at(0).points, QList<Point>({mm(30, 0), mm(10, 0)}));
+        QCOMPARE(moved.wires.at(1).points,
+                 QList<Point>({mm(10, 0), Point{5080000, 0}, Point{5080000, 5 * MM}, mm(0, 5)}));
+        QCOMPARE(moved.wires.at(2).points, sheet.wires.at(1).points);
     }
 
     // A wire coming down at x = -20 and turning right into the left pin of
@@ -1116,19 +1159,25 @@ private slots:
         sheet.wires = {wire({mm(-20, 10), mm(-20, 0), mm(-5, 0)})};
         const QSet<ObjectId> part = {sheet.components.first().id};
         const auto dragged = [&](const Sheet &from, const Point &delta) {
-            return withWiresFollowing(from, movedObjects(from, part, delta), part, library)
-                .wires.first()
-                .points;
+            return withWiresFollowing(from, movedObjects(from, part, delta), part, library).wires;
         };
         // No bend is added: the corner goes along.
-        QCOMPARE(dragged(sheet, mm(0, 5)), QList<Point>({mm(-20, 10), mm(-20, 5), mm(-5, 5)}));
-        QCOMPARE(dragged(sheet, mm(3, -15)), QList<Point>({mm(-20, 10), mm(-20, -15), mm(-2, -15)}));
+        QCOMPARE(dragged(sheet, mm(0, 5)).first().points,
+                 QList<Point>({mm(-20, 10), mm(-20, 5), mm(-5, 5)}));
+        QCOMPARE(dragged(sheet, mm(3, -15)).first().points,
+                 QList<Point>({mm(-20, 10), mm(-20, -15), mm(-2, -15)}));
 
-        // A wire ends on the corner: the corner stays, and a bend is added.
+        // A wire ends on the corner: the wire is cut there, as runs are, the
+        // corner stays, and the run to the pin steps over halfway.
         Sheet joined = sheet;
         joined.wires.append(wire({mm(-30, 0), mm(-20, 0)}));
-        QCOMPARE(dragged(joined, mm(0, 5)),
-                 QList<Point>({mm(-20, 10), mm(-20, 0), mm(-5, 0), mm(-5, 5)}));
+        const QList<Wire> wires = dragged(joined, mm(0, 5));
+        QCOMPARE(wires.size(), 3);
+        QCOMPARE(wires.at(0).points, QList<Point>({mm(-20, 10), mm(-20, 0)}));
+        QCOMPARE(wires.at(1).points,
+                 QList<Point>({mm(-20, 0), Point{-12700000, 0}, Point{-12700000, 5 * MM},
+                               mm(-5, 5)}));
+        QCOMPARE(wires.at(2).points, joined.wires.at(1).points);
     }
 
     void wiresEndingOnAMovedWireFollowIt()
@@ -1476,45 +1525,30 @@ private slots:
         sheet.wires = {wire({mm(-20, 5), mm(0, 5)}), wire({mm(0, 5), mm(20, 5)}),
                        wire({mm(3, 5), mm(3, 15)})};
         const QSet<ObjectId> part = {sheet.components.first().id};
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            const QList<Wire> wires =
-                withWiresFollowing(sheet, movedObjects(sheet, part, mm(6, 0)), part, library,
-                                   routing)
-                    .wires;
-            QCOMPARE(wires.size(), 3);
-            QCOMPARE(wires.at(0).points, QList<Point>({mm(-20, 5), mm(6, 5)}));
-            QCOMPARE(wires.at(1).points, QList<Point>({mm(6, 5), mm(20, 5)}));
-            QCOMPARE(wires.at(2).points, sheet.wires.at(2).points);
-        }
+        // The sheet each time as runs show it: where the line is cut does
+        // not matter.
+        const auto dragged = [&](const Sheet &from, const Point &delta) {
+            return runShapes(withWiresFollowing(from, movedObjects(from, part, delta), part,
+                                                library),
+                             library);
+        };
+        // The line keeps its joint with the third wire, and the pin joins it
+        // where it lands.
+        QCOMPARE(dragged(sheet, mm(6, 0)),
+                 shapesOf({{mm(-20, 5), mm(3, 5)}, {mm(3, 5), mm(6, 5)}, {mm(6, 5), mm(20, 5)},
+                           {mm(3, 5), mm(3, 15)}}));
         // Moved off the line as well: the line stays as it is, and a new
         // wire joins the pin to it straight across.
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            const QList<Wire> wires =
-                withWiresFollowing(sheet, movedObjects(sheet, part, mm(6, -3)), part, library,
-                                   routing)
-                    .wires;
-            QCOMPARE(wires.size(), 4);
-            QCOMPARE(wires.at(0).points, sheet.wires.at(0).points);
-            QCOMPARE(wires.at(1).points, sheet.wires.at(1).points);
-            QCOMPARE(wires.at(2).points, sheet.wires.at(2).points);
-            QCOMPARE(wires.at(3).points, QList<Point>({mm(6, 5), mm(6, 2)}));
-        }
+        QCOMPARE(dragged(sheet, mm(6, -3)),
+                 shapesOf({{mm(-20, 5), mm(3, 5)}, {mm(3, 5), mm(6, 5)}, {mm(6, 5), mm(20, 5)},
+                           {mm(3, 5), mm(3, 15)}, {mm(6, 2), mm(6, 5)}}));
         // Moved along past the end of the right wire onto a wire going on
         // from it: it lands on its net, and that wire is cut at it, with no
         // new wire round to it.
         Sheet longer = sheet;
         longer.wires[2] = wire({mm(20, 5), mm(40, 5)});
-        for (const WireRouting routing : {WireRouting::Hand, WireRouting::Grid}) {
-            const QList<Wire> wires =
-                withWiresFollowing(longer, movedObjects(longer, part, mm(26, 0)), part, library,
-                                   routing)
-                    .wires;
-            QCOMPARE(wires.size(), 4);
-            QCOMPARE(wires.at(0).points, longer.wires.at(0).points);
-            QCOMPARE(wires.at(1).points, longer.wires.at(1).points);
-            QCOMPARE(wires.at(2).points, QList<Point>({mm(20, 5), mm(26, 5)}));
-            QCOMPARE(wires.at(3).points, QList<Point>({mm(26, 5), mm(40, 5)}));
-        }
+        QCOMPARE(dragged(longer, mm(26, 0)),
+                 shapesOf({{mm(-20, 5), mm(26, 5)}, {mm(26, 5), mm(40, 5)}}));
     }
 
     // An upright wire between two level rails, moved whole: its ends slide
@@ -1723,8 +1757,8 @@ private slots:
         QCOMPARE(withJointMoved(sheet, library, h(10, 0), h(4, 0)).wires, sheet.wires);
     }
 
-    // A part dragged down: its wire, of the ways as cheap, keeps its run and
-    // comes down into the pin.
+    // A part dragged down: its wire steps down halfway, on the pin grid,
+    // and comes into the pin along its line.
     void gridWiresFollowAMovedPart()
     {
         const Library library = gridLibrary();
@@ -1734,7 +1768,8 @@ private slots:
         const QSet<ObjectId> part = {sheet.components.first().id};
         const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, part, h(0, 10)), part,
                                                library, WireRouting::Grid);
-        QCOMPARE(moved.wires.first().points, QList<Point>({h(-20, 0), h(-4, 0), h(-4, 10)}));
+        QCOMPARE(moved.wires.first().points,
+                 QList<Point>({h(-20, 0), h(-12, 0), h(-12, 10), h(-4, 10)}));
     }
 
     // A wire from the right pin of a part at (8, 20) to a part at (60, 20),
@@ -1855,10 +1890,10 @@ private slots:
 
     // A junction at the origin: one wire from the left, one going up, and
     // a third down and right to a part's left pin. The part dragged up: the
-    // third wire leaves the junction for the nearest point of the wire going
-    // up, straight across; dragged onto that wire, the wire is cut where the
-    // pin lands on it and the third is gone.
-    void gridWiresRejoinTheirNet()
+    // third wire stays on the junction, laid again clear of the wire going
+    // up; dragged onto that wire, the wire is cut where the pin lands on it
+    // and the third is gone.
+    void gridWiresStayOnTheirJunction()
     {
         const Library library = gridLibrary();
         Sheet sheet;
@@ -1875,7 +1910,7 @@ private slots:
         QCOMPARE(moved.wires.size(), 3);
         QCOMPARE(moved.wires.at(0).points, sheet.wires.at(0).points);
         QCOMPARE(moved.wires.at(1).points, sheet.wires.at(1).points);
-        QCOMPARE(moved.wires.at(2).points, QList<Point>({h(0, -5), h(10, -5)}));
+        QCOMPARE(moved.wires.at(2).points, QList<Point>({h(0, 0), h(10, 0), h(10, -5)}));
 
         moved = dragged(h(-10, -10));
         QVERIFY(std::none_of(moved.wires.cbegin(), moved.wires.cend(),
@@ -1883,16 +1918,16 @@ private slots:
         QCOMPARE(moved.wires.size(), 3);
         QVERIFY(std::any_of(moved.wires.cbegin(), moved.wires.cend(),
                             [](const Wire &w) { return w.points.last() == h(0, -5); }));
-        // By hand the third wire stays on the junction.
+        // By hand the third wire stays on the junction too.
         const Sheet byHand = withWiresFollowing(sheet, movedObjects(sheet, part, h(0, -10)), part,
                                                 library, WireRouting::Hand);
         QCOMPARE(byHand.wires.at(2).points.first(), h(0, 0));
     }
 
-    // Where the old wire ran is free for the new one: a pin moved onto its
-    // line is reached straight from the corner of the net beside it, not
-    // round the old wire's steps.
-    void gridWiresTakeTheLineOfTheOldOne()
+    // A pin moved on along the last segment of its wire: the wire keeps
+    // its steps and grows, instead of being laid again from elsewhere on
+    // its net.
+    void aWireKeepsItsStepsWhenItsPinGoesOn()
     {
         const Library library = gridLibrary();
         Sheet sheet;
@@ -1905,7 +1940,8 @@ private slots:
                                                library, WireRouting::Grid);
         QCOMPARE(moved.wires.size(), 2);
         QCOMPARE(moved.wires.at(0).points, sheet.wires.at(0).points);
-        QCOMPARE(moved.wires.at(1).points, QList<Point>({h(2, 0), h(12, 0)}));
+        QCOMPARE(moved.wires.at(1).points,
+                 QList<Point>({h(0, 0), h(0, 2), h(6, 2), h(6, 0), h(12, 0)}));
     }
 
     // A wire held only by the end of another one keeps that end: leaving it
@@ -1992,12 +2028,12 @@ private slots:
     }
 
     // An upright part whose top pin a wire comes to down an upright, with
-    // another wire branching off that upright. The part goes up and right:
-    // the wire keeps the upright down to the branch and ends there, and a
-    // new wire goes to the pin from the nearest point of the upright,
-    // instead of the wire going on round the part to come to the pin from
-    // above.
-    void gridWiresBranchOffTheNet()
+    // another wire branching off that upright. The part goes up and right,
+    // so that the run from the branch would run along the pin, and it has
+    // no other way out of the joint, hemmed in by the wires, the pin and the
+    // body: the run goes, and a new wire goes to the pin straight from the
+    // upright.
+    void gridWiresBranchOffTheNetWhenHemmedIn()
     {
         const Library library = gridLibrary();
         Sheet sheet;
@@ -2010,8 +2046,8 @@ private slots:
                                                library, WireRouting::Grid);
         QCOMPARE(moved.wires.size(), 3);
         QCOMPARE(moved.wires.at(0).points, QList<Point>({h(20, 12), h(20, 16)}));
-        QCOMPARE(moved.wires.at(1).points, QList<Point>({h(20, 15), h(21, 15)}));
-        QCOMPARE(moved.wires.at(2).points, sheet.wires.at(1).points);
+        QCOMPARE(moved.wires.at(1).points, sheet.wires.at(1).points);
+        QCOMPARE(moved.wires.at(2).points, QList<Point>({h(20, 15), h(21, 15)}));
     }
 
     // Off the grid the wire is laid by hand.
@@ -2078,10 +2114,12 @@ private slots:
         const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, h(-2, -4)), ids,
                                                library, WireRouting::Grid, &refused);
         QVERIFY(!refused);
-        QCOMPARE(moved.wires.size(), 2);
-        QCOMPARE(findById(moved.wires, line.id)->points,
-                 QList<Point>({h(0, 0), h(0, 22), h(-2, 22)}));
         QCOMPARE(findById(moved.wires, branch.id)->points, QList<Point>({h(2, 16), h(0, 16)}));
+        // The line slides its joint down with the wire, and steps over into
+        // the pin along its line.
+        QCOMPARE(runShapes(moved, library),
+                 shapesOf({{h(0, 0), h(0, 16)}, {h(0, 16), h(0, 21), h(-2, 21), h(-2, 22)},
+                           {h(0, 16), h(2, 16)}}));
     }
 
 };

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Wires follow a moved part like rubber bands: joints go with it or slide along their wire, a wire steps into a pin along its line, and only what runs into something is laid round it
 - F: Wires are kept as runs from pin, joint or free end to the next, so the same lines act the same however they were drawn
 ## v0.30.658 (2026-12-14)
 - E: The autoplacer keeps the clearance of each pad by its own net's class, not the strictest of the part

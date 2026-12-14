@@ -964,6 +964,26 @@ QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<
     return bestWire(unkept, obstacles);
 }
 
+QList<Point> gridLaidOn(const QList<Point> &kept, const Point &to, const Obstacles &obstacles)
+{
+    if (kept.isEmpty())
+        return {};
+    const Point heading =
+        kept.size() >= 2 ? headingOf(kept.at(kept.size() - 2), kept.last()) : Point();
+    return gridLaid(obstacles, kept,
+                    {GridStart{kept.last(), kept.mid(0, kept.size() - 1), heading}}, to);
+}
+
+QList<QList<Point>> waysOn(const QList<Point> &kept, const Point &to)
+{
+    QList<QList<Point>> ways;
+    if (kept.isEmpty())
+        return ways;
+    for (const QList<Point> &way : routesBetween(kept.last(), to, false, true))
+        ways.append(straightened(kept.mid(0, kept.size() - 1) + way));
+    return ways;
+}
+
 // A wire from 'from' to 'to', the least bad of routesBetween() with the
 // ways aside; on the grid, gridLaid() when it finds a way.
 QList<Point> laidBetween(const Point &from, const Point &to, bool upright,

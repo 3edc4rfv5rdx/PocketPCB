@@ -108,6 +108,16 @@ QList<Point> ledTo(const QList<Point> &wirePoints, const Point &to, const QList<
                    bool exact = false);
 QList<Point> laidBetween(const Point &from, const Point &to, bool upright,
                          const Obstacles &obstacles);
+// The wire 'kept' (one point or more) laid on from its last point to 'to'
+// the cheapest way over the grid of half the pin grid through 'to', going
+// on the way its last segment goes or bending, never back over 'kept', and
+// round what 'obstacles' holds; the whole wire, 'kept' first. Empty when
+// there is no way, or when its last point is off that grid.
+QList<Point> gridLaidOn(const QList<Point> &kept, const Point &to, const Obstacles &obstacles);
+// The wire 'kept' (one point or more) laid on from its last point to 'to'
+// by hand: the ways of routesBetween() with the ways aside, each the whole
+// wire, straightened.
+QList<QList<Point>> waysOn(const QList<Point> &kept, const Point &to);
 QList<Point> laidToJoint(const Point &from, const Point &to, const QList<Wire> &wires,
                          const Obstacles &obstacles);
 QList<Point> jointsOn(const Sheet &sheet, const Wire &wire, const QList<ObjectId> &skip,

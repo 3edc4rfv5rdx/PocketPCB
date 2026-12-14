@@ -1364,9 +1364,8 @@ private slots:
     // left pin of a part at (0, 60) up and right to the upper pin of an
     // upright part at (48, 12), on to the lower pin of an upright part at
     // (48, 0) and on down to (10, 26). The first part goes by (-8, 2) on the
-    // grid: the wire is cut at the pin it leaves, its first part is led to
-    // the pin, and the rest, keeping the pin left in place, is joined to it
-    // where the two cross, at (10, 10).
+    // grid: the wire is cut at the pin it leaves, each part follows the pin,
+    // and no join is lost or made.
     void aWireCutAtAMovedPinStaysJoinedOnTheGrid()
     {
         const Library library = partLibrary();
@@ -1391,7 +1390,8 @@ private slots:
         const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, moved, at(-8, 2)),
                                                moved, library, WireRouting::Grid);
         QCOMPARE(lostJoins(netsBefore, pinNets(after, library)), 0);
-        QVERIFY(junctions(after, library).contains(at(10, 10)));
+        QCOMPARE(newJoins(netsBefore, pinNets(after, library)), 0);
+        QVERIFY(keepsTheShapeRules(after));
     }
 };
 

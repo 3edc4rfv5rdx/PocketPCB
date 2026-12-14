@@ -222,53 +222,52 @@ enum class WireRouting { Hand, Grid };
 // it was and 'refused', when given, is set: the edit is not done.
 
 // 'after', where the objects 'moved' of 'before' have been moved, turned or
-// mirrored, with the other wires kept on them. A wire end that lay on a pin
-// of a moved component or on a moved wire goes where that point went: a
-// wire whose two ends only changed places, as on two pins of a part
-// mirrored, stays as it is; the
-// whole wire is shifted when both its ends went the same way and it comes
-// onto no pin and no wire it was not on, and the ends of other wires on it
-// go with it, else its last
-// segment slides along with the end, or one or two bends lead on to where
-// it goes. Of the ways to do it that keep the other wires joined to it, the
-// one through the ends of the fewest pins it does not end on, then through
-// the fewest bodies of parts, then along the fewest pins and
-// other wires, then with the fewest corners, then the shortest is taken; a wire going back over itself is cut
-// short. An end that also lay on a pin of a component left in place stays
-// there. A wire left with no length is removed. A moved pin that touched a
-// pin left in place gets a new wire to it, laid the same way, from that pin
-// or from a wire there, joining it straight across from the moved pin,
-// unless it lands on a wire that already reaches the pin it left. A
-// moved pin that was joined to something and lands on the middle of a wire
-// cuts the wire there, so that it is joined to it. Where several
-// wire ends went together, an end at a point a wire already led still
-// passes through stays there, joined to it, unless it would run along
-// that wire from there: then it goes too. A moved wire
-// whose end lay on a pin of a component left in place or on a bus left in
-// place keeps that end there; an end that lay on a wire left as it is, even
-// at such a pin, slides along the wires left as they are towards where it
-// goes, as the end of a moved segment does (withSegmentMoved()); an end that
-// lay on a wire laid again slides the same way along where that wire was,
-// and the wire keeps passing through the point it gets to. A bend
-// leads back to where the end is held, the least bad way of those that
-// keep the pins on the wire, or the wire ends after the last of them when
-// it passes there already; one left as a point is removed. A wire led
-// after a pin keeps passing through it. An end on a pin
-// that is moved as well just goes, whatever else lay there.
-// A wire left in place that passes through a pin that goes counts as joined
-// to it: it is cut at the pin first, and its two parts follow.
-// A pin with nothing on it but the ends of two wires in one line, one going
-// on the way the other comes, leaves the line they make as it is, and what
-// else lies on the line stays on it: going along the line onto one of them,
-// short of its next point, it slides along the line, one wire growing as
-// the other shrinks; going anywhere else, it gets a new wire from the line,
-// laid the way a pin that touched a pin left in place gets one, unless it
-// lands on a wire joined to the line. The far ends of the two wires must
-// stay for this.
+// mirrored, with the other wires kept on them as rubber bands. The wires
+// are taken as runs (withWiresAsRuns()) between nodes: the points where
+// they end, on a pin, a joint or nothing. A node goes with what moved
+// there: a moved pin, a moved wire's end, or a moved bus it lies on, where
+// that point went. A node also held by a pin left in place, or by a bus
+// left in place that the point did not go along, stays. A node with only
+// the ends of two wires in one straight line slides along that line, by as
+// much of the move as goes along it, no further than the first segment of
+// the wire it slides into reaches; so does a node where a straight wire
+// square to such a line ends whose far end goes. A node on a straight line
+// of wires whose far ends go the same way goes with them. Any other node
+// stays.
+// Each run not moved then follows its two nodes: shifted whole when both
+// go the same way, left as it is when they only changed places, as on two
+// pins of a part mirrored; else stretched from its end: a last segment with
+// a square segment before it goes across with the end, that one growing or
+// shrinking; a lone one grows or shrinks along itself, or steps over to
+// the end halfway, on the pin grid (a Z), so that it comes in the way it
+// came; a slanted one, as a wire entering a bus, goes whole with the end.
+// Into a moved pin whose line is square to the last segment, the segment
+// goes on and one bend leads into the pin. A moved wire stays where it was
+// put, and a leg goes across and along from an end to where its node is
+// held, unless the end lies on a wire left as it is that ends there, which
+// joins it. A wire left with no length is removed.
+// A wire so laid that comes onto a pin, a body, the end of a wire not its
+// own, or runs along a pin, a wire, a bus or itself, is laid again in turn,
+// keeping off those laid already and those left fine: on the grid, else
+// by hand, from as far along it as it is kept, the way with the fewest
+// corners, the one that keeps most of it of those. A run to a moved pin,
+// its other end held, that finds no such way goes, and the pin gets a new
+// wire from where that end is held, as below; any other run is left as
+// stretched.
+// A run to a moved pin that comes onto the middle of another wire, which it
+// joins (pinJoinsWire()), is removed when the rest of the net still reaches
+// the pin: the pin cuts that wire, and is joined there. A moved pin that
+// leaves a node held in place, or slid along its line, gets a new wire
+// from it, unless the wires already reach the pin: straight from a point
+// of the net on a line through the node straight across from the pin, else
+// a step into the pin along its line, else one bend, else round on the
+// grid. A moved pin that was joined to something and lands on the middle
+// of a wire cuts the wire there, so that it is joined to it. A wire cut
+// into runs only for this is made whole again where its runs still make it
+// up, moved as a whole or not.
 // A wire that entered a bus at 45 degrees and still ends on one enters it
 // at 45 degrees again where it comes to it (see withBusEntry()).
-// What a wire laid again, or a part of one cut at a pin and gone, held on to
-// is kept joined as in withSegmentMoved().
+// What a wire laid again held on to is kept joined as in withSegmentMoved().
 // A label or a no-connect mark not among 'moved' that lay on a pin goes with
 // the pin; a label that lay on a wire stays as far along the same segment as
 // it was while the wire keeps its number of corners, else where it was while
@@ -278,14 +277,8 @@ enum class WireRouting { Hand, Grid };
 // The nets the user's edit makes: those of 'after' with each pin, power
 // symbol and wire end of 'moved' joined to where it was; a moved wire
 // leaves what lay on its middle, a moved label what it lay on.
-// The ways above are those of WireRouting::Hand. On the grid a wire end
-// that goes is led on from the point of the wire, after the last one that
-// another wire is joined to, where that costs least, and a wire laid anew
-// or led back takes the cheapest way there. A wire with one end going and
-// another wire joined to it may instead end at the last such joint, the
-// end being reached by a new wire from the nearest point of the net, when
-// that is cheaper than going on round. An end going where other wires
-// already lead may end on the nearest point of them instead.
+// 'routing' only tells how what a wire laid again held on to is joined
+// again (withSegmentMoved()).
 Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                          const Library &library, WireRouting routing = WireRouting::Hand,
                          bool *refused = nullptr);
