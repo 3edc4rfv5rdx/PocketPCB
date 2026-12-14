@@ -339,7 +339,7 @@ double undersideAt(const Body &body, const QRectF &plan, double bottom, const QP
 
 // Where the lead of a pad at 'at', beside the body over 'plan' from
 // 'bottom' to 'top', goes into it, the lead 'width' across: out of the
-// middle of a box's nearest side, of a lying cylinder's end along its axis,
+// middle of a box's nearest side, of a lying cylinder's end in line with the pad,
 // into a round one's underside at its rim.
 Point3 leadEntry(const Body &body, const QRectF &plan, double bottom, double top,
                  const QPointF &at, double width)
@@ -362,8 +362,12 @@ Point3 leadEntry(const Body &body, const QRectF &plan, double bottom, double top
         const double to = (alongX ? plan.right() : plan.bottom()) - width / 2;
         const double along = std::clamp(alongX ? at.x() : at.y(), std::min(from, to),
                                         std::max(from, to));
-        return alongX ? Point3{along, center.y(), bottom + radius}
-                      : Point3{center.x(), along, bottom + radius};
+        // Across the axis where its pad is, inside the end: the two leads
+        // of a radial part laid down go in side by side.
+        const double reach = std::max(radius - width / 2, 0.0);
+        const double axis = alongX ? center.y() : center.x();
+        const double side = std::clamp(alongX ? at.y() : at.x(), axis - reach, axis + reach);
+        return alongX ? Point3{along, side, bottom + radius} : Point3{side, along, bottom + radius};
     }
     case BodyShape::Upright:
     case BodyShape::Cone:

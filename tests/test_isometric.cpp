@@ -186,6 +186,28 @@ private slots:
         }
         // The axis 1.5 mm high, the wire 0.75 mm thick.
         QVERIFY(std::abs(high - (1.5 + 0.375)) < 0.01);
+        // A radial capacitor laid down: its two leads go into its end side
+        // by side, not into one point on its axis.
+        Footprint laid;
+        laid.pads = {pad(QStringLiteral("1"), -2540000, mm), pad(QStringLiteral("2"), 2540000, mm)};
+        Body can;
+        can.shape = BodyShape::Lying;
+        can.sizeX = 10 * mm;
+        can.sizeY = 16 * mm;
+        can.height = 10 * mm;
+        can.offset = Point{0, 9500000};
+        laid.bodies = {can};
+        bool left = false;
+        bool right = false;
+        for (const QList<SolidFace> &piece : leadSolids(laid)) {
+            for (const SolidFace &face : piece) {
+                for (const Point3 &corner : face.corners) {
+                    QVERIFY(std::abs(corner.x) > 1.5);
+                    (corner.x < 0 ? left : right) = true;
+                }
+            }
+        }
+        QVERIFY(left && right);
         // An upright body on the board over its pads: no leads seen; raised,
         // one straight leg each.
         Footprint led;
