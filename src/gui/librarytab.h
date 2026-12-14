@@ -84,10 +84,10 @@ public:
     // True when the user's library has the item, not only the built-in one
     // or the project.
     bool inUserLibrary() const { return m_inUserLibrary; }
-    // 'item', just written under this tab's name by another tab, taken in
+    // The item of 'writer', just written under this tab's name, taken in
     // place of what the tab holds, its Undo history dropped; with changes
     // not saved, only when the user agrees.
-    void takeWritten(const LibraryItem &item);
+    void takeWritten(const LibraryTab &writer);
     // 'part' listing 'to' in the place of 'from', an item of this kind
     // renamed; the same for a kind no part lists.
     virtual Part partRenamed(const Part &part, const QString &from, const QString &to) const = 0;

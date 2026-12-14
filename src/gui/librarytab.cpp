@@ -317,7 +317,7 @@ bool LibraryTab::renameTo(const QString &name)
     return true;
 }
 
-void LibraryTab::takeWritten(const LibraryItem &item)
+void LibraryTab::takeWritten(const LibraryTab &writer)
 {
     takeTyping();
     if (!m_undoStack.isClean()
@@ -328,7 +328,7 @@ void LibraryTab::takeWritten(const LibraryItem &item)
                                      + QLatin1Char('?'))
                != QMessageBox::Yes)
         return;
-    setLibraryItem(item);
+    setLibraryItem(writer.libraryItem());
     m_undoStack.clear();
     m_inUserLibrary = true;
     emit titleChanged();

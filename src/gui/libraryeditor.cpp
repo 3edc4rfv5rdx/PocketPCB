@@ -331,7 +331,7 @@ void LibraryEditor::addEditorTab(LibraryTab *editor)
             LibraryTab *other = qobject_cast<LibraryTab *>(m_tabs->widget(i));
             if (other != nullptr && other != editor && other->name() == name
                 && tabKind(other) == tabKind(editor))
-                other->takeWritten(editor->libraryItem());
+                other->takeWritten(*editor);
         }
     });
     // Parts open listing the item renamed follow it, as their files did;
