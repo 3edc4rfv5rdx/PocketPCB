@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: SMD inductors below 100 nH are always coded in nanohenries (10N, not R01)
 - E: An autosave interval written into the settings by hand is taken as a day at most
 - E: A library folder written into the settings by hand with ~ or as a relative path no longer depends on where the program starts
 - E: A move of the old settings and library folders that fails is tried again at the next start, never left half done

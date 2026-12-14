@@ -289,7 +289,9 @@ QString inductorCode(double henries)
     const std::optional<Significant> value = significant(microhenries, 2);
     if (value && value->power >= 0 && value->power <= 9)
         return QString::number(value->digits) + QString::number(value->power);
-    const QString code = pointCode(microhenries, 2);
+    // Below 0.1 µH in nanohenries (22N, not R02 beside it).
+    const bool micro = microhenries >= 0.1 || same(microhenries, 0.1);
+    const QString code = micro ? pointCode(microhenries, 2) : QString();
     if (!code.isEmpty())
         return code;
     const double nanohenries = henries * 1e9;
