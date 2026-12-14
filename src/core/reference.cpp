@@ -290,7 +290,17 @@ QString inductorCode(double henries)
     if (value && value->power >= 0 && value->power <= 9)
         return QString::number(value->digits) + QString::number(value->power);
     const QString code = pointCode(microhenries, 2);
-    return code.isEmpty() ? pointCode(henries * 1e9, 2, QLatin1Char('N')) : code;
+    if (!code.isEmpty())
+        return code;
+    const double nanohenries = henries * 1e9;
+    const QString nano = pointCode(nanohenries, 2, QLatin1Char('N'));
+    if (!nano.isEmpty())
+        return nano;
+    // From 10 to 99 nH the N comes last: 47N.
+    const long long whole = std::llround(nanohenries);
+    if (whole >= 10 && whole <= 99 && same(double(whole), nanohenries))
+        return QString::number(whole) + QLatin1Char('N');
+    return {};
 }
 
 std::optional<Marking> inductorValue(const QString &code)

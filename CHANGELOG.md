@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: SMD inductors of 10 to 99 nH get their code in the reference (47N)
 - R: A library tab takes an item saved over it straight from the tab that saved it
 - E: On the 3D tab a tall part behind a low one is no longer painted over it
 - E: Leads of a radial part laid on the board enter its end side by side in 3D

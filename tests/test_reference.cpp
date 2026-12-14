@@ -88,6 +88,9 @@ private slots:
         QCOMPARE(inductorCode(4.7e-6), QStringLiteral("4R7"));
         QCOMPARE(inductorCode(0.47e-6), QStringLiteral("R47"));
         QCOMPARE(inductorCode(4.7e-9), QStringLiteral("4N7"));
+        QCOMPARE(inductorCode(47e-9), QStringLiteral("47N"));
+        QCOMPARE(inductorCode(10e-9), QStringLiteral("10N"));
+        QVERIFY(qFuzzyCompare(inductorValue(QStringLiteral("47N"))->value, 47e-9));
         const std::optional<Marking> marking = inductorValue(QStringLiteral("101K"));
         QVERIFY(marking);
         QVERIFY(qFuzzyCompare(marking->value, 100e-6));

@@ -86,8 +86,8 @@ std::optional<Marking> capacitorValue(const QString &code);
 
 // The code an SMD inductor of 'henries' is marked with: three digits of
 // microhenries, two significant and the power of ten, or R for the point
-// below 10 µH (4R7, R47), or N for it in nanohenries (4N7). Empty when it
-// does not fit.
+// below 10 µH (4R7, R47), or N for it in nanohenries (4N7), last from 10 to
+// 99 nH (47N). Empty when it does not fit.
 QString inductorCode(double henries);
 std::optional<Marking> inductorValue(const QString &code);
 
