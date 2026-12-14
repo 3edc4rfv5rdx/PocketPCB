@@ -45,8 +45,9 @@ Footprint withoutPads(const Footprint &footprint, const QSet<int> &pads);
 // order of their indices.
 Footprint withPadsReplaced(const Footprint &footprint, const QList<int> &pads,
                            const QList<Pad> &changed);
-// The same footprint with its origin at 'at': everything moved by -at, so
-// that the part is held by that point on the board and turns about it.
+// The same footprint with its origin at 'at': everything moved by -at, the
+// body too, so that the part is held by that point on the board and turns
+// about it.
 Footprint withOriginAt(const Footprint &footprint, const Point &at);
 // The middle of the part: the centre of the drawing of its body on the
 // silkscreen, or of its pads when it has none; the origin when it has
@@ -75,10 +76,9 @@ bool operator==(const PadGap &a, const PadGap &b);
 QList<PadGap> padsTooNear(const Footprint &footprint, Coord clearance);
 
 // Where the piece 'body' of the body of 'footprint' stands, seen from
-// above, in millimetres: its size about the middle of the part
-// (footprintMiddle()), or the drawing of the silkscreen, moved by its
-// offset; a square for a round one (isRoundBody()), the circle in it. Null
-// with no size and no drawing.
+// above, in millimetres: its size about the origin, or the drawing of the
+// silkscreen, moved by its offset; a square for a round one
+// (isRoundBody()), the circle in it. Null with no size and no drawing.
 QRectF bodyPlan(const Footprint &footprint, const Body &body);
 // The plans of all the pieces of the body of 'footprint' together; null
 // for none.

@@ -59,8 +59,9 @@ struct Body
     Coord raised = 0;
     // "#rrggbb".
     QString color;
-    // How far its middle is from the middle of the footprint, or of the
-    // drawing of the silkscreen when it takes that.
+    // Where its middle is: from the origin of the footprint for a piece
+    // with a size, so that it stays put whatever the silkscreen; from the
+    // middle of the drawing of the silkscreen for one that takes that.
     Point offset;
     // The width of a cone's top; 0 for a point. Not used by other shapes.
     Coord topSize = 0;
@@ -69,6 +70,10 @@ struct Body
     // shapes.
     bool across = false;
 };
+
+// True for a piece with a size of its own; one without takes the drawing
+// of the silkscreen.
+bool hasOwnSize(const Body &body);
 
 bool operator==(const Body &a, const Body &b);
 inline bool operator!=(const Body &a, const Body &b) { return !(a == b); }

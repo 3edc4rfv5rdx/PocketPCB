@@ -366,7 +366,16 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     };
     for (const Preset &preset : ready) {
         connect(presets->addAction(preset.name), &QAction::triggered, this,
-                [this, bodies = preset.bodies] { commit(bodies, 0); });
+                [this, bodies = preset.bodies] {
+                    // Made about the middle of a part: put over this one's.
+                    const Point middle = footprintMiddle(m_editor->footprint());
+                    QList<Body> placed = bodies;
+                    for (Body &body : placed) {
+                        if (hasOwnSize(body))
+                            body.offset = body.offset + middle;
+                    }
+                    commit(placed, 0);
+                });
     }
     m_presets->setMenu(presets);
     m_sizeX = panelNumberEdit(this, "bodySizeX");
@@ -570,7 +579,7 @@ void BodyPanel::refresh(bool force)
         if (!isTyping(edit, force))
             edit->setText(text);
     };
-    const bool sized = body != nullptr && body->sizeX > 0 && body->sizeY > 0;
+    const bool sized = body != nullptr && hasOwnSize(*body);
     show(m_sizeX, sized ? mmText(body->sizeX) : QString());
     show(m_sizeY, sized ? mmText(body->sizeY) : QString());
     show(m_height, body != nullptr ? mmText(body->height) : QString());
@@ -655,15 +664,24 @@ void BodyPanel::commitMm()
     }
     if (noTop)
         topSize = 0;
-    commitPiece([&](Body &piece) {
-        piece.sizeX = sizeX;
-        piece.sizeY = sizeY;
-        piece.height = height;
-        piece.raised = raised;
-        piece.offset = offset;
-        if (piece.shape == BodyShape::Cone)
-            piece.topSize = topSize;
-    });
+    const int piece = m_editor->bodyPiece();
+    Footprint changed = m_editor->footprint();
+    const std::optional<Point> middle = bodyMiddle(changed, piece);
+    const bool wasSized = hasOwnSize(*body);
+    const bool offsetKept = offset == body->offset;
+    Body &edited = changed.bodies[piece];
+    edited.sizeX = sizeX;
+    edited.sizeY = sizeY;
+    edited.height = height;
+    edited.raised = raised;
+    edited.offset = offset;
+    if (edited.shape == BodyShape::Cone)
+        edited.topSize = topSize;
+    // Given a size or none, its offset is told from elsewhere (Body::offset):
+    // it stays where it stood unless the offset was typed too.
+    if (hasOwnSize(edited) != wasSized && offsetKept && middle)
+        changed = withBodyMovedTo(changed, piece, *middle);
+    commit(changed.bodies, piece);
 }
 
 void BodyPanel::commitLift()

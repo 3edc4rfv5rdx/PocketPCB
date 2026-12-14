@@ -166,6 +166,12 @@ Footprint withOriginAt(const Footprint &footprint, const Point &at)
         graphic = graphicMoved(graphic, delta);
     result.refAt = result.refAt + delta;
     result.valueAt = result.valueAt + delta;
+    // A piece with a size stands from the origin; one without goes with the
+    // silkscreen already.
+    for (Body &body : result.bodies) {
+        if (hasOwnSize(body))
+            body.offset = body.offset + delta;
+    }
     return result;
 }
 
@@ -220,10 +226,10 @@ QList<PadGap> padsTooNear(const Footprint &footprint, Coord clearance)
 QRectF bodyPlan(const Footprint &footprint, const Body &body)
 {
     QRectF plan;
-    if (body.sizeX > 0 && body.sizeY > 0) {
-        const QPointF middle = toMm(footprintMiddle(footprint));
+    if (hasOwnSize(body)) {
+        // About the origin: the silkscreen does not move it.
         const QSizeF size(nmToMm(body.sizeX), nmToMm(body.sizeY));
-        plan = QRectF(middle - QPointF(size.width() / 2, size.height() / 2), size);
+        plan = QRectF(QPointF(-size.width() / 2, -size.height() / 2), size);
     } else {
         plan = footprintBodyBounds(footprint);
     }

@@ -329,6 +329,47 @@ private slots:
                  qPrintable(badTop.error()));
     }
 
+    // A piece with a size is written by its middle from the origin; one
+    // read from an older file, placed from the middle of the footprint,
+    // stays where it stood.
+    void aSizedPieceKeepsItsPlaceFromAnOlderFile()
+    {
+        // Pads at 0 and 10 mm: the middle of the footprint at 5 mm.
+        const QString head = QStringLiteral(
+            "{\"pads\":[{\"number\":\"1\",\"at\":[0,0],\"shape\":\"circle\",\"size\":[2,2],\"hole\":1},"
+            "{\"number\":\"2\",\"at\":[10,0],\"shape\":\"circle\",\"size\":[2,2],\"hole\":1}],"
+            "\"graphics\":[],\"refAt\":[0,0],\"valueAt\":[0,0],");
+        JsonReader reader;
+        const Footprint old = footprintFromJson(
+            parse((head + "\"bodies\":[{\"shape\":\"box\",\"size\":[2,2],\"height\":1,"
+                          "\"color\":\"#000000\",\"offset\":[1,-1]},"
+                          "{\"shape\":\"box\",\"size\":[2,2],\"height\":1,\"color\":\"#000000\"},"
+                          "{\"shape\":\"box\",\"height\":1,\"color\":\"#000000\",\"offset\":[1,-1]}]}")
+                      .toUtf8()),
+            QString(), reader);
+        QVERIFY2(reader.ok(), qPrintable(reader.error()));
+        QCOMPARE(old.bodies.at(0).offset, (Point{6000000, -1000000}));
+        QCOMPARE(old.bodies.at(1).offset, (Point{5000000, 0}));
+        // Without a size it goes with the silkscreen: as it was.
+        QCOMPARE(old.bodies.at(2).offset, (Point{1000000, -1000000}));
+
+        const QJsonObject written = footprintToJson(old);
+        const QJsonArray bodies = written.value(QStringLiteral("bodies")).toArray();
+        QVERIFY(bodies.at(0).toObject().contains(QStringLiteral("middle")));
+        QVERIFY(!bodies.at(0).toObject().contains(QStringLiteral("offset")));
+        QVERIFY(!bodies.at(2).toObject().contains(QStringLiteral("middle")));
+        // On the origin too, so that it is not read the old way.
+        Footprint atOrigin = old;
+        atOrigin.bodies[1].offset = Point{};
+        QVERIFY(footprintToJson(atOrigin)
+                    .value(QStringLiteral("bodies")).toArray().at(1).toObject()
+                    .contains(QStringLiteral("middle")));
+        const Footprint again = footprintFromJson(footprintToJson(atOrigin), QString(), reader);
+        QVERIFY2(reader.ok(), qPrintable(reader.error()));
+        QVERIFY(again == atOrigin);
+        QVERIFY(footprintFromJson(written, QString(), reader) == old);
+    }
+
     void emptyFootprintIsAllowed()
     {
         JsonReader reader;

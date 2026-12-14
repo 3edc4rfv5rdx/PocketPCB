@@ -193,7 +193,7 @@ private slots:
         QCOMPARE(padsApart(square, diagonal), 0);
     }
 
-    void theBodyStandsOverTheMiddleOfThePart()
+    void theBodyStandsWhereItsOffsetPutsIt()
     {
         Footprint footprint;
         footprint.pads = {pad(QStringLiteral("1"), mm(0, 0)), pad(QStringLiteral("2"), mm(10, 0))};
@@ -203,7 +203,9 @@ private slots:
         body.sizeX = 6 * MM;
         body.sizeY = 2 * MM;
         body.height = 2 * MM;
-        // No drawing: about the middle of the pads.
+        // A size: about the origin, moved by its offset.
+        QCOMPARE(bodyPlan(footprint, body), QRectF(-3, -1, 6, 2));
+        body.offset = mm(5, 0);
         QCOMPARE(bodyPlan(footprint, body), QRectF(2, -1, 6, 2));
         body.shape = BodyShape::Upright;
         QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
@@ -212,14 +214,22 @@ private slots:
         QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
         body.shape = BodyShape::Dome;
         QCOMPARE(bodyPlan(footprint, body), QRectF(4, -1, 2, 2));
-        // Moved by its offset.
-        body.offset = mm(1, -2);
+        body.offset = mm(6, -2);
         QCOMPARE(bodyPlan(footprint, body), QRectF(5, -3, 2, 2));
-        // No size: the drawing of the silkscreen.
+        // The silkscreen, a text far off included, does not move it.
+        Graphic far;
+        far.kind = GraphicKind::Text;
+        far.a = mm(-20, 0);
+        far.text = QStringLiteral("+");
+        far.height = 1500000;
+        footprint.graphics = {far};
+        QCOMPARE(bodyPlan(footprint, body), QRectF(5, -3, 2, 2));
+        // No size: the drawing of the silkscreen, moved by its offset.
         body.shape = BodyShape::Box;
         body.offset = Point{};
         body.sizeX = 0;
         body.sizeY = 0;
+        footprint.graphics.clear();
         QVERIFY(bodyPlan(footprint, body).isNull());
         Graphic outline;
         outline.kind = GraphicKind::Rect;
@@ -233,16 +243,20 @@ private slots:
         Body tab = body;
         tab.sizeX = 2 * MM;
         tab.sizeY = 2 * MM;
-        tab.offset = mm(6, 0);
+        tab.offset = mm(11, 0);
         footprint.bodies = {body, tab};
         QCOMPARE(bodiesPlan(footprint), QRectF(1, -2, 11, 4));
         QCOMPARE(*bodyMiddle(footprint, 1), mm(11, 0));
         const Footprint moved = withBodyMovedTo(footprint, 1, mm(5, 3));
-        QCOMPARE(moved.bodies.at(1).offset, mm(0, 3));
+        QCOMPARE(moved.bodies.at(1).offset, mm(5, 3));
         QCOMPARE(*bodyMiddle(moved, 1), mm(5, 3));
         QCOMPARE(moved.bodies.at(0), footprint.bodies.at(0));
         QVERIFY(!bodyMiddle(footprint, 2));
         QVERIFY(withBodyMovedTo(footprint, 2, mm(0, 0)) == footprint);
+        // A new origin takes both pieces along.
+        const Footprint shifted = withOriginAt(footprint, mm(1, 1));
+        QCOMPARE(*bodyMiddle(shifted, 0), *bodyMiddle(footprint, 0) - mm(1, 1));
+        QCOMPARE(*bodyMiddle(shifted, 1), mm(10, -1));
 
         // The whole body raised: every piece by the same, the lowest to the given height.
         footprint.bodies[1].raised = 9 * MM;

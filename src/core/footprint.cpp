@@ -1,5 +1,7 @@
 #include "footprint.h"
 
+#include "footprintedit.h"
+
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -22,6 +24,11 @@ const char KEY_LAYERS[] = "layers";
 // One piece, as files before pieces have it.
 const char KEY_BODY[] = "body";
 const char KEY_BODIES[] = "bodies";
+// Where a piece with a size has its middle, from the origin (Body::offset).
+// Files before it have such a piece's middle under KEY_BODY_OFFSET, from
+// the middle of the footprint (footprintMiddle()); a piece without a size
+// keeps that key.
+const char KEY_BODY_MIDDLE[] = "middle";
 const char KEY_BODY_OFFSET[] = "offset";
 const char KEY_BODY_TOP_SIZE[] = "topSize";
 const char KEY_BODY_ACROSS[] = "across";
@@ -56,7 +63,10 @@ QJsonObject bodyToJson(const Body &body)
     if (body.raised > 0)
         object.insert(QLatin1String(KEY_BODY_RAISED), mmToJson(body.raised));
     object.insert(QLatin1String(KEY_BODY_COLOR), body.color);
-    if (body.offset != Point{})
+    // Always for a piece with a size: absent, the old meaning would be read.
+    if (hasOwnSize(body))
+        object.insert(QLatin1String(KEY_BODY_MIDDLE), pointToJson(body.offset));
+    else if (body.offset != Point{})
         object.insert(QLatin1String(KEY_BODY_OFFSET), pointToJson(body.offset));
     if (body.shape == BodyShape::Cone && body.topSize > 0)
         object.insert(QLatin1String(KEY_BODY_TOP_SIZE), mmToJson(body.topSize));
@@ -65,7 +75,10 @@ QJsonObject bodyToJson(const Body &body)
     return object;
 }
 
-Body bodyFromJson(const QJsonObject &object, const QString &where, JsonReader &reader)
+// 'fromMiddle' is set when the piece has a size and its place is told the
+// old way, from the middle of the footprint: footprintFromJson() moves it.
+Body bodyFromJson(const QJsonObject &object, const QString &where, JsonReader &reader,
+                  bool &fromMiddle)
 {
     Body body;
     body.shape = BodyShape(reader.choice(object, KEY_BODY_SHAPE, where, bodyShapeNames()));
@@ -85,9 +98,17 @@ Body bodyFromJson(const QJsonObject &object, const QString &where, JsonReader &r
     if (reader.ok() && !isColorCode(body.color))
         reader.fail(JsonReader::pathOf(where, KEY_BODY_COLOR),
                     JsonReader::tr("a colour as #rrggbb is expected"));
-    // Optional: in the middle, and a cone to a point, when absent.
-    if (object.contains(QLatin1String(KEY_BODY_OFFSET)))
-        body.offset = reader.point(object, KEY_BODY_OFFSET, where);
+    // Optional: on the origin, or over the silkscreen, and a cone to a
+    // point, when absent.
+    const bool sized = hasOwnSize(body);
+    fromMiddle = false;
+    if (sized && object.contains(QLatin1String(KEY_BODY_MIDDLE))) {
+        body.offset = reader.point(object, KEY_BODY_MIDDLE, where);
+    } else {
+        fromMiddle = sized;
+        if (object.contains(QLatin1String(KEY_BODY_OFFSET)))
+            body.offset = reader.point(object, KEY_BODY_OFFSET, where);
+    }
     if (object.contains(QLatin1String(KEY_BODY_TOP_SIZE)))
         body.topSize = reader.nonNegativeMm(object, KEY_BODY_TOP_SIZE, where);
     if (object.contains(QLatin1String(KEY_BODY_ACROSS)))
@@ -181,6 +202,11 @@ bool operator==(const Body &a, const Body &b)
            && a.topSize == b.topSize && a.across == b.across;
 }
 
+bool hasOwnSize(const Body &body)
+{
+    return body.sizeX > 0 && body.sizeY > 0;
+}
+
 bool isRoundBody(BodyShape shape)
 {
     return shape == BodyShape::Upright || shape == BodyShape::Cone || shape == BodyShape::Dome;
@@ -234,16 +260,25 @@ Footprint footprintFromJson(const QJsonObject &object, const QString &where, Jso
     footprint.refAt = reader.point(object, KEY_REF_AT, where);
     footprint.valueAt = reader.point(object, KEY_VALUE_AT, where);
     // Optional: no body when absent; one piece under the old key.
+    QList<bool> fromMiddle;
+    const auto addBody = [&](const QJsonObject &body, const QString &bodyWhere) {
+        bool old = false;
+        footprint.bodies.append(bodyFromJson(body, bodyWhere, reader, old));
+        fromMiddle.append(old);
+    };
     if (object.contains(QLatin1String(KEY_BODIES))) {
         const QList<QJsonObject> bodies = reader.objectList(object, KEY_BODIES, where);
         const QString bodiesWhere = JsonReader::pathOf(where, KEY_BODIES);
-        for (int i = 0; i < bodies.size(); ++i) {
-            footprint.bodies.append(
-                bodyFromJson(bodies.at(i), JsonReader::pathOf(bodiesWhere, i), reader));
-        }
+        for (int i = 0; i < bodies.size(); ++i)
+            addBody(bodies.at(i), JsonReader::pathOf(bodiesWhere, i));
     } else if (object.contains(QLatin1String(KEY_BODY))) {
-        footprint.bodies.append(bodyFromJson(reader.object(object, KEY_BODY, where),
-                                             JsonReader::pathOf(where, KEY_BODY), reader));
+        addBody(reader.object(object, KEY_BODY, where), JsonReader::pathOf(where, KEY_BODY));
+    }
+    // Pieces placed the old way stay where they stood.
+    const Point middle = footprintMiddle(footprint);
+    for (int i = 0; i < footprint.bodies.size(); ++i) {
+        if (fromMiddle.at(i))
+            footprint.bodies[i].offset = footprint.bodies.at(i).offset + middle;
     }
     return footprint;
 }
