@@ -203,6 +203,9 @@ protected:
     // perhaps on a grid of their own (terminalGrid()). Called once, at the
     // end of the constructor of an editor of a kind.
     void build(ItemPanel *terminalPanel, ItemPanel *itemPanel, Coord gridStep);
+    // A text typed in place on the canvas, and a field of a panel typed in
+    // and not taken yet, are taken, as Enter would.
+    void takeTyping() override;
     // The buttons that place terminals, put on the strip after Select.
     virtual void addPlacingTools(QToolBar *bar) = 0;
     // Starts placing what of 'clip' the item takes (Mode::Row); false when

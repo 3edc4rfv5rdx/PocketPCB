@@ -1280,7 +1280,14 @@ private slots:
         QCOMPARE(editor->padGaps().size(), 1);
         editor->setClearance(0);
 
+        // A height typed and not yet finished is saved too.
+        emit bodyShape->activated(int(BodyShape::Box) + 1);
+        bodyHeight->selectAll();
+        QTest::keyClicks(bodyHeight, QStringLiteral("4"));
+        QVERIFY(editor->footprint().bodies.first().height != 4000000);
+
         QVERIFY(editor->saveAs(name, true));
+        QCOMPARE(editor->footprint().bodies.first().height, 4000000);
         QVERIFY(editor->isSaved());
         QVERIFY(QFileInfo::exists(path));
         QVERIFY(window.library().items.footprints.contains(name));

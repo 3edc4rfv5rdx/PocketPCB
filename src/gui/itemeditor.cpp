@@ -19,6 +19,7 @@
 #include <QGraphicsItem>
 #include <QGraphicsScene>
 #include <QGraphicsSceneMouseEvent>
+#include <QLineEdit>
 #include <QMenu>
 #include <QPainter>
 #include <QSplitter>
@@ -251,6 +252,20 @@ void ItemEditor::build(ItemPanel *terminalPanel, ItemPanel *itemPanel, Coord gri
     showPanel();
     // Once the tab is shown and the canvas knows its size.
     QTimer::singleShot(0, this, [this] { m_canvas->fitRect(shownBounds()); });
+}
+
+void ItemEditor::takeTyping()
+{
+    m_textEdit->close(true);
+    // A panel's field sets what is typed when editing is finished; the
+    // keys of Save and the strip take no focus from it.
+    for (QLineEdit *edit : findChildren<QLineEdit *>()) {
+        // The one typed in place, just closed, is hidden.
+        if (!edit->isHidden() && edit->isModified()) {
+            edit->setModified(false);
+            emit edit->editingFinished();
+        }
+    }
 }
 
 QString ItemEditor::drawingPropertiesStep()

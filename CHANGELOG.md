@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A value typed in a footprint or symbol editor field is kept when saving or closing without pressing Enter
 - R: Built-in footprints place their 3D bodies from the origin
 - E: Editing a footprint's silkscreen no longer moves the pieces of its 3D body
 - E: Lying electrolytic footprints show their 3D body over their outline, the + beside pad 1
