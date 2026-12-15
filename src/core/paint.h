@@ -283,6 +283,20 @@ inline ComponentText otherText(ComponentText text)
 {
     return text == ComponentText::Designator ? ComponentText::Value : ComponentText::Designator;
 }
+// The texts chosen of one part, a TextHit on a sheet or a PlacementText on
+// the board, after Ctrl and a click on 'clicked', a text of that part: taken
+// away when it was chosen, the other staying if it was too, else added.
+template <typename Text>
+Text textToggled(const Text &chosen, const Text &clicked)
+{
+    if (!chosen.both && chosen.text == clicked.text)
+        return Text();
+    Text result = clicked;
+    result.both = !chosen.both;
+    if (chosen.both)
+        result.text = otherText(clicked.text);
+    return result;
+}
 // Where the grey REF or VALUE mark of a symbol or a footprint of the
 // library stands at 'at', in millimetres.
 QRectF placeholderRect(const Point &at, ComponentText text);

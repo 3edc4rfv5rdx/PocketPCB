@@ -225,6 +225,15 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
         && findById(currentSheet()->buses, name.owner) != nullptr;
     if (onName)
         hit = name.owner;
+    // Ctrl on a text of the component whose text is chosen: that text alone
+    // is added or taken away. Any other takes its object, below.
+    if (adding && !net && !name.owner.isNull() && name.owner == chosenBefore.owner
+        && hit == name.owner && findById(currentSheet()->components, name.owner) != nullptr) {
+        m_chosenText = textToggled(chosenBefore, name);
+        m_pressOnSelection = false;
+        emit changed();
+        return;
+    }
     m_dragAnchor = dragAnchor(*currentSheet(), hit, at);
     // Shift on a wire: every wire joined to it, added with Ctrl; on a bus,
     // the bus with its branches and the bus it branches off; on a drawn

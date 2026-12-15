@@ -172,6 +172,16 @@ private slots:
         QCOMPARE(moved.placements.at(0).refAt, r1.refAt + mm(2, -1));
         QCOMPARE(moved.placements.at(0).valueAt, r1.valueAt + mm(2, -1));
         QCOMPARE(moved.placements.at(0).at, r1.at);
+
+        // Ctrl and a click: the other one added, one of both taken away,
+        // the last one taken away.
+        const PlacementText ref{r1.id, ComponentText::Designator};
+        const PlacementText value{r1.id, ComponentText::Value};
+        const PlacementText both = textToggled(ref, value);
+        QCOMPARE(both, (PlacementText{r1.id, ComponentText::Value, true}));
+        QCOMPARE(textToggled(both, value), ref);
+        QCOMPARE(textToggled(both, ref), value);
+        QVERIFY(textToggled(ref, ref).isNull());
     }
 
     void placementsAreMovedAndTurnedWithTheirTexts()

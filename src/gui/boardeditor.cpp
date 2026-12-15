@@ -1479,6 +1479,13 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
 {
     const Design &design = m_document->design();
     const PlacementText text = textUnder(at);
+    // Ctrl on a text of the part whose text is chosen: that text alone is
+    // added or taken away. Any other takes its part, below.
+    if (adding && !joined && !text.isNull() && text.owner == m_chosenText.owner
+        && findById(design.board.placements, text.owner) != nullptr) {
+        m_chosenText = textToggled(m_chosenText, text);
+        return true;
+    }
     if (!text.isNull() && !adding) {
         m_chosen.clear();
         m_outlineChosen = false;

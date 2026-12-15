@@ -397,7 +397,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
 <h3 id="values">Designators, values, properties</h3>
 <ul>
   <li>A click on a designator, a value or the net name of a power symbol chooses that text alone; drag it to move
-    it. <kbd>Shift</kbd>+click on a designator or a value chooses both, and a drag by either moves them together. An empty value shows as
+    it. <kbd>Shift</kbd>+click on a designator or a value chooses both, and a drag by either moves them together; with one chosen,
+    <kbd>Ctrl</kbd>+click adds the other or takes one away. An empty value shows as
     a grey VALUE mark (not on parts that need none, such as switches and connectors).</li>
   <li>A double click on a value edits it in place; the menu of a part does it too.</li>
   <li><b>Line to part</b> in the menu of the parts chosen draws a thin line with an arrow from the nearer of the
@@ -637,7 +638,8 @@ choice.</p>
     side, tracks on pads through the board stay on them, and tracks on pads that went to the other side are
     deleted. On a board with copper on one side, the status bar tells of a part that lands on the wrong side:
     one with leads on the side of the copper, one of surface pads away from it.</li>
-  <li>Designators and values are dragged on their own, or both together after a <kbd>Shift</kbd>+click on either; a chosen text shows a line to its part.</li>
+  <li>Designators and values are dragged on their own, or both together after a <kbd>Shift</kbd>+click on either
+    (with one chosen, <kbd>Ctrl</kbd>+click adds the other or takes one away); a chosen text shows a line to its part.</li>
   <li>A wire pad is labelled with where its wire goes: the off-board pin it stands on in the schematic (SA1.2); one
     standing apart, as a connector's contact (below): the pins of the off-board parts on its net
     (BA1.1, SA1.2), else the name its net was given (GND). The label stands in place of the value and follows the schematic at once; it shows light

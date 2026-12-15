@@ -1921,6 +1921,17 @@ private slots:
         QCOMPARE(editor->chosenTextRects().size(), 2);
         editor->release(valueAt, false);
         QCOMPARE(editor->chosenTextRects().size(), 1);
+        // Ctrl adds the other text, then takes them away one by one.
+        const QPointF refAt =
+            toMm(componentTextPoint(sheet().components.at(0), ComponentText::Designator));
+        for (const auto &[at, left] : QList<QPair<QPointF, int>>{{refAt, 2}, {valueAt, 1}, {refAt, 0}}) {
+            editor->press(at, true);
+            editor->release(at, false);
+            QCOMPARE(int(editor->chosenTextRects().size()), left);
+            QVERIFY(editor->selection().isEmpty());
+        }
+        editor->press(valueAt, false);
+        editor->release(valueAt, false);
         QCOMPARE(designator->text(), QStringLiteral("R1"));
         // R turns nothing, Delete deletes nothing.
         const Sheet before = sheet();
