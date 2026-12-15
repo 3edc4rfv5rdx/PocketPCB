@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The Russian and Ukrainian help has what the English one got in v0.31.681
 - I: The AppImage carries a PNG icon, so file managers can show it
 ## v0.31.681 (2026-12-15)
 - N: Body colour in the menu of parts on the board gives them a colour of their own in 3D
