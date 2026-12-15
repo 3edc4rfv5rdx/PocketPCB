@@ -1911,7 +1911,16 @@ private slots:
         editor->press(valueAt, false);
         editor->release(valueAt, false);
         QVERIFY(editor->selection().isEmpty());
-        QVERIFY(!editor->chosenText().isEmpty());
+        QCOMPARE(editor->chosenTextRects().size(), 1);
+        // With Shift both its texts; a click without takes one again.
+        editor->press(valueAt, false, true);
+        editor->release(valueAt, false);
+        QCOMPARE(editor->chosenTextRects().size(), 2);
+        QVERIFY(editor->selection().isEmpty());
+        editor->press(valueAt, false);
+        QCOMPARE(editor->chosenTextRects().size(), 2);
+        editor->release(valueAt, false);
+        QCOMPARE(editor->chosenTextRects().size(), 1);
         QCOMPARE(designator->text(), QStringLiteral("R1"));
         // R turns nothing, Delete deletes nothing.
         const Sheet before = sheet();

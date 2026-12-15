@@ -278,6 +278,11 @@ QStringList titleBlockRows(const Schematic &schematic, int index, const TitleBlo
 
 // The texts a component shows beside its symbol.
 enum class ComponentText { Designator, Value };
+// The other of the two.
+inline ComponentText otherText(ComponentText text)
+{
+    return text == ComponentText::Designator ? ComponentText::Value : ComponentText::Designator;
+}
 // Where the grey REF or VALUE mark of a symbol or a footprint of the
 // library stands at 'at', in millimetres.
 QRectF placeholderRect(const Point &at, ComponentText text);

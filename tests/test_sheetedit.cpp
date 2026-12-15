@@ -447,6 +447,23 @@ private slots:
                  sheet.components.at(0).at + sheet.components.at(0).valueAt + delta);
         QCOMPARE(textOwnerPoint(moved, TextHit{id(1), ComponentText::Value}),
                  sheet.components.at(0).at);
+
+        // Both texts taken move together, by whichever of them.
+        for (const ComponentText text : {ComponentText::Designator, ComponentText::Value}) {
+            const TextHit both =
+                withBothTexts(sheet, library, ComponentShown(), TextHit{id(1), text});
+            QVERIFY(both.both);
+            const Sheet together = withTextMoved(sheet, both, delta);
+            QCOMPARE(together.components.at(0).refAt, sheet.components.at(0).refAt + delta);
+            QCOMPARE(together.components.at(0).valueAt, sheet.components.at(0).valueAt + delta);
+            QCOMPARE(together.components.at(0).at, sheet.components.at(0).at);
+        }
+        // The other one not shown is not taken.
+        Sheet unnamed = sheet;
+        unnamed.components[0].designator.clear();
+        QVERIFY(!withBothTexts(unnamed, library, ComponentShown(),
+                               TextHit{id(1), ComponentText::Value})
+                     .both);
     }
 
     // A label's text is chosen and moved alone the same way; its point

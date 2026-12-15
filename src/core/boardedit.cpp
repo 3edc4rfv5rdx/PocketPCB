@@ -104,7 +104,7 @@ QRectF placementsBounds(const Board &board, const Library &library, const QSet<O
 
 bool operator==(const PlacementText &a, const PlacementText &b)
 {
-    return a.owner == b.owner && a.text == b.text;
+    return a.owner == b.owner && a.text == b.text && a.both == b.both;
 }
 
 PlacementText placementTextAt(const Board &board, const QPointF &at)
@@ -205,9 +205,10 @@ Board withPlacementTextMoved(const Board &board, const PlacementText &text, cons
     for (Placement &placement : result.placements) {
         if (placement.id != text.owner)
             continue;
-        Point &offset =
-            text.text == ComponentText::Designator ? placement.refAt : placement.valueAt;
-        offset = offset + delta;
+        if (text.both || text.text == ComponentText::Designator)
+            placement.refAt = placement.refAt + delta;
+        if (text.both || text.text == ComponentText::Value)
+            placement.valueAt = placement.valueAt + delta;
     }
     for (WireLink &link : result.links) {
         if (link.id == text.owner)

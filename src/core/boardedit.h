@@ -41,6 +41,8 @@ struct PlacementText
 {
     ObjectId owner;
     ComponentText text = ComponentText::Designator;
+    // The other text of a placement is taken with it: they move together.
+    bool both = false;
 
     bool isNull() const { return owner.isNull(); }
 };
@@ -67,7 +69,7 @@ Board withPlacementsRotated(const Board &board, const QSet<ObjectId> &ids, const
 // mirrored with it. Locked ones stay. Flipping twice gives the board back.
 Board withPlacementsFlipped(const Board &board, const Library &library, const QSet<ObjectId> &ids,
                             const Point &center);
-// The text moved by 'delta' away from where it stands; its placement or
+// The text, or both, moved by 'delta' away from where it stands; its placement or
 // link stays.
 Board withPlacementTextMoved(const Board &board, const PlacementText &text, const Point &delta);
 // The gap between placements packed, and between them and the board, in

@@ -115,9 +115,10 @@ public:
     // While a text of a component or a label is dragged: from its object's
     // point to the text's; a null line otherwise.
     QLineF textGuide() const;
-    // The rectangle of the text chosen alone, in millimetres; empty when
-    // none is, or while it is dragged.
-    QRectF chosenText() const;
+    // The rectangle of the text chosen alone, in millimetres, or of both
+    // texts of a component taken together; none when none is, or while they
+    // are dragged.
+    QList<QRectF> chosenTextRects() const;
     // Keeps only the ids of objects on the sheet.
     void setSelection(const QSet<ObjectId> &ids);
 
@@ -534,6 +535,9 @@ private:
     // component or of a label. It counts only while 'm_selection' is empty
     // (hasText()).
     TextHit m_chosenText;
+    // The press took one of both texts chosen together: a release that did
+    // not drag keeps it chosen alone. Set by every press.
+    bool m_narrowText = false;
     // The sheet the drag started from, and the same with what was turned
     // on the way.
     Sheet m_dragStart;

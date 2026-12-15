@@ -1242,7 +1242,8 @@ QList<QLineF> BoardEditor::textGuides() const
     for (const Placement &placement : board.placements) {
         for (const ComponentText text : {ComponentText::Designator, ComponentText::Value}) {
             const bool wanted = chosen.contains(placement.id)
-                                || (alone.owner == placement.id && alone.text == text);
+                                || (alone.owner == placement.id
+                                    && (alone.both || alone.text == text));
             if (wanted && !placementTextShown(placement, text).isEmpty())
                 guides.append(QLineF(toMm(placement.at),
                                      toMm(placementTextPoint(placement, text))));
@@ -1367,10 +1368,21 @@ void BoardEditor::setPadLabelsShown(bool shown)
 {
     m_padLabelsShown = shown;
     const Placement *owner = findById(m_document->design().board.placements, m_chosenText.owner);
-    if (!shown && owner != nullptr && m_chosenText.text == ComponentText::Value
-        && !owner->showValue && !owner->padLabel.isEmpty())
-        m_chosenText = PlacementText();
+    if (owner != nullptr && !isTextSeen(*owner, ComponentText::Value)) {
+        if (m_chosenText.text == ComponentText::Value)
+            m_chosenText = PlacementText();
+        else
+            m_chosenText.both = false;
+    }
     emit changed();
+}
+
+bool BoardEditor::isTextSeen(const Placement &placement, ComponentText text) const
+{
+    if (placementTextShown(placement, text).isEmpty())
+        return false;
+    return text == ComponentText::Designator || m_padLabelsShown || placement.showValue
+           || placement.padLabel.isEmpty();
 }
 
 PlacementText BoardEditor::textUnder(const QPointF &at) const
@@ -1470,7 +1482,14 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
     if (!text.isNull() && !adding) {
         m_chosen.clear();
         m_outlineChosen = false;
+        // Shift takes both texts of a part; a drag by either of them then
+        // moves both, a click takes one alone.
+        const bool again = m_chosenText.both && m_chosenText.owner == text.owner;
+        const Placement *owner = findById(design.board.placements, text.owner);
         m_chosenText = text;
+        m_chosenText.both = (joined || again) && owner != nullptr
+                            && isTextSeen(*owner, otherText(text.text));
+        m_narrowText = m_chosenText.both && !joined;
         m_dragText = true;
         m_dragAnchor = placementTextPoint(design.board, text);
         return true;
@@ -1710,6 +1729,7 @@ void BoardEditor::press(const QPointF &at, bool adding, bool joined)
     }
     dropDrag();
     m_clickHits.clear();
+    m_narrowText = false;
     m_lockTold = false;
     m_pressed = true;
     m_pressAt = at;
@@ -1939,6 +1959,9 @@ void BoardEditor::release(const QPointF &at)
     const std::optional<QList<OutlineCorner>> moved = m_dragging ? m_preview : std::nullopt;
     const ObjectId zone = m_dragZone;
     const bool clicked = m_pressed && !m_dragging;
+    if (clicked && m_narrowText)
+        m_chosenText.both = false;
+    m_narrowText = false;
     if (!zone.isNull()) {
         const bool corner = m_dragCorner >= 0;
         const QList<OutlineCorner> was = draggedCorners();

@@ -259,6 +259,16 @@ const Item *ownerOf(const QList<Item> &items, const ObjectId &id)
 
 } // namespace
 
+TextHit withBothTexts(const Sheet &sheet, const Library &library, const ComponentShown &power,
+                      const TextHit &hit)
+{
+    TextHit result = hit;
+    const Component *component = ownerOf(sheet.components, hit.owner);
+    result.both = component != nullptr
+                  && !componentTextShown(*component, otherText(hit.text), library, power).isEmpty();
+    return result;
+}
+
 bool hasText(const Sheet &sheet, const TextHit &hit)
 {
     if (hit.owner.isNull())
@@ -315,9 +325,10 @@ Sheet withTextMoved(const Sheet &sheet, const TextHit &hit, const Point &delta)
 {
     Sheet result = sheet;
     if (Component *component = ownerOf(result.components, hit.owner)) {
-        Point &offset =
-            hit.text == ComponentText::Designator ? component->refAt : component->valueAt;
-        offset = offset + delta;
+        if (hit.both || hit.text == ComponentText::Designator)
+            component->refAt = component->refAt + delta;
+        if (hit.both || hit.text == ComponentText::Value)
+            component->valueAt = component->valueAt + delta;
     }
     if (Label *label = ownerOf(result.labels, hit.owner))
         label->textAt = label->textAt + delta;

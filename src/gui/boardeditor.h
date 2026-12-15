@@ -323,7 +323,8 @@ public:
     const QList<DrcProblem> &problems() const { return m_problems; }
     // Runs the rules check of the board (drcProblems()).
     void findProblems();
-    // The text chosen alone; null when none is.
+    // The text chosen alone, or both of a placement taken together
+    // (PlacementText::both); null when none is.
     PlacementText chosenText() const { return m_active ? m_chosenText : PlacementText(); }
     // The lines from a placement's point to where its texts stand, to show
     // whose they are: for the text chosen alone, and for both shown texts of
@@ -608,6 +609,9 @@ private:
     // The text of a placement, and the placement, under 'at', as far as
     // what is shown lets them be taken (setSilkscreenShown()).
     PlacementText textUnder(const QPointF &at) const;
+    // True when that text of 'placement' is on the screen: not hidden with
+    // the labels of wire pads.
+    bool isTextSeen(const Placement &placement, ComponentText text) const;
     ObjectId placementUnder(const QPointF &at) const;
     // Opens the line over the hole the menu was opened on.
     void editHoleValue(Typed typed);
@@ -660,6 +664,9 @@ private:
     // The placements and the holes chosen, and a text chosen alone.
     QSet<ObjectId> m_chosen;
     PlacementText m_chosenText;
+    // The press took one of both texts chosen together: a release that did
+    // not drag keeps it chosen alone. Set by every press.
+    bool m_narrowText = false;
     QList<DrcProblem> m_problems;
     // The press took a placement chosen, or a text: a drag moves them from
     // 'm_dragAnchor', the point of the one taken that lands on the grid

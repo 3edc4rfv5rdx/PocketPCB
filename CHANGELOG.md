@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Shift and a click on a designator or a value, on the schematic and the board, chooses both to drag together
 - N: Line to part in the menu of parts on the schematic joins a designator and value put aside to their part with an arrow
 - N: ERC finds a wire that enters a bus with no label and rings it at the bus, not at its pin
 ## v0.30.675 (2026-12-14)

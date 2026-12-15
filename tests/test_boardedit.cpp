@@ -163,6 +163,17 @@ private slots:
         QCOMPARE(placementTextAt(board, toMm(at)), PlacementText());
     }
 
+    void bothTextsOfAPlacementMoveTogether()
+    {
+        const Board board = twoPlacements();
+        const Placement &r1 = board.placements.at(0);
+        const Board moved = withPlacementTextMoved(
+            board, PlacementText{r1.id, ComponentText::Value, true}, mm(2, -1));
+        QCOMPARE(moved.placements.at(0).refAt, r1.refAt + mm(2, -1));
+        QCOMPARE(moved.placements.at(0).valueAt, r1.valueAt + mm(2, -1));
+        QCOMPARE(moved.placements.at(0).at, r1.at);
+    }
+
     void placementsAreMovedAndTurnedWithTheirTexts()
     {
         const Board board = twoPlacements();

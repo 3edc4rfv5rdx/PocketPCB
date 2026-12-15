@@ -50,10 +50,13 @@ struct TextHit
     ComponentText text = ComponentText::Designator;
     // Which place of a bus's name (Bus::namesAt); 0 for the rest.
     int index = 0;
+    // The other text of a component is taken with it (withBothTexts()): they
+    // move together. 'text' is the one the click took.
+    bool both = false;
 };
 inline bool operator==(const TextHit &a, const TextHit &b)
 {
-    return a.owner == b.owner && a.text == b.text && a.index == b.index;
+    return a.owner == b.owner && a.text == b.text && a.index == b.index && a.both == b.both;
 }
 // The text under 'point' (millimetres): the topmost whose rectangle holds
 // the point, the texts of components first. No room is added around it, as
@@ -65,6 +68,10 @@ TextHit textAt(const Sheet &sheet, const Library &library, const ComponentShown 
                const QPointF &point);
 // True when 'sheet' has the text 'hit'.
 bool hasText(const Sheet &sheet, const TextHit &hit);
+// 'hit' with the other text of its component taken too; as it is for a text
+// of anything else, or when the other is not shown (componentTextShown()).
+TextHit withBothTexts(const Sheet &sheet, const Library &library, const ComponentShown &power,
+                      const TextHit &hit);
 // Where the text stands, which a drag lands on the grid, and the point of
 // its object; the origin when 'sheet' has no such text.
 Point textPoint(const Sheet &sheet, const TextHit &hit);
@@ -73,7 +80,7 @@ Point textOwnerPoint(const Sheet &sheet, const TextHit &hit);
 // has no such text.
 QRectF textRect(const Sheet &sheet, const Library &library, const ComponentShown &power,
                 const TextHit &hit);
-// 'sheet' with the text 'hit' moved by 'delta'; its object stays.
+// 'sheet' with the text 'hit', or both, moved by 'delta'; its object stays.
 Sheet withTextMoved(const Sheet &sheet, const TextHit &hit, const Point &delta);
 // 'sheet' with the bus 'bus' showing its name once more, standing at 'at';
 // 'sheet' as it is without such a bus.

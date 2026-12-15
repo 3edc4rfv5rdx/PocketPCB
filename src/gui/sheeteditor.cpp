@@ -191,7 +191,9 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
     m_endLine = ObjectId();
     m_joint.reset();
     m_leaderText = ObjectId();
+    const TextHit chosenBefore = hasText() ? m_chosenText : TextHit();
     m_chosenText = TextHit();
+    m_narrowText = false;
     m_narrowTo = ObjectId();
     dropSegment();
     // A leader, its arrow included, taken anywhere along it: the text is
@@ -271,6 +273,14 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
         if (!text.owner.isNull()) {
             m_selection.clear();
             m_chosenText = text;
+            // Shift takes both texts of a component; a drag by either of
+            // them then moves both, a click takes one alone.
+            const bool again = chosenBefore.both && chosenBefore.owner == text.owner;
+            if (net || again) {
+                m_chosenText = withBothTexts(*sheet, m_document->design().library,
+                                             shownComponents(), text);
+            }
+            m_narrowText = m_chosenText.both && !net;
             m_dragAnchor = textPoint(*sheet, text);
         } else if (line.size() >= 2) {
             m_selection.clear();
@@ -366,11 +376,19 @@ bool SheetEditor::hasText() const
     return m_selection.isEmpty() && sheet != nullptr && ppcb::hasText(*sheet, m_chosenText);
 }
 
-QRectF SheetEditor::chosenText() const
+QList<QRectF> SheetEditor::chosenTextRects() const
 {
     if (!hasText() || m_dragging)
-        return QRectF();
-    return textRect(*currentSheet(), m_document->design().library, shownComponents(), m_chosenText);
+        return {};
+    const Library &library = m_document->design().library;
+    const ComponentShown shown = shownComponents();
+    QList<QRectF> rects = {textRect(*currentSheet(), library, shown, m_chosenText)};
+    if (m_chosenText.both) {
+        TextHit other = m_chosenText;
+        other.text = otherText(other.text);
+        rects.append(textRect(*currentSheet(), library, shown, other));
+    }
+    return rects;
 }
 
 QLineF SheetEditor::textGuide() const
@@ -468,7 +486,8 @@ ObjectId SheetEditor::chooseForMenu(const QPointF &at)
     const TextHit text = textAt(*sheet, library, shownComponents(), at);
     const bool chosen =
         (!hit.isNull() && m_selection.contains(hit))
-        || (hasText() && text == m_chosenText)
+        || (hasText() && text.owner == m_chosenText.owner && text.index == m_chosenText.index
+            && (m_chosenText.both || text.text == m_chosenText.text))
         || (hasSegment() && hit == m_segmentLine
             && segmentAt(linePoints(*sheet, hit), at) == m_segmentIndex);
     if (!chosen && (!hit.isNull() || !text.owner.isNull())) {
@@ -926,8 +945,11 @@ void SheetEditor::release(const QPointF &at, bool detached)
             m_selection = inside;
     } else if (m_pressed && !m_narrowTo.isNull()) {
         m_selection = {m_narrowTo};
+    } else if (m_pressed && m_narrowText) {
+        m_chosenText.both = false;
     }
     m_narrowTo = ObjectId();
+    m_narrowText = false;
     m_pressed = false;
     m_dragging = false;
     m_rubberBanding = false;

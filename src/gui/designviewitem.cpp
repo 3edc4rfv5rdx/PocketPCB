@@ -526,8 +526,11 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
         painter.drawEllipse(toMm(hole->at), radius, radius);
     }
     const PlacementText text = editor->chosenText();
-    if (const Placement *owner = findById(board.placements, text.owner))
+    if (const Placement *owner = findById(board.placements, text.owner)) {
         painter.drawRect(placementTextRect(*owner, text.text));
+        if (text.both)
+            painter.drawRect(placementTextRect(*owner, otherText(text.text)));
+    }
     if (const WireLink *owner = findById(board.links, text.owner))
         painter.drawRect(linkTextRect(*owner));
     painter.setPen(textGuidePen(paintcolor::textGuide()));
@@ -682,12 +685,10 @@ void DesignViewItem::paintSelection(QPainter &painter, const Sheet &sheet) const
         painter.setPen(band);
         painter.drawLine(segment);
     }
-    const QRectF text = editor->chosenText();
-    if (!text.isEmpty()) {
-        painter.setPen(pen);
-        painter.setBrush(fill);
+    painter.setPen(pen);
+    painter.setBrush(fill);
+    for (const QRectF &text : editor->chosenTextRects())
         painter.drawRect(text);
-    }
     const QLineF guide = editor->textGuide();
     if (!guide.isNull()) {
         painter.setPen(textGuidePen(paintcolor::sheetTextGuide()));
