@@ -412,13 +412,10 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     connect(m_color, &QToolButton::clicked, this, [this, colors] {
         colors->clear();
         const Body *body = shownBody();
-        addSwatchTable(colors, bodyColors(), body != nullptr ? QColor(body->color) : QColor(),
-                       BODY_SWATCH, BODY_COLOR_COLUMNS,
-                       [](const QColor &color) { return colorSwatch(color, BODY_SWATCH); },
-                       [this](const QColor &color) {
-                           commitPiece([&color](Body &body) { body.color = color.name(); });
-                       },
-                       nullptr, nullptr, true);
+        addBodyColorTable(colors, body != nullptr ? QColor(body->color) : QColor(),
+                          [this](const QColor &color) {
+                              commitPiece([&color](Body &body) { body.color = color.name(); });
+                          });
         const QSize size = colors->sizeHint();
         colors->popup(m_color->mapToGlobal(QPoint(m_color->width() - size.width(),
                                                    m_color->height())));
@@ -502,6 +499,15 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
 QString BodyPanel::bodyTitle()
 {
     return tr("Body");
+}
+
+void BodyPanel::addBodyColorTable(QMenu *menu, const QColor &current,
+                                  const std::function<void(const QColor &)> &chosen,
+                                  QMenu *closing)
+{
+    addSwatchTable(menu, bodyColors(), current, BODY_SWATCH, BODY_COLOR_COLUMNS,
+                   [](const QColor &color) { return colorSwatch(color, BODY_SWATCH); }, chosen,
+                   nullptr, closing, true);
 }
 
 QList<QColor> BodyPanel::bodyColors()

@@ -871,6 +871,10 @@
 <context>
     <name>ppcb::MainWindow</name>
     <message>
+        <source>From the footprint</source>
+        <translation>Із посадкового місця</translation>
+    </message>
+    <message>
         <source>3D view</source>
         <translation>3D-вигляд</translation>
     </message>
@@ -2413,6 +2417,10 @@
     <message>
         <source>Line to part</source>
         <translation>Лінія до деталі</translation>
+    </message>
+    <message>
+        <source>Body colour</source>
+        <translation>Колір корпусу</translation>
     </message>
     <message>
         <source>The board outline is locked</source>

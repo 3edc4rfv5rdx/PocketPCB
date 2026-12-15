@@ -100,6 +100,9 @@ struct Placement
     // A connector puts the labels of its contacts (contactLabels) on the
     // silkscreen; off, they are on the screen only.
     bool contactLabelsOnSilkscreen = false;
+    // The colour of its body in three dimensions, "#rrggbb", in place of
+    // the footprint's (withBodyColor()); empty for that one.
+    QString bodyColor;
 
     // Net of every connected pad, by pad number. A pad that is not here
     // belongs to no net.

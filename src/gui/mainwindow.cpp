@@ -1495,6 +1495,19 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
         line->setCheckable(true);
         line->setChecked(m_boardEditor->chosenLined());
         connect(line, &QAction::triggered, m_boardEditor, &BoardEditor::setChosenLined);
+        // The colour of their bodies in 3D, in place of the footprint's.
+        QMenu *colour = menu.addMenu(BoardEditor::actionName(BoardEditor::Action::BodyColor));
+        colour->setEnabled(m_boardEditor->chosenHaveBodies()
+                           || m_boardEditor->chosenHaveOwnBodyColor());
+        QAction *fromFootprint = colour->addAction(tr("From the footprint"));
+        fromFootprint->setCheckable(true);
+        fromFootprint->setChecked(!m_boardEditor->chosenHaveOwnBodyColor());
+        connect(fromFootprint, &QAction::triggered, m_boardEditor,
+                [this] { m_boardEditor->setChosenBodyColor(QString()); });
+        BodyPanel::addBodyColorTable(
+            colour, QColor(m_boardEditor->chosenBodyColor()),
+            [this](const QColor &color) { m_boardEditor->setChosenBodyColor(color.name()); },
+            &menu);
         QAction *show = menu.addAction(tr("Show on schematic"));
         connect(show, &QAction::triggered, this,
                 [this, components] { showComponents(components); });

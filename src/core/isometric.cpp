@@ -1366,7 +1366,8 @@ private:
             // solid each.
             QList<QList<SolidFace>> solids = leadSolids(*footprint);
             const qsizetype leads = solids.size();
-            solids.append(bodySolids(*footprint, placementBands(placement, m_design.library)));
+            solids.append(bodySolids(withBodyColor(*footprint, placement.bodyColor),
+                                     placementBands(placement, m_design.library)));
             for (qsizetype i = 0; i < solids.size(); ++i) {
                 QList<SolidFace> &faces = solids[i];
                 if (faces.isEmpty())

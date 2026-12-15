@@ -95,10 +95,7 @@ Body bodyFromJson(const QJsonObject &object, const QString &where, JsonReader &r
     body.height = reader.positiveMm(object, KEY_BODY_HEIGHT, where);
     if (object.contains(QLatin1String(KEY_BODY_RAISED)))
         body.raised = reader.nonNegativeMm(object, KEY_BODY_RAISED, where);
-    body.color = reader.string(object, KEY_BODY_COLOR, where);
-    if (reader.ok() && !isColorCode(body.color))
-        reader.fail(JsonReader::pathOf(where, KEY_BODY_COLOR),
-                    JsonReader::tr("a colour as #rrggbb is expected"));
+    body.color = colorFromJson(object, KEY_BODY_COLOR, where, reader);
     // Optional: on the origin, or over the silkscreen, and a cone to a
     // point, when absent.
     const bool sized = hasOwnSize(body);
@@ -245,6 +242,34 @@ bool operator==(const Footprint &a, const Footprint &b)
 {
     return a.pads == b.pads && a.graphics == b.graphics && a.refAt == b.refAt
            && a.valueAt == b.valueAt && a.bodies == b.bodies;
+}
+
+QString bodyColor(const Footprint &footprint)
+{
+    return footprint.bodies.isEmpty() ? QString() : footprint.bodies.first().color;
+}
+
+Footprint withBodyColor(const Footprint &footprint, const QString &color)
+{
+    Footprint result = footprint;
+    if (color.isEmpty())
+        return result;
+    const QString own = bodyColor(footprint);
+    for (Body &body : result.bodies) {
+        if (body.color.compare(own, Qt::CaseInsensitive) == 0)
+            body.color = color;
+    }
+    return result;
+}
+
+QString colorFromJson(const QJsonObject &object, const char *key, const QString &where,
+                      JsonReader &reader)
+{
+    const QString color = reader.string(object, key, where);
+    if (reader.ok() && !isColorCode(color))
+        reader.fail(JsonReader::pathOf(where, key),
+                    JsonReader::tr("a colour as #rrggbb is expected"));
+    return color;
 }
 
 QJsonObject footprintToJson(const Footprint &footprint)

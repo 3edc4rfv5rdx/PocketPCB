@@ -11,6 +11,7 @@
 #include "trackedit.h"
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QLineF>
 #include <QObject>
 #include <QPolygonF>
@@ -80,6 +81,7 @@ public:
         ShowLabel,
         ContactLabelsOnSilkscreen,
         LineToPart,
+        BodyColor,
         PlaceHole,
         MoveHoles,
         DeleteHoles,
@@ -452,6 +454,15 @@ public:
     // (Placement::refLine, valueLine); set or taken off as one step.
     bool chosenLined() const;
     void setChosenLined(bool lined);
+    // True when a placement chosen has a body to colour (Footprint::bodies).
+    bool chosenHaveBodies() const;
+    // The colour their bodies are seen in, when it is the same for all;
+    // empty otherwise.
+    QString chosenBodyColor() const;
+    // True when one of them has a colour of its own (Placement::bodyColor).
+    bool chosenHaveOwnBodyColor() const;
+    // Given to those with a body as one step; empty for the footprint's.
+    void setChosenBodyColor(const QString &color);
 
     // The left mouse button; with 'adding' (Ctrl) a placement clicked is
     // added to what is chosen or taken away, and a frame adds what it holds.
@@ -609,6 +620,9 @@ private:
     // The text of a placement, and the placement, under 'at', as far as
     // what is shown lets them be taken (setSilkscreenShown()).
     PlacementText textUnder(const QPointF &at) const;
+    // The colour of the body of each placement chosen that has one, its own
+    // or the footprint's, by the placement's id.
+    QHash<ObjectId, QString> chosenBodyColors() const;
     // True when that text of 'placement' is on the screen: not hidden with
     // the labels of wire pads.
     bool isTextSeen(const Placement &placement, ComponentText text) const;

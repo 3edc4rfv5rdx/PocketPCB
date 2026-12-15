@@ -121,6 +121,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Contact labels on silkscreen");
     case Action::LineToPart:
         return tr("Line to part");
+    case Action::BodyColor:
+        return tr("Body colour");
     case Action::PlaceHole:
         return tr("Place hole");
     case Action::MoveHoles:
@@ -2679,6 +2681,63 @@ void BoardEditor::setChosenLined(bool lined)
     }
     if (board != m_document->design().board)
         applyBoard(Action::LineToPart, board, ids);
+}
+
+QHash<ObjectId, QString> BoardEditor::chosenBodyColors() const
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    const Design &design = m_document->design();
+    QHash<ObjectId, QString> colors;
+    for (const Placement &placement : design.board.placements) {
+        if (!ids.contains(placement.id))
+            continue;
+        const Footprint *footprint = design.library.findFootprint(placement.footprint);
+        if (footprint == nullptr || footprint->bodies.isEmpty())
+            continue;
+        colors.insert(placement.id,
+                      placement.bodyColor.isEmpty() ? bodyColor(*footprint) : placement.bodyColor);
+    }
+    return colors;
+}
+
+bool BoardEditor::chosenHaveBodies() const
+{
+    return !chosenBodyColors().isEmpty();
+}
+
+QString BoardEditor::chosenBodyColor() const
+{
+    const QHash<ObjectId, QString> colors = chosenBodyColors();
+    if (colors.isEmpty())
+        return QString();
+    const QString first = *colors.cbegin();
+    const bool same = std::all_of(colors.cbegin(), colors.cend(), [&first](const QString &color) {
+        return color.compare(first, Qt::CaseInsensitive) == 0;
+    });
+    return same ? first : QString();
+}
+
+bool BoardEditor::chosenHaveOwnBodyColor() const
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    const QList<Placement> &placements = m_document->design().board.placements;
+    return std::any_of(placements.cbegin(), placements.cend(), [&ids](const Placement &p) {
+        return ids.contains(p.id) && !p.bodyColor.isEmpty();
+    });
+}
+
+void BoardEditor::setChosenBodyColor(const QString &color)
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    const QHash<ObjectId, QString> bodies = chosenBodyColors();
+    Board board = m_document->design().board;
+    for (Placement &placement : board.placements) {
+        // One whose footprint lost its body can still be given back its own.
+        if (bodies.contains(placement.id) || (color.isEmpty() && ids.contains(placement.id)))
+            placement.bodyColor = color;
+    }
+    if (board != m_document->design().board)
+        applyBoard(Action::BodyColor, board, ids);
 }
 
 void BoardEditor::findProblems()

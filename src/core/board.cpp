@@ -61,6 +61,7 @@ const char KEY_SHOW_VALUE[] = "showValue";
 const char KEY_LOCKED[] = "locked";
 const char KEY_SHOW_LABEL[] = "showLabel";
 const char KEY_CONTACT_LABELS[] = "contactLabelsOnSilkscreen";
+const char KEY_BODY_COLOR[] = "bodyColor";
 const char KEY_AUTOROUTED[] = "auto";
 const char KEY_NECKED[] = "necked";
 const char KEY_REF_LINE[] = "refLine";
@@ -183,6 +184,8 @@ QJsonObject placementToJson(const Placement &placement)
     // Written only when on.
     if (placement.contactLabelsOnSilkscreen)
         object.insert(QLatin1String(KEY_CONTACT_LABELS), true);
+    if (!placement.bodyColor.isEmpty())
+        object.insert(QLatin1String(KEY_BODY_COLOR), placement.bodyColor);
     object.insert(QLatin1String(KEY_NETS), nets);
     return object;
 }
@@ -226,6 +229,9 @@ Placement placementFromJson(const QJsonObject &object, const QString &where, Rea
         placement.showLabel = reader.boolean(object, KEY_SHOW_LABEL, where);
     if (object.contains(QLatin1String(KEY_CONTACT_LABELS)))
         placement.contactLabelsOnSilkscreen = reader.boolean(object, KEY_CONTACT_LABELS, where);
+    // Optional: the footprint's when absent.
+    if (object.contains(QLatin1String(KEY_BODY_COLOR)))
+        placement.bodyColor = colorFromJson(object, KEY_BODY_COLOR, where, reader);
     // Optional: files written before them have no lines.
     if (object.contains(QLatin1String(KEY_REF_LINE)))
         placement.refLine = reader.boolean(object, KEY_REF_LINE, where);
@@ -505,7 +511,8 @@ bool operator==(const Placement &a, const Placement &b)
            && a.valueAt == b.valueAt && a.showRef == b.showRef && a.showValue == b.showValue
            && a.refLine == b.refLine && a.valueLine == b.valueLine && a.locked == b.locked
            && a.showLabel == b.showLabel
-           && a.contactLabelsOnSilkscreen == b.contactLabelsOnSilkscreen && a.padNets == b.padNets;
+           && a.contactLabelsOnSilkscreen == b.contactLabelsOnSilkscreen
+           && a.bodyColor == b.bodyColor && a.padNets == b.padNets;
 }
 
 bool operator==(const Track &a, const Track &b)

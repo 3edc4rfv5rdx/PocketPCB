@@ -109,6 +109,16 @@ struct Footprint
 bool operator==(const Footprint &a, const Footprint &b);
 inline bool operator!=(const Footprint &a, const Footprint &b) { return !(a == b); }
 
+// The colour of the body of 'footprint', its first piece's; empty for none.
+QString bodyColor(const Footprint &footprint);
+// 'footprint' with its body in 'color' ("#rrggbb"): the pieces as coloured
+// as the first, the others (the screws of a terminal, the pins of a header)
+// keeping theirs. As it is when 'color' is empty.
+Footprint withBodyColor(const Footprint &footprint, const QString &color);
+
+// A colour as "#rrggbb"; anything else is an error of 'reader'.
+QString colorFromJson(const QJsonObject &object, const char *key, const QString &where,
+                      JsonReader &reader);
 QJsonObject footprintToJson(const Footprint &footprint);
 // 'where' is the path of the object for error messages. After a failure
 // (see reader.ok()) the result is not meaningful.

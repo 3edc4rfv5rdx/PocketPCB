@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QSet>
 
+#include <functional>
 #include <optional>
 
 class QCheckBox;
@@ -198,6 +199,11 @@ public:
     // The colours a body is offered in: 160, greys and the colour wheel
     // in nine shades, dull ones among them.
     static QList<QColor> bodyColors();
+    // Adds to 'menu' a table of them, 'current' pressed; a click gives the
+    // colour to 'chosen' and closes 'closing', or 'menu' when it is null.
+    static void addBodyColorTable(QMenu *menu, const QColor &current,
+                                  const std::function<void(const QColor &)> &chosen,
+                                  QMenu *closing = nullptr);
     void refresh(bool force = false) override;
 
 protected:

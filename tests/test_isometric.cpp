@@ -118,6 +118,29 @@ private slots:
         QCOMPARE(bodySolids(footprint).first().size(), 34);
     }
 
+    // A part's own colour goes to the pieces as coloured as the first.
+    void aBodyTakesAColourButItsOtherPieces()
+    {
+        Footprint footprint;
+        QVERIFY(bodyColor(footprint).isEmpty());
+        Body plastic;
+        plastic.sizeX = plastic.sizeY = 3000000;
+        plastic.height = 2000000;
+        plastic.color = QStringLiteral("#cc2828");
+        Body metal = plastic;
+        metal.color = QStringLiteral("#b4b4b4");
+        Body same = plastic;
+        same.color = QStringLiteral("#CC2828");
+        footprint.bodies = {plastic, metal, same};
+        QCOMPARE(bodyColor(footprint), QStringLiteral("#cc2828"));
+        QVERIFY(withBodyColor(footprint, QString()) == footprint);
+        const QString green = QStringLiteral("#30c030");
+        const Footprint coloured = withBodyColor(footprint, green);
+        QCOMPARE(coloured.bodies.at(0).color, green);
+        QCOMPARE(coloured.bodies.at(1).color, metal.color);
+        QCOMPARE(coloured.bodies.at(2).color, green);
+    }
+
     void aFootprintStandsOnABoardWithItsBody()
     {
         Footprint footprint;
