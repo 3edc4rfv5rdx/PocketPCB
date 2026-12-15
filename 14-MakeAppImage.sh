@@ -92,6 +92,10 @@ for qm in "$APPDIR"/usr/translations/*.qm; do
     esac
 done
 
+# The picture of the image file itself in a file manager: a PNG, which the
+# packer cannot make of the SVG. res/<project>.png is that SVG drawn 256 x 256.
+cp "res/$PROJECT.png" "$APPDIR/.DirIcon"
+
 LDAI_OUTPUT="$IMAGE" ARCH=x86_64 "$LINUXDEPLOY" --appdir "$APPDIR" --output appimage
 
 ls -t "$OUT_DIR/$PROJECT"-*-x86_64.AppImage 2>/dev/null | tail -n +$((KEEP + 1)) | while read -r old; do

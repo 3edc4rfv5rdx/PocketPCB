@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: The AppImage carries a PNG icon, so file managers can show it
 ## v0.31.681 (2026-12-15)
 - N: Body colour in the menu of parts on the board gives them a colour of their own in 3D
 - N: Footprints for the power jack (DC-005) and the 3.5 mm (PJ-307) and 6.3 mm (Neutrik NMJ6) audio jacks; new ones are placed on the board
