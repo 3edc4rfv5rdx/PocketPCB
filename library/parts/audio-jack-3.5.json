@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "jack-trs",
-  "footprints": [],
+  "footprints": ["audio-jack-3.5-pj307"],
   "prefix": "J",
   "prefixGost": "XS",
   "value": "",

@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "jack-trs",
-  "footprints": [],
+  "footprints": ["audio-jack-6.3-nmj6"],
   "prefix": "J",
   "prefixGost": "XS",
   "value": "",

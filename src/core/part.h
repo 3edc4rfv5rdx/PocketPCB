@@ -20,7 +20,7 @@ struct Part
     // sheet, all of one designator; the board has one footprint for them.
     QStringList units;
     // Library names of the allowed footprints; the first is the default.
-    // Empty for a part that is never on the board (a panel jack, a battery).
+    // Empty for a part that is never on the board (a speaker, a battery).
     QStringList footprints;
     // Reference designator prefix in the international style (R, D, Q, U)
     // and in the GOST style (R, VD, VT, DD).

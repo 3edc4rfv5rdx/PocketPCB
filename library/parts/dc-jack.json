@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "dc-jack",
-  "footprints": [],
+  "footprints": ["dc-jack-dc005"],
   "prefix": "J",
   "prefixGost": "XS",
   "value": "",
