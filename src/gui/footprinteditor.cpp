@@ -129,6 +129,7 @@ void FootprintEditor::addPlacingTools(QToolBar *bar)
             next.sizeX = size;
             next.sizeY = size;
             next.hole = hole;
+            next.holeLength = 0;
             next.layers = PadLayers::Both;
             setNextPad(next);
             setMode(Mode::Place);
@@ -456,6 +457,7 @@ void FootprintEditor::askPadSize()
     next.sizeX = mmSizeOf(size);
     next.sizeY = next.sizeX;
     next.hole = mmSizeOf(hole);
+    next.holeLength = 0;
     next.layers = PadLayers::Both;
     setNextPad(next);
     setMode(Mode::Place);

@@ -21,6 +21,12 @@ bool turnedAcross(int rotation)
     return ((rotation / QUARTER_TURN) % 2) != 0;
 }
 
+// holeReach() of 'pad' of the footprint of 'placement', on the board.
+Point placedHoleReach(const Placement &placement, const Pad &pad)
+{
+    return placedPadPoint(placement, pad.at + holeReach(pad)) - placedPadPoint(placement, pad.at);
+}
+
 } // namespace
 
 QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSide side)
@@ -41,6 +47,7 @@ QList<CopperPad> copperPads(const Board &board, const Library &library, BoardSid
             copper.sizeX = across ? pad.sizeY : pad.sizeX;
             copper.sizeY = across ? pad.sizeX : pad.sizeY;
             copper.drill = pad.hole;
+            copper.drillReach = placedHoleReach(placement, pad);
             copper.net = placement.padNets.value(pad.number);
             pads.append(copper);
         }
@@ -104,16 +111,18 @@ Design designAsMade(const Design &design)
 QList<DrillHole> drillHoles(const Board &board, const Library &library, const Rules &rules)
 {
     QList<DrillHole> holes;
-    const auto add = [&holes, &rules](const Point &at, Coord diameter, bool plated) {
+    const auto add = [&holes, &rules](const Point &at, Coord diameter, bool plated,
+                                      const Point &reach = Point()) {
         if (diameter > 0)
-            holes.append(DrillHole{at, drilledDiameter(diameter, rules), plated});
+            holes.append(DrillHole{at, drilledDiameter(diameter, rules), plated, reach});
     };
     for (const Placement &placement : board.placements) {
         const Footprint *footprint = library.findFootprint(placement.footprint);
         if (footprint == nullptr)
             continue;
         for (const Pad &pad : footprint->pads)
-            add(placedPadPoint(placement, pad.at), pad.hole, true);
+            add(placedPadPoint(placement, pad.at), pad.hole, true,
+                placedHoleReach(placement, pad));
     }
     for (const Via &via : board.vias)
         add(via.at, via.drill, true);
@@ -129,8 +138,20 @@ QList<DrillHole> drillHoles(const Board &board, const Library &library, const Ru
 QMap<Coord, int> drillCounts(const QList<DrillHole> &holes)
 {
     QMap<Coord, int> counts;
-    for (const DrillHole &hole : holes)
-        ++counts[hole.diameter];
+    for (const DrillHole &hole : holes) {
+        if (!hole.isOval())
+            ++counts[hole.diameter];
+    }
+    return counts;
+}
+
+QMap<QPair<Coord, Coord>, int> ovalDrillCounts(const QList<DrillHole> &holes)
+{
+    QMap<QPair<Coord, Coord>, int> counts;
+    for (const DrillHole &hole : holes) {
+        if (hole.isOval())
+            ++counts[qMakePair(hole.diameter, hole.length())];
+    }
     return counts;
 }
 

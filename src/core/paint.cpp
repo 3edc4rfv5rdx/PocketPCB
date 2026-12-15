@@ -681,6 +681,19 @@ QPolygonF toPolygon(const QList<Point> &points)
     return polygon;
 }
 
+QPainterPath holePath(const QPointF &at, const QPointF &reach, double diameter)
+{
+    const double radius = diameter / 2;
+    QPainterPath path;
+    if (reach.isNull()) {
+        path.addEllipse(at, radius, radius);
+        return path;
+    }
+    const QRectF ends = QRectF(at - reach, at + reach).normalized();
+    path.addRoundedRect(ends.adjusted(-radius, -radius, radius, radius), radius, radius);
+    return path;
+}
+
 namespace {
 
 // What shows through a hole, and the colour of a pad's number over it.
@@ -741,7 +754,7 @@ void paintPad(QPainter &painter, const Pad &pad, const HoleColors &holes,
 
     if (pad.hole > 0) {
         painter.setBrush(holes.hole);
-        painter.drawEllipse(rect.center(), nmToMm(pad.hole) / 2, nmToMm(pad.hole) / 2);
+        painter.drawPath(holePath(rect.center(), toMm(holeReach(pad)), nmToMm(pad.hole)));
     }
     if (!pad.number.isEmpty()) {
         drawText(painter, rect.center(), pad.number, smaller * PAD_TEXT_SHARE, TextAlign::Center,
@@ -2348,8 +2361,12 @@ void paintCopperPrint(QPainter &painter, const Board &board, const Library &libr
     for (const CopperPad &pad : pads)
         paintCopperPad(painter, pad, ink);
     for (const CopperPad &pad : pads) {
-        if (pad.drill > 0)
-            paintCentreHole(painter, toMm(pad.at), pad.drill, print, paper);
+        if (pad.drill <= 0)
+            continue;
+        // At both ends of an oval hole, where the drill goes.
+        paintCentreHole(painter, toMm(pad.at - pad.drillReach), pad.drill, print, paper);
+        if (pad.drillReach != Point())
+            paintCentreHole(painter, toMm(pad.at + pad.drillReach), pad.drill, print, paper);
     }
     // A hole without a pad: a circle just inside its edge and a cross over
     // its middle, drilled away with it.

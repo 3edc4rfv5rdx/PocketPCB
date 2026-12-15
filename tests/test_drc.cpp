@@ -241,6 +241,16 @@ private slots:
         const QList<DrcProblem> rings = ofKind(drcProblems(d), DrcKind::AnnularRing);
         QCOMPARE(rings.size(), 1);
         QCOMPARE(rings.first().actual, mmToNm(0.25));
+        // At the ends of an oval hole, where the copper is thinner there.
+        Pad &oval = d.library.footprints[QStringLiteral("one")].pads[0];
+        oval.shape = PadShape::Oval;
+        oval.sizeX = mmToNm(3.4);
+        oval.sizeY = mmToNm(2);
+        oval.hole = mmToNm(1);
+        oval.holeLength = mmToNm(3);
+        const QList<DrcProblem> ends = ofKind(drcProblems(d), DrcKind::AnnularRing);
+        QCOMPARE(ends.size(), 1);
+        QCOMPARE(ends.first().actual, mmToNm(0.2));
 
         // A hole of 0.85 mm drilled 1.0 mm: a track 0.5 mm wide 1 mm from its
         // middle clears it by 0.325 mm as drawn, 0.25 mm as drilled.

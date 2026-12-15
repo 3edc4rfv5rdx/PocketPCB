@@ -198,7 +198,8 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li>Choose pads, drawings and the REF and VALUE marks with a click, <kbd>Ctrl</kbd>+click or a frame; drag them
     on the grid, <kbd>R</kbd> turns them, <kbd>Del</kbd> deletes pads and drawings. A corner of a drawing is
     dragged on its own; a circle is taken inside it too, where nothing else is. A double click types a pad's number or a text. The panel sets number, shape, sizes,
-    hole, copper side and place of the pads chosen, or line, dashes, diameter, fill and the text of the drawings
+    hole, copper side and place of the pads chosen (<b>Hole length</b> makes the hole oval, 0 round: a round pad turns oval
+    and grows along it, <kbd>R</kbd> turns it), or line, dashes, diameter, fill and the text of the drawings
     chosen,
     for all of them at once; with none chosen, those of the next.</li>
   <li><kbd>Ctrl+C</kbd>, <kbd>Ctrl+X</kbd>, <kbd>Ctrl+V</kbd> and <kbd>Ctrl+D</kbd> copy, cut, paste and duplicate
@@ -837,7 +838,8 @@ choice.</p>
     other. Several <b>copies</b> fill the page and go on to the next.</li>
   <li><b>Print</b> asks the printer; <b>Export to PDF</b> writes the layer into the <i>out</i> folder.
     Each page has a 100 mm ruler: measure it to check that the printer keeps the scale. Under it, for the
-    copper, the drill table says how many holes of each diameter there are.</li>
+    copper, the drill table says how many holes of each diameter there are, oval ones by width and length (1/3 mm); their
+    centre holes stand at both ends.</li>
   <li>Parts put aside beside the board are not printed, nor their holes counted.</li>
   <li>The layer is printed solid black, in grayscale. In the printer's own settings turn toner saving off
     and the density up, for the darkest print.</li>
@@ -847,7 +849,7 @@ choice.</p>
 <ul>
   <li>File &gt; <b>Export Gerber and drill files</b> writes the files a factory makes the board from
     into one zip archive in <i>out</i>: copper, solder mask, silkscreen and outline in Gerber, the holes in
-    Excellon, plated and not plated apart.</li>
+    Excellon, plated and not plated apart, oval ones as slots.</li>
   <li>The archive is named with the project, its revision (from Project
     properties) and the day as 20261125: upload it to the factory's site. A box says when it is written.</li>
   <li>When DRC finds errors, parts off the board or connections not routed, their counts are shown first and

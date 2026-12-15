@@ -454,6 +454,10 @@
         <translation>отверстие должно быть меньше площадки</translation>
     </message>
     <message>
+        <source>an oval hole must be longer than it is wide and shorter than the longer side of its pad</source>
+        <translation>овальное отверстие должно быть длиннее своей ширины и короче длинной стороны площадки</translation>
+    </message>
+    <message>
         <source>a pad without a hole must be on one layer</source>
         <translation>площадка без отверстия должна быть на одном слое</translation>
     </message>
@@ -3654,6 +3658,14 @@
     <message>
         <source>Hole</source>
         <translation>Отверстие</translation>
+    </message>
+    <message>
+        <source>Hole length</source>
+        <translation>Длина отверстия</translation>
+    </message>
+    <message>
+        <source>The length of an oval hole, 0 for a round one</source>
+        <translation>Длина овального отверстия, 0 для круглого</translation>
     </message>
     <message>
         <source>Copper</source>

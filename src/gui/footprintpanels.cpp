@@ -124,6 +124,8 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     m_width = panelNumberEdit(this, "padWidth");
     m_height = panelNumberEdit(this, "padHeight");
     m_hole = panelNumberEdit(this, "padHole");
+    m_holeLength = panelNumberEdit(this, "padHoleLength");
+    m_holeLength->setToolTip(tr("The length of an oval hole, 0 for a round one"));
     m_layers = new QComboBox(this);
     m_layers->setObjectName(QStringLiteral("padLayers"));
     // In the order of PadLayers.
@@ -138,6 +140,7 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     form->addRow(tr("Width") + unit, m_width);
     form->addRow(tr("Height") + unit, m_height);
     form->addRow(holeTitle() + unit, m_hole);
+    form->addRow(tr("Hole length") + unit, m_holeLength);
     form->addRow(tr("Copper") + QLatin1Char(':'), m_layers);
     form->addRow(QStringLiteral("X") + unit, m_x);
     form->addRow(QStringLiteral("Y") + unit, m_y);
@@ -148,7 +151,7 @@ PadPanel::PadPanel(FootprintEditor *editor, QWidget *parent)
     layout->addStretch();
 
     connect(m_number, &QLineEdit::editingFinished, this, &PadPanel::commitNumber);
-    for (QLineEdit *edit : {m_width, m_height, m_hole, m_x, m_y})
+    for (QLineEdit *edit : {m_width, m_height, m_hole, m_holeLength, m_x, m_y})
         connect(edit, &QLineEdit::editingFinished, this, [this, edit] { commitMm(edit); });
     connect(m_shape, &QComboBox::activated, this, &PadPanel::commitShape);
     connect(m_layers, &QComboBox::activated, this, &PadPanel::commitLayers);
@@ -204,6 +207,9 @@ void PadPanel::refresh(bool force)
         return pad.shape == PadShape::Circle;
     }));
     showSame(m_hole, pads, [](const Pad &pad) { return pad.hole; }, mmText, force);
+    showSame(m_holeLength, pads, [](const Pad &pad) { return pad.holeLength; }, mmText, force);
+    m_holeLength->setEnabled(std::all_of(pads.cbegin(), pads.cend(),
+                                         [](const Pad &pad) { return pad.hole > 0; }));
     showSameChoice(m_layers, pads, [](const Pad &pad) { return pad.layers; });
     m_x->setEnabled(!none);
     m_y->setEnabled(!none);
@@ -230,9 +236,12 @@ void PadPanel::commit(Apply apply)
             refresh(true);
             return;
         }
-        // A round pad has one size, and one with no hole sits on one side.
+        // A round pad has one size and a round hole, and one with no hole
+        // sits on one side.
         if (pad.shape == PadShape::Circle)
             pad.sizeY = pad.sizeX;
+        if (pad.shape == PadShape::Circle || pad.hole == 0)
+            pad.holeLength = 0;
         if (pad.hole == 0 && pad.layers == PadLayers::Both)
             pad.layers = PadLayers::Front;
         const QString problem = padProblem(pad);
@@ -298,6 +307,8 @@ void PadPanel::commitMm(QLineEdit *edit)
             pad.sizeY = nm;
         else if (edit == m_hole)
             pad.hole = nm;
+        else if (edit == m_holeLength)
+            pad = withHoleLength(pad, nm);
         else if (edit == m_x)
             pad.at.x = nm;
         else if (edit == m_y)

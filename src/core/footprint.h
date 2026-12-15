@@ -27,12 +27,22 @@ struct Pad
     Coord sizeY = 0;
     // Drill diameter; 0 is a pad without a hole (surface mount).
     Coord hole = 0;
+    // The length of an oval hole, 'hole' across, lying along the longer side
+    // of the pad; 0 for a round one.
+    Coord holeLength = 0;
     // A pad without a hole is never on Both.
     PadLayers layers = PadLayers::Both;
 };
 
 bool operator==(const Pad &a, const Pad &b);
 inline bool operator!=(const Pad &a, const Pad &b) { return !(a == b); }
+
+// True when the hole of 'pad' is round, or oval, longer than wide and
+// inside the longer side of the pad.
+bool holeLengthFits(const Pad &pad);
+// From the centre of the pad to the centre of one round end of its hole,
+// the other as far the other way; (0, 0) for a round hole.
+Point holeReach(const Pad &pad);
 
 // A piece of the body of a part over the board, for the picture of the
 // board in three dimensions: a box, a cylinder standing up, one lying along

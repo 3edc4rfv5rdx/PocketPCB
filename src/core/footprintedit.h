@@ -111,6 +111,11 @@ Part withFootprintRenamed(const Part &part, const QString &from, const QString &
 // Why 'pad' cannot be in a footprint file, as footprintFromJson() would
 // refuse it; empty when it can.
 QString padProblem(const Pad &pad);
+// 'pad' with an oval hole 'length' long, a round pad becoming an oval one;
+// a pad as wide as high, or too short for the hole, grows along it, the
+// copper at its ends as wide as at its sides. A round hole when 'length' is
+// not more than the hole is wide.
+Pad withHoleLength(const Pad &pad, Coord length);
 
 // How a row of pads is laid out. All go down the page from pad 1, as the
 // pin headers and the DIP packages of the library do.

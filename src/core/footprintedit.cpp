@@ -341,9 +341,28 @@ QString padProblem(const Pad &pad)
         return JsonReader::tr("a round pad must have equal width and height");
     if (pad.hole < 0 || pad.hole >= std::min(pad.sizeX, pad.sizeY))
         return JsonReader::tr("the hole must be smaller than the pad");
+    if (!holeLengthFits(pad))
+        return JsonReader::tr("an oval hole must be longer than it is wide and shorter than "
+                              "the longer side of its pad");
     if (pad.hole == 0 && pad.layers == PadLayers::Both)
         return JsonReader::tr("a pad without a hole must be on one layer");
     return QString();
+}
+
+Pad withHoleLength(const Pad &pad, Coord length)
+{
+    Pad result = pad;
+    result.holeLength = 0;
+    if (pad.hole <= 0 || length <= pad.hole)
+        return result;
+    result.holeLength = length;
+    // The copper at the ends as wide as at the sides.
+    Coord &along = pad.sizeY > pad.sizeX ? result.sizeY : result.sizeX;
+    if (pad.sizeX == pad.sizeY || along <= length)
+        along = length + std::min(pad.sizeX, pad.sizeY) - pad.hole;
+    if (result.shape == PadShape::Circle)
+        result.shape = PadShape::Oval;
+    return result;
 }
 
 QList<Pad> padRow(const PadRow &row, const Pad &like)

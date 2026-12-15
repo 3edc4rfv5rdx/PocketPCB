@@ -277,10 +277,14 @@ private:
             }
         };
         for (const auto &[placement, pad] : std::as_const(m_padHoles)) {
+            // Beside the hole, and at the ends of an oval one.
+            const Point reach = holeReach(pad);
+            const Coord across = std::min(pad.sizeX, pad.sizeY);
+            const Coord along = std::max(pad.sizeX, pad.sizeY) - 2 * (reach.x + reach.y);
             check(DrcItem{DrcItem::Kind::Pad, placement.id, padName(placement, pad),
                           placement.padNets.value(pad.number)},
                   placedPadPoint(placement, pad.at),
-                  (std::min(pad.sizeX, pad.sizeY) - drilled(pad.hole)) / 2);
+                  (std::min(across, along) - drilled(pad.hole)) / 2);
         }
         for (const Via &via : m_board.vias)
             check(DrcItem{DrcItem::Kind::Via, via.id, QString(), via.net}, via.at,

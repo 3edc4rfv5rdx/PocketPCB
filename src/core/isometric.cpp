@@ -225,6 +225,25 @@ QPolygonF circlePolygon(const QPointF &center, double radius)
     return polygon;
 }
 
+// The outline of a shape with round ends of 'radius' about the points
+// 'reach' either way from 'center'; a circle when that is (0, 0).
+QPolygonF roundEndsPolygon(const QPointF &center, const QPointF &reach, double radius)
+{
+    if (reach.isNull())
+        return circlePolygon(center, radius);
+    QPolygonF polygon;
+    for (const QPointF &end : {reach, -reach}) {
+        // Half a circle about this end, round the way out.
+        const double start = std::atan2(end.y(), end.x()) - M_PI / 2;
+        for (int i = 0; i <= ROUND_PIECES / 2; ++i) {
+            const double angle = start + 2 * M_PI * i / ROUND_PIECES;
+            polygon.append(center + end
+                           + QPointF(radius * std::cos(angle), radius * std::sin(angle)));
+        }
+    }
+    return polygon;
+}
+
 QPolygonF padOutline(const Pad &pad)
 {
     const QRectF rect = padRect(pad);
@@ -235,9 +254,9 @@ QPolygonF padOutline(const Pad &pad)
         return QPolygonF(rect);
     case PadShape::Oval: {
         const double round = std::min(rect.width(), rect.height()) / 2;
-        QPainterPath path;
-        path.addRoundedRect(rect, round, round);
-        return path.toFillPolygon();
+        return roundEndsPolygon(rect.center(),
+                                QPointF(rect.width() / 2 - round, rect.height() / 2 - round),
+                                round);
     }
     }
     return QPolygonF(rect);
@@ -839,8 +858,9 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
             continue;
         faces.append(flat(padOutline(pad), PAD_LIFT, paintcolor::padBoth()));
         if (pad.hole > 0)
-            faces.append(flat(circlePolygon(toMm(pad.at), nmToMm(pad.hole) / 2), HOLE_LIFT,
-                              HOLE_COLOR));
+            faces.append(flat(roundEndsPolygon(toMm(pad.at), toMm(holeReach(pad)),
+                                               nmToMm(pad.hole) / 2),
+                              HOLE_LIFT, HOLE_COLOR));
     }
     // The body and its leads, the farthest from the viewer first, the
     // pieces of the body in the order their faces ask for.
@@ -1487,10 +1507,8 @@ private:
         if (!m_outline.isEmpty()) {
             QPainterPath face = m_outline;
             face.setFillRule(Qt::OddEvenFill);
-            for (const DrillHole &hole : drillHoles(board, library, m_design.project.rules)) {
-                const double radius = nmToMm(hole.diameter) / 2;
-                face.addEllipse(toMm(hole.at), radius, radius);
-            }
+            for (const DrillHole &hole : drillHoles(board, library, m_design.project.rules))
+                face.addPath(holePath(toMm(hole.at), toMm(hole.reach), nmToMm(hole.diameter)));
             painter.setPen(Qt::NoPen);
             painter.setBrush(paintcolor::maskTop());
             fillOnSide(painter, face);
@@ -1535,10 +1553,8 @@ private:
                 break;
             }
             }
-            if (pad.drill > 0) {
-                const double radius = nmToMm(pad.drill) / 2;
-                path.addEllipse(at, radius, radius);
-            }
+            if (pad.drill > 0)
+                path.addPath(holePath(at, toMm(pad.drillReach), nmToMm(pad.drill)));
             fillOnSide(painter, path);
         }
         onSide(painter, SILKSCREEN_LIFT);

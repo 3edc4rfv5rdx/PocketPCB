@@ -136,6 +136,10 @@ QRectF footprintBounds(const Footprint &footprint);
 QRectF footprintBodyBounds(const Footprint &footprint);
 // The rectangle of the copper of 'pad', in millimetres.
 QRectF padRect(const Pad &pad);
+// The outline of a hole 'diameter' wide about 'at', its round ends 'reach'
+// either way from there, across or down (holeReach()), in millimetres; a
+// circle when that is (0, 0).
+QPainterPath holePath(const QPointF &at, const QPointF &reach, double diameter);
 // 'points' in millimetres.
 QPolygonF toPolygon(const QList<Point> &points);
 // The rectangle 'graphic' covers, its line included, in millimetres.

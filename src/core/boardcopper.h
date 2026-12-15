@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QMap>
+#include <QPair>
 #include <QSet>
 
 namespace ppcb {
@@ -29,6 +30,9 @@ struct CopperPad
     Coord sizeY = 0;
     // The hole's diameter; 0 for a pad without one.
     Coord drill = 0;
+    // To the centres of the round ends of an oval hole, either way from
+    // 'at' (holeReach()), turned with the part; (0, 0) for a round one.
+    Point drillReach;
     // The net it is joined to; empty for none.
     QString net;
 };
@@ -55,15 +59,24 @@ struct DrillHole
     // Its wall is plated: the holes of parts' pads, of vias and of wire
     // links, and mounting holes marked so.
     bool plated = false;
+    // To the centres of the round ends of an oval hole, either way from
+    // 'at': the drill goes from one to the other; (0, 0) for a round one.
+    Point reach = Point();
+
+    bool isOval() const { return reach != Point(); }
+    // From end to end; the diameter of a round one.
+    Coord length() const { return diameter + 2 * (qAbs(reach.x) + qAbs(reach.y)); }
 };
 
 // Every hole of the board, once each, with the diameter it is drilled with
 // (drilledDiameter()).
 QList<DrillHole> drillHoles(const Board &board, const Library &library, const Rules &rules);
 
-// How many of 'holes' each diameter has, the diameters ascending: the drill
+// How many round ones of 'holes' each diameter has, the diameters
+// ascending, and how many oval ones each diameter and length: the drill
 // table.
 QMap<Coord, int> drillCounts(const QList<DrillHole> &holes);
+QMap<QPair<Coord, Coord>, int> ovalDrillCounts(const QList<DrillHole> &holes);
 
 // The diameter 'diameter' is drilled with: when only the drills of the
 // rules may be used, the smallest of them not smaller; else, or when none

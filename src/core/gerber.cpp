@@ -434,10 +434,10 @@ QList<QList<QPolygonF>> fillLayers(const QList<ZoneFill> &fills, BoardSide side)
 QByteArray excellonFile(const QList<DrillHole> &holes, bool plated)
 {
     // The tools in ascending diameter, each with its holes.
-    QMap<Coord, QList<Point>> tools;
+    QMap<Coord, QList<DrillHole>> tools;
     for (const DrillHole &hole : holes) {
         if (hole.plated == plated)
-            tools[hole.diameter].append(hole.at);
+            tools[hole.diameter].append(hole);
     }
     QStringList lines;
     // Altium's viewer puts every hole at the origin without the FORMAT line.
@@ -454,13 +454,22 @@ QByteArray excellonFile(const QList<DrillHole> &holes, bool plated)
     for (auto it = tools.cbegin(); it != tools.cend(); ++it, ++tool)
         lines << QStringLiteral("T%1C%2").arg(tool).arg(number(nmToMm(it.key()), DRILL_DECIMALS));
     lines << QStringLiteral("%") << QStringLiteral("G90") << QStringLiteral("G05");
+    const auto place = [](const Point &at) {
+        return QStringLiteral("X%1Y%2")
+            .arg(number(nmToMm(at.x), DRILL_DECIMALS))
+            .arg(number(-nmToMm(at.y), DRILL_DECIMALS));
+    };
     tool = 1;
     for (auto it = tools.cbegin(); it != tools.cend(); ++it, ++tool) {
         lines << QStringLiteral("T%1").arg(tool);
-        for (const Point &at : it.value())
-            lines << QStringLiteral("X%1Y%2")
-                         .arg(number(nmToMm(at.x), DRILL_DECIMALS))
-                         .arg(number(-nmToMm(at.y), DRILL_DECIMALS));
+        for (const DrillHole &hole : it.value()) {
+            // G85: a slot from the centre of one round end to the other's.
+            if (hole.isOval())
+                lines << place(hole.at - hole.reach) + QStringLiteral("G85")
+                             + place(hole.at + hole.reach);
+            else
+                lines << place(hole.at);
+        }
     }
     lines << QStringLiteral("T0") << QStringLiteral("M30");
     return (lines.join(QLatin1Char('\n')) + QLatin1Char('\n')).toLatin1();

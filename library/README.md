@@ -87,7 +87,8 @@ Keep to the look of the symbols already here: bodies on whole or half steps of
 ```
 
 - `pads`: `shape` is `circle` (width and height equal), `rect` or `oval`; `size` is
-  width and height; `hole` the drill, smaller than the pad; `layers` is `both`
+  width and height; `hole` the drill, smaller than the pad; `holeLength` (optional)
+  makes the hole oval, that long along the longer side of the pad; `layers` is `both`
   (the default for a pad with a hole), `front` or `back` (a pad with no hole).
   Pad 1 is usually square. The pitch is usually 2.54 or a multiple.
 - `graphics`: the outline of the body on the silkscreen, as in a symbol, kept

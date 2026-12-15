@@ -105,19 +105,28 @@ void placeCopy(QPainter &painter, const QRectF &copy, bool mirrored)
 
 // The drill table of the copper on paper 'page' (mm), wrapped to the width
 // between its margins: "Drills   0.8 mm × 42   3.2 mm × 4", the diameters
-// as they are drilled; no lines for the silkscreen or no holes.
+// as they are drilled, an oval hole as "1/3 mm"; no lines for the silkscreen or no holes.
 QStringList drillTable(const Design &design, const BoardPrint &print, const QSizeF &page)
 {
     if (print.layer != BoardPrintLayer::Copper)
         return QStringList();
-    const QMap<Coord, int> counts =
-        drillCounts(drillHoles(design.board, design.library, design.project.rules));
-    if (counts.isEmpty())
+    const QList<DrillHole> holes =
+        drillHoles(design.board, design.library, design.project.rules);
+    if (holes.isEmpty())
         return QStringList();
     QStringList entries{PrintDialog::tr("Drills")};
+    const auto add = [&entries](const QString &size, int count) {
+        entries.append(size + QStringLiteral(" × ") + QString::number(count));
+    };
+    const QMap<Coord, int> counts = drillCounts(holes);
     for (auto it = counts.cbegin(); it != counts.cend(); ++it)
-        entries.append(formatMmShortUnit(it.key()) + QStringLiteral(" × ")
-                       + QString::number(it.value()));
+        add(formatMmShortUnit(it.key()), it.value());
+    // An oval hole by its width and length.
+    const QMap<QPair<Coord, Coord>, int> ovals = ovalDrillCounts(holes);
+    for (auto it = ovals.cbegin(); it != ovals.cend(); ++it)
+        add(formatMmShort(it.key().first) + QLatin1Char('/')
+                + formatMmShortUnit(it.key().second),
+            it.value());
     return boardPrintDrillLines(entries, page.width() - 2 * BOARD_PRINT_MARGIN);
 }
 

@@ -136,6 +136,43 @@ private slots:
         QVERIFY(bare.contains(QStringLiteral("X5.000Y-6.000")));
     }
 
+    // An oval hole is a slot between the centres of its round ends, turned
+    // with its part, and is counted apart from the round ones.
+    void ovalHolesAreSlots()
+    {
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.shape = PadShape::Oval;
+        pad.sizeX = mmToNm(4);
+        pad.sizeY = mmToNm(2);
+        pad.hole = mmToNm(1);
+        pad.holeLength = mmToNm(3);
+        Footprint footprint;
+        footprint.pads = {pad};
+        Design design;
+        design.library.footprints.insert(QStringLiteral("one"), footprint);
+        Placement placement;
+        placement.id = newObjectId();
+        placement.footprint = QStringLiteral("one");
+        placement.at = Point{mmToNm(10), mmToNm(8)};
+        design.board.placements = {placement};
+        const auto holes = [&design] {
+            return drillHoles(design.board, design.library, design.project.rules);
+        };
+        QCOMPARE(holes().size(), 1);
+        QVERIFY(holes().first().isOval());
+        QCOMPARE(holes().first().length(), mmToNm(3));
+        QVERIFY(lines(excellonFile(holes(), true))
+                    .contains(QStringLiteral("X9.000Y-8.000G85X11.000Y-8.000")));
+        QVERIFY(drillCounts(holes()).isEmpty());
+        QCOMPARE(ovalDrillCounts(holes()).value(qMakePair(mmToNm(1), mmToNm(3))), 1);
+
+        design.board.placements[0].rotation = 90;
+        const Point reach = holes().first().reach;
+        QCOMPARE(reach.x, Coord(0));
+        QCOMPARE(qAbs(reach.y), mmToNm(1));
+    }
+
     // A board of two sides: copper and mask of both, the outline, both
     // drill files; no silkscreen when nothing is on it.
     void filesOfABoard()

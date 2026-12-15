@@ -317,6 +317,33 @@ private slots:
                  other.footprints);
     }
 
+    // An oval hole makes a round pad oval, with the same copper round it.
+    void aPadGrowsAlongItsOvalHole()
+    {
+        Pad round = pad(QStringLiteral("1"), mm(0, 0));
+        round.shape = PadShape::Circle;
+        round.sizeX = round.sizeY = 2 * MM;
+        round.hole = MM;
+        const Pad oval = withHoleLength(round, 3 * MM);
+        QCOMPARE(oval.shape, PadShape::Oval);
+        QCOMPARE(oval.holeLength, 3 * MM);
+        QCOMPARE(oval.sizeX, 4 * MM);
+        QCOMPARE(oval.sizeY, 2 * MM);
+        QVERIFY(padProblem(oval).isEmpty());
+        // Shorter: the pad stays; as short as wide: round again.
+        QCOMPARE(withHoleLength(oval, 2 * MM).sizeX, 4 * MM);
+        QCOMPARE(withHoleLength(oval, MM).holeLength, Coord(0));
+        // Along the longer side, down the page here.
+        Pad tall = oval;
+        std::swap(tall.sizeX, tall.sizeY);
+        tall = withHoleLength(tall, 5 * MM);
+        QCOMPARE(tall.sizeX, 2 * MM);
+        QCOMPARE(tall.sizeY, 6 * MM);
+        Pad bad = oval;
+        bad.holeLength = 4 * MM;
+        QVERIFY(!padProblem(bad).isEmpty());
+    }
+
     void aPadIsCheckedAsTheFileReaderChecksIt()
     {
         Pad good = pad(QStringLiteral("1"), mm(0, 0));

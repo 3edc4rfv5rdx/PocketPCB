@@ -20,6 +20,7 @@ const char KEY_AT[] = "at";
 const char KEY_SHAPE[] = "shape";
 const char KEY_SIZE[] = "size";
 const char KEY_HOLE[] = "hole";
+const char KEY_HOLE_LENGTH[] = "holeLength";
 const char KEY_LAYERS[] = "layers";
 // One piece, as files before pieces have it.
 const char KEY_BODY[] = "body";
@@ -142,6 +143,8 @@ QJsonObject padToJson(const Pad &pad)
     object.insert(QLatin1String(KEY_SHAPE), shapeNames().at(int(pad.shape)));
     object.insert(QLatin1String(KEY_SIZE), pointToJson(Point{pad.sizeX, pad.sizeY}));
     object.insert(QLatin1String(KEY_HOLE), mmToJson(pad.hole));
+    if (pad.holeLength > 0)
+        object.insert(QLatin1String(KEY_HOLE_LENGTH), mmToJson(pad.holeLength));
     object.insert(QLatin1String(KEY_LAYERS), layersNames().at(int(pad.layers)));
     return object;
 }
@@ -171,6 +174,14 @@ Pad padFromJson(const QJsonObject &object, const QString &where, JsonReader &rea
         reader.fail(JsonReader::pathOf(where, KEY_HOLE),
                     JsonReader::tr("the hole must be smaller than the pad"));
     }
+    // Optional: a round hole when absent.
+    if (object.contains(QLatin1String(KEY_HOLE_LENGTH)))
+        pad.holeLength = reader.nonNegativeMm(object, KEY_HOLE_LENGTH, where);
+    if (reader.ok() && !holeLengthFits(pad)) {
+        reader.fail(JsonReader::pathOf(where, KEY_HOLE_LENGTH),
+                    JsonReader::tr("an oval hole must be longer than it is wide and shorter than "
+                                   "the longer side of its pad"));
+    }
 
     // Optional: a pad with a hole goes through the board, one without a
     // hole sits on the part's side.
@@ -190,7 +201,25 @@ Pad padFromJson(const QJsonObject &object, const QString &where, JsonReader &rea
 bool operator==(const Pad &a, const Pad &b)
 {
     return a.number == b.number && a.at == b.at && a.shape == b.shape && a.sizeX == b.sizeX
-           && a.sizeY == b.sizeY && a.hole == b.hole && a.layers == b.layers;
+           && a.sizeY == b.sizeY && a.hole == b.hole && a.holeLength == b.holeLength
+           && a.layers == b.layers;
+}
+
+bool holeLengthFits(const Pad &pad)
+{
+    if (pad.holeLength == 0)
+        return true;
+    // A pad as wide as high has no longer side for the hole to lie along.
+    return pad.hole > 0 && pad.holeLength > pad.hole && pad.sizeX != pad.sizeY
+           && pad.holeLength < std::max(pad.sizeX, pad.sizeY);
+}
+
+Point holeReach(const Pad &pad)
+{
+    if (pad.holeLength <= pad.hole)
+        return Point();
+    const Coord reach = (pad.holeLength - pad.hole) / 2;
+    return pad.sizeX > pad.sizeY ? Point{reach, 0} : Point{0, reach};
 }
 
 const char DEFAULT_BODY_COLOR[] = "#202020";

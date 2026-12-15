@@ -174,6 +174,7 @@ private:
     QLineEdit *m_width = nullptr;
     QLineEdit *m_height = nullptr;
     QLineEdit *m_hole = nullptr;
+    QLineEdit *m_holeLength = nullptr;
     QComboBox *m_layers = nullptr;
     QLineEdit *m_x = nullptr;
     QLineEdit *m_y = nullptr;

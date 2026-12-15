@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Hole length in the footprint editor makes the hole of a pad oval, the pad with it; drill files have it as a slot
 - N: Ctrl and a click adds the other text of the part whose designator or value is chosen, or takes one away
 - N: Shift and a click on a designator or a value, on the schematic and the board, chooses both to drag together
 - N: Line to part in the menu of parts on the schematic joins a designator and value put aside to their part with an arrow

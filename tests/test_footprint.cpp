@@ -37,6 +37,7 @@ Footprint fullFootprint()
     through.sizeX = 1600000;
     through.sizeY = 2400000;
     through.hole = 900000;
+    through.holeLength = 1700000;
     through.layers = PadLayers::Both;
     footprint.pads.append(through);
 
@@ -162,6 +163,7 @@ private slots:
         other = footprint; other.pads[0].shape = PadShape::Rect;       QVERIFY(other != footprint);
         other = footprint; other.pads[0].sizeX += 1;                   QVERIFY(other != footprint);
         other = footprint; other.pads[0].sizeY += 1;                   QVERIFY(other != footprint);
+        other = footprint; other.pads[0].holeLength += 1;              QVERIFY(other != footprint);
         other = footprint; other.pads[0].hole += 1;                    QVERIFY(other != footprint);
         other = footprint; other.pads[0].layers = PadLayers::Front;    QVERIFY(other != footprint);
         other = footprint; other.pads.removeLast();                    QVERIFY(other != footprint);
@@ -237,6 +239,35 @@ private slots:
 
         error = errorAfterPadChange([](QJsonObject &pad) { pad.insert(QStringLiteral("number"), 1); });
         QVERIFY2(error.startsWith(QStringLiteral("fp.pads[0].number: ")), qPrintable(error));
+    }
+
+    // An oval hole is longer than wide and inside the longer side of its
+    // pad, along which it lies.
+    void ovalHoleIsChecked()
+    {
+        const auto errorOf = [](double width, double height, double length) {
+            return errorAfterPadChange([=](QJsonObject &pad) {
+                pad.insert(QStringLiteral("shape"), QStringLiteral("oval"));
+                pad.insert(QStringLiteral("size"), QJsonArray{width, height});
+                pad.insert(QStringLiteral("hole"), 1.0);
+                pad.insert(QStringLiteral("holeLength"), length);
+            });
+        };
+        QVERIFY(errorOf(4, 2, 3).isEmpty());
+        QVERIFY(errorOf(2, 4, 3).isEmpty());
+        QVERIFY(errorOf(4, 2, 0).isEmpty());
+        for (const QString &error : {errorOf(4, 2, 1), errorOf(4, 2, 4), errorOf(4, 4, 3)})
+            QVERIFY2(error.startsWith(QStringLiteral("fp.pads[0].holeLength: ")), qPrintable(error));
+
+        Pad pad;
+        pad.sizeX = 4000000;
+        pad.sizeY = 2000000;
+        pad.hole = 1000000;
+        QCOMPARE(holeReach(pad), Point());
+        pad.holeLength = 3000000;
+        QCOMPARE(holeReach(pad), (Point{1000000, 0}));
+        std::swap(pad.sizeX, pad.sizeY);
+        QCOMPARE(holeReach(pad), (Point{0, 1000000}));
     }
 
     // The smaller side of an oval pad limits the hole.
