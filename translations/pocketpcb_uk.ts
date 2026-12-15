@@ -734,6 +734,10 @@
         <translation>Вивід %1 ні до чого не під&apos;єднаний</translation>
     </message>
     <message>
+        <source>Wire enters a bus with no label</source>
+        <translation>Провід входить у шину без мітки</translation>
+    </message>
+    <message>
         <source>Off-board pin %1 is wired to no connector or wire pad</source>
         <translation>Вивід %1 поза платою не підведено дротом до роз’єму чи площадки під провід</translation>
     </message>

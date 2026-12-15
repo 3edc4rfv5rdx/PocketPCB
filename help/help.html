@@ -439,14 +439,14 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
 <ul>
   <li>The <b>ERC</b> panel checks the schematic after every change while it is open and a sheet is shown
     (a project just opened waits for a change or <b>Check</b>): empty values, missing or repeated designators, free
-    pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count; wires of several off-board pins may join and share one pad, if no part on the board is on them first), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, wires lying on wires or along a pin or closing a loop, a two-pin
+    pins, a pin of an off-board part on a net that reaches the board whose wire leads to no connector or wire pad (a ground symbol or a label does not count; wires of several off-board pins may join and share one pad, if no part on the board is on them first), a designator a wire link on the board has too, misplaced no-connect marks, loose labels and wire ends, a wire entering a bus with no label or power symbol on its net (ringed at the bus, as a bus joins nothing by itself), wires lying on wires or along a pin or closing a loop, a two-pin
     part shorted, a net with two names and so on. By the types of pins: two outputs joined, or an output and an open
     collector (error); a supply pin joined to an output (error); a supply pin with no power symbol and no power output
     on its net; inputs joined only to each other, with no power symbol; a not connected pin wired. A not connected
     pin left free needs no no-connect mark. A project keeps its own copies of symbols: place a chip again or use
     <b>Update parts from library</b> to get the types. A line too long for the panel shows whole when the mouse rests
     on it.</li>
-  <li>Errors (a free pin, a short, a missing or repeated designator, a net with two names) are red, warnings (an empty value,
+  <li>Errors (a free pin, a wire entering a bus with no label, a short, a missing or repeated designator, a net with two names) are red, warnings (an empty value,
     a loose piece of wire, a loop) orange, in the panel and as rings on the sheet. While it is open the problems are
     ringed on the sheet; a problem chosen shows its place, and an empty
     value opens for typing.</li>

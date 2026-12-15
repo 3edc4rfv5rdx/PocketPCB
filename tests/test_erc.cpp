@@ -134,7 +134,8 @@ QStringList describe(const QList<ErcProblem> &problems)
         QStringLiteral("DuplicateDesignator"),
         QStringLiteral("LinkDesignator"),   QStringLiteral("MissingUnit"),
         QStringLiteral("MissingPowerUnit"),
-        QStringLiteral("UnconnectedPin"),   QStringLiteral("OffBoardPinWithoutConnector"),
+        QStringLiteral("UnconnectedPin"),   QStringLiteral("UnlabelledBusWire"),
+        QStringLiteral("OffBoardPinWithoutConnector"),
         QStringLiteral("MisplacedNoConnect"),
         QStringLiteral("LooseLabel"),       QStringLiteral("LooseWireEnd"),
         QStringLiteral("OverlappingWires"), QStringLiteral("WireAlongPin"),
@@ -306,6 +307,46 @@ private slots:
                               QStringLiteral("LooseWireEnd")}));
     }
 
+    // A bus joins nothing: a wire entering it wants a label.
+    void wiresEnteringABusWithNoLabel()
+    {
+        Sheet sheet;
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)), part(QStringLiteral("R2"), mm(0, 20))};
+        sheet.noConnects = {noConnect(mm(-5, 0)), noConnect(mm(-5, 20))};
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {mm(10, -10), mm(10, 40)};
+        sheet.buses = {bus};
+        // R1.2 and R2.2 each to the bus.
+        sheet.wires = {wire({mm(5, 0), mm(8, 0), mm(10, 2)}),
+                       wire({mm(5, 20), mm(8, 20), mm(10, 22)})};
+        Schematic schematic;
+        schematic.sheets = {sheet};
+        const QList<ErcProblem> problems = check(schematic);
+        // Told where the wire enters, not at the pin.
+        QCOMPARE(describe(problems), QStringList({QStringLiteral("UnlabelledBusWire R1.2"),
+                                                  QStringLiteral("UnlabelledBusWire R2.2")}));
+        QVERIFY(problems.at(0).at == mm(10, 2));
+        QVERIFY(problems.at(0).object == sheet.wires.at(0).id);
+
+        // Labels of one name join the wires.
+        schematic.sheets[0].labels = {label(QStringLiteral("A"), mm(8, 0)),
+                                      label(QStringLiteral("A"), mm(8, 20))};
+        QCOMPARE(describe(check(schematic)), QStringList());
+
+        // A net of two pins is told of too: it goes nowhere past the bus.
+        schematic.sheets[0].labels.clear();
+        schematic.sheets[0].wires = {wire({mm(5, 0), mm(5, 20)}),
+                                     wire({mm(5, 10), mm(8, 10), mm(10, 12)})};
+        QCOMPARE(describe(check(schematic)),
+                 QStringList({QStringLiteral("UnlabelledBusWire R1.2, R2.2")}));
+
+        // A power symbol names it as a label does.
+        schematic.sheets[0].powerSymbols = {powerSymbol(QStringLiteral("GND"), mm(8, 10))};
+        const QStringList named = describe(check(schematic));
+        QVERIFY(!named.contains(QStringLiteral("UnlabelledBusWire R1.2, R2.2")));
+    }
+
     void wiresLyingOnWires()
     {
         Schematic schematic;
@@ -344,6 +385,7 @@ private slots:
     void errorsAndWarnings()
     {
         QVERIFY(ercIsError(ErcKind::UnconnectedPin));
+        QVERIFY(ercIsError(ErcKind::UnlabelledBusWire));
         QVERIFY(ercIsError(ErcKind::ShortedComponent));
         QVERIFY(ercIsError(ErcKind::DuplicateDesignator));
         QVERIFY(ercIsError(ErcKind::EmptyDesignator));

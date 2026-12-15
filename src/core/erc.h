@@ -35,8 +35,13 @@ enum class ErcKind {
     // The same for a unit of the supply pins (Symbol::supplyUnit).
     MissingPowerUnit,
     // A pin of a component joined to no other pin, with no name on its net
-    // and no no-connect mark.
+    // and no no-connect mark; unless its wire is UnlabelledBusWire's.
     UnconnectedPin,
+    // An end of a wire on a bus, its net given no name by a label or a power
+    // symbol: a bus joins nothing, so the wire goes nowhere past it. Marked
+    // at that end, about the wire, the pins of its net as subject ("LED1.K"),
+    // which is empty when it has none.
+    UnlabelledBusWire,
     // A pin of an off-board component on a net that reaches the board,
     // a pin of a component on the board being on it, whose wiring off the
     // board (past branches and other off-board pins) leads to no pin of a

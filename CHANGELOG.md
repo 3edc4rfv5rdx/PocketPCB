@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: ERC finds a wire that enters a bus with no label and rings it at the bus, not at its pin
 ## v0.30.675 (2026-12-14)
 - F: A wire slides along the bus it enters, its slanted entry dragged only along the bus
 - F: A bus is dragged by a segment or an end as a wire is, and the Wire routing setting is gone: wires are always laid round obstacles

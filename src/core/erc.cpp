@@ -188,10 +188,41 @@ void addSymbols(const Sheet &sheet, const Library &library,
     }
 }
 
-// Pins joined to nothing, and no-connect marks where they do not belong.
+// Ends of wires on a bus whose net has no name from 'givers', one problem
+// for each point. Returns the nets of those wires: with no name they are on
+// this sheet alone.
+QSet<int> checkBusWires(const Sheet &sheet, int index, const QList<Net> &all,
+                        const QSet<ObjectId> &givers, QList<ErcProblem> &problems)
+{
+    QHash<ObjectId, int> netOfObject;
+    for (int n = 0; n < all.size(); ++n) {
+        for (const ObjectId &id : all.at(n).objects.value(index))
+            netOfObject.insert(id, n);
+    }
+    QSet<int> found;
+    QList<Point> marked;
+    for (const Wire &wire : sheet.wires) {
+        const int net = netOfObject.value(wire.id, -1);
+        if (wire.points.isEmpty() || net < 0 || hasNameGiver(all.at(net), givers))
+            continue;
+        for (const Point &end : {wire.points.first(), wire.points.last()}) {
+            if (marked.contains(end) || !isOnBus(sheet, end))
+                continue;
+            marked.append(end);
+            found.insert(net);
+            problems.append(problem(ErcKind::UnlabelledBusWire, index, end, wire.id,
+                                    pinsText(all.at(net).pins)));
+        }
+    }
+    return found;
+}
+
+// Pins joined to nothing, but those on the nets 'busNets', whose wires are
+// told of where they enter a bus; and no-connect marks where they do not
+// belong.
 void checkPins(const Sheet &sheet, int index, const Library &library, const QList<Net> &all,
                const QHash<QString, int> &netOfPin, const QSet<ObjectId> &givers,
-               QList<ErcProblem> &problems)
+               const QSet<int> &busNets, QList<ErcProblem> &problems)
 {
     QHash<ObjectId, QString> designators;
     for (const Component &component : sheet.components)
@@ -211,7 +242,7 @@ void checkPins(const Sheet &sheet, int index, const Library &library, const QLis
         const QString name = designators.value(pin.owner) + QLatin1Char('.') + pin.number;
         // An unused pin wants nothing; one joined is ConnectedUnusedPin.
         const bool unused = typeOf(symbols, pin.owner, pin.number) == PinType::Unused;
-        if (!joined && mark == sheet.noConnects.cend() && !unused)
+        if (!joined && mark == sheet.noConnects.cend() && !unused && !busNets.contains(net))
             problems.append(problem(ErcKind::UnconnectedPin, index, pin.at, pin.owner, name));
         else if (joined && mark != sheet.noConnects.cend())
             marks.append(problem(ErcKind::MisplacedNoConnect, index, mark->at, mark->id, name));
@@ -748,6 +779,7 @@ bool ercIsError(ErcKind kind)
     case ErcKind::DuplicateDesignator:
     case ErcKind::LinkDesignator:
     case ErcKind::UnconnectedPin:
+    case ErcKind::UnlabelledBusWire:
     case ErcKind::OffBoardPinWithoutConnector:
     case ErcKind::ShortedComponent:
     case ErcKind::TwoNames:
@@ -792,7 +824,8 @@ QList<ErcProblem> checkSchematic(const Schematic &schematic, const Library &libr
     for (int s = 0; s < schematic.sheets.size(); ++s) {
         const Sheet &sheet = schematic.sheets.at(s);
         checkComponents(sheet, s, library, repeated, linkSet, problems);
-        checkPins(sheet, s, library, all, netOfPin, givers, problems);
+        const QSet<int> busNets = checkBusWires(sheet, s, all, givers, problems);
+        checkPins(sheet, s, library, all, netOfPin, givers, busNets, problems);
         checkOffBoardPins(sheet, s, library, netOfPin, reaching, problems);
         checkLabelsAndWires(sheet, s, library, problems);
         checkOverlaps(sheet, s, problems);

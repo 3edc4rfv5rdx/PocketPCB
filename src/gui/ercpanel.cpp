@@ -85,6 +85,10 @@ QString ErcPanel::problemText(const ErcProblem &problem)
         return tr("Power unit %1 is not placed").arg(problem.subject);
     case ErcKind::UnconnectedPin:
         return tr("Pin %1 is not connected").arg(problem.subject);
+    case ErcKind::UnlabelledBusWire: {
+        const QString text = tr("Wire enters a bus with no label");
+        return problem.subject.isEmpty() ? text : text + QStringLiteral(": ") + problem.subject;
+    }
     case ErcKind::OffBoardPinWithoutConnector:
         return tr("Off-board pin %1 is wired to no connector or wire pad").arg(problem.subject);
     case ErcKind::MisplacedNoConnect:
