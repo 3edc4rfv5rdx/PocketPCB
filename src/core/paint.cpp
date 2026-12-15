@@ -399,6 +399,25 @@ QPointF doubleLineOffset(const Graphic &line)
     return (normal.p2() - normal.p1()) * (DOUBLE_LINE_GAP / 2);
 }
 
+// A leader with an arrow, its tip on the second point of 'leader', as long
+// as the leader at most. Nothing for a null line.
+void paintLeader(QPainter &painter, const QLineF &leader, const QColor &color)
+{
+    if (leader.isNull())
+        return;
+    const double length = qMin(LEADER_ARROW_LENGTH, leader.length());
+    const QLineF back = QLineF(leader.p2(), leader.p1()).unitVector();
+    const QPointF along = (back.p2() - back.p1()) * length;
+    const QPointF across = QPointF(-along.y(), along.x()) * (LEADER_ARROW_WIDTH / 2 / length);
+    const QPointF base = leader.p2() + along;
+    painter.setPen(linePen(color, TEXT_FRAME_WIDTH));
+    painter.drawLine(leader.p1(), base);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(inked(color));
+    painter.drawPolygon(QPolygonF({leader.p2(), base + across, base - across}));
+    painter.setBrush(Qt::NoBrush);
+}
+
 // A drawing of a sheet in its style (LineStyle); a text turned about its
 // anchor, read upright.
 void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor &color)
@@ -412,20 +431,7 @@ void paintSheetGraphic(QPainter &painter, const SheetGraphic &item, const QColor
         painter.setBrush(Qt::NoBrush);
         if (item.framed)
             painter.drawRect(sheetTextFrame(item));
-        const QLineF leader = sheetTextLeader(item);
-        if (!leader.isNull()) {
-            // The arrow, its tip on the point, as long as the leader at most.
-            const double length = qMin(LEADER_ARROW_LENGTH, leader.length());
-            const QLineF back = QLineF(leader.p2(), leader.p1()).unitVector();
-            const QPointF along = (back.p2() - back.p1()) * length;
-            const QPointF across =
-                QPointF(-along.y(), along.x()) * (LEADER_ARROW_WIDTH / 2 / length);
-            const QPointF base = leader.p2() + along;
-            painter.drawLine(leader.p1(), base);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(color);
-            painter.drawPolygon(QPolygonF({leader.p2(), base + across, base - across}));
-        }
+        paintLeader(painter, sheetTextLeader(item), color);
         return;
     }
     const double width = lineWidth(item.graphic, 0);
@@ -871,6 +877,7 @@ void paintComponent(QPainter &painter, const Library &library, const Component &
         painter.restore();
     }
 
+    paintLeader(painter, componentLeader(component, library, power), paintcolor::symbol());
     drawText(painter, toMm(componentTextPoint(component, ComponentText::Designator)),
              componentTextShown(component, ComponentText::Designator, library, power),
              SHEET_NAME_HEIGHT, TextAlign::Center, paintcolor::symbol());
@@ -1934,6 +1941,46 @@ QRectF componentTextFirstLineRect(const Component &component, ComponentText text
     return textBounds(toMm(componentTextPoint(component, text)),
                       shown.section(QLatin1Char('\n'), 0, 0), SHEET_NAME_HEIGHT,
                       TextAlign::Center);
+}
+
+QLineF componentLeader(const Component &component, const Library &library,
+                       const ComponentShown &power)
+{
+    if (!component.lineToPart)
+        return QLineF();
+    const Symbol *symbol = library.findSymbolOfPart(component.part, component.unit);
+    const QRectF body = symbol != nullptr && !symbol->graphics.isEmpty()
+                            ? componentTransform(component).mapRect(symbolBodyBounds(*symbol))
+                            : missingRect(toMm(component.at), MISSING_SYMBOL_SIZE);
+    const QPointF middle = body.center();
+    // From the nearer of the texts shown.
+    QPointF from;
+    double nearest = -1;
+    for (const ComponentText text : {ComponentText::Designator, ComponentText::Value}) {
+        if (componentTextShown(component, text, library, power).isEmpty())
+            continue;
+        const QRectF label = componentTextRect(component, text, library, power)
+                                 .adjusted(-TEXT_FRAME_MARGIN, -TEXT_FRAME_MARGIN,
+                                           TEXT_FRAME_MARGIN, TEXT_FRAME_MARGIN);
+        const QPointF onText(qBound(label.left(), middle.x(), label.right()),
+                             qBound(label.top(), middle.y(), label.bottom()));
+        const double distance = QLineF(onText, middle).length();
+        if (nearest < 0 || distance < nearest) {
+            nearest = distance;
+            from = onText;
+        }
+    }
+    if (nearest < 0 || body.contains(from))
+        return QLineF();
+    // The share of the way to the middle that lies inside the body: the arrow
+    // points where it enters.
+    const QPointF way = middle - from;
+    double inside = 1;
+    if (way.x() != 0)
+        inside = qMin(inside, body.width() / 2 / qAbs(way.x()));
+    if (way.y() != 0)
+        inside = qMin(inside, body.height() / 2 / qAbs(way.y()));
+    return QLineF(from, middle - way * inside);
 }
 
 QRectF placementRect(const Placement &placement, const Library &library)

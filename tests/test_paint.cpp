@@ -423,6 +423,49 @@ private slots:
     }
 
     // A text of a symbol stays readable however the symbol is placed.
+    // The line from the nearer text to the edge of the symbol's body.
+    void lineFromTheTextsToThePart()
+    {
+        Symbol symbol = emptySymbol();
+        Graphic box;
+        box.kind = GraphicKind::Rect;
+        box.a = Point{-2000000, -1000000};
+        box.b = Point{2000000, 1000000};
+        symbol.graphics.append(box);
+        Library library;
+        library.symbols.insert(QStringLiteral("box"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("box");
+        library.parts.insert(QStringLiteral("box"), part);
+        Component component;
+        component.part = QStringLiteral("box");
+        component.designator = QStringLiteral("C2");
+        component.value = QStringLiteral("100u");
+        component.at = Point{50000000, 50000000};
+        component.refAt = Point{-30000000, -10000000};
+        component.valueAt = Point{-20000000, 0};
+        const ComponentShown shown;
+        QVERIFY(componentLeader(component, library, shown).isNull());
+
+        component.lineToPart = true;
+        const QLineF line = componentLeader(component, library, shown);
+        const QRectF value = componentTextRect(component, ComponentText::Value, library, shown);
+        // Level, from right of the value to the left side of the box.
+        QVERIFY(line.x1() > value.right() && line.x1() < value.right() + 1);
+        QVERIFY(qAbs(line.y1() - 50) < 0.01 && qAbs(line.y2() - 50) < 0.01);
+        QVERIFY(line.x2() < 48.01 && line.x2() > 47.5);
+
+        // The designator, now the nearer, right above: down to the top side.
+        component.refAt = Point{0, -10000000};
+        const QLineF down = componentLeader(component, library, shown);
+        QVERIFY(qAbs(down.x1() - 50) < 0.01 && qAbs(down.x2() - 50) < 0.01);
+        QVERIFY(down.y2() < 49.01 && down.y2() > 48.5);
+
+        // A text over the part needs no line.
+        component.refAt = Point{};
+        QVERIFY(componentLeader(component, library, shown).isNull());
+    }
+
     void symbolTextStaysReadable()
     {
         Graphic text;

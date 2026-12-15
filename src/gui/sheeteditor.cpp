@@ -1,5 +1,6 @@
 #include "sheeteditor.h"
 
+#include "boardeditor.h"
 #include "canvasview.h"
 #include "contacts.h"
 #include "format.h"
@@ -773,6 +774,12 @@ void SheetEditor::setComponentPower(const QSet<ObjectId> &ids, int powerMw)
                  [powerMw, &library](const Sheet &sheet, const QSet<ObjectId> &all) {
                      return withComponentPower(sheet, all, powerMw, library);
                  });
+}
+
+void SheetEditor::setComponentsLined(const QSet<ObjectId> &ids, bool lined)
+{
+    if (const Sheet *sheet = currentSheet())
+        applyToComponents(Action::LineToPart, ids, withComponentLined(*sheet, ids, lined));
 }
 
 void SheetEditor::setComponentUnit(const ObjectId &id, int unit)
@@ -2129,6 +2136,9 @@ QString SheetEditor::actionName(Action action)
         return tr("Frame");
     case Action::TextLeader:
         return tr("Leader");
+    // The board's, one string to translate.
+    case Action::LineToPart:
+        return BoardEditor::actionName(BoardEditor::Action::LineToPart);
     }
     return QString();
 }

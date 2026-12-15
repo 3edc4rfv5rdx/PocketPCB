@@ -41,6 +41,9 @@ struct Component
     // Where the designator and the value are drawn, relative to 'at'.
     Point refAt;
     Point valueAt;
+    // A line with an arrow joins the nearer of those texts to the symbol
+    // (see componentLeader() in paint.h). Not written when false.
+    bool lineToPart = false;
     // It may not be moved, turned or mirrored until this is taken off.
     bool locked = false;
     // Inputs swapped: pin i of its symbol carries the number and the name

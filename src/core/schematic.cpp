@@ -40,6 +40,7 @@ const char KEY_MIRRORED[] = "mirrored";
 const char KEY_LOCKED[] = "locked";
 const char KEY_REF_AT[] = "refAt";
 const char KEY_VALUE_AT[] = "valueAt";
+const char KEY_LINE_TO_PART[] = "lineToPart";
 
 const char KEY_POINTS[] = "points";
 const char KEY_TEXT[] = "text";
@@ -109,6 +110,8 @@ QJsonObject componentToJson(const Component &component)
     object.insert(QLatin1String(KEY_LOCKED), component.locked);
     object.insert(QLatin1String(KEY_REF_AT), pointToJson(component.refAt));
     object.insert(QLatin1String(KEY_VALUE_AT), pointToJson(component.valueAt));
+    if (component.lineToPart)
+        object.insert(QLatin1String(KEY_LINE_TO_PART), true);
     if (!component.pinOrder.isEmpty()) {
         QJsonArray order;
         for (const int index : component.pinOrder)
@@ -142,6 +145,9 @@ Component componentFromJson(const QJsonObject &object, const QString &where, Rea
     component.mirrored = reader.boolean(object, KEY_MIRRORED, where);
     component.refAt = reader.point(object, KEY_REF_AT, where);
     component.valueAt = reader.point(object, KEY_VALUE_AT, where);
+    // Optional: no line when absent.
+    if (object.contains(QLatin1String(KEY_LINE_TO_PART)))
+        component.lineToPart = reader.boolean(object, KEY_LINE_TO_PART, where);
     // Optional: files written before locking have it off.
     if (object.contains(QLatin1String(KEY_LOCKED)))
         component.locked = reader.boolean(object, KEY_LOCKED, where);
@@ -417,7 +423,7 @@ bool operator==(const Component &a, const Component &b)
     return a.id == b.id && a.part == b.part && a.footprint == b.footprint
            && a.unit == b.unit && a.designator == b.designator && a.value == b.value && a.offBoard == b.offBoard && a.powerMw == b.powerMw && a.comment == b.comment && a.at == b.at && a.rotation == b.rotation
            && a.mirrored == b.mirrored && a.refAt == b.refAt && a.valueAt == b.valueAt
-           && a.locked == b.locked && a.pinOrder == b.pinOrder;
+           && a.lineToPart == b.lineToPart && a.locked == b.locked && a.pinOrder == b.pinOrder;
 }
 
 bool pinOrderFits(const QList<int> &order, const Symbol &symbol)

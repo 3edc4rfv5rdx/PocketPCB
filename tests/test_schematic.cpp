@@ -43,6 +43,7 @@ Schematic fullSchematic()
     component.pinOrder = {1, 0};
     component.refAt = Point{0, -PIN_GRID};
     component.valueAt = Point{635000, PIN_GRID};
+    component.lineToPart = true;
     first.components.append(component);
 
     Wire wire;
@@ -208,6 +209,7 @@ private slots:
         CHANGED(other.sheets[0].components[0].pinOrder.clear());
         CHANGED(other.sheets[0].components[0].refAt.y += 1);
         CHANGED(other.sheets[0].components[0].valueAt.x += 1);
+        CHANGED(other.sheets[0].components[0].lineToPart = false);
         CHANGED(other.sheets[0].components.clear());
 
         CHANGED(other.sheets[0].wires[0].id = id(1));

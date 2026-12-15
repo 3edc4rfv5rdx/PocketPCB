@@ -299,6 +299,13 @@ QRectF componentTextRect(const Component &component, ComponentText text,
 // The same for its first line alone: where the value is typed in place.
 QRectF componentTextFirstLineRect(const Component &component, ComponentText text,
                                   const Library &library, const ComponentShown &power);
+// The line from a component's texts to its symbol, when it has one
+// (Component::lineToPart), in millimetres: from the edge of the text shown
+// nearer to the middle of the symbol's body, towards that middle, to the edge
+// of the body's rectangle, where its arrow points. Null otherwise, or when
+// that text reaches the body.
+QLineF componentLeader(const Component &component, const Library &library,
+                       const ComponentShown &power);
 
 // Where the name of a bus stands the 'index'th time it is shown: its first
 // point and that place's offset; its first point when there is no such place.

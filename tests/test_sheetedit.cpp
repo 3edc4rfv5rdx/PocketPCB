@@ -630,6 +630,9 @@ private slots:
         QVERIFY(withoutObjects(sheet, allIds()) == Sheet());
         QCOMPARE(withComponentComment(sheet, {id(1)}, QStringLiteral(" 1% ")).components.at(0).comment,
                  QStringLiteral("1%"));
+        const Sheet lined = withComponentLined(sheet, {id(1)}, true);
+        QVERIFY(lined.components.at(0).lineToPart);
+        QVERIFY(withComponentLined(lined, {id(1)}, false) == sheet);
         // A rated power goes to a part that has one only.
         Library powered = resistorLibrary();
         powered.parts[QStringLiteral("resistor")].powerMw = 125;

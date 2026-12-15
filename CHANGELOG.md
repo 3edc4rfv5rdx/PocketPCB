@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Line to part in the menu of parts on the schematic joins a designator and value put aside to their part with an arrow
 - N: ERC finds a wire that enters a bus with no label and rings it at the bus, not at its pin
 ## v0.30.675 (2026-12-14)
 - F: A wire slides along the bus it enters, its slanted entry dragged only along the bus

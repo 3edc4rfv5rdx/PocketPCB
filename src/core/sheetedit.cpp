@@ -546,6 +546,11 @@ Sheet withComponentComment(const Sheet &sheet, const QSet<ObjectId> &ids, const 
     return withComponentsChanged(sheet, ids, [&trimmed](Component &c) { c.comment = trimmed; });
 }
 
+Sheet withComponentLined(const Sheet &sheet, const QSet<ObjectId> &ids, bool lined)
+{
+    return withComponentsChanged(sheet, ids, [lined](Component &c) { c.lineToPart = lined; });
+}
+
 Sheet withComponentPower(const Sheet &sheet, const QSet<ObjectId> &ids, int powerMw,
                          const Library &library)
 {

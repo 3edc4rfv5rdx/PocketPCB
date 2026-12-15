@@ -91,6 +91,7 @@ public:
         TextHeight,
         TextFrame,
         TextLeader,
+        LineToPart,
     };
     static QString actionName(Action action);
     // The name of a line style, as the menu of the line tool offers it.
@@ -293,6 +294,8 @@ public:
     void setComponentOffBoard(const QSet<ObjectId> &ids, bool offBoard);
     void setComponentsLocked(const QSet<ObjectId> &ids, bool locked);
     void setComponentPower(const QSet<ObjectId> &ids, int powerMw);
+    // Their line from the texts to the symbol (withComponentLined()).
+    void setComponentsLined(const QSet<ObjectId> &ids, bool lined);
     // Component 'id' made unit 'unit' of its part, where it stands.
     void setComponentUnit(const ObjectId &id, int unit);
     // The units of the part of component 'id' that no component of its

@@ -1307,6 +1307,19 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
                     [this, id] { m_sheetEditor->placeMissingUnits(id); });
             menu.addSeparator();
         }
+        // The line from the texts of the parts chosen to their symbols.
+        if (!chosen.isEmpty()) {
+            QSet<ObjectId> ids;
+            for (const Component &component : chosen)
+                ids.insert(component.id);
+            QAction *line =
+                menu.addAction(SheetEditor::actionName(SheetEditor::Action::LineToPart));
+            line->setCheckable(true);
+            line->setChecked(std::all_of(chosen.cbegin(), chosen.cend(),
+                                         [](const Component &c) { return c.lineToPart; }));
+            connect(line, &QAction::triggered, m_sheetEditor,
+                    [this, ids](bool lined) { m_sheetEditor->setComponentsLined(ids, lined); });
+        }
         // Where the parts chosen are on the board.
         if (!chosen.isEmpty()) {
             QAction *show = menu.addAction(tr("Show on board"));

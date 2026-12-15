@@ -141,6 +141,8 @@ Sheet withComponentFootprint(const Sheet &sheet, const QSet<ObjectId> &ids,
 Sheet withComponentOffBoard(const Sheet &sheet, const QSet<ObjectId> &ids, bool offBoard);
 // The comment, without the spaces round it.
 Sheet withComponentComment(const Sheet &sheet, const QSet<ObjectId> &ids, const QString &comment);
+// With a line from their texts to the symbol (Component::lineToPart), or none.
+Sheet withComponentLined(const Sheet &sheet, const QSet<ObjectId> &ids, bool lined);
 // Rated power in milliwatts, 0 for none; only components of parts that
 // have one (Part::powerMw) take it.
 Sheet withComponentPower(const Sheet &sheet, const QSet<ObjectId> &ids, int powerMw,
