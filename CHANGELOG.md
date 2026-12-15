@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.31.681 (2026-12-15)
 - N: Body colour in the menu of parts on the board gives them a colour of their own in 3D
 - N: Footprints for the power jack (DC-005) and the 3.5 mm (PJ-307) and 6.3 mm (Neutrik NMJ6) audio jacks; new ones are placed on the board
 - N: Hole length in the footprint editor makes the hole of a pad oval, the pad with it; drill files have it as a slot
