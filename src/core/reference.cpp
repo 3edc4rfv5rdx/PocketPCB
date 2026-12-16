@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace ppcb {
 
@@ -24,6 +25,15 @@ constexpr int E96_COUNT = int(sizeof(E96) / sizeof(E96[0]));
 constexpr int EIA96_LOWEST_POWER = -3;
 const char EIA96_LETTERS[] = "ZYXABCDEF";
 const char EIA96_OTHER_LETTERS[] = "-RS-H----";
+
+// The volts a letter before the code of a tantalum or electrolytic
+// capacitor stands for.
+const struct
+{
+    char letter;
+    double volts;
+} VOLTAGE_LETTERS[] = {{'G', 4},  {'J', 6.3}, {'A', 10}, {'C', 16}, {'D', 20},
+                       {'E', 25}, {'V', 35},  {'H', 50}, {'T', 50}};
 
 bool same(double a, double b)
 {
@@ -264,6 +274,17 @@ std::optional<Marking> capacitorValue(const QString &code)
 {
     QString text = code.trimmed().toUpper();
     Marking marking;
+    static const QRegularExpression withVolts(QStringLiteral("^[A-Z]\\d{3}"));
+    if (withVolts.match(text).hasMatch()) {
+        const auto letter = std::find_if(std::begin(VOLTAGE_LETTERS), std::end(VOLTAGE_LETTERS),
+                                         [&text](const auto &each) {
+                                             return text.at(0) == QLatin1Char(each.letter);
+                                         });
+        if (letter == std::end(VOLTAGE_LETTERS))
+            return std::nullopt;
+        marking.volts = letter->volts;
+        text.remove(0, 1);
+    }
     marking.tolerance = takeTolerance(text);
     double picofarads = 0;
     static const QRegularExpression digits(QStringLiteral("^\\d{1,3}$"));

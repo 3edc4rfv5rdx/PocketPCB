@@ -2769,6 +2769,190 @@
         <source>Silver</source>
         <translation>Срібний</translation>
     </message>
+    <message>
+        <source>Codes</source>
+        <translation>Коди</translation>
+    </message>
+    <message>
+        <source>SMD packages</source>
+        <translation>Корпуси SMD</translation>
+    </message>
+    <message>
+        <source>SMD markings</source>
+        <translation>Маркування SMD</translation>
+    </message>
+    <message>
+        <source>Package</source>
+        <translation>Корпус</translation>
+    </message>
+    <message>
+        <source>Size, mm</source>
+        <translation>Розмір, мм</translation>
+    </message>
+    <message>
+        <source>Parts</source>
+        <translation>Деталі</translation>
+    </message>
+    <message>
+        <source>Resistor, W</source>
+        <translation>Резистор, Вт</translation>
+    </message>
+    <message>
+        <source>Pin pitch, mm</source>
+        <translation>Крок виводів, мм</translation>
+    </message>
+    <message>
+        <source>Soldering by hand</source>
+        <translation>Паяння вручну</translation>
+    </message>
+    <message>
+        <source>Mark on the part</source>
+        <translation>Позначка на деталі</translation>
+    </message>
+    <message>
+        <source>Code on the part, or the name of a part</source>
+        <translation>Код на деталі або назва деталі</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Деталь</translation>
+    </message>
+    <message>
+        <source>What it is</source>
+        <translation>Що це</translation>
+    </message>
+    <message>
+        <source>Limits</source>
+        <translation>Межі</translation>
+    </message>
+    <message>
+        <source>Pins 1, 2, 3</source>
+        <translation>Виводи 1, 2, 3</translation>
+    </message>
+    <message>
+        <source>Makers put the same code on different parts: compare the package, and check the part with a tester</source>
+        <translation>Той самий код у різних виробників буває на різних деталях: звірте корпус і перевірте деталь тестером</translation>
+    </message>
+    <message>
+        <source>NPN transistor</source>
+        <translation>Транзистор NPN</translation>
+    </message>
+    <message>
+        <source>PNP transistor</source>
+        <translation>Транзистор PNP</translation>
+    </message>
+    <message>
+        <source>N-channel MOSFET</source>
+        <translation>MOSFET, канал N</translation>
+    </message>
+    <message>
+        <source>P-channel MOSFET</source>
+        <translation>MOSFET, канал P</translation>
+    </message>
+    <message>
+        <source>Diode</source>
+        <translation>Діод</translation>
+    </message>
+    <message>
+        <source>Two diodes in series</source>
+        <translation>Два діоди послідовно</translation>
+    </message>
+    <message>
+        <source>Two diodes, common cathode</source>
+        <translation>Два діоди, спільний катод</translation>
+    </message>
+    <message>
+        <source>Two diodes, common anode</source>
+        <translation>Два діоди, спільний анод</translation>
+    </message>
+    <message>
+        <source>Schottky diode</source>
+        <translation>Діод Шотткі</translation>
+    </message>
+    <message>
+        <source>Two Schottky diodes in series</source>
+        <translation>Два діоди Шотткі послідовно</translation>
+    </message>
+    <message>
+        <source>Two Schottky diodes, common cathode</source>
+        <translation>Два діоди Шотткі, спільний катод</translation>
+    </message>
+    <message>
+        <source>Two Schottky diodes, common anode</source>
+        <translation>Два діоди Шотткі, спільний анод</translation>
+    </message>
+    <message>
+        <source>Zener diode</source>
+        <translation>Стабілітрон</translation>
+    </message>
+    <message>
+        <source>Voltage regulator</source>
+        <translation>Стабілізатор напруги</translation>
+    </message>
+    <message>
+        <source>Resistors, ceramic capacitors</source>
+        <translation>Резистори, керамічні конденсатори</translation>
+    </message>
+    <message>
+        <source>Tantalum capacitors</source>
+        <translation>Танталові конденсатори</translation>
+    </message>
+    <message>
+        <source>Electrolytic capacitors</source>
+        <translation>Електролітичні конденсатори</translation>
+    </message>
+    <message>
+        <source>LEDs</source>
+        <translation>Світлодіоди</translation>
+    </message>
+    <message>
+        <source>Diodes</source>
+        <translation>Діоди</translation>
+    </message>
+    <message>
+        <source>Transistors, small regulators</source>
+        <translation>Транзистори, малопотужні стабілізатори</translation>
+    </message>
+    <message>
+        <source>Power transistors, regulators</source>
+        <translation>Потужні транзистори, стабілізатори</translation>
+    </message>
+    <message>
+        <source>Chips</source>
+        <translation>Мікросхеми</translation>
+    </message>
+    <message>
+        <source>Stripe: plus</source>
+        <translation>Смуга: плюс</translation>
+    </message>
+    <message>
+        <source>Black segment: minus</source>
+        <translation>Чорний сегмент: мінус</translation>
+    </message>
+    <message>
+        <source>Green mark or cut corner: usually the cathode</source>
+        <translation>Зелена позначка або зрізаний кут: зазвичай катод</translation>
+    </message>
+    <message>
+        <source>Stripe: cathode</source>
+        <translation>Смуга: катод</translation>
+    </message>
+    <message>
+        <source>Dot or bevelled side: pin 1</source>
+        <translation>Крапка або скошений бік: вивід 1</translation>
+    </message>
+    <message>
+        <source>Easy</source>
+        <translation>Легко</translation>
+    </message>
+    <message>
+        <source>With some practice</source>
+        <translation>Потрібна вправність</translation>
+    </message>
+    <message>
+        <source>Hard</source>
+        <translation>Важко</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::RectangleBoardDialog</name>

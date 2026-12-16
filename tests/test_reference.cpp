@@ -1,4 +1,5 @@
 #include "reference.h"
+#include "smdreference.h"
 
 #include <QtTest>
 
@@ -80,6 +81,40 @@ private slots:
         QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("479"))->value, 4.7e-12));
         QVERIFY(qFuzzyCompare(capacitorValue(QStringLiteral("47"))->value, 47e-12));
         QVERIFY(!capacitorValue(QStringLiteral("10x")));
+    }
+
+    // The letter before the code of a tantalum capacitor is its voltage.
+    void capacitorVoltageLetters()
+    {
+        const std::optional<Marking> marking = capacitorValue(QStringLiteral("C107"));
+        QVERIFY(marking);
+        QVERIFY(qFuzzyCompare(marking->value, 100e-6));
+        QCOMPARE(marking->volts, 16.0);
+        QCOMPARE(capacitorValue(QStringLiteral("107"))->volts, 0.0);
+        QVERIFY(!capacitorValue(QStringLiteral("Q107")));
+    }
+
+    void smdMarkingsAreFound()
+    {
+        QCOMPARE(smdMarkingsOf(QString()).size(), smdMarkings().size());
+        // Two makers' parts of one code.
+        QStringList parts;
+        for (const SmdMarking &marking : smdMarkingsOf(QStringLiteral("1a")))
+            parts.append(marking.part);
+        QVERIFY(parts.contains(QStringLiteral("BC846A")));
+        QVERIFY(parts.contains(QStringLiteral("MMBT3904")));
+        // The maker's letter beside the code.
+        for (const QString &text : {QStringLiteral("A7"), QStringLiteral("pA7"),
+                                    QStringLiteral("A7W")}) {
+            const QList<SmdMarking> found = smdMarkingsOf(text);
+            QVERIFY2(!found.isEmpty(), qPrintable(text));
+            QCOMPARE(found.first().part, QStringLiteral("BAV99"));
+        }
+        // A whole code is not read as a shorter one with a letter beside it (J3).
+        QCOMPARE(smdMarkingsOf(QStringLiteral("J3Y")).size(), 1);
+        // By the name of the part.
+        QCOMPARE(smdMarkingsOf(QStringLiteral("2n7002")).size(), 2);
+        QVERIFY(smdMarkingsOf(QStringLiteral("?")).isEmpty());
     }
 
     void inductorCodes()

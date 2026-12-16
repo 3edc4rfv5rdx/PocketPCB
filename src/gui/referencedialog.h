@@ -1,15 +1,19 @@
 #pragma once
 
 #include "reference.h"
+#include "smdreference.h"
 
 #include <QDialog>
 #include <QList>
 #include <QRectF>
+#include <QSize>
 
 class QLabel;
 class QPainter;
 class QLineEdit;
 class QRadioButton;
+class QTabWidget;
+class QTreeWidget;
 
 namespace ppcb {
 
@@ -30,7 +34,8 @@ QList<QRectF> resistorBandRects(const QRectF &rect, int count);
 // The reference of part markings, a window beside the main one: a resistor's
 // value, its colour bands and its SMD codes, each worked out from whichever
 // is edited, the bands read as an inductor's too, and a capacitor's and an
-// SMD inductor's code and value the same way.
+// SMD inductor's code and value the same way, on its first page; the packages
+// of SMD parts and the codes small ones are marked with on two more.
 class ReferenceDialog : public QDialog
 {
     Q_OBJECT
@@ -44,6 +49,21 @@ public:
     static QStringList colourNames();
 
 private:
+    QWidget *codesPage();
+    QWidget *packagesPage();
+    QWidget *markingsPage();
+    // The markings the text of the search field may stand for.
+    void showMarkings();
+    // The window large enough for the tables of the page chosen, and as it
+    // was on the first page again.
+    void fitPage(int page);
+    static QString kindName(SmdKind kind);
+    static QString useName(SmdUse use);
+    // How the plus, the cathode or pin 1 is marked on such a part; empty for
+    // one that goes either way round.
+    static QString markText(SmdUse use);
+    static QString solderingName(SmdSoldering soldering);
+
     // What of the resistor was edited: the rest is worked out from it; all
     // of it for None.
     enum class Source { None, Value, Bands, Smd, Eia96 };
@@ -66,6 +86,12 @@ private:
     void inductorValueEdited();
     // 'edit' marked as holding what cannot be read, or not.
     static void markUnreadable(QLineEdit *edit, bool unreadable);
+
+    QTabWidget *m_pages = nullptr;
+    // The size of the window on the first page, while another is shown.
+    QSize m_codesSize;
+    QLineEdit *m_marking = nullptr;
+    QTreeWidget *m_markings = nullptr;
 
     // The name of the box of the bands: what they are read as.
     QLabel *m_bandsTitle = nullptr;

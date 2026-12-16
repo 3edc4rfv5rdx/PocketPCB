@@ -71,6 +71,7 @@ board, lay the tracks, and make the board at a factory or at home by toner trans
   <li><a href="#settings">Settings</a></li>
   <li><a href="#updates">Updates</a></li>
   <li><a href="#reference">Reference</a></li>
+  <li><a href="#smd">Working with SMD parts</a></li>
   <li><a href="#keys">Keys</a></li>
 </ul>
 
@@ -917,10 +918,34 @@ choice.</p>
     only. A value that cannot be written in so many bands is said under them. <b>µH</b> at the start of its name line reads the bands
     as an inductor's, in microhenries, and names the box so; the SMD codes are a resistor's only.</li>
   <li><b>Capacitor</b>: type the code (104, 4R7, 104K with its tolerance letter) or the value (100n, 0.1u): the other
-    follows; the value is shown in µF too.</li>
+    follows; the value is shown in µF too. A letter before the code of a tantalum capacitor is its voltage (C107:
+    100 µF, 16 V).</li>
   <li><b>SMD inductor</b>: type the code of an SMD inductor (101, 4R7, R47 in µH, 4N7 or 47N in nH, 101K with its tolerance
     letter) or the value (100u, 4.7n): the other follows.</li>
+  <li><b>SMD packages</b>, the second page, is a table of packages: size, what comes in them, the power of a resistor, the
+    pitch of the pins, how hard they are to solder by hand, and how the plus, the cathode or pin 1 is marked.</li>
+  <li><b>SMD markings</b>, the third page, finds a small transistor or diode by the code on it (A7, J3Y, 702), with its limits
+    and pins; the maker's letter beside the code may be typed too (A7W). The name of a part finds its code.</li>
   <li>What cannot be read turns red.</li>
+</ul>
+
+<h2 id="smd">Working with SMD parts</h2>
+<ul>
+  <li>For a start take resistors and ceramic capacitors of the size 0805 or 1206, diodes in SMA, transistors in SOT-23 and chips
+    in SO-8: all of them are soldered with a plain iron.</li>
+  <li>Solder: put a little solder on one pad, hold the part with tweezers and melt that pad, then solder the other
+    ones, then the first again. Flux gel and solder 0.5 mm thick help.</li>
+  <li>Plus: the stripe of a tantalum capacitor is the <b>plus</b>, the black segment of an electrolytic one is the
+    <b>minus</b>. A tantalum one put in the wrong way round may burn; take it for twice the voltage.</li>
+  <li>Ceramic capacitors have nothing written on them: keep them in their tape. X7R suits most uses, C0G (NP0)
+    filters and oscillators; Y5V loses most of its capacitance with voltage and heat.</li>
+  <li>The pads of a part are on its side only: to go on on the other side a track needs a via (V). On a board made
+    at home a via is a piece of wire soldered on both sides.</li>
+  <li>F puts a part on the other side. It is easier to have all SMD parts on one side.</li>
+  <li>SOT-223 and DPAK give their heat to the copper: draw a copper area of the net of the tab under and round it. In SOT-223 the tab and
+    the middle pin are two pads of one net, to be joined by a track.</li>
+  <li>The order of pins in one package differs from part to part: compare the datasheet with the footprint chosen
+    (sot23-bec has base, emitter and collector on pins 1, 2 and 3).</li>
 </ul>
 
 <h2 id="keys">Keys</h2>

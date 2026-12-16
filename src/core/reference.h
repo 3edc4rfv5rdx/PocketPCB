@@ -76,11 +76,14 @@ std::optional<double> eia96Value(const QString &code);
 // below 10 pF (4R7). Empty when it does not fit.
 QString capacitorCode(double farads);
 // What a code of a capacitor or an inductor stands for: its farads or
-// henries, and the tolerance its letter gives (J ±5%), empty without one.
+// henries, the tolerance its letter gives (J ±5%), empty without one, and the
+// volts the letter before the code of a tantalum or electrolytic capacitor
+// gives (C107: 16 V), 0 without one.
 struct Marking
 {
     double value = 0;
     QString tolerance;
+    double volts = 0;
 };
 std::optional<Marking> capacitorValue(const QString &code);
 

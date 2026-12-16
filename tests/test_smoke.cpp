@@ -2875,6 +2875,19 @@ private slots:
         QVERIFY2(message.contains(QStringLiteral("diode-7.62, diode-10.16")), qPrintable(message));
     }
 
+    void referenceFindsSmdMarkings()
+    {
+        ReferenceDialog dialog;
+        auto *packages = dialog.findChild<QTreeWidget *>(QStringLiteral("smdPackages"));
+        auto *code = dialog.findChild<QLineEdit *>(QStringLiteral("smdMarking"));
+        auto *markings = dialog.findChild<QTreeWidget *>(QStringLiteral("smdMarkings"));
+        QVERIFY(packages != nullptr && code != nullptr && markings != nullptr);
+        QVERIFY(packages->topLevelItemCount() > 0);
+        code->setText(QStringLiteral("J3Y"));
+        QCOMPARE(markings->topLevelItemCount(), 1);
+        QCOMPARE(markings->topLevelItem(0)->text(1), QStringLiteral("S8050"));
+    }
+
     // A capacitor or inductor value read but with no code empties the code,
     // and is not marked as unreadable.
     void aValueWithoutACodeEmptiesTheCode()

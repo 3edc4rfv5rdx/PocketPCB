@@ -39,6 +39,7 @@ add_library(pocketpcb_core STATIC
     project.h project.cpp
     ratsnest.h ratsnest.cpp
     reference.h reference.cpp
+    smdreference.h smdreference.cpp
     projectview.h projectview.cpp
     projectversions.h projectversions.cpp
     versiondiff.h versiondiff.cpp

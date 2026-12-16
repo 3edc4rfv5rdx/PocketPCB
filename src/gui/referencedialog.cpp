@@ -2,17 +2,21 @@
 
 #include "paint.h"
 #include "reference.h"
+#include "smdreference.h"
 
 #include <QFont>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QRadioButton>
+#include <QTabWidget>
 #include <QToolTip>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -29,6 +33,27 @@ const char FIRST_INDUCTOR_CODE[] = "101";
 // A cell of the column of colours a band is chosen from, in pixels.
 constexpr int CELL_WIDTH = 56;
 constexpr int CELL_HEIGHT = 20;
+// The window on the pages of tables is at least this large, in pixels.
+constexpr QSize TABLES_SIZE(680, 520);
+
+// A table of rows of text under 'headings'.
+QTreeWidget *textTable(const QStringList &headings, QWidget *parent)
+{
+    QTreeWidget *table = new QTreeWidget(parent);
+    table->setColumnCount(int(headings.size()));
+    table->setHeaderLabels(headings);
+    table->setRootIsDecorated(false);
+    table->setAlternatingRowColors(true);
+    table->setUniformRowHeights(true);
+    return table;
+}
+
+// The columns of 'table' as wide as what is in them.
+void fitColumns(QTreeWidget *table)
+{
+    for (int i = 0; i < table->columnCount(); ++i)
+        table->resizeColumnToContents(i);
+}
 
 // What the multiplier band 'colour' multiplies by: ×0.01, ×100, ×1k.
 QString multiplierText(int colour)
@@ -256,11 +281,23 @@ private:
 ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
 {
     setWindowTitle(title());
+    m_pages = new QTabWidget(this);
+    m_pages->addTab(codesPage(), tr("Codes"));
+    m_pages->addTab(packagesPage(), tr("SMD packages"));
+    m_pages->addTab(markingsPage(), tr("SMD markings"));
+    QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->addWidget(m_pages);
+    connect(m_pages, &QTabWidget::currentChanged, this, &ReferenceDialog::fitPage);
+    resize(minimumSizeHint());
+}
 
+QWidget *ReferenceDialog::codesPage()
+{
+    QWidget *page = new QWidget(this);
     // The resistor: its value, its bands and its SMD codes.
     // Each box named in bold on a line over it. The bands of a resistor, or
     // of an inductor in microhenries, are chosen at the start of that line.
-    QWidget *units = new QWidget(this);
+    QWidget *units = new QWidget(page);
     QHBoxLayout *unitsRow = new QHBoxLayout(units);
     unitsRow->setContentsMargins(0, 0, 0, 0);
     m_ohmBands = new QRadioButton(QStringLiteral("Ω"), units);
@@ -275,7 +312,7 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     unitsRow->addSpacing(unitsRow->spacing() * 2);
     unitsRow->addWidget(m_bandsTitle);
     unitsRow->addStretch();
-    QGroupBox *resistor = new QGroupBox(this);
+    QGroupBox *resistor = new QGroupBox(page);
     QGridLayout *resistorGrid = new QGridLayout(resistor);
     m_value = new QLineEdit(resistor);
     resistorGrid->addWidget(new QLabel(tr("Value"), resistor), 0, 0);
@@ -310,8 +347,8 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     resistorGrid->addWidget(m_eia96, 3, 3);
 
     // The capacitor: its code and its value.
-    QGroupBox *capacitor = new QGroupBox(this);
-    QLabel *capacitorTitle = new QLabel(tr("Capacitor"), this);
+    QGroupBox *capacitor = new QGroupBox(page);
+    QLabel *capacitorTitle = new QLabel(tr("Capacitor"), page);
     capacitorTitle->setFont(bold);
     QHBoxLayout *capacitorRow = new QHBoxLayout(capacitor);
     m_capacitorCode = new QLineEdit(capacitor);
@@ -328,8 +365,8 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     capacitorRow->addWidget(m_capacitorTolerance);
 
     // The SMD inductor: its code and its value.
-    QGroupBox *inductor = new QGroupBox(this);
-    QLabel *inductorTitle = new QLabel(tr("SMD inductor"), this);
+    QGroupBox *inductor = new QGroupBox(page);
+    QLabel *inductorTitle = new QLabel(tr("SMD inductor"), page);
     inductorTitle->setFont(bold);
     QHBoxLayout *inductorRow = new QHBoxLayout(inductor);
     m_inductorCode = new QLineEdit(inductor);
@@ -352,7 +389,7 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     for (QLineEdit *edit : {m_smd, m_eia96, m_capacitorCode, m_inductorCode})
         edit->setMaximumWidth(edit->fontMetrics().horizontalAdvance(QStringLiteral("00000000000")));
 
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    QVBoxLayout *layout = new QVBoxLayout(page);
     layout->addWidget(units);
     layout->addWidget(resistor);
     layout->addWidget(capacitorTitle);
@@ -399,7 +436,164 @@ ReferenceDialog::ReferenceDialog(QWidget *parent) : QDialog(parent)
     capacitorCodeEdited();
     m_inductorCode->setText(QLatin1String(FIRST_INDUCTOR_CODE));
     inductorCodeEdited();
-    resize(minimumSizeHint());
+    return page;
+}
+
+QWidget *ReferenceDialog::packagesPage()
+{
+    QTreeWidget *table = textTable({tr("Package"), tr("Size, mm"), tr("Parts"),
+                                    tr("Resistor, W"), tr("Pin pitch, mm"),
+                                    tr("Soldering by hand"), tr("Mark on the part")},
+                                   this);
+    table->setObjectName(QStringLiteral("smdPackages"));
+    const auto number = [](double value) {
+        return value > 0 ? QString::number(value) : QString();
+    };
+    for (const SmdPackage &package : smdPackages())
+        new QTreeWidgetItem(table, {package.name, package.size, useName(package.use),
+                                    number(package.power), number(package.pitch),
+                                    solderingName(package.soldering), markText(package.use)});
+    fitColumns(table);
+    return table;
+}
+
+QWidget *ReferenceDialog::markingsPage()
+{
+    QWidget *page = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(page);
+    m_marking = new QLineEdit(page);
+    m_marking->setObjectName(QStringLiteral("smdMarking"));
+    m_marking->setPlaceholderText(tr("Code on the part, or the name of a part"));
+    m_marking->setClearButtonEnabled(true);
+    layout->addWidget(m_marking);
+    m_markings = textTable({tr("Code"), tr("Part"), tr("What it is"), tr("Limits"),
+                            tr("Package"), tr("Pins 1, 2, 3")},
+                           page);
+    m_markings->setObjectName(QStringLiteral("smdMarkings"));
+    layout->addWidget(m_markings, 1);
+    QLabel *note = new QLabel(tr("Makers put the same code on different parts: compare the "
+                                 "package, and check the part with a tester"),
+                              page);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    connect(m_marking, &QLineEdit::textChanged, this, &ReferenceDialog::showMarkings);
+    showMarkings();
+    // By every marking there is; a search leaves the widths alone.
+    fitColumns(m_markings);
+    return page;
+}
+
+void ReferenceDialog::showMarkings()
+{
+    m_markings->clear();
+    for (const SmdMarking &marking : smdMarkingsOf(m_marking->text()))
+        new QTreeWidgetItem(m_markings, {marking.code, marking.part, kindName(marking.kind),
+                                         marking.ratings, marking.package, marking.pins});
+}
+
+void ReferenceDialog::fitPage(int page)
+{
+    if (page == 0) {
+        if (m_codesSize.isValid())
+            resize(m_codesSize);
+        m_codesSize = QSize();
+        return;
+    }
+    if (!m_codesSize.isValid())
+        m_codesSize = size();
+    resize(size().expandedTo(TABLES_SIZE));
+}
+
+QString ReferenceDialog::kindName(SmdKind kind)
+{
+    switch (kind) {
+    case SmdKind::Npn:
+        return tr("NPN transistor");
+    case SmdKind::Pnp:
+        return tr("PNP transistor");
+    case SmdKind::NMosfet:
+        return tr("N-channel MOSFET");
+    case SmdKind::PMosfet:
+        return tr("P-channel MOSFET");
+    case SmdKind::Diode:
+        return tr("Diode");
+    case SmdKind::DiodesInSeries:
+        return tr("Two diodes in series");
+    case SmdKind::DiodesCommonCathode:
+        return tr("Two diodes, common cathode");
+    case SmdKind::DiodesCommonAnode:
+        return tr("Two diodes, common anode");
+    case SmdKind::Schottky:
+        return tr("Schottky diode");
+    case SmdKind::SchottkyInSeries:
+        return tr("Two Schottky diodes in series");
+    case SmdKind::SchottkyCommonCathode:
+        return tr("Two Schottky diodes, common cathode");
+    case SmdKind::SchottkyCommonAnode:
+        return tr("Two Schottky diodes, common anode");
+    case SmdKind::Zener:
+        return tr("Zener diode");
+    case SmdKind::Regulator:
+        return tr("Voltage regulator");
+    }
+    return {};
+}
+
+QString ReferenceDialog::useName(SmdUse use)
+{
+    switch (use) {
+    case SmdUse::Passive:
+        return tr("Resistors, ceramic capacitors");
+    case SmdUse::Tantalum:
+        return tr("Tantalum capacitors");
+    case SmdUse::Electrolytic:
+        return tr("Electrolytic capacitors");
+    case SmdUse::Led:
+        return tr("LEDs");
+    case SmdUse::Diode:
+        return tr("Diodes");
+    case SmdUse::Transistor:
+        return tr("Transistors, small regulators");
+    case SmdUse::PowerTransistor:
+        return tr("Power transistors, regulators");
+    case SmdUse::Chip:
+        return tr("Chips");
+    }
+    return {};
+}
+
+QString ReferenceDialog::markText(SmdUse use)
+{
+    switch (use) {
+    case SmdUse::Tantalum:
+        return tr("Stripe: plus");
+    case SmdUse::Electrolytic:
+        return tr("Black segment: minus");
+    case SmdUse::Led:
+        return tr("Green mark or cut corner: usually the cathode");
+    case SmdUse::Diode:
+        return tr("Stripe: cathode");
+    case SmdUse::Chip:
+        return tr("Dot or bevelled side: pin 1");
+    case SmdUse::Passive:
+    case SmdUse::Transistor:
+    case SmdUse::PowerTransistor:
+        break;
+    }
+    return {};
+}
+
+QString ReferenceDialog::solderingName(SmdSoldering soldering)
+{
+    switch (soldering) {
+    case SmdSoldering::Easy:
+        return tr("Easy");
+    case SmdSoldering::Fair:
+        return tr("With some practice");
+    case SmdSoldering::Hard:
+        return tr("Hard");
+    }
+    return {};
 }
 
 QStringList ReferenceDialog::colourNames()
@@ -489,7 +683,12 @@ void ReferenceDialog::capacitorCodeEdited()
     m_capacitorValue->setText(formatValue(marking->value, QStringLiteral("F")));
     markUnreadable(m_capacitorValue, false);
     m_capacitorMicrofarads->setText(QStringLiteral("= ") + formatMicrofarads(marking->value));
-    m_capacitorTolerance->setText(marking->tolerance);
+    QStringList details;
+    if (marking->volts > 0)
+        details.append(QString::number(marking->volts) + QStringLiteral(" V"));
+    if (!marking->tolerance.isEmpty())
+        details.append(marking->tolerance);
+    m_capacitorTolerance->setText(details.join(QStringLiteral(", ")));
 }
 
 void ReferenceDialog::capacitorValueEdited()
