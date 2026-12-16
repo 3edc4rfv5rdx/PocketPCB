@@ -1303,8 +1303,8 @@
         <translation>Выберите провода между выводами</translation>
     </message>
     <message>
-        <source>The wires chosen are on different nets</source>
-        <translation>Выбранные провода в разных цепях</translation>
+        <source>Wires touching no pin</source>
+        <translation>Провода, не касающиеся выводов</translation>
     </message>
     <message>
         <source>The wires chosen touch no pin</source>

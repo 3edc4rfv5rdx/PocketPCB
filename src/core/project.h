@@ -89,7 +89,7 @@ struct NetByPins
 bool operator==(const NetByPins &a, const NetByPins &b);
 
 // Pins of one net whose connections to each other are routed as another
-// net class, chosen by the wires drawn between them (pinGroupOfWires()):
+// net class, chosen by the wires drawn between them (pinGroupsOfWires()):
 // a stretch of a net that carries more current than the rest. On the board
 // the pins of the group are joined to each other first, in their class,
 // and the other pins of the net to them in the net's own (ratsnest()).

@@ -272,8 +272,8 @@ private:
     // was in line with the schematic.
     void swapChosenInputs();
     // The pins on the wires chosen on the sheet put in a group of pins of
-    // class 'netClass' (withPinGroup()) as one step, or with an empty class
-    // left to their net's; why not in the status bar.
+    // class 'netClass' for each net (withPinGroup()), all as one step, or
+    // with an empty class left to their nets'; why not in the status bar.
     void chooseWiresClass(const QString &netClass);
     // The class of the wires chosen on the sheet, as the menu of classes
     // marks it: of the group their pins are in, or their net's own.
@@ -284,7 +284,8 @@ private:
         bool known = false;
         bool ofNet = false;
         QString netClass;
-        // The class of their net (netClassOf()); empty when no pin is on them.
+        // The class of their nets (netClassOf()); empty when the nets have
+        // different ones or no pin is on the wires.
         QString netsClass;
     };
     WiresClass chosenWiresClass() const;

@@ -131,33 +131,25 @@ bool isNetClassUsed(const Design &design, const QString &name);
 Design withNetClasses(const Design &design, const QList<NetClassEdit> &edits,
                       const QString &defaultClass, const QString &powerClass);
 
-// What keeps wires from choosing a group of pins (pinGroupOfWires()).
-enum class PinGroupProblem {
-    None,
-    // The wires are of more than one net.
-    SeveralNets,
-    // No pin of a component of their net lies on them.
-    NoPins,
-};
-
-// The pins a class is chosen for by wires: their group, or what keeps them
-// from being one.
-struct WiresPinGroup
+// The pins a class is chosen for by wires (pinGroupsOfWires()).
+struct WiresPinGroups
 {
-    PinGroupProblem problem = PinGroupProblem::None;
-    // In the order of the net's pins.
-    QList<PinRef> pins;
+    // The pins of each net of the wires with any on them, in the order of
+    // the net's pins; the nets in the order of the wires.
+    QList<QList<PinRef>> ofNets;
+    // How many of the wires are of nets none of whose pins lies on them.
+    int withoutPins = 0;
 };
 
 // The pins of components of sheet 'sheet' of 'schematic', drawn with
-// 'library', on the net of 'lines' whose points lie on them: wires of the
-// sheet, or pieces of them, by
-// the id of the wire and the points of the line; 'nets' are the nets of
-// 'schematic'. The pins of the group a class is chosen for by choosing
-// those wires (withPinGroup()).
-WiresPinGroup pinGroupOfWires(const QList<Net> &nets, const Schematic &schematic,
-                              const Library &library, int sheet,
-                              const QList<QPair<ObjectId, QList<Point>>> &lines);
+// 'library', on the nets of 'lines' whose points lie on the lines of their
+// net: wires of the sheet, or pieces of them, by the id of the wire and the
+// points of the line; 'nets' are the nets of 'schematic'. The pins of the
+// groups a class is chosen for by choosing those wires (withPinGroup(), a
+// net at a time).
+WiresPinGroups pinGroupsOfWires(const QList<Net> &nets, const Schematic &schematic,
+                                const Library &library, int sheet,
+                                const QList<QPair<ObjectId, QList<Point>>> &lines);
 
 // 'project' with 'pins', pins of one net of 'nets', given class 'netClass':
 // taken out of the groups they were in, then put in the group of that class

@@ -2968,40 +2968,46 @@ void MainWindow::chooseWiresClass(const QString &netClass)
         return;
     }
     const Design &design = m_document->design();
-    const WiresPinGroup group =
-        pinGroupOfWires(m_sheetEditor->nets(), design.schematic, design.library, sheet, lines);
-    switch (group.problem) {
-    case PinGroupProblem::None:
-        break;
-    case PinGroupProblem::SeveralNets:
-        showStatus(tr("The wires chosen are on different nets"));
-        return;
-    case PinGroupProblem::NoPins:
+    const QList<Net> &all = m_sheetEditor->nets();
+    const WiresPinGroups groups =
+        pinGroupsOfWires(all, design.schematic, design.library, sheet, lines);
+    if (groups.ofNets.isEmpty()) {
         showStatus(tr("The wires chosen touch no pin"));
         return;
     }
     Design changed = design;
-    changed.project = withPinGroup(design.project, m_sheetEditor->nets(), group.pins, netClass);
-    if (changed.project == design.project)
-        return;
-    const QString shown = netClass.isEmpty() ? tr("The net's class") : netClass;
-    // The pins of the class on the net now, as the group grows piece by piece.
-    QString status;
-    for (const PinGroup &grown : std::as_const(changed.project.pinGroups)) {
-        if (netClass.isEmpty() || !grown.pins.contains(group.pins.first()))
-            continue;
-        QList<NetPin> pins;
-        for (const Net &net : m_sheetEditor->nets()) {
-            for (const NetPin &pin : net.pins) {
-                if (grown.pins.contains(PinRef{pin.component, pin.number}))
-                    pins.append(pin);
+    for (const QList<PinRef> &pins : groups.ofNets)
+        changed.project = withPinGroup(changed.project, all, pins, netClass);
+    QStringList status;
+    if (!(changed.project == design.project)) {
+        // The pins of the class on the nets now, as the groups grow piece by
+        // piece.
+        QList<NetPin> classPins;
+        for (const PinGroup &grown : std::as_const(changed.project.pinGroups)) {
+            const bool isChosen =
+                std::any_of(groups.ofNets.cbegin(), groups.ofNets.cend(),
+                            [&grown](const QList<PinRef> &pins) {
+                                return grown.pins.contains(pins.first());
+                            });
+            if (netClass.isEmpty() || !isChosen)
+                continue;
+            for (const Net &net : all) {
+                for (const NetPin &pin : net.pins) {
+                    if (grown.pins.contains(PinRef{pin.component, pin.number}))
+                        classPins.append(pin);
+                }
             }
         }
-        status = netClass + QStringLiteral(": ") + pinsText(pins);
+        if (!classPins.isEmpty())
+            status.append(netClass + QStringLiteral(": ") + pinsText(classPins));
+        const QString shown = netClass.isEmpty() ? tr("The net's class") : netClass;
+        m_document->change(wiresClassTitle() + QStringLiteral(": ") + shown, changed);
     }
-    m_document->change(wiresClassTitle() + QStringLiteral(": ") + shown, changed);
+    if (groups.withoutPins > 0)
+        status.append(tr("Wires touching no pin")
+                      + QStringLiteral(": %1").arg(groups.withoutPins));
     if (!status.isEmpty())
-        showStatus(status);
+        showStatus(status.join(QStringLiteral("; ")));
 }
 
 MainWindow::WiresClass MainWindow::chosenWiresClass() const
@@ -3013,25 +3019,29 @@ MainWindow::WiresClass MainWindow::chosenWiresClass() const
         return current;
     const Design &design = m_document->design();
     const QList<Net> &all = m_sheetEditor->nets();
-    const WiresPinGroup group = pinGroupOfWires(all, design.schematic, design.library, sheet, lines);
-    if (group.problem != PinGroupProblem::None)
-        return current;
-    const PinRef &first = group.pins.first();
-    for (const Net &net : all) {
-        if (netHasPin(net, first.component, first.number))
-            current.netsClass = netClassOf(net, design.project, design.schematic);
-    }
-    // The class of the group of each pin, empty for none: one for all, or
-    // the pins differ and none is marked.
+    const WiresPinGroups groups =
+        pinGroupsOfWires(all, design.schematic, design.library, sheet, lines);
+    // The classes of the nets, and of the group of each pin, empty for none:
+    // one for all, or they differ and none is shown or marked.
+    QSet<QString> netsClasses;
     QSet<QString> classes;
-    for (const PinRef &pin : group.pins) {
-        QString of;
-        for (const PinGroup &pinGroup : design.project.pinGroups) {
-            if (pinGroup.pins.contains(pin))
-                of = pinGroup.netClass;
+    for (const QList<PinRef> &pins : groups.ofNets) {
+        const PinRef &first = pins.first();
+        for (const Net &net : all) {
+            if (netHasPin(net, first.component, first.number))
+                netsClasses.insert(netClassOf(net, design.project, design.schematic));
         }
-        classes.insert(of);
+        for (const PinRef &pin : pins) {
+            QString of;
+            for (const PinGroup &pinGroup : design.project.pinGroups) {
+                if (pinGroup.pins.contains(pin))
+                    of = pinGroup.netClass;
+            }
+            classes.insert(of);
+        }
     }
+    if (netsClasses.size() == 1)
+        current.netsClass = *netsClasses.cbegin();
     if (classes.size() == 1) {
         current.known = true;
         current.netClass = *classes.cbegin();

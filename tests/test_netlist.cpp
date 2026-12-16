@@ -545,7 +545,7 @@ private slots:
 
     // R1.2 to R2.1 by one wire, R3.1 to its middle by another: choosing the
     // first chooses R1.2 and R2.1, a piece of it or the second one pin, a
-    // piece touching none no pin, a wire of another net with it two nets.
+    // piece touching none no pin, a wire of another net with it its own pins.
     void wiresChooseTheirPins()
     {
         Schematic schematic;
@@ -562,26 +562,34 @@ private slots:
         const Library library = twoPinLibrary();
         const QList<Net> all = nets(schematic, library);
 
-        WiresPinGroup group =
-            pinGroupOfWires(all, schematic, library, 0, {{main.id, main.points}});
-        QCOMPARE(group.problem, PinGroupProblem::None);
-        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1")}));
+        using Pins = QList<QList<PinRef>>;
+        const auto groupsOf = [&](const QList<QPair<ObjectId, QList<Point>>> &lines) {
+            return pinGroupsOfWires(all, schematic, library, 0, lines);
+        };
+        WiresPinGroups groups = groupsOf({{main.id, main.points}});
+        QCOMPARE(groups.withoutPins, 0);
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1")}}));
         // A piece of the wire up to the branch: R1.2 alone.
-        group = pinGroupOfWires(all, schematic, library, 0, {{main.id, {mm(5, 0), mm(10, 0)}}});
-        QCOMPARE(group.problem, PinGroupProblem::None);
-        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2")}));
-        group = pinGroupOfWires(all, schematic, library, 0,
-                                {{branch.id, {mm(10, 0), mm(10, 10)}}});
-        QCOMPARE(group.problem, PinGroupProblem::NoPins);
-        group = pinGroupOfWires(all, schematic, library, 0,
-                                {{main.id, main.points}, {branch.id, branch.points}});
-        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1"),
-                                            pinOf(sheet, 2, "1")}));
-        group = pinGroupOfWires(all, schematic, library, 0, {{branch.id, branch.points}});
-        QCOMPARE(group.pins, (QList<PinRef>{pinOf(sheet, 2, "1")}));
-        group = pinGroupOfWires(all, schematic, library, 0,
-                                {{main.id, main.points}, {other.id, other.points}});
-        QCOMPARE(group.problem, PinGroupProblem::SeveralNets);
+        groups = groupsOf({{main.id, {mm(5, 0), mm(10, 0)}}});
+        QCOMPARE(groups.withoutPins, 0);
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 0, "2")}}));
+        groups = groupsOf({{branch.id, {mm(10, 0), mm(10, 10)}}});
+        QCOMPARE(groups.withoutPins, 1);
+        QVERIFY(groups.ofNets.isEmpty());
+        groups = groupsOf({{main.id, main.points}, {branch.id, branch.points}});
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1"),
+                                       pinOf(sheet, 2, "1")}}));
+        groups = groupsOf({{branch.id, branch.points}});
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 2, "1")}}));
+        // Wires of two nets: the pins of each apart; the net none of whose
+        // pins is touched does not hold back the other.
+        groups = groupsOf({{main.id, main.points}, {other.id, other.points}});
+        QCOMPARE(groups.withoutPins, 0);
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 0, "2"), pinOf(sheet, 1, "1")},
+                                      {pinOf(sheet, 3, "2")}}));
+        groups = groupsOf({{branch.id, {mm(10, 0), mm(10, 10)}}, {other.id, other.points}});
+        QCOMPARE(groups.withoutPins, 1);
+        QCOMPARE(groups.ofNets, (Pins{{pinOf(sheet, 3, "2")}}));
     }
 
     // The pins of a net given one class are one group, grown piece by piece

@@ -650,54 +650,55 @@ Project withPinGroupsKept(const Project &project, const QList<Net> &all)
     return result;
 }
 
-WiresPinGroup pinGroupOfWires(const QList<Net> &nets, const Schematic &schematic,
-                              const Library &library, int sheet,
-                              const QList<QPair<ObjectId, QList<Point>>> &lines)
+WiresPinGroups pinGroupsOfWires(const QList<Net> &nets, const Schematic &schematic,
+                                const Library &library, int sheet,
+                                const QList<QPair<ObjectId, QList<Point>>> &lines)
 {
-    WiresPinGroup result;
+    WiresPinGroups result;
     if (sheet < 0 || sheet >= schematic.sheets.size())
         return result;
     const Sheet &on = schematic.sheets.at(sheet);
-    // The net of the wires: one, or the problem.
-    int netIndex = -1;
+    // The nets of the wires, each with its lines.
+    QList<QPair<int, QList<QList<Point>>>> linesOfNets;
     for (const auto &line : lines) {
-        for (int i = 0; i < nets.size(); ++i) {
-            if (!nets.at(i).objects.value(sheet).contains(line.first))
-                continue;
-            if (netIndex >= 0 && netIndex != i) {
-                result.problem = PinGroupProblem::SeveralNets;
-                return result;
-            }
-            netIndex = i;
+        const auto net = std::find_if(nets.cbegin(), nets.cend(), [&](const Net &candidate) {
+            return candidate.objects.value(sheet).contains(line.first);
+        });
+        if (net == nets.cend()) {
+            ++result.withoutPins;
+            continue;
         }
-    }
-    if (netIndex < 0) {
-        result.problem = PinGroupProblem::NoPins;
-        return result;
+        const int index = int(net - nets.cbegin());
+        const auto known = std::find_if(linesOfNets.begin(), linesOfNets.end(),
+                                        [index](const auto &each) { return each.first == index; });
+        if (known != linesOfNets.end())
+            known->second.append(line.second);
+        else
+            linesOfNets.append({index, {line.second}});
     }
     QSet<ObjectId> components;
     for (const Component &component : on.components)
         components.insert(component.id);
-    QList<NetPin> joined;
-    for (const SheetPin &pin : sheetPins(on, library)) {
-        if (!components.contains(pin.owner))
-            continue;
-        for (const auto &line : lines) {
-            if (isOnWire(line.second, pin.at)) {
-                joined.append(NetPin{pin.owner, QString(), pin.number});
-                break;
-            }
+    const QList<SheetPin> sheetsPins = sheetPins(on, library);
+    for (const auto &[index, netLines] : std::as_const(linesOfNets)) {
+        QList<PinRef> joined;
+        for (const SheetPin &pin : sheetsPins) {
+            if (components.contains(pin.owner)
+                && std::any_of(netLines.cbegin(), netLines.cend(),
+                               [&pin](const QList<Point> &line) { return isOnWire(line, pin.at); }))
+                joined.append(PinRef{pin.owner, pin.number});
         }
+        QList<PinRef> pins;
+        for (const NetPin &pin : nets.at(index).pins) {
+            const PinRef ref{pin.component, pin.number};
+            if (joined.contains(ref))
+                pins.append(ref);
+        }
+        if (pins.isEmpty())
+            result.withoutPins += int(netLines.size());
+        else
+            result.ofNets.append(pins);
     }
-    for (const NetPin &pin : nets.at(netIndex).pins) {
-        const bool isJoined = std::any_of(joined.cbegin(), joined.cend(), [&pin](const NetPin &j) {
-            return j.component == pin.component && j.number == pin.number;
-        });
-        if (isJoined)
-            result.pins.append(PinRef{pin.component, pin.number});
-    }
-    if (result.pins.isEmpty())
-        result.problem = PinGroupProblem::NoPins;
     return result;
 }
 

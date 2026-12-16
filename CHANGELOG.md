@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Class of the chosen wires takes wires of several nets at once
 - F: Sheet background is also in the menu of a sheet's tab and in View > Sheet
 - N: Now beside the date in Project properties puts today into it
 - E: A bus is dragged also when a wire that enters it passes pins or is taken up whole on the way
