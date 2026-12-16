@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "capacitor-polar",
-  "footprints": ["capacitor-polar-2.54", "capacitor-polar-5.08", "capacitor-polar-2.54-d6.3", "capacitor-polar-3.81-d8", "capacitor-polar-5.08-d12.5", "capacitor-polar-7.62-d16", "capacitor-polar-7.62-d18", "capacitor-polar-10.16-d22", "capacitor-polar-lying-5.08-d5x11", "capacitor-polar-lying-5.08-d6.3x11", "capacitor-polar-lying-5.08-d8x11.5", "capacitor-polar-lying-5.08-d10x16", "capacitor-polar-lying-5.08-d10x20", "capacitor-polar-lying-5.08-d12.5x20"],
+  "footprints": ["capacitor-polar-2.54", "capacitor-polar-5.08", "capacitor-polar-2.54-d6.3", "capacitor-polar-3.81-d8", "capacitor-polar-5.08-d12.5", "capacitor-polar-7.62-d16", "capacitor-polar-7.62-d18", "capacitor-polar-10.16-d22", "capacitor-polar-lying-5.08-d5x11", "capacitor-polar-lying-5.08-d6.3x11", "capacitor-polar-lying-5.08-d8x11.5", "capacitor-polar-lying-5.08-d10x16", "capacitor-polar-lying-5.08-d10x20", "capacitor-polar-lying-5.08-d12.5x20", "capacitor-polar-smd-d5", "capacitor-polar-smd-d6.3", "capacitor-polar-smd-d8", "capacitor-tantalum-a", "capacitor-tantalum-b", "capacitor-tantalum-c"],
   "prefix": "C",
   "prefixGost": "C",
   "value": "",

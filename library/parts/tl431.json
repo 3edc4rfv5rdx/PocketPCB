@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "tl431",
-  "footprints": ["to92-ref-a-k"],
+  "footprints": ["to92-ref-a-k", "sot23-k-ref-a"],
   "prefix": "U",
   "prefixGost": "DA",
   "value": "TL431",

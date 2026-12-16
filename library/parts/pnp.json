@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "pnp",
-  "footprints": ["to92-cbe", "to92-ebc", "kt13-ecb", "to220-bce", "to220-lying-bce"],
+  "footprints": ["to92-cbe", "to92-ebc", "kt13-ecb", "to220-bce", "to220-lying-bce", "sot23-bec", "sot89-bce", "sot223-bce", "dpak-bce"],
   "prefix": "Q",
   "prefixGost": "VT",
   "value": "",

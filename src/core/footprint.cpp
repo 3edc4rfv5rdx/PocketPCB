@@ -244,13 +244,6 @@ bool operator==(const Footprint &a, const Footprint &b)
            && a.valueAt == b.valueAt && a.bodies == b.bodies;
 }
 
-bool isSurfaceMounted(const Footprint &footprint)
-{
-    return !footprint.pads.isEmpty()
-           && std::none_of(footprint.pads.cbegin(), footprint.pads.cend(),
-                           [](const Pad &pad) { return pad.hole > 0; });
-}
-
 QString bodyColor(const Footprint &footprint)
 {
     return footprint.bodies.isEmpty() ? QString() : footprint.bodies.first().color;

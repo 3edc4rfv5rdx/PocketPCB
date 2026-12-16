@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "led",
-  "footprints": ["led-5mm", "led-3mm", "led-10mm"],
+  "footprints": ["led-5mm", "led-3mm", "led-10mm", "led-0805", "led-1206", "led-3528", "led-5050"],
   "prefix": "LED",
   "prefixGost": "HL",
   "value": "",

@@ -584,25 +584,8 @@ void LibraryPanel::rebuild()
     const int scroll = m_tree->verticalScrollBar()->value();
 
     m_tree->clear();
-    // The parts on the surface of the board, by their first footprint, go
-    // into a section of their own.
-    Library leaded = m_library.ownAndBuiltIn;
-    Library surface;
-    for (auto it = leaded.parts.begin(); it != leaded.parts.end();) {
-        const Footprint *footprint =
-            m_library.items.findFootprint(it.value().footprints.value(0));
-        if (footprint != nullptr && isSurfaceMounted(*footprint)) {
-            surface.parts.insert(it.key(), it.value());
-            it = leaded.parts.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    addSection(libraryTitle(), QString::number(int(Source::Library)), leaded, Source::Library,
-               m_library.replacedParts);
-    if (!surface.parts.isEmpty())
-        addSection(tr("SMD"), QStringLiteral("smd"), surface, Source::Library,
-                   m_library.replacedParts);
+    addSection(libraryTitle(), QString::number(int(Source::Library)), m_library.ownAndBuiltIn,
+               Source::Library, m_library.replacedParts);
     // Each imported library apart, under the name it was given. Its parts
     // are placed from the merged library, where their names are their own.
     for (const ImportedLibrary &imported : std::as_const(m_library.imports)) {

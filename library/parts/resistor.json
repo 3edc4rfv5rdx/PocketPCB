@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "resistor",
-  "footprints": ["resistor-10.16", "resistor-7.62", "resistor-12.7", "resistor-15.24", "resistor-20.32", "resistor-vertical"],
+  "footprints": ["resistor-10.16", "resistor-7.62", "resistor-12.7", "resistor-15.24", "resistor-20.32", "resistor-vertical", "resistor-0805", "resistor-0603", "resistor-1206", "resistor-2512"],
   "prefix": "R",
   "prefixGost": "R",
   "value": "",

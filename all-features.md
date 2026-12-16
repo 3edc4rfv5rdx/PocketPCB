@@ -76,7 +76,7 @@ What the program can do now. As of 2026-12-16, after v0.32.698 (with changes not
 ## 3. Library
 
 ### Contents
-- Built in: 187 parts, 173 symbols, 181 footprints; symbols by ESKD
+- Built in: 170 parts, 173 symbols, 181 footprints; symbols by ESKD
 - Passive: resistors, potentiometers, thermistors, a photoresistor, capacitors, inductors, transformers, a crystal
 - Semiconductors: diodes, a bridge, an LED, bipolar and field-effect transistors, IGBT, thyristors, a triac, dynistors, optocouplers
 - Chips: K155 and K561 logic, op amps, power amplifiers, voltage regulators, 555, TL431, ULN2003/2803, ATtiny, ATmega, PIC12F, Arduino Nano; blank packages DIP-8…40 and SO-8…16; op amps, 555, logic, ULN2003 and PIC12F come in DIP or SO
@@ -84,14 +84,13 @@ What the program can do now. As of 2026-12-16, after v0.32.698 (with changes not
 - Other: relays, buttons, toggle switches, rotary switches, reed switches, fuses and protection, sensors, indicators, lamps, sound, a motor, batteries, an antenna
 - Single contacts: a connector pin (->) and socket (-<); a test point, a jumper
 - Valves: 6N2P, ECC83, EL84 / 6P14P, 6L6 / 6P3S
-- SMD, with pads for soldering by hand: resistors and ceramic capacitors 0603, 0805, 1206, resistors 2512; tantalum A, B, C; electrolytic Ø5, Ø6.3, Ø8; diodes SMA, SMB, SOD-123, MiniMELF; LEDs 0805, 1206, 3528, 5050; transistors and voltage regulators SOT-23, SOT-89, SOT-223, DPAK; chips SO-8, SO-14, SO-16; chokes 0805, CD54
+- SMD packages of the same parts, with pads for soldering by hand: resistors and ceramic capacitors 0603, 0805, 1206, resistors 2512; tantalum A, B, C; electrolytic Ø5, Ø6.3, Ø8; diodes SMA, SMB, SOD-123, MiniMELF; LEDs 0805, 1206, 3528, 5050; transistors and voltage regulators SOT-23, SOT-89, SOT-223, DPAK; chips SO-8, SO-14, SO-16; chokes 0805, CD54
 - Through-hole packages: electrolytic capacitors standing and lying, DIP, TO-92, TO-220 standing and lying, KT-13, Pentawatt, Multiwatt, valve sockets and others
 
 ### Library panel
 - Groups, search, a drawing of the symbol and footprint
 - A part can also be placed by dragging its drawing; a double click on a part on the sheet finds it in the library
 - Built-in, own and imported parts and those of the project are kept apart
-- SMD parts in a section of their own; your own go there by themselves when their first footprint has no holes
 - Names of parts in English, Ukrainian and Russian
 
 ### Own library
@@ -218,8 +217,8 @@ What the program can do now. As of 2026-12-16, after v0.32.698 (with changes not
 
 ### BOM
 - Identical parts in one line, by groups
-- The footprint is chosen from a list in the table, for several selected rows at once
 - Value and comment are edited in the table; a double click shows the parts
+- The footprint is chosen from a list in the table, for several selected rows at once
 - The power common to most resistors is given once under the list; pads for wires are not included
 - Wire links with their wire length, mating parts of connectors
 - Saving to TXT, CSV and PDF

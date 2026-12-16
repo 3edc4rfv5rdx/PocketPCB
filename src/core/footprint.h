@@ -109,10 +109,6 @@ struct Footprint
 bool operator==(const Footprint &a, const Footprint &b);
 inline bool operator!=(const Footprint &a, const Footprint &b) { return !(a == b); }
 
-// True for a footprint of a part on the surface of the board (SMD): it has
-// pads, and none of them has a hole.
-bool isSurfaceMounted(const Footprint &footprint);
-
 // The colour of the body of 'footprint', its first piece's; empty for none.
 QString bodyColor(const Footprint &footprint);
 // 'footprint' with its body in 'color' ("#rrggbb"): the pieces as coloured
