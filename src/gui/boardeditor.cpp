@@ -153,6 +153,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Lay track");
     case Action::ViaAndOtherSide:
         return tr("Via to the other side");
+    case Action::OtherSide:
+        return tr("Switch the track layer");
     case Action::LayWireLink:
         return tr("Lay wire link");
     case Action::DeleteTracks:
@@ -242,7 +244,7 @@ QString BoardEditor::viasCountName()
 void BoardEditor::setTrackSide(BoardSide side)
 {
     if (side != trackSide())
-        viaAndOtherSide();
+        switchSide();
 }
 
 QString BoardEditor::diameterHint()
@@ -425,28 +427,55 @@ void BoardEditor::viaAndOtherSide()
         emit message(tr("The board has copper on one side"));
         return;
     }
-    const BoardSide other = trackSide() == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
+    if (m_tool != Tool::Track || !m_trackFrom) {
+        emit message(tr("Start a track on a pad or a track"));
+        return;
+    }
+    const BoardSide other = otherSide(trackSide());
     m_linkFrom.reset();
+    const NetClass *netClass = trackClass(m_document->design(), m_trackNet, m_trackGroupClass);
+    const Rules &rules = m_document->design().project.rules;
+    Via via;
+    via.id = newObjectId();
+    via.at = trackTarget(m_mouseAt);
+    via.net = m_trackNet;
+    via.drill = netClass != nullptr ? netClass->viaDrill : rules.viaDrill;
+    via.size = netClass != nullptr ? netClass->viaSize : rules.viaSize;
+    const Design before = m_document->design();
+    layTrack(via.at, Action::ViaAndOtherSide, via);
+    m_trackFrom = via.at;
+    m_viaSteps.append(ViaStep{before, m_document->design(), trackSide(), other});
+    if (m_viaSteps.size() > VIA_STEPS_KEPT)
+        m_viaSteps.removeFirst();
+    m_trackSide = other;
+    noteLaid();
+    emit message(sideName(other));
+    emit changed();
+}
+
+void BoardEditor::switchSide()
+{
+    if (!m_active)
+        return;
+    const Design &design = m_document->design();
+    if (design.board.copper != CopperSides::Both) {
+        emit message(tr("The board has copper on one side"));
+        return;
+    }
+    const BoardSide other = otherSide(trackSide());
     if (m_tool == Tool::Track && m_trackFrom) {
-        const NetClass *netClass =
-            trackClass(m_document->design(), m_trackNet, m_trackGroupClass);
-        const Rules &rules = m_document->design().project.rules;
-        Via via;
-        via.id = newObjectId();
-        via.at = trackTarget(m_mouseAt);
-        via.net = m_trackNet;
-        via.drill = netClass != nullptr ? netClass->viaDrill : rules.viaDrill;
-        via.size = netClass != nullptr ? netClass->viaSize : rules.viaSize;
-        const Design before = m_document->design();
-        layTrack(via.at, Action::ViaAndOtherSide, via);
-        m_trackFrom = via.at;
-        m_viaSteps.append(ViaStep{before, m_document->design(), trackSide(), other});
-        if (m_viaSteps.size() > VIA_STEPS_KEPT)
-            m_viaSteps.removeFirst();
+        const std::optional<CopperPoint> copper =
+            copperAt(design.board, design.library, toMm(*m_trackFrom), 0);
+        if (!copper || !copper->top || !copper->bottom || copper->net != m_trackNet) {
+            emit message(tr("A via is needed here") + QStringLiteral(" (V)"));
+            return;
+        }
+        m_linkFrom.reset();
+        // An Undo back to this point goes on from it on the side chosen now.
+        if (!m_laid.isEmpty() && m_laid.last().at == *m_trackFrom)
+            m_laid.last().side = other;
     }
     m_trackSide = other;
-    if (m_tool == Tool::Track && m_trackFrom)
-        noteLaid();
     emit message(sideName(other));
     emit changed();
 }

@@ -97,6 +97,7 @@ public:
         PadNet,
         LayTrack,
         ViaAndOtherSide,
+        OtherSide,
         LayWireLink,
         DeleteTracks,
         DeleteAllTracks,
@@ -183,15 +184,20 @@ public:
     // board's only side of copper, or the one chosen.
     BoardSide trackSide() const;
     // V: while a track is laid, it goes to the cursor, a via is put there
-    // and the track goes on on the other side; else the other side is
-    // chosen. Nothing on a board with copper on one side.
+    // and the track goes on on the other side. Nothing without a track or
+    // on a board with copper on one side.
     void viaAndOtherSide();
+    // S: the other side is chosen, never with a via. A track being laid
+    // goes on there from its last point when the copper at that point is on
+    // both sides (a pad with a hole, a via); else the side stays. Nothing on
+    // a board with copper on one side.
+    void switchSide();
     // J: while a track is laid, it goes to the cursor and a wire link
     // starts there; the next click puts its other end, bare when its shape
     // lets it be (bareLinkShape()), else insulated, and the track goes on
     // from there, or ends on copper of its net. Esc gives the link up.
     void wireLinkAndOn();
-    // Chooses 'side', as V does when it is the other one.
+    // Chooses 'side', as S does when it is the other one.
     void setTrackSide(BoardSide side);
     // M: a click starts a measurement, the next ends it, the one after
     // starts a new one; each end on the nearest point of the board within

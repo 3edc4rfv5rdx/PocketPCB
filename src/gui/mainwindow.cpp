@@ -845,6 +845,8 @@ void MainWindow::createMenus()
     addBoardAction(BoardEditor::Action::ViaAndOtherSide, "actionVia",
                    &BoardEditor::viaAndOtherSide)
         ->setShortcut(QKeySequence(Qt::Key_V));
+    addBoardAction(BoardEditor::Action::OtherSide, "actionOtherSide", &BoardEditor::switchSide)
+        ->setShortcut(QKeySequence(Qt::Key_S));
     addBoardAction(BoardEditor::Action::LayWireLink, "actionWireLink",
                    &BoardEditor::wireLinkAndOn)
         ->setShortcut(QKeySequence(Qt::Key_J));
@@ -2617,18 +2619,20 @@ void MainWindow::createToolBar()
               {int(BoardEditor::Tool::Track), put("actionLayTrack", ToolIcon::Track)},
               {int(BoardEditor::Tool::Measure), put("actionMeasureBoard", ToolIcon::Measure)}},
              m_boardToolActions, m_boardActions);
-    // The via and wire link keys are only in the menu, and only on the board.
+    // The via, side and wire link keys are only in the menu, and only on the
+    // board.
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionVia")));
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionOtherSide")));
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionWireLink")));
-    // The layer tracks are laid on: a click goes to the other one, as V
+    // The layer tracks are laid on: a click goes to the other one, as S
     // does, the arrow chooses one; the picture shows the one chosen in front
     // (see updateTools()).
     QAction *layer = new QAction(tr("Layer"), this);
     layer->setObjectName(QStringLiteral("actionLayer"));
     layer->setToolTip(layer->text() + QStringLiteral(" (")
-                      + QKeySequence(Qt::Key_V).toString(QKeySequence::NativeText)
+                      + QKeySequence(Qt::Key_S).toString(QKeySequence::NativeText)
                       + QLatin1Char(')'));
-    connect(layer, &QAction::triggered, m_boardEditor, &BoardEditor::viaAndOtherSide);
+    connect(layer, &QAction::triggered, m_boardEditor, &BoardEditor::switchSide);
     bar->addAction(layer);
     m_boardActions.append(layer);
     auto *layerButton = qobject_cast<QToolButton *>(bar->widgetForAction(layer));

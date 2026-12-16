@@ -637,11 +637,6 @@ QColor copperColor(BoardSide side)
     return boardLayerColor(copperLayer(side));
 }
 
-BoardSide otherSide(BoardSide side)
-{
-    return side == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
-}
-
 // 'partSide' is the side the part is mounted on: a pad's Front is that side.
 // The copper of 'side', darker when another side is the one shown bright.
 QColor shownCopper(BoardSide side, std::optional<BoardSide> bright)

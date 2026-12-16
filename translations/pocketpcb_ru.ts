@@ -2531,6 +2531,10 @@
         <translation>Переходное на другую сторону</translation>
     </message>
     <message>
+        <source>Switch the track layer</source>
+        <translation>Сменить слой дорожек</translation>
+    </message>
+    <message>
         <source>Top layer</source>
         <translation>Верхний слой</translation>
     </message>
@@ -2541,6 +2545,10 @@
     <message>
         <source>The board has copper on one side</source>
         <translation>У платы медь только с одной стороны</translation>
+    </message>
+    <message>
+        <source>A via is needed here</source>
+        <translation>Здесь нужно переходное отверстие</translation>
     </message>
     <message>
         <source>Start a track on a pad or a track</source>

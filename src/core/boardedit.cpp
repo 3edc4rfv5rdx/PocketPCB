@@ -449,11 +449,6 @@ Board withBoardTextsChanged(const Board &board, const QSet<ObjectId> &ids, Chang
     return result;
 }
 
-BoardSide otherSide(BoardSide side)
-{
-    return side == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
-}
-
 } // namespace
 
 QString offeredBoardText(const TitleBlock &block)

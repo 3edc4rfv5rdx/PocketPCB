@@ -2531,6 +2531,10 @@
         <translation>Перехідний на інший бік</translation>
     </message>
     <message>
+        <source>Switch the track layer</source>
+        <translation>Змінити шар доріжок</translation>
+    </message>
+    <message>
         <source>Top layer</source>
         <translation>Верхній шар</translation>
     </message>
@@ -2541,6 +2545,10 @@
     <message>
         <source>The board has copper on one side</source>
         <translation>У плати мідь лише з одного боку</translation>
+    </message>
+    <message>
+        <source>A via is needed here</source>
+        <translation>Тут потрібен перехідний отвір</translation>
     </message>
     <message>
         <source>Start a track on a pad or a track</source>

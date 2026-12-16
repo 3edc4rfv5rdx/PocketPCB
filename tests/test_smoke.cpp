@@ -2625,6 +2625,61 @@ private slots:
         QCOMPARE(placements().at(0).at, Point());
     }
 
+    // S goes to the other side with no via, while a track is laid only from
+    // copper on both sides; V puts a via, and does nothing without a track.
+    void trackSideIsSwitchedWithoutAVia()
+    {
+        MainWindow window;
+        BoardEditor *editor = window.boardEditor();
+        window.showPage(window.designItem()->boardPage());
+        window.canvas()->setGridStep(NM_PER_MM);
+        window.canvas()->setView(QPointF(10, 0), 20);
+        Design design = window.document()->design();
+        design.board.copper = CopperSides::Both;
+        Via via;
+        via.id = newObjectId();
+        via.at = Point();
+        via.net = QStringLiteral("N1");
+        via.drill = NM_PER_MM;
+        via.size = 2 * NM_PER_MM;
+        design.board.vias = {via};
+        window.document()->change(QStringLiteral("via"), design, window.designItem()->boardPage());
+        const auto board = [&window] { return window.document()->design().board; };
+        const auto click = [editor](const QPointF &at) {
+            editor->move(at);
+            editor->press(at);
+            editor->release(at);
+        };
+        QAction *side = window.findChild<QAction *>(QStringLiteral("actionOtherSide"));
+        QVERIFY(side != nullptr);
+        editor->setTrackSide(BoardSide::Top);
+        QCOMPARE(editor->trackSide(), BoardSide::Top);
+        editor->viaAndOtherSide();
+        QCOMPARE(editor->trackSide(), BoardSide::Top);
+        side->trigger();
+        QCOMPARE(editor->trackSide(), BoardSide::Bottom);
+        side->trigger();
+
+        // Begun on the via, the track goes on from it at the bottom.
+        editor->startLayingTracks();
+        click(QPointF(0, 0));
+        editor->move(QPointF(5, 0));
+        side->trigger();
+        QCOMPARE(editor->trackSide(), BoardSide::Bottom);
+        QCOMPARE(board().vias.size(), 1);
+        QVERIFY(board().tracks.isEmpty());
+        click(QPointF(5, 0));
+        QCOMPARE(board().tracks.size(), 1);
+        QCOMPARE(board().tracks.first().side, BoardSide::Bottom);
+        // From the middle of the board only with a via.
+        side->trigger();
+        QCOMPARE(editor->trackSide(), BoardSide::Bottom);
+        editor->move(QPointF(10, 0));
+        editor->viaAndOtherSide();
+        QCOMPARE(editor->trackSide(), BoardSide::Top);
+        QCOMPARE(board().vias.size(), 2);
+    }
+
     void boardOutlineIsEditedOnTheBoard()
     {
         MainWindow window;

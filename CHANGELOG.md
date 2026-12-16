@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: V only puts a via; S and the Layer button switch the side of tracks without one, also from a pad a track stands on
 - F: Class of the chosen wires takes wires of several nets at once
 - F: Sheet background is also in the menu of a sheet's tab and in View > Sheet
 - N: Now beside the date in Project properties puts today into it

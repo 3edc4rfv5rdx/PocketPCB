@@ -12,6 +12,11 @@ namespace ppcb {
 // A side of the board.
 enum class BoardSide { Top, Bottom };
 
+inline BoardSide otherSide(BoardSide side)
+{
+    return side == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
+}
+
 // The layers of the board: each side has its copper, solder mask, silkscreen
 // and solder paste (for parts on the surface, later); the outline is one
 // for both. What is shown on the screen goes by layer.
