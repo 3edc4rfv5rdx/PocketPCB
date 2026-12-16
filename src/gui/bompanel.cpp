@@ -8,18 +8,26 @@
 #include "sheetedit.h"
 #include "sheeteditor.h"
 
+#include <QApplication>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QPagedPaintDevice>
 #include <QPainter>
 #include <QPdfWriter>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QStyle>
+#include <QStyleOption>
+#include <QStyledItemDelegate>
 #include <QTableWidget>
 #include <QTextDocument>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace ppcb {
 
@@ -54,6 +62,43 @@ public:
     }
 };
 
+// Of an item of the Footprint column: true when another can be chosen.
+const int CHOICE_ROLE = Qt::UserRole;
+// The side of the square the arrow of such an item is drawn in, in pixels.
+const int ARROW_SIZE = 16;
+
+// Draws an arrow at the right of a footprint that can be changed, as a
+// drop-down list has.
+class FootprintDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::paint(painter, option, index);
+        if (!index.data(CHOICE_ROLE).toBool())
+            return;
+        QStyleOption arrow;
+        arrow.state = QStyle::State_Enabled;
+        arrow.palette = option.palette;
+        arrow.rect = QRect(option.rect.right() - ARROW_SIZE + 1,
+                           option.rect.center().y() - ARROW_SIZE / 2, ARROW_SIZE, ARROW_SIZE);
+        const QStyle *style = option.widget != nullptr ? option.widget->style()
+                                                       : QApplication::style();
+        style->drawPrimitive(QStyle::PE_IndicatorArrowDown, &arrow, painter, option.widget);
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        QSize size = QStyledItemDelegate::sizeHint(option, index);
+        if (index.data(CHOICE_ROLE).toBool())
+            size.rwidth() += ARROW_SIZE;
+        return size;
+    }
+};
+
 } // namespace
 
 BomPanel::BomPanel(Document *document, QWidget *parent)
@@ -72,6 +117,8 @@ BomPanel::BomPanel(Document *document, QWidget *parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
                              | QAbstractItemView::AnyKeyPressed);
+    m_table->setItemDelegateForColumn(Footprint, new FootprintDelegate(m_table));
+    m_table->viewport()->installEventFilter(this);
 
     QPushButton *textButton = new QPushButton(tr("Export TXT"), this);
     QPushButton *csvButton = new QPushButton(tr("Export CSV"), this);
@@ -112,6 +159,10 @@ QString BomPanel::bomTitle()
 
 void BomPanel::refresh()
 {
+    // The same parts stay selected, on whatever lines they come to be.
+    QSet<ObjectId> selected;
+    for (const BomRow &row : selectedParts())
+        selected.unite(row.ids);
     m_rows = bomRows(m_document->design().schematic, m_document->design().library);
     m_rows.append(linkRows(m_document->design().board));
     m_lineRows.clear();
@@ -157,6 +208,8 @@ void BomPanel::refresh()
                 static_cast<ValueItem *>(item)->power =
                     power != commonPower ? formatPower(power) : QString();
             }
+            if (c == Footprint)
+                item->setData(CHOICE_ROLE, r != NO_ROW && hasOtherFootprints(m_rows.at(r)));
             item->setText(fields.at(c));
             item->setFont(r == NO_ROW ? headingFont : m_table->font());
             Qt::ItemFlags flags = Qt::ItemIsEnabled;
@@ -172,6 +225,16 @@ void BomPanel::refresh()
                                        ? Qt::AlignRight | Qt::AlignVCenter
                                        : Qt::AlignLeft | Qt::AlignVCenter);
         }
+    }
+    m_table->clearSelection();
+    for (int line = 0; line < m_lineRows.size(); ++line) {
+        const BomRow *row = rowOfLine(line);
+        // A row that other parts have joined is not selected: the next
+        // change would go to them too.
+        if (row != nullptr && !row->link && !row->mating && selected.contains(row->ids))
+            m_table->selectionModel()->select(m_table->model()->index(line, 0),
+                                              QItemSelectionModel::Select
+                                                  | QItemSelectionModel::Rows);
     }
     m_note->setText(powerNote());
     m_note->setVisible(!m_note->text().isEmpty());
@@ -232,6 +295,98 @@ void BomPanel::cellEdited(QTableWidgetItem *item)
     m_document->change(name, design, -1, row.ids);
     // Nothing changed: the table shows the row again as it is.
     refresh();
+}
+
+QList<BomRow> BomPanel::selectedParts() const
+{
+    QList<BomRow> rows;
+    for (const QModelIndex &index : m_table->selectionModel()->selectedRows()) {
+        const BomRow *row = rowOfLine(index.row());
+        if (row != nullptr && !row->link && !row->mating)
+            rows.append(*row);
+    }
+    return rows;
+}
+
+bool BomPanel::hasOtherFootprints(const BomRow &row) const
+{
+    const QStringList allowed = commonFootprints({row}, m_document->design().library);
+    return allowed.size() > 1 || (allowed.size() == 1 && allowed.first() != row.footprint);
+}
+
+bool BomPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_table->viewport()
+        && (event->type() == QEvent::MouseButtonPress
+            || event->type() == QEvent::MouseButtonDblClick)) {
+        const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
+        const QTableWidgetItem *item = m_table->itemAt(mouse->position().toPoint());
+        // With Ctrl or Shift the press selects rows, as on any other cell.
+        if (mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier
+            && item != nullptr && item->column() == Footprint
+            && item->data(CHOICE_ROLE).toBool()) {
+            showFootprintMenu(item->row());
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void BomPanel::showFootprintMenu(int line)
+{
+    const BomRow *pressed = rowOfLine(line);
+    if (pressed == nullptr)
+        return;
+    const QPoint at = m_table->viewport()->mapToGlobal(
+        m_table->visualRect(m_table->model()->index(line, Footprint)).bottomLeft());
+    // Copies: a value still being typed is set when the table takes the
+    // focus, which builds the rows anew.
+    QList<BomRow> rows{*pressed};
+    if (m_table->selectionModel()->isRowSelected(line, QModelIndex()))
+        rows = selectedParts();
+    else
+        m_table->selectRow(line);
+    m_table->setFocus();
+
+    QMenu *menu = new QMenu(this);
+    menu->setObjectName(QStringLiteral("bomFootprintMenu"));
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    // A press beside the menu only closes it, as with a drop-down list.
+    menu->setAttribute(Qt::WA_NoMouseReplay);
+    const QStringList footprints = commonFootprints(rows, m_document->design().library);
+    for (const QString &footprint : footprints) {
+        QAction *action = menu->addAction(footprint);
+        action->setCheckable(true);
+        action->setChecked(std::all_of(rows.cbegin(), rows.cend(), [&footprint](const BomRow &row) {
+            return row.footprint == footprint;
+        }));
+        connect(action, &QAction::triggered, this,
+                [this, rows, footprint] { setFootprint(rows, footprint); });
+    }
+    if (footprints.isEmpty())
+        menu->addAction(tr("The selected parts have no footprint in common"))->setEnabled(false);
+    menu->popup(at);
+}
+
+void BomPanel::setFootprint(const QList<BomRow> &rows, const QString &footprint)
+{
+    QSet<ObjectId> ids;
+    QStringList designators;
+    for (const BomRow &row : rows) {
+        ids.unite(row.ids);
+        designators.append(row.designators);
+    }
+    // Units of one part may be in rows of their own, by their comments.
+    designators.removeDuplicates();
+    std::sort(designators.begin(), designators.end(), designatorLess);
+    Design design = m_document->design();
+    const QSet<ObjectId> all = withUnitSiblings(design.schematic, design.library, ids);
+    for (Sheet &sheet : design.schematic.sheets)
+        sheet = withComponentFootprint(sheet, all, footprint);
+    // No page: undoing it leaves this tab shown.
+    m_document->change(SheetEditor::actionName(SheetEditor::Action::Footprint) + QLatin1Char(' ')
+                           + designatorRanges(designators),
+                       design, -1, all);
 }
 
 QList<QStringList> BomPanel::table() const

@@ -199,6 +199,27 @@ QList<BomRow> bomRows(const Schematic &schematic, const Library &library)
     return rows;
 }
 
+QStringList commonFootprints(const QList<BomRow> &rows, const Library &library)
+{
+    QStringList common;
+    bool first = true;
+    for (const BomRow &row : rows) {
+        if (row.link || row.mating)
+            continue;
+        const Part *part = library.findPart(row.part);
+        if (part == nullptr)
+            return {};
+        if (first)
+            common = part->footprints;
+        else
+            common.removeIf([part](const QString &name) {
+                return !part->footprints.contains(name);
+            });
+        first = false;
+    }
+    return common;
+}
+
 Coord insulatedLinkLength(Coord apart)
 {
     const double wire = double(apart) * (1 + INSULATED_SPARE_SHARE) + 2.0 * double(LINK_LEAD);

@@ -23,7 +23,8 @@ class Document;
 // a heading line over each group of parts. The rated power most components
 // have is said once below the table; another one follows the value. The
 // value and the comment are typed in the table, for every component of the
-// row as one step. A double click on the designators shows
+// row as one step. The footprint is chosen from a menu its cell opens, for
+// every component of the selected rows as one step. A double click on the designators shows
 // those components. The table is written into the project's output folder
 // as plain text, comma separated values or PDF.
 class BomPanel : public QWidget
@@ -58,6 +59,10 @@ signals:
     // The designators of a row were double clicked: these components.
     void componentsChosen(const QSet<ObjectId> &ids);
 
+protected:
+    // A press on a footprint that can be changed opens the menu of them.
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     enum Column { Designators, Value, Quantity, Footprint, Comment, ColumnCount };
     // What a line of the table shows: no row for a group heading.
@@ -65,6 +70,15 @@ private:
 
     void refresh();
     void cellEdited(QTableWidgetItem *item);
+    // True when the parts of 'row' allow another footprint than theirs.
+    bool hasOtherFootprints(const BomRow &row) const;
+    // Opens the menu of the footprints for the row on 'line', or for all the
+    // selected rows when it is one of them.
+    void showFootprintMenu(int line);
+    // Gives the components of 'rows' 'footprint', as one step.
+    void setFootprint(const QList<BomRow> &rows, const QString &footprint);
+    // The selected rows but those of wire links and mating parts.
+    QList<BomRow> selectedParts() const;
     // The row shown on 'line' of the table; null for a group heading.
     const BomRow *rowOfLine(int line) const;
     // The line below the table naming the rated power most components

@@ -52,6 +52,7 @@
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTableWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QTemporaryDir>
@@ -1880,8 +1881,65 @@ private slots:
 
         // The open project's parts are a section of their own.
         QVERIFY(window.openProject(QStringLiteral(PPCB_SOURCE_DIR "/examples/demo/demo.ppcb")));
-        QCOMPARE(tree->topLevelItemCount(), 3);
-        QCOMPARE(tree->topLevelItem(2)->text(0), QStringLiteral("Project"));
+        QCOMPARE(tree->topLevelItemCount(), 2);
+        QCOMPARE(tree->topLevelItem(1)->text(0), QStringLiteral("Project"));
+    }
+
+    void bomChangesTheFootprintOfTheSelectedRows()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(window.openProject(QStringLiteral(PPCB_SOURCE_DIR "/examples/demo/demo.ppcb")));
+        window.findChild<QDockWidget *>(QStringLiteral("bomDock"))->show();
+        auto *table = window.findChild<QTableWidget *>(QStringLiteral("bomTable"));
+        QVERIFY(table != nullptr);
+        const auto footprintOf = [&window](int component) {
+            return window.document()->design().schematic.sheets.at(0).components.at(component)
+                .footprint;
+        };
+        // R1 10k on resistor-10.16, R2 4.7k on resistor-vertical: a row each.
+        const QList<QTableWidgetItem *> first =
+            table->findItems(QStringLiteral("resistor-10.16"), Qt::MatchExactly);
+        const QList<QTableWidgetItem *> second =
+            table->findItems(QStringLiteral("resistor-vertical"), Qt::MatchExactly);
+        QCOMPARE(first.size(), 1);
+        QCOMPARE(second.size(), 1);
+        const int line = first.first()->row();
+        const int column = first.first()->column();
+        table->clearSelection();
+        for (const int each : {line, second.first()->row()})
+            table->selectionModel()->select(table->model()->index(each, 0),
+                                            QItemSelectionModel::Select
+                                                | QItemSelectionModel::Rows);
+
+        // A press on the footprint keeps the rows selected and opens the
+        // footprints they have in common.
+        const auto choose = [&](const QString &footprint) {
+            table->scrollToItem(table->item(line, column));
+            QTest::mousePress(table->viewport(), Qt::LeftButton, Qt::NoModifier,
+                              table->visualItemRect(table->item(line, column)).center());
+            auto *menu = window.findChild<QMenu *>(QStringLiteral("bomFootprintMenu"));
+            QVERIFY(menu != nullptr);
+            for (QAction *action : menu->actions()) {
+                QVERIFY(!action->isChecked() || footprintOf(0) == footprintOf(1));
+                if (action->text() == footprint)
+                    action->trigger();
+            }
+            delete menu;
+        };
+        const int steps = window.document()->undoStack()->count();
+        choose(QStringLiteral("resistor-vertical"));
+        QCOMPARE(footprintOf(0), QStringLiteral("resistor-vertical"));
+        QCOMPARE(footprintOf(1), QStringLiteral("resistor-vertical"));
+        QCOMPARE(window.document()->undoStack()->count(), steps + 1);
+        // Both rows are still selected: the next choice goes to both too.
+        choose(QStringLiteral("resistor-10.16"));
+        QCOMPARE(footprintOf(0), QStringLiteral("resistor-10.16"));
+        QCOMPARE(footprintOf(1), QStringLiteral("resistor-10.16"));
+        window.document()->undoStack()->setIndex(steps);
+        QCOMPARE(footprintOf(0), QStringLiteral("resistor-10.16"));
+        QCOMPARE(footprintOf(1), QStringLiteral("resistor-vertical"));
     }
 
     void propertiesPanelEditsTheChosenComponents()

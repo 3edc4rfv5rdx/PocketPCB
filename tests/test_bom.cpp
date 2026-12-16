@@ -99,6 +99,27 @@ private slots:
         QCOMPARE(rows.at(0).ids, QSet<ObjectId>({ObjectId{1}, ObjectId{2}, ObjectId{3}}));
     }
 
+    void commonFootprintsAreThoseOfEveryPart()
+    {
+        Library library;
+        library.parts[QStringLiteral("a")].footprints = {QStringLiteral("x"), QStringLiteral("y"),
+                                                         QStringLiteral("z")};
+        library.parts[QStringLiteral("b")].footprints = {QStringLiteral("z"), QStringLiteral("y")};
+        BomRow a;
+        a.part = QStringLiteral("a");
+        BomRow b;
+        b.part = QStringLiteral("b");
+        BomRow link;
+        link.link = true;
+        BomRow missing;
+        missing.part = QStringLiteral("none");
+        QCOMPARE(commonFootprints({a, link}, library), library.parts.value(a.part).footprints);
+        QCOMPARE(commonFootprints({a, b}, library),
+                 QStringList({QStringLiteral("y"), QStringLiteral("z")}));
+        QVERIFY(commonFootprints({a, missing}, library).isEmpty());
+        QVERIFY(commonFootprints({}, library).isEmpty());
+    }
+
     // A wire pad is a pad on the board, nothing to buy: it has no row. A
     // part that stands on wire pads for its own wires, being no connector,
     // has one.

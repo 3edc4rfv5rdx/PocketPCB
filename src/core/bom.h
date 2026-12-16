@@ -53,6 +53,11 @@ struct BomRow
 // mating part, by their first designators.
 QList<BomRow> bomRows(const Schematic &schematic, const Library &library);
 
+// The footprints every part of 'rows' allows (Part::footprints), in the
+// order of the first one's; none when a part is missing from 'library'. Rows
+// of wire links and of mating parts have no footprint and are left out.
+QStringList commonFootprints(const QList<BomRow> &rows, const Library &library);
+
 // The rows of the wire links of 'board', all of LINK_GROUP: one for the
 // bare links of each length, the distance between their holes, and one
 // for the insulated ones of each length, that distance and a share more

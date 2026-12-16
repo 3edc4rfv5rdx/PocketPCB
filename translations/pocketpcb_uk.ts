@@ -122,6 +122,10 @@
 <context>
     <name>ppcb::BomPanel</name>
     <message>
+        <source>The selected parts have no footprint in common</source>
+        <translation>У вибраних деталей немає спільного посадкового місця</translation>
+    </message>
+    <message>
         <source>BOM</source>
         <translation>Перелік</translation>
     </message>

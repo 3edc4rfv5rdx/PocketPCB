@@ -218,6 +218,7 @@ What the program can do now. As of 2026-12-16, after v0.32.698 (with changes not
 
 ### BOM
 - Identical parts in one line, by groups
+- The footprint is chosen from a list in the table, for several selected rows at once
 - Value and comment are edited in the table; a double click shows the parts
 - The power common to most resistors is given once under the list; pads for wires are not included
 - Wire links with their wire length, mating parts of connectors
