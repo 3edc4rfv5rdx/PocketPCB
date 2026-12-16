@@ -1704,6 +1704,38 @@ private slots:
                            {h(8, 8), h(8, 20)}}));
     }
 
+    // A cross on a level line, a part hanging on it by a short wire and
+    // another wire coming down to it: the part moved sideways, its wire
+    // slides along the line alone and stays straight, the rest stays.
+    void aBranchSlidesOffACross()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        Component part = gridPart(h(0, 8));
+        part.rotation = 90;
+        sheet.components = {part};
+        // The upright two first: the line the branch is on is not the first
+        // straight one found.
+        sheet.wires = {wire({h(0, -8), h(0, 0)}), wire({h(0, 4), h(0, 0)}),
+                       wire({h(-10, 0), h(0, 0)}), wire({h(0, 0), h(10, 0)})};
+        const QSet<ObjectId> ids = {part.id};
+        const auto dragged = [&](const Point &delta) {
+            bool refused = true;
+            const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, delta), ids,
+                                                   library, &refused);
+            return refused ? QList<QList<Point>>() : runShapes(moved, library);
+        };
+        for (const Coord dy : {0, 2}) {
+            QCOMPARE(dragged(h(2, dy)),
+                     shapesOf({{h(0, -8), h(0, 0)}, {h(-10, 0), h(0, 0)}, {h(0, 0), h(2, 0)},
+                               {h(2, 0), h(10, 0)}, {h(2, 0), h(2, 4 + dy)}}));
+        }
+        // Moved only away from the line: the cross stays.
+        QCOMPARE(dragged(h(0, 2)),
+                 shapesOf({{h(0, -8), h(0, 0)}, {h(-10, 0), h(0, 0)}, {h(0, 0), h(10, 0)},
+                           {h(0, 0), h(0, 6)}}));
+    }
+
     // An upright wire between two level rails, moved whole: its ends slide
     // along the rails, as those of its segment do, instead of staying with
     // bends back to them.

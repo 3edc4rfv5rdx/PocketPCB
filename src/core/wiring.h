@@ -229,9 +229,10 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // the wire it slides into reaches; so does a node where a straight wire
 // square to such a line ends whose far end goes; but that wire slides on
 // through the nodes it comes to, to the end of the straight line, leaving
-// its node and the line as they are. A node on a straight line
-// of wires whose far ends go the same way goes with them. Any other node
-// stays.
+// its node and the line as they are, and so it does, however far, where
+// more wires than the line's two and it end there, as at a cross. A node
+// on a straight line of wires whose far ends go the same way goes with
+// them. Any other node stays.
 // Each run not moved then follows its two nodes: shifted whole when both
 // go the same way, left as it is when they only changed places, as on two
 // pins of a part mirrored; else stretched from its end: a last segment with

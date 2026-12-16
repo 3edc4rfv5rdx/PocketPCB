@@ -359,9 +359,9 @@ private:
     // Those of them the wire is led to as drawn, a leg added (extendedTo()),
     // not stretched.
     QSet<QPair<ObjectId, bool>> m_drawn;
-    // The ends of branches that slide along their line past the next node,
-    // leaving their own, by wire and whether it is the last end, with where
-    // each goes (slidThrough()).
+    // The ends of branches that slide along their line without their node,
+    // past the next one or where other wires hold their own, by wire and
+    // whether it is the last end, with where each goes (slidThrough()).
     QHash<QPair<ObjectId, bool>, Point> m_slid;
     QList<Node> m_nodes;
     QHash<quint64, int> m_nodeAt;
@@ -427,7 +427,7 @@ private:
     }
 
     // Where the end of the wire 'id' of 'before' at 'point', its last when
-    // 'last', goes: where it was pulled to or slid to past the next node,
+    // 'last', goes: where it was pulled to or slid to without its node,
     // else where its node goes.
     Point endTarget(const ObjectId &id, bool last, const Point &point) const
     {
@@ -527,14 +527,17 @@ private:
     }
 
     // The two ends of 'ends' that make one straight line through the node,
-    // level or upright, as indexes into 'ends'; none when there are no such
-    // two.
-    std::optional<QPair<int, int>> lineOf(const QList<End> &ends) const
+    // level or upright, as indexes into 'ends', and square to the wire of
+    // 'branch' when given; none when there are no such two.
+    std::optional<QPair<int, int>> lineOf(const QList<End> &ends,
+                                          const std::optional<End> &branch = std::nullopt) const
     {
         for (int a = 0; a < ends.size(); ++a) {
             for (int b = a + 1; b < ends.size(); ++b) {
                 const Point legA = legOf(ends.at(a));
                 const Point legB = legOf(ends.at(b));
+                if (branch && dot(legOf(*branch), legA) != 0)
+                    continue;
                 if ((legA.x == 0 || legA.y == 0) && cross(legA, legB) == 0 && dot(legA, legB) < 0)
                     return qMakePair(a, b);
             }
@@ -607,6 +610,21 @@ private:
         }
     }
 
+    // True when the line 'line' of the node 'node', which stays, still
+    // reaches 'to', where slidAlong() slides a branch on it: the wire there
+    // goes nowhere but along itself, and not back past 'to'.
+    bool staysUnder(const Node &node, const QPair<int, int> &line, const Point &to) const
+    {
+        const Point along = to - node.at;
+        const bool first = dot(legOf(node.free.at(line.first)), along) > 0;
+        const End end = node.free.at(first ? line.first : line.second);
+        const Point shift = farShift(end);
+        if (cross(legOf(End(end.first, !end.second)), shift) != 0)
+            return false;
+        return m_before.wires.at(end.first).points.size() != 2
+               || dot(node.at + legOf(end) + shift - to, along) >= 0;
+    }
+
     // How far the far end of the wire of 'end' goes.
     Point farShift(const End &end) const
     {
@@ -648,7 +666,8 @@ private:
     // one on a straight line of wires whose two far ends go the same way
     // goes with them; one where a straight wire square to such a line ends,
     // whose other end goes, slides along the line with it, or, past the
-    // next node, that wire's end alone does (slidThrough()); any other stays.
+    // next node or with more wires ending there, that wire's end alone does
+    // (slidThrough()); any other stays.
     void placeNodes()
     {
         for (Node &node : m_nodes) {
@@ -736,29 +755,29 @@ private:
                 }
             }
         }
-        // A branch square to a line, whose far end goes: its node slides.
+        // A branch square to a line, whose far end goes: its node slides;
+        // past the next node, or where other wires end there too, the branch
+        // goes alone, and they and the line stay.
         for (Node &node : m_nodes) {
-            if (node.target || node.free.size() != 3)
+            if (node.target || node.free.size() < 3)
                 continue;
-            const std::optional<QPair<int, int>> line = lineOf(node.free);
-            if (!line)
-                continue;
-            const int branch = 3 - line->first - line->second;
-            const End end = node.free.at(branch);
-            const QList<Point> &p = m_before.wires.at(end.first).points;
-            if (p.size() != 2 || dot(legOf(end), legOf(node.free.at(line->first))) != 0)
-                continue;
-            const Point far = end.second ? p.first() : p.last();
-            const Point pull = targetOf(far) - far;
-            if (pull == Point())
-                continue;
-            const Point within = slidAlong(node, *line, pull);
-            const Point to = slidThrough(node, *line, pull);
-            // Past the next node the branch goes alone: the line stays.
-            if (to == within)
-                node.target = within;
-            else
-                m_slid.insert(qMakePair(m_before.wires.at(end.first).id, end.second), to);
+            for (const End &end : std::as_const(node.free)) {
+                const std::optional<QPair<int, int>> line = lineOf(node.free, end);
+                if (!line || m_before.wires.at(end.first).points.size() != 2)
+                    continue;
+                const Point far = endOf(End(end.first, !end.second));
+                const Point pull = targetOf(far) - far;
+                const Point within = slidAlong(node, *line, pull);
+                const Point to = slidThrough(node, *line, pull);
+                if (to == node.at)
+                    continue;
+                if (to == within && node.free.size() == 3) {
+                    node.target = within;
+                    break;
+                }
+                if (to != within || staysUnder(node, *line, to))
+                    m_slid.insert(qMakePair(m_before.wires.at(end.first).id, end.second), to);
+            }
         }
     }
 
