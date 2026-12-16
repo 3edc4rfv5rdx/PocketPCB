@@ -359,6 +359,10 @@ private:
     // Those of them the wire is led to as drawn, a leg added (extendedTo()),
     // not stretched.
     QSet<QPair<ObjectId, bool>> m_drawn;
+    // The ends of branches that slide along their line past the next node,
+    // leaving their own, by wire and whether it is the last end, with where
+    // each goes (slidThrough()).
+    QHash<QPair<ObjectId, bool>, Point> m_slid;
     QList<Node> m_nodes;
     QHash<quint64, int> m_nodeAt;
     // The wires as they are laid.
@@ -423,10 +427,12 @@ private:
     }
 
     // Where the end of the wire 'id' of 'before' at 'point', its last when
-    // 'last', goes: where it was pulled to, else where its node goes.
+    // 'last', goes: where it was pulled to or slid to past the next node,
+    // else where its node goes.
     Point endTarget(const ObjectId &id, bool last, const Point &point) const
     {
-        return m_pulled.value(qMakePair(id, last), targetOf(point));
+        const QPair<ObjectId, bool> end = qMakePair(id, last);
+        return m_pulled.value(end, m_slid.value(end, targetOf(point)));
     }
 
     // Where the end at 'point' of a moved wire, which took it to 'now', is
@@ -559,6 +565,55 @@ private:
         return m_nodeAt.value(key(end.second ? p.first() : p.last()), -1);
     }
 
+    // Where a branch ending on the node 'node' of the line 'line' slides
+    // when pulled by 'pull': as slidAlong(), but on through the nodes on the
+    // line as far as the line goes on straight and stays where it is.
+    Point slidThrough(const Node &node, const QPair<int, int> &line, const Point &pull) const
+    {
+        const Point leg = legOf(node.free.at(line.first));
+        const Point along = leg.y == 0 ? Point{pull.x, 0} : Point{0, pull.y};
+        Point reached = slidAlong(node, line, pull);
+        if (reached == node.at + along)
+            return reached;
+        End end = node.free.at(dot(leg, along) > 0 ? line.first : line.second);
+        while (true) {
+            // The line goes on from the far end of a straight wire only, one
+            // that goes nowhere but along the line.
+            const int n = farNode(end);
+            if (n < 0 || m_before.wires.at(end.first).points.size() != 2
+                || cross(along, farShift(end)) != 0)
+                return reached;
+            const Node &next = m_nodes.at(n);
+            const auto on = std::find_if(next.free.cbegin(), next.free.cend(), [&](const End &e) {
+                return cross(legOf(e), along) == 0 && dot(legOf(e), along) > 0;
+            });
+            if (on == next.free.cend())
+                return reached;
+            // Where the first segment of the next wire ends: its far end may
+            // go along its last segment, which leaves its corners.
+            const End far(on->first, !on->second);
+            const Point shift = farShift(*on);
+            if (cross(legOf(far), shift) != 0)
+                return reached;
+            Point stop = next.at + legOf(*on);
+            if (m_before.wires.at(on->first).points.size() == 2)
+                stop = stop + shift;
+            if (dot(stop - reached, along) <= 0)
+                return reached;
+            if (dot(node.at + along - stop, along) <= 0)
+                return node.at + along;
+            reached = stop;
+            end = *on;
+        }
+    }
+
+    // How far the far end of the wire of 'end' goes.
+    Point farShift(const End &end) const
+    {
+        const Point far = endOf(End(end.first, !end.second));
+        return endTarget(m_before.wires.at(end.first).id, !end.second, far) - far;
+    }
+
     // How far the far end of a straight line of wires goes, the line
     // leaving the node 'from' by the wire of 'end' and going on straight
     // through each node not placed yet: where it stops, a node placed
@@ -592,7 +647,8 @@ private:
     // two wires through it, when that is all that lies on it (slidAlong());
     // one on a straight line of wires whose two far ends go the same way
     // goes with them; one where a straight wire square to such a line ends,
-    // whose other end goes, slides along the line with it; any other stays.
+    // whose other end goes, slides along the line with it, or, past the
+    // next node, that wire's end alone does (slidThrough()); any other stays.
     void placeNodes()
     {
         for (Node &node : m_nodes) {
@@ -694,8 +750,15 @@ private:
                 continue;
             const Point far = end.second ? p.first() : p.last();
             const Point pull = targetOf(far) - far;
-            if (pull != Point())
-                node.target = slidAlong(node, *line, pull);
+            if (pull == Point())
+                continue;
+            const Point within = slidAlong(node, *line, pull);
+            const Point to = slidThrough(node, *line, pull);
+            // Past the next node the branch goes alone: the line stays.
+            if (to == within)
+                node.target = within;
+            else
+                m_slid.insert(qMakePair(m_before.wires.at(end.first).id, end.second), to);
         }
     }
 
@@ -962,10 +1025,16 @@ private:
             if (std::get<1>(onNow) <= std::get<1>(onThen) && std::get<2>(onNow) <= std::get<2>(onThen))
                 continue;
             const Obstacles obstacles = obstaclesFor(i, left);
+            // The branches slid onto it stay on it too.
+            QList<Point> kept = keptOn(wire.id);
+            for (const Point &to : m_slid) {
+                if (passesThrough(wire, to))
+                    kept.append(to);
+            }
             const QList<Point> round =
                 bestFine(waysFrom(wire.points.mid(0, wire.points.size() - 1), 1,
                                   wire.points.last(), obstacles),
-                         keptOn(wire.id), obstacles);
+                         kept, obstacles);
             if (!round.isEmpty())
                 m_laid[i].points = round;
         }

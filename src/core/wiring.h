@@ -227,7 +227,9 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // the ends of two wires in one straight line slides along that line, by as
 // much of the move as goes along it, no further than the first segment of
 // the wire it slides into reaches; so does a node where a straight wire
-// square to such a line ends whose far end goes. A node on a straight line
+// square to such a line ends whose far end goes; but that wire slides on
+// through the nodes it comes to, to the end of the straight line, leaving
+// its node and the line as they are. A node on a straight line
 // of wires whose far ends go the same way goes with them. Any other node
 // stays.
 // Each run not moved then follows its two nodes: shifted whole when both

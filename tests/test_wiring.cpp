@@ -1671,6 +1671,39 @@ private slots:
                  shapesOf({{mm(-20, 5), mm(26, 5)}, {mm(26, 5), mm(40, 5)}}));
     }
 
+    // A part over a level line, joined to it by a short wire down from its
+    // pin, with a second branch going down from the line further on: moved
+    // past that branch, the wire slides along the line with the pin and
+    // stays straight, as far as the line goes; the line stays as it is.
+    void aBranchSlidesAlongItsLinePastAnotherBranch()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        Component part = gridPart(h(0, 0));
+        part.rotation = 90;
+        sheet.components = {part};
+        sheet.wires = {wire({h(0, 4), h(0, 8)}), wire({h(-10, 8), h(0, 8)}),
+                       wire({h(0, 8), h(8, 8)}), wire({h(8, 8), h(20, 8)}),
+                       wire({h(8, 8), h(8, 20)})};
+        const QSet<ObjectId> ids = {part.id};
+        const auto dragged = [&](const Point &delta) {
+            bool refused = true;
+            const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, delta), ids,
+                                                   library, &refused);
+            return refused ? QList<QList<Point>>() : runShapes(moved, library);
+        };
+        // Short of the other branch, past it, and to the end of the line.
+        QCOMPARE(dragged(h(4, -2)),
+                 shapesOf({{h(4, 2), h(4, 8)}, {h(-10, 8), h(4, 8)}, {h(4, 8), h(8, 8)},
+                           {h(8, 8), h(20, 8)}, {h(8, 8), h(8, 20)}}));
+        QCOMPARE(dragged(h(14, -2)),
+                 shapesOf({{h(14, 2), h(14, 8)}, {h(-10, 8), h(8, 8)}, {h(8, 8), h(14, 8)},
+                           {h(14, 8), h(20, 8)}, {h(8, 8), h(8, 20)}}));
+        QCOMPARE(dragged(h(20, -2)),
+                 shapesOf({{h(-10, 8), h(8, 8)}, {h(8, 8), h(20, 8), h(20, 2)},
+                           {h(8, 8), h(8, 20)}}));
+    }
+
     // An upright wire between two level rails, moved whole: its ends slide
     // along the rails, as those of its segment do, instead of staying with
     // bends back to them.
