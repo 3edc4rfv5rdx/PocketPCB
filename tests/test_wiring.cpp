@@ -1929,6 +1929,32 @@ private slots:
                  sheet.wires);
     }
 
+    // A joint where two lines cross slides along the one it is dragged
+    // along, not the first in the list, which steps aside near it: that one
+    // would take the joint to its step and the other line after it.
+    void aJointAtACrossSlidesTheWayItIsDragged()
+    {
+        Sheet sheet;
+        sheet.wires = {wire({h(10, -10), h(10, -2), h(0, -2), h(0, 0)}),
+                       wire({h(0, 0), h(0, 8)}), wire({h(-10, 0), h(0, 0)}),
+                       wire({h(0, 0), h(20, 0)})};
+        // Along the level line, a little off it too.
+        for (const Point &to : {h(4, 0), h(4, -1), h(4, -2)}) {
+            const Sheet moved = withJointMoved(sheet, Library(), h(0, 0), to);
+            QCOMPARE(runShapes(moved, Library()),
+                     shapesOf({{h(-10, 0), h(4, 0)}, {h(4, 0), h(20, 0)},
+                               {h(10, -10), h(10, -2), h(4, -2), h(4, 0)},
+                               {h(0, 8), h(0, 4), h(4, 4), h(4, 0)}}));
+        }
+        // Along the upright one: it stays, the level ones follow.
+        const Sheet moved = withJointMoved(sheet, Library(), h(0, 0), h(1, 4));
+        QCOMPARE(moved.wires.size(), 3);
+        QCOMPARE(moved.wires.at(0).points,
+                 QList<Point>({h(10, -10), h(10, -2), h(0, -2), h(0, 8)}));
+        QCOMPARE(moved.wires.at(1).points.last(), h(0, 4));
+        QCOMPARE(moved.wires.at(2).points.first(), h(0, 4));
+    }
+
     // No joint where no wire passes through, nothing ends, or a pin is.
     void aJointNeedsAWireThroughAndAnEnd()
     {

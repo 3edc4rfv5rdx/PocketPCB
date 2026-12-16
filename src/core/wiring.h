@@ -342,7 +342,8 @@ ObjectId jointWire(const Sheet &sheet, const Library &library, const Point &poin
 
 // 'sheet' with the joint at 'from' (jointWire()) slid along the wire passing
 // through it, the two wires making the line through it made that one wire
-// first, the first keeping its id, to the point of that wire nearest 'to',
+// first, the first keeping its id (at a cross, the two on the line the drag
+// goes along more than across), to the point of that wire nearest 'to',
 // on whatever segment: that wire stays as it is, and each wire ending at
 // the joint has that end taken there as withWireEndAt() takes it. 'sheet'
 // as it is when 'from' is no joint or the point is 'from'. The joint stays

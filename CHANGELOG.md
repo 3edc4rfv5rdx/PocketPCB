@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A junction dot at a cross of wires slides along the wire it is dragged along, not looping the other one round
 - E: A wire from a moved part to a cross of wires slides along the line it is square to and stays straight
 - E: A wire from a moved part to a line slides along it past other joints and stays straight, not bent at the next joint
 - E: The Russian and Ukrainian help has what the English one got in v0.31.681
