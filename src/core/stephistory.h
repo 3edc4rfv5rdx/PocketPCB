@@ -15,7 +15,7 @@ namespace ppcb {
 // ("before", "after") and the whole board ("boardBefore", "boardAfter")
 // before and after it. The numbers go on from the highest in the folder,
 // and only the newest STEP_HISTORY_KEPT files are kept.
-constexpr int STEP_HISTORY_KEPT = 25;
+constexpr int STEP_HISTORY_KEPT = 100;
 
 // Writes the step 'name' made on the sheet 'page' into 'folder', made when
 // missing. False when the folder or the file cannot be written.
