@@ -1108,9 +1108,21 @@ Board BoardEditor::trackDragged(const QPointF &at, TrackHold *held) const
                                          m_canvas->snapped(at), anyAngle, m_canvas->gridStep(),
                                          held);
     }
-    return withTrackPieceMovedClear(design, m_dragTrack,
-                                    m_canvas->snapped(at) - m_canvas->snapped(m_pressAt),
-                                    m_canvas->gridStep(), held);
+    const Point cursor = m_canvas->snapped(at);
+    const Point delta = cursor - m_canvas->snapped(m_pressAt);
+    TrackHold stopped = TrackHold::None;
+    const Board moved =
+        withTrackPieceMovedClear(design, m_dragTrack, delta, m_canvas->gridStep(), &stopped);
+    if (stopped != TrackHold::None) {
+        // The mouse is past what stopped it: there, joined round that, when
+        // there is room and a way.
+        if (const std::optional<Board> joined = withTrackPieceMovedRound(
+                design, m_dragTrack, delta, toMm(cursor), m_canvas->gridStep()))
+            return *joined;
+    }
+    if (held != nullptr)
+        *held = stopped;
+    return moved;
 }
 
 void BoardEditor::spreadTracks()
@@ -1896,6 +1908,12 @@ void BoardEditor::move(const QPointF &at)
         return;
     }
     if (takes) {
+        // A piece of track goes by the grid: the same point, the same board.
+        if (!m_dragTrack.isNull() && m_dragTrackCorner < 0 && m_movedBoard
+            && m_canvas->snapped(at) == m_canvas->snapped(m_lastAt)) {
+            m_lastAt = at;
+            return;
+        }
         m_lastAt = at;
         TrackHold held = TrackHold::None;
         const Board moved = draggedBoard(at, &held);

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A piece of track dragged past what is in its way goes there when there is room, its ends led round pads and tracks of other nets
 - E: V only puts a via; S and the Layer button switch the side of tracks without one, also from a pad a track stands on
 - F: Class of the chosen wires takes wires of several nets at once
 - F: Sheet background is also in the menu of a sheet's tab and in View > Sheet

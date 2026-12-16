@@ -603,6 +603,88 @@ private slots:
         }));
     }
 
+    // A piece dragged past what stops it stands where the mouse is, its
+    // ends led round the copper of other nets to the rest of its track.
+    void draggedPiecesGoRoundWhatIsInTheWay()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.project.boardGridStep = MM;
+        const auto track = [](const QString &net, const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.net = net;
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        // An upright piece of net A between two level ones to the right.
+        const QString a = QStringLiteral("A");
+        const QString c = QStringLiteral("C");
+        const Track piece = track(a, mm(0, 0), mm(0, 10));
+        const Track upper = track(a, mm(20, 0), mm(0, 0));
+        const Track lower = track(a, mm(0, 10), mm(20, 10));
+        const QPointF mouse(-8, 5);
+        const auto dragged = [&](const QList<Track> &foreign, const Point &delta,
+                                 const QPointF &at) {
+            design.board = Board();
+            design.board.tracks = QList<Track>{upper, piece, lower} + foreign;
+            return withTrackPieceMovedRound(design, piece.id, delta, at, MM);
+        };
+        // Upright at 'x', from its upper end, or above where the way comes
+        // straight down to it, to its lower.
+        const auto standsAt = [&](const Board &board, Coord x) {
+            const Track *moved = findById(board.tracks, piece.id);
+            return moved != nullptr && moved->from.x == x * MM && moved->to.x == x * MM
+                   && std::min(moved->from.y, moved->to.y) <= 0
+                   && std::max(moved->from.y, moved->to.y) == 10 * MM;
+        };
+        // The track of net A goes on in one line between its two ends.
+        const auto whole = [&](const Board &board) {
+            QList<Point> ends;
+            for (const Track &t : board.tracks) {
+                if (t.net == a)
+                    ends << t.from << t.to;
+            }
+            return std::all_of(ends.cbegin(), ends.cend(), [&](const Point &end) {
+                const bool last = end == mm(20, 0) || end == mm(20, 10);
+                return ends.count(end) == (last ? 1 : 2);
+            });
+        };
+
+        // Over a track between the two level ones: they only get longer.
+        const Track between = track(c, mm(-4, 4), mm(-4, 6));
+        const std::optional<Board> over = dragged({between}, mm(-8, 0), mouse);
+        TrackHold held = TrackHold::None;
+        withTrackPieceMovedClear(design, piece.id, mm(-8, 0), MM, &held);
+        QVERIFY(held == TrackHold::Short);
+        QVERIFY(over.has_value());
+        QVERIFY(standsAt(*over, -8));
+        QVERIFY(whole(*over));
+        QCOMPARE(over->tracks.size(), 4);
+
+        // One across the way of the upper: that goes round its upper end.
+        const Track across = track(c, mm(-4, -3), mm(-4, 6));
+        const std::optional<Board> round = dragged({across}, mm(-8, 0), mouse);
+        QVERIFY(round.has_value());
+        QVERIFY(standsAt(*round, -8));
+        QVERIFY(whole(*round));
+        QVERIFY(findById(round->tracks, across.id) != nullptr);
+        QCOMPARE(*findById(round->tracks, across.id), across);
+        QVERIFY(std::any_of(round->tracks.cbegin(), round->tracks.cend(), [&](const Track &t) {
+            return t.net == a && std::min(t.from.y, t.to.y) < mm(0, -3).y;
+        }));
+        QVERIFY(shortingTracks(*round, design, changedTracks(design.board, *round)).isEmpty());
+
+        // Onto that track, along the piece, or where another net closes it
+        // in: no way.
+        QVERIFY(!dragged({across}, mm(-4, 0), QPointF(-4, 5)));
+        QVERIFY(!dragged({across}, mm(0, 3), mouse));
+        QVERIFY(!dragged({track(c, mm(-12, -4), mm(-4, -4)), track(c, mm(-4, -4), mm(-4, 14)),
+                          track(c, mm(-4, 14), mm(-12, 14)), track(c, mm(-12, 14), mm(-12, -4))},
+                         mm(-8, 0), mouse));
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

@@ -25,6 +25,8 @@ QList<Point> trackCorners(const Point &from, const Point &to, bool diagonalFirst
 
 // The point of the straight piece 'from'-'to' nearest to 'at'.
 QPointF nearestOnPiece(const QPointF &from, const QPointF &to, const QPointF &at);
+// 'at' lies on the piece of 'track' between its ends, not on an end.
+bool insidePiece(const Track &track, const Point &at);
 // How far apart the pieces 'a'-'b' and 'c'-'d' are (millimetres): 0 when
 // they cross.
 double piecesApart(const QPointF &a, const QPointF &b, const QPointF &c, const QPointF &d);
@@ -220,6 +222,13 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after);
 // 'held' says why it stopped short of 'delta', if it did.
 Board withTrackPieceMovedClear(const Design &design, const ObjectId &id, const Point &delta,
                                Coord gridStep, TrackHold *held);
+// The piece 'id' of the board of 'design' moved across by 'delta' past what
+// withTrackPieceMovedClear() stops at, and joined to the rest of its track
+// round it (withPieceJoinedRound()), 'at' being where the mouse is; nothing
+// when it cannot be, or would short.
+std::optional<Board> withTrackPieceMovedRound(const Design &design, const ObjectId &id,
+                                              const Point &delta, const QPointF &at,
+                                              Coord gridStep);
 // withTrackCornerMoved() of the board of 'design' to the grid points on the
 // way from the corner to 'to', a grid step along the longer axis at a time,
 // by the same rule.

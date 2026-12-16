@@ -11,6 +11,7 @@ add_library(pocketpcb_core STATIC
     boardedit.h boardedit.cpp
     boardupdate.h boardupdate.cpp
     gateswap.h gateswap.cpp
+    trackdetour.h trackdetour.cpp
     trackedit.h trackedit.cpp
     bom.h bom.cpp
     contacts.h contacts.cpp
@@ -23,6 +24,7 @@ add_library(pocketpcb_core STATIC
     graphicedit.h graphicedit.cpp
     isometric.h isometric.cpp
     gridroute.h gridroute.cpp
+    routecosts.h
     grid.h grid.cpp
     joins.h
     jsonio.h jsonio.cpp

@@ -7,6 +7,7 @@
 #include "paint.h"
 #include "ratsnest.h"
 #include "sheetedit.h"
+#include "trackdetour.h"
 
 #include <QLineF>
 #include <QPainterPath>
@@ -363,11 +364,6 @@ QSet<ObjectId> tracksInside(const Board &board, const QRectF &rect)
     return inside;
 }
 
-namespace {
-
-
-
-// 'at' lies on the piece of 'track' between its ends, not on an end.
 bool insidePiece(const Track &track, const Point &at)
 {
     if (at == track.from || at == track.to)
@@ -380,6 +376,8 @@ bool insidePiece(const Track &track, const Point &at)
            && std::min(track.from.y, track.to.y) <= at.y
            && at.y <= std::max(track.from.y, track.to.y);
 }
+
+namespace {
 
 QSet<ObjectId> runOf(const Board &board, const QList<PadPoint> &pads, const ObjectId &id)
 {
@@ -1403,6 +1401,28 @@ Board withTrackPieceMovedClear(const Design &design, const ObjectId &id, const P
                                        gridPart(across, k, count, gridStep), gridStep);
         },
         held);
+}
+
+std::optional<Board> withTrackPieceMovedRound(const Design &design, const ObjectId &id,
+                                              const Point &delta, const QPointF &at,
+                                              Coord gridStep)
+{
+    const Track *track = findById(design.board.tracks, id);
+    if (track == nullptr)
+        return std::nullopt;
+    const Point across = pieceAcross(*track, delta, gridStep);
+    if (across == Point())
+        return std::nullopt;
+    Track moved = *track;
+    moved.from = track->from + across;
+    moved.to = track->to + across;
+    const std::optional<Board> joined = withPieceJoinedRound(design, moved, at);
+    if (!joined)
+        return std::nullopt;
+    const Board merged = withPiecesMerged(*joined, design.library);
+    if (!shortingTracks(merged, design, changedTracks(design.board, merged)).isEmpty())
+        return std::nullopt;
+    return merged;
 }
 
 Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool atTo,

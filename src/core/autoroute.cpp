@@ -5,6 +5,7 @@
 #include "gridroute.h"
 #include "paint.h"
 #include "ratsnest.h"
+#include "routecosts.h"
 #include "trackedit.h"
 
 #include <QHash>
@@ -23,16 +24,12 @@ namespace ppcb {
 
 namespace {
 
-// What a way costs: its steps, its bends, a straight piece across the grain
-// of its side (upright on the top, level on the bottom), and a via, dear
-// enough that a way on one side is taken while it is not much longer.
-// Counted on the coarsest grid (ROUTE_STEP_MAX): on a finer one what is not
-// a step (a bend, a via, a link, a change of width, a wire under a part) costs
-// as many more steps (Router::scaled()), as dear in millimetres.
-const int STRAIGHT_COST = 10;
-const int DIAGONAL_COST = 14;
-const int BEND45_COST = 2;
-const int BEND90_COST = 6;
+// What a way costs besides its steps and bends (routecosts.h): a straight
+// piece across the grain of its side (upright on the top, level on the
+// bottom), and a via, dear enough that a way on one side is taken while it
+// is not much longer. Counted on the coarsest grid too, what is not a step
+// (a via, a link, a change of width, a wire under a part) as bends are
+// (Router::scaled()).
 const int ACROSS_GRAIN_COST = 4;
 // What a step on the top costs besides, when the bottom is preferred
 // (Project::routePreferBottom): a step there costs three on the bottom.
@@ -73,18 +70,11 @@ bool detoured(const QList<GridNode> &path, int linkCost)
         std::min(dx, dy) * DIAGONAL_COST + (std::max(dx, dy) - std::min(dx, dy)) * STRAIGHT_COST;
     return length - shortest > linkCost;
 }
-// Room kept from the copper of other nets beyond the clearance when there is
-// room for it, in millimetres, and what a step into it adds: tracks keep to
-// the middle of the room they run in, as the author moves them by hand.
-const double SOFT_ROOM_MM = 1.0;
-const int CROWDED_COST = 6;
 // A track narrowed where it does not pass (neckWidths()): what each change
 // of width costs, and what each step of it adds for each width narrower it
 // is, so that it narrows only for a short piece, sooner than going round.
 const int NECK_CHANGE_COST = 5 * STRAIGHT_COST;
 const int NECK_STEP_COST = STRAIGHT_COST;
-// The coarsest grid tracks are laid on, in nanometres: 0.635 mm.
-const Coord ROUTE_STEP_MAX = 635000;
 // The room around what is on a board without an outline.
 const Coord NO_OUTLINE_MARGIN = 5 * NM_PER_MM;
 
@@ -405,10 +395,7 @@ public:
     Coord step() const { return m_step; }
     // What is not a step, 'cost' on the grid of ROUTE_STEP_MAX, on this
     // grid: as dear in millimetres.
-    int scaled(int cost) const
-    {
-        return int(std::llround(double(cost) * double(ROUTE_STEP_MAX) / double(m_step)));
-    }
+    int scaled(int cost) const { return scaledRouteCost(cost, m_step); }
 
     // The board's outline holds the point, or there is no outline.
     bool onBoard(const Point &at) const
@@ -531,9 +518,7 @@ private:
 void Router::buildGrid()
 {
     const Library &library = m_design.library;
-    // Half the board's step, no coarser than ROUTE_STEP_MAX, which every
-    // pitch of pads on the board's grids is a whole number of.
-    const Coord step = std::clamp<Coord>(m_design.project.boardGridStep / 2, 1, ROUTE_STEP_MAX);
+    const Coord step = routeStep(m_design.project);
     m_step = step;
     QRectF bounds = m_board.outline.isEmpty() ? boardBounds(m_board, library)
                                               : m_outline.boundingRect();
