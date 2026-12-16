@@ -719,11 +719,15 @@ private slots:
         QCOMPARE(findById(bent->tracks, right)->to, mm(20, 0));
         QVERIFY(!findById(bent->tracks, line.id)->autorouted);
         QVERIFY(!findById(bent->tracks, right)->autorouted);
+        // It is marked while straight.
+        QVERIFY(straightBends(board, library()).isEmpty());
+        QCOMPARE(straightBends(*bent, library()), QList<Point>{mm(5, 0)});
 
         // The part to the right down by 2: the one to the left stays on its
         // line up to the slant, and the upright as it was.
         const Board half = withTrackPieceMoved(*bent, library(), right, mm(0, 2), MM);
         QCOMPARE(half.tracks.size(), 4);
+        QVERIFY(straightBends(half, library()).isEmpty());
         QVERIFY(has(half, mm(0, 10), mm(0, 0)));
         QVERIFY(has(half, mm(0, 0), mm(3, 0)));
         QVERIFY(has(half, mm(3, 0), mm(5, 2)));

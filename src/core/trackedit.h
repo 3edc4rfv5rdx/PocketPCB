@@ -206,6 +206,10 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
 // the track there.
 std::optional<Board> withTrackBend(const Board &board, const Library &library, const ObjectId &id,
                                    const QPointF &at, Coord gridStep);
+// The bends of 'board' that are straight yet (withTrackBend()): where two
+// pieces of one track meet alone in one line, off the pads and the vias, so
+// that they can be marked.
+QList<Point> straightBends(const Board &board, const Library &library);
 // The piece 'id' moved across itself by 'delta': a level piece up or down, an
 // upright one sideways, one at 45 degrees by whole cells of 'gridStep'
 // across it, another by 'delta' as it is. A piece going on from an end is

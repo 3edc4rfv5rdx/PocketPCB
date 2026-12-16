@@ -488,6 +488,11 @@ void DesignViewItem::paintBoardPage(QPainter &painter) const
                             Qt::RoundCap));
         painter.drawLine(toMm(link.from), toMm(link.to));
     }
+    // The bends put into straight tracks, not dragged yet.
+    painter.setPen(QPen(paintcolor::selection(), 2 * pixel));
+    painter.setBrush(Qt::white);
+    for (const Point &bend : straightBends(shown, design.library))
+        cornerMark(bend);
     painter.setPen(Qt::NoPen);
     // The track being laid, in its side's copper, a little see-through.
     for (const Track &track : editor->trackPreview()) {

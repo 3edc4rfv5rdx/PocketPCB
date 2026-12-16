@@ -11,6 +11,7 @@
 
 #include <QLineF>
 #include <QPainterPath>
+#include <QPair>
 #include <QPolygonF>
 #include <QRectF>
 
@@ -1108,6 +1109,15 @@ std::optional<Point> linesMeet(const Point &a, const Point &alongA, const Point 
                  a.y + Coord(std::llround(part * double(alongA.y)))};
 }
 
+// 'b' goes on straight from 'a' at 'at', an end of both, as one track: the
+// same net and width, in one line.
+bool goesOnStraight(const Track &a, const Track &b, const Point &at)
+{
+    const Point wayA = (a.from == at ? a.to : a.from) - at;
+    const Point wayB = (b.from == at ? b.to : b.from) - at;
+    return a.width == b.width && a.net == b.net && cross(wayA, wayB) == 0 && dot(wayA, wayB) < 0;
+}
+
 // 'board' with no piece twice, and with every two pieces of one track that
 // go on straight from each other, alone at their point with no pad and no
 // via there, made one.
@@ -1138,8 +1148,7 @@ Board withPiecesMerged(const Board &board, const Library &library)
                 const Track &other = *others.first();
                 const Point far = atTo ? track.from : track.to;
                 const Point otherFar = other.from == end ? other.to : other.from;
-                if (other.width != track.width || other.net != track.net
-                    || cross(far - end, otherFar - end) != 0 || dot(far - end, otherFar - end) >= 0)
+                if (!goesOnStraight(track, other, end))
                     continue;
                 const ObjectId otherId = other.id;
                 tracks[i].from = far;
@@ -1217,6 +1226,32 @@ std::optional<Board> withTrackBend(const Board &board, const Library &library, c
     if (other.isNull())
         return std::nullopt;
     return withTracksByHand(bent, {id, other});
+}
+
+QList<Point> straightBends(const Board &board, const Library &library)
+{
+    // The pieces ending at each point of each side.
+    QHash<QPair<Coord, Coord>, QList<const Track *>> ends[2];
+    for (const Track &track : board.tracks) {
+        for (const Point &end : {track.from, track.to})
+            ends[track.side == BoardSide::Top ? 0 : 1][{end.x, end.y}].append(&track);
+    }
+    QList<Point> bends;
+    // Looked up only once a bend is found, as few boards have one.
+    std::optional<QList<PadPoint>> pads;
+    for (const auto &side : ends) {
+        for (auto it = side.cbegin(); it != side.cend(); ++it) {
+            const Point at{it.key().first, it.key().second};
+            const QList<const Track *> &pieces = it.value();
+            if (pieces.size() != 2 || !goesOnStraight(*pieces.at(0), *pieces.at(1), at))
+                continue;
+            if (!pads)
+                pads = padPoints(board, library);
+            if (!padOrViaAt(board, *pads, pieces.at(0)->side, at))
+                bends.append(at);
+        }
+    }
+    return bends;
 }
 
 namespace {
