@@ -60,6 +60,9 @@ signals:
     // its button closing it.
     void board3dChosen();
     void board3dClosed();
+    // fillMenu() fills 'menu' for a sheet and has come to what its paper
+    // looks like: who listens adds the choice of its background there.
+    void backgroundWanted(QMenu *menu);
     // What to tell the user (MainWindow::alert()).
     void alert(const ppcb::Alert &alert);
 

@@ -269,6 +269,7 @@ void SheetTabs::fillMenu(QMenu *menu, int page)
         connect(action, &QAction::triggered, this,
                 [this, id, portrait] { setPortrait(id, portrait); });
     }
+    emit backgroundWanted(menu);
     menu->addSeparator();
     QAction *deleteAction = menu->addAction(tr("Delete sheet"));
     deleteAction->setEnabled(sheets.size() > 1);

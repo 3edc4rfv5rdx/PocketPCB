@@ -249,6 +249,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_sheetTabs, &SheetTabs::board3dChosen, this, &MainWindow::showBoard3d);
     connect(m_sheetTabs, &SheetTabs::board3dClosed, this, &MainWindow::closeBoard3d);
     connect(m_sheetTabs, &SheetTabs::alert, this, &MainWindow::alert);
+    connect(m_sheetTabs, &SheetTabs::backgroundWanted, this, [this](QMenu *menu) {
+        // All the menus it is in close: View > Sheet is two deep.
+        QMenu *outermost = menu;
+        while (QMenu *parent = qobject_cast<QMenu *>(outermost->parentWidget()))
+            outermost = parent;
+        addBackgroundMenu(menu, outermost);
+    });
     // Another project opened starts without it; the page it shows is
     // settled after the reset (see projectChanged()).
     connect(m_document, &Document::designReset, this, [this] {
@@ -1069,15 +1076,7 @@ void MainWindow::createMenus()
         connect(action, &QAction::triggered, this, [this, code] { setInterfaceLanguage(code); });
     }
 
-    // A table of pale colours, each a piece of paper with a wire and a
-    // symbol on it; its code is its tip. The sheet shown takes the colour
-    // under the mouse until the mouse leaves it or the menu closes.
-    QMenu *backgroundMenu = settingsMenu->addMenu(tr("Sheet background"));
-    connect(backgroundMenu, &QMenu::aboutToHide, this, &MainWindow::updateCanvasBackground);
-    addSwatchTable(backgroundMenu, AppSettings::sheetBackgrounds(), AppSettings::sheetBackground(),
-                   QSize(SWATCH_WIDTH, SWATCH_HEIGHT), SWATCH_COLUMNS, paperSwatch,
-                   [this](const QColor &color) { applySheetBackground(color); }, this,
-                   settingsMenu);
+    addBackgroundMenu(settingsMenu, settingsMenu);
 
     QAction *screenAction = settingsMenu->addAction(ScreenSizeDialog::title() + QStringLiteral("…"));
     screenAction->setObjectName(QStringLiteral("actionScreenSize"));
@@ -1731,6 +1730,25 @@ void MainWindow::applyCursorStyle(CursorStyle style)
 {
     m_canvas->setCursorStyle(style);
     AppSettings::setCursorStyle(style);
+}
+
+void MainWindow::addBackgroundMenu(QMenu *menu, QMenu *closing)
+{
+    // A table of pale colours, each a piece of paper with a wire and a
+    // symbol on it; its code is its tip. The sheet shown takes the colour
+    // under the mouse until the mouse leaves it or the menu closes.
+    QMenu *backgroundMenu = menu->addMenu(tr("Sheet background"));
+    backgroundMenu->setObjectName(QStringLiteral("menuSheetBackground"));
+    connect(backgroundMenu, &QMenu::aboutToHide, this, &MainWindow::updateCanvasBackground);
+    // Made anew each time: the colour may have been chosen in another menu.
+    connect(backgroundMenu, &QMenu::aboutToShow, this, [this, backgroundMenu, closing] {
+        backgroundMenu->clear();
+        addSwatchTable(backgroundMenu, AppSettings::sheetBackgrounds(),
+                       AppSettings::sheetBackground(), QSize(SWATCH_WIDTH, SWATCH_HEIGHT),
+                       SWATCH_COLUMNS, paperSwatch,
+                       [this](const QColor &color) { applySheetBackground(color); }, this,
+                       closing);
+    });
 }
 
 void MainWindow::applySheetBackground(const QColor &color)

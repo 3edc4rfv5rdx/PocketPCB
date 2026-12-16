@@ -349,6 +349,9 @@ private:
 
     void applyGridStyle(GridStyle style);
     void applyCursorStyle(CursorStyle style);
+    // Adds to 'menu' the table of colours for the paper of the sheets; a
+    // click on one closes 'closing'.
+    void addBackgroundMenu(QMenu *menu, QMenu *closing);
     // Keeps 'color' as the paper of the sheets and shows it.
     void applySheetBackground(const QColor &color);
     // The canvas takes the paper of the sheets when a sheet is shown, black

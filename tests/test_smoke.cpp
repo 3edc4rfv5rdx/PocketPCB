@@ -27,6 +27,7 @@
 #include "saveprojectdialog.h"
 #include "sheeteditor.h"
 #include "sheettabs.h"
+#include "swatches.h"
 #include "updater.h"
 #include "wiring.h"
 
@@ -1037,6 +1038,35 @@ private slots:
         QCOMPARE(dialog.name(), QStringLiteral("amp"));
         QVERIFY(save->isEnabled());
         QCOMPARE(dialog.parentFolder(), dir.path());
+    }
+
+    // The menu of a sheet offers the background of the sheets, the one kept
+    // pressed; a click keeps another.
+    void sheetMenuPicksTheBackground()
+    {
+        MainWindow window;
+        auto *tabs = window.findChild<SheetTabs *>();
+        QVERIFY(tabs != nullptr);
+        const QColor kept = AppSettings::sheetBackground();
+        const QColor other = AppSettings::sheetBackgrounds().last();
+        QVERIFY(other != kept);
+        QMenu menu;
+        tabs->fillMenu(&menu, 0);
+        auto *background = menu.findChild<QMenu *>(QStringLiteral("menuSheetBackground"));
+        QVERIFY(background != nullptr);
+        emit background->aboutToShow();
+        QToolButton *wanted = nullptr;
+        for (QToolButton *button : background->findChildren<QToolButton *>()) {
+            const QColor color = button->property(SWATCH_COLOR_PROPERTY).value<QColor>();
+            QCOMPARE(button->isChecked(), color == kept);
+            if (color == other)
+                wanted = button;
+        }
+        QVERIFY(wanted != nullptr);
+        wanted->click();
+        const QColor chosen = AppSettings::sheetBackground();
+        AppSettings::setSheetBackground(kept);
+        QCOMPARE(chosen, other);
     }
 
     // Now beside the date of the title block puts today into it.
