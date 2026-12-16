@@ -225,20 +225,27 @@ static QList<BusEntry> entriesOf(const Sheet &sheet, const Bus &bus)
     return entries;
 }
 
-// True when each of 'entries' (entriesOf()) still in 'sheet' lies on a bus.
-static bool holdsEntries(const Sheet &sheet, const QList<BusEntry> &entries)
+// True when 'after', an edit of the sheet of 'entries' (entriesOf()), leaves
+// none of them hanging where it was, the bus gone from there. The wires are
+// found by that point, not by id: an edit may cut one at a pin it passes,
+// its id going to a piece that does not enter the bus, and one the bus has
+// come all the way to is gone.
+static bool holdsEntries(const Sheet &after, const Library &library,
+                         const QList<BusEntry> &entries)
 {
-    return std::all_of(entries.cbegin(), entries.cend(), [&sheet](const BusEntry &entry) {
-        QList<Point> points;
-        if (const Wire *wire = findById(sheet.wires, entry.line))
-            points = wire->points;
-        else if (const Bus *branch = findById(sheet.buses, entry.line))
-            points = branch->points;
-        if (points.size() < 2)
+    const QList<Point> pins = pinPoints(after, library);
+    return std::all_of(entries.cbegin(), entries.cend(), [&](const BusEntry &entry) {
+        if (const Bus *branch = findById(after.buses, entry.line)) {
+            const Point at = entry.last ? branch->points.last() : branch->points.first();
+            return std::any_of(after.buses.cbegin(), after.buses.cend(), [&](const Bus &bus) {
+                return bus.id != entry.line && isOnWire(bus.points, at);
+            });
+        }
+        if (isOnBus(after, entry.at) || pins.contains(entry.at))
             return true;
-        const Point at = entry.last ? points.last() : points.first();
-        return std::any_of(sheet.buses.cbegin(), sheet.buses.cend(), [&](const Bus &bus) {
-            return bus.id != entry.line && bus.points.size() >= 2 && isOnWire(bus.points, at);
+        return std::none_of(after.wires.cbegin(), after.wires.cend(), [&](const Wire &wire) {
+            return !wire.points.isEmpty()
+                   && (wire.points.first() == entry.at || wire.points.last() == entry.at);
         });
     });
 }
@@ -312,7 +319,7 @@ Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &b
     // and drawn back it stops at the last of them.
     const QList<BusEntry> entries = entriesOf(sheet, *dragged);
     Sheet result = wiresFollowing(sheet, sheet, {}, library, {{bus, last, to, true}});
-    if (!holdsEntries(result, entries)) {
+    if (!holdsEntries(result, library, entries)) {
         QList<Point> points = dragged->points;
         if (!last)
             std::reverse(points.begin(), points.end());
@@ -324,7 +331,7 @@ Sheet withBusEndAt(const Sheet &sheet, const Library &library, const ObjectId &b
             if (each.id == bus)
                 each.points = points;
         }
-        if (points.size() < 2 || !holdsEntries(result, entries))
+        if (points.size() < 2 || !holdsEntries(result, library, entries))
             return leftAsItIs(sheet, refused);
     }
     return checkedEdit(sheet, result, {sheet, {}, {}}, {}, library, refused);
@@ -506,10 +513,10 @@ Sheet withBusSegmentMoved(const Sheet &sheet, const Library &library, const Obje
     // stops where the bus would leave it.
     const QList<BusEntry> entries = entriesOf(sheet, *dragged);
     Sheet result = segmentFollowed(sheet, library, &Sheet::buses, bus, index, d);
-    if (!holdsEntries(result, entries)) {
+    if (!holdsEntries(result, library, entries)) {
         const Point stopped = stoppedAtEntry(dragged->points, entries, index, d);
         result = segmentFollowed(sheet, library, &Sheet::buses, bus, index, stopped);
-        if (!holdsEntries(result, entries))
+        if (!holdsEntries(result, library, entries))
             return leftAsItIs(sheet, refused);
     }
     return segmentChecked(sheet, result, {}, library, refused, tried);
