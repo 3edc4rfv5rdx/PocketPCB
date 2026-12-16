@@ -425,7 +425,7 @@ QSet<ObjectId> notableParts(const Sheet &sheet, const Library &library, const QS
     return parts;
 }
 
-Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at, Coord height)
+Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at)
 {
     QList<Component> parts;
     for (const Component &component : sheet.components) {
@@ -435,8 +435,8 @@ Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point 
     std::stable_sort(parts.begin(), parts.end(), [](const Component &a, const Component &b) {
         return designatorLess(a.designator, b.designator);
     });
-    // Two letter heights from line to line, on the pin grid.
-    const Coord step = (2 * height + PIN_GRID - 1) / PIN_GRID * PIN_GRID;
+    // Two letter heights from line to line.
+    const Coord step = 2 * SHEET_NAME_TEXT_HEIGHT;
     QList<SheetGraphic> notes;
     for (const Component &part : std::as_const(parts)) {
         auto note = std::find_if(notes.begin(), notes.end(), [&part](const SheetGraphic &n) {
@@ -444,7 +444,7 @@ Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point 
         });
         if (note == notes.end()) {
             SheetGraphic added = newSheetText(at + Point{0, Coord(notes.size()) * step}, QString(),
-                                              height);
+                                              SHEET_NAME_TEXT_HEIGHT);
             added.value = part.value;
             notes.append(added);
             note = notes.end() - 1;

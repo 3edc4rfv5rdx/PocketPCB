@@ -656,7 +656,7 @@ private slots:
             return result;
         };
         const Sheet noted = withValueNotes(sheet, {id(1), id(2), id(3), id(4), id(6)},
-                                           Point{10 * MM, 10 * MM}, 2 * MM);
+                                           Point{10 * MM, 10 * MM});
         QCOMPARE(texts(noted), QStringList({QStringLiteral("R1-R3, R6: 10k"),
                                             QStringLiteral("R4: 1k")}));
         QCOMPARE(noted.graphics.at(0).graphic.a, Point({10 * MM, 10 * MM}));

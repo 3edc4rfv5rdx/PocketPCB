@@ -29,7 +29,7 @@ const double PIN_POINT_RADIUS = 0.3;
 const double PLACEHOLDER_TEXT_HEIGHT = 1.27;
 // The designators and values of parts on a sheet, the names of labels, buses
 // and power nets: the smallest letters of GOST 2.304 (2.5 mm), on the grid.
-const double SHEET_NAME_HEIGHT = 2.54;
+const double SHEET_NAME_HEIGHT = double(SHEET_NAME_TEXT_HEIGHT) / NM_PER_MM;
 // From one line of a text to the next, in letter heights.
 const double TEXT_LINE_PITCH = 1.6;
 // A contact's label begins this far beyond the edge of its pad, in

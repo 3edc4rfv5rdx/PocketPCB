@@ -125,11 +125,11 @@ Sheet withLeaderAt(const Sheet &sheet, const ObjectId &id, const Point &to);
 // The components among 'ids' of 'sheet' whose value a note may say: all but
 // those that have none and need none (Part::noValue).
 QSet<ObjectId> notableParts(const Sheet &sheet, const Library &library, const QSet<ObjectId> &ids);
-// 'sheet' with the components 'ids' in new notes of letter height 'height',
-// one for each value they have, in the order of their designators, the
-// first standing on 'at' and the others under it; they leave the notes they
-// were in.
-Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at, Coord height);
+// 'sheet' with the components 'ids' in new notes, as high as their
+// designators, one for each value they have, in the order of their
+// designators, the first standing on 'at' and the others under it; they
+// leave the notes they were in.
+Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at);
 // 'sheet' with the components 'ids' added to the note 'note', out of those
 // they were in. They should have its value: any other does not stay in it.
 Sheet withPartsNoted(const Sheet &sheet, const ObjectId &note, const QSet<ObjectId> &ids);

@@ -870,8 +870,8 @@ void SheetEditor::makeValueNotes()
         return;
     // Under the parts, its letters clear of them.
     const QPointF under = selectionBounds(shapes(), parts).bottomLeft();
-    const Point at = m_canvas->snapped(under + QPointF(0, nmToMm(m_nextTextHeight + PIN_GRID)));
-    const Sheet edited = withValueNotes(*sheet, parts, at, m_nextTextHeight);
+    const Point at = m_canvas->snapped(under + QPointF(0, nmToMm(SHEET_NAME_TEXT_HEIGHT + PIN_GRID)));
+    const Sheet edited = withValueNotes(*sheet, parts, at);
     const QSet<ObjectId> notes = objectIds(edited) - objectIds(*sheet);
     applyToComponents(Action::ValueNote, parts, edited);
     // Chosen, to be dragged where there is room; not made when the project

@@ -120,6 +120,8 @@ inline QColor drcWarning() { return warning(); }
 } // namespace paintcolor
 
 QPointF toMm(const Point &point);
+// The letter height of the designators and the values on a sheet.
+constexpr Coord SHEET_NAME_TEXT_HEIGHT = 2540000;
 
 // The end of a pin's line that touches the symbol body.
 Point pinBodyEnd(const Pin &pin);
