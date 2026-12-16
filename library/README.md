@@ -91,6 +91,7 @@ Keep to the look of the symbols already here: bodies on whole or half steps of
   makes the hole oval, that long along the longer side of the pad; `layers` is `both`
   (the default for a pad with a hole), `front` or `back` (a pad with no hole).
   Pad 1 is usually square. The pitch is usually 2.54 or a multiple.
+  A part whose first footprint has no holes is shown in the SMD section of the panel.
 - `graphics`: the outline of the body on the silkscreen, as in a symbol, kept
   clear of the pads; `oval` too (two corners, its short sides round).
 - `bodies` (optional): the pieces of the part over the board for the picture in

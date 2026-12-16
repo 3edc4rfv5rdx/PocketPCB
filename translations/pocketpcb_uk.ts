@@ -856,6 +856,10 @@
         <source>Imported library</source>
         <translation>Імпортована бібліотека</translation>
     </message>
+    <message>
+        <source>SMD</source>
+        <translation>SMD</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::LibraryFolder</name>

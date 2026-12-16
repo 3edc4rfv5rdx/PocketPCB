@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "capacitor",
+  "footprints": ["capacitor-0805", "capacitor-0603", "capacitor-1206"],
+  "prefix": "C",
+  "prefixGost": "C",
+  "value": "",
+  "connector": false,
+  "group": "capacitors",
+  "name": {"en": "SMD ceramic capacitor", "uk": "Керамічний конденсатор SMD", "ru": "Керамический конденсатор SMD"}
+}

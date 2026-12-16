@@ -1,0 +1,20 @@
+{
+  "type": "pocketpcb-footprint",
+  "format": 1,
+  "pads": [
+    {"number": "1", "at": [-1.5875, 0], "shape": "rect", "size": [1.5, 2.35], "layers": "front"},
+    {"number": "2", "at": [1.5875, 0], "shape": "rect", "size": [1.5, 2.35], "layers": "front"}
+  ],
+  "graphics": [
+    {"kind": "rect", "from": [-2.64, -1.7], "to": [2.64, 1.7]},
+    {"kind": "text", "at": [-3.54, 0], "text": "+", "height": 1.5, "align": "center"}
+  ],
+  "refAt": [0, -2.95],
+  "valueAt": [0, 2.95],
+  "bodies": [
+    {"shape": "box", "size": [2.67, 2.8], "height": 1.9, "color": "#d9a036", "middle": [0.265, 0]},
+    {"shape": "box", "size": [0.53, 2.8], "height": 1.9, "color": "#7a4a1e", "middle": [-1.335, 0]},
+    {"shape": "box", "size": [0.15, 2.2], "height": 0.95, "color": "#c8c8c8", "middle": [-1.675, 0]},
+    {"shape": "box", "size": [0.15, 2.2], "height": 0.95, "color": "#c8c8c8", "middle": [1.675, 0]}
+  ]
+}

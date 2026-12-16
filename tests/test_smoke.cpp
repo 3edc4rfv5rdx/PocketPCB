@@ -1786,7 +1786,10 @@ private slots:
         MainWindow window;
         LibraryPanel *panel = window.libraryPanel();
         QTreeWidget *tree = panel->tree();
-        QCOMPARE(tree->topLevelItemCount(), 1);
+        // The parts on the surface of the board are a section of their own.
+        QCOMPARE(tree->topLevelItemCount(), 2);
+        QCOMPARE(tree->topLevelItem(1)->text(0), QStringLiteral("SMD"));
+        QCOMPARE(tree->topLevelItem(1)->child(0)->text(0), QStringLiteral("Resistors"));
         // A group of the first section by its name, as it is now; the own
         // part has no group and goes under Other.
         const auto group = [tree](const QString &name) -> QTreeWidgetItem * {
@@ -1877,8 +1880,8 @@ private slots:
 
         // The open project's parts are a section of their own.
         QVERIFY(window.openProject(QStringLiteral(PPCB_SOURCE_DIR "/examples/demo/demo.ppcb")));
-        QCOMPARE(tree->topLevelItemCount(), 2);
-        QCOMPARE(tree->topLevelItem(1)->text(0), QStringLiteral("Project"));
+        QCOMPARE(tree->topLevelItemCount(), 3);
+        QCOMPARE(tree->topLevelItem(2)->text(0), QStringLiteral("Project"));
     }
 
     void propertiesPanelEditsTheChosenComponents()

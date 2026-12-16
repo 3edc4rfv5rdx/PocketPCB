@@ -1,0 +1,27 @@
+{
+  "type": "pocketpcb-footprint",
+  "format": 1,
+  "pads": [
+    {"number": "1", "at": [-2.2225, 0], "shape": "rect", "size": [3.0, 1.6], "layers": "front"},
+    {"number": "2", "at": [2.2225, 0], "shape": "rect", "size": [3.0, 1.6], "layers": "front"}
+  ],
+  "graphics": [
+    {"kind": "line", "from": [-2.8, -1.1], "to": [-2.8, -1.47]},
+    {"kind": "line", "from": [-2.8, -1.47], "to": [-1.47, -2.8]},
+    {"kind": "line", "from": [-1.47, -2.8], "to": [2.8, -2.8]},
+    {"kind": "line", "from": [2.8, -2.8], "to": [2.8, -1.1]},
+    {"kind": "line", "from": [-2.8, 1.1], "to": [-2.8, 1.47]},
+    {"kind": "line", "from": [-2.8, 1.47], "to": [-1.47, 2.8]},
+    {"kind": "line", "from": [-1.47, 2.8], "to": [2.8, 2.8]},
+    {"kind": "line", "from": [2.8, 2.8], "to": [2.8, 1.1]},
+    {"kind": "text", "at": [-4.9225, 0], "text": "+", "height": 1.5, "align": "center"}
+  ],
+  "refAt": [0, -4.05],
+  "valueAt": [0, 4.05],
+  "bodies": [
+    {"shape": "upright", "size": [5, 5], "height": 4.6, "raised": 0.8, "color": "#c4c4c4", "middle": [0, 0]},
+    {"shape": "box", "size": [5.3, 5.3], "height": 0.8, "color": "#202020", "middle": [0, 0]},
+    {"shape": "box", "size": [0.7, 0.8], "height": 0.2, "color": "#c8c8c8", "middle": [-3, 0]},
+    {"shape": "box", "size": [0.7, 0.8], "height": 0.2, "color": "#c8c8c8", "middle": [3, 0]}
+  ]
+}

@@ -79,7 +79,8 @@ private:
 };
 
 // The parts of the library to choose from: a search field, the parts of the
-// built-in and the user's library and those of the open project, each
+// built-in and the user's library, those on the surface of the board (SMD)
+// in a section of their own, and those of the open project, each
 // grouped by what they are (see partGroupRank()) after a group of power
 // symbols, and the drawing of the chosen one.
 class LibraryPanel : public QWidget

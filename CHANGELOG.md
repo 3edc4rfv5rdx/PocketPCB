@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: SMD parts, in a section of their own in the Library panel: resistors, ceramic, tantalum and electrolytic capacitors, with pads for soldering by hand
 ## v0.32.698 (2026-12-16)
 - F: A button on the board strip hides the silkscreen while it is down; its arrow hides tracks, wire links and pad labels
 - F: A bend added to a straight track is marked with a small square until it is dragged
