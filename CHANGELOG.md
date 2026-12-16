@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A bus made shorter stops at the last wire or branch that enters it instead of leaving it hanging
 - E: A part moved back up to its line takes the step of the wire down to it away, leaving no loop round its body
 - F: The history of steps keeps the last 100 steps of a project again, not 25
 - I: The tests build without warnings about the parts shown in value notes

@@ -511,6 +511,65 @@ private slots:
                  QList<Point>({mm(0, -10), mm(8, -10), mm(10, -8), mm(10, 0)}));
     }
 
+    // A bus made shorter stops at the last wire or branch that enters it,
+    // which stays where it is, instead of leaving it hanging.
+    void aBusShortenedStopsAtItsLastEntry()
+    {
+        const Library library;
+        const auto bus = [](const QList<Point> &points) {
+            Bus result;
+            result.id = newObjectId();
+            result.points = points;
+            result.name = QStringLiteral("BUS1");
+            return result;
+        };
+        Sheet sheet;
+        sheet.buses = {bus({mm(0, 0), mm(40, 0)}), bus({mm(15, 0), mm(15, 20)})};
+        sheet.wires = {wire({mm(10, -10), mm(10, -1), mm(11, 0)}),
+                       wire({mm(29, -10), mm(29, -1), mm(30, 0)})};
+        const ObjectId main = sheet.buses.first().id;
+        bool refused = true;
+        // Short of the entry it goes as far as it is drawn.
+        Sheet moved = withBusEndAt(sheet, library, main, true, mm(35, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points, QList<Point>({mm(0, 0), mm(35, 0)}));
+        // Past it, it stops there; from the other end too.
+        moved = withBusEndAt(sheet, library, main, true, mm(20, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points, QList<Point>({mm(0, 0), mm(30, 0)}));
+        QCOMPARE(moved.wires, sheet.wires);
+        moved = withBusEndAt(sheet, library, main, false, mm(38, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points, QList<Point>({mm(11, 0), mm(40, 0)}));
+        // A branch holds it as a wire does.
+        Sheet branched = sheet;
+        branched.wires.clear();
+        moved = withBusEndAt(branched, library, main, true, mm(5, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points, QList<Point>({mm(0, 0), mm(15, 0)}));
+        QCOMPARE(moved.buses.at(1).points, branched.buses.at(1).points);
+
+        // The end of a cornered bus drawn aside: the segment the wire enters
+        // stays, and a leg leads on.
+        Sheet cornered;
+        cornered.buses = {bus({mm(20, 0), mm(0, 0), mm(0, 20)})};
+        cornered.wires = {wire({mm(-10, 11), mm(-1, 11), mm(0, 12)})};
+        moved = withBusEndAt(cornered, library, cornered.buses.first().id, true, mm(5, 8),
+                             &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points,
+                 QList<Point>({mm(20, 0), mm(0, 0), mm(0, 12), mm(5, 12)}));
+        QCOMPARE(moved.wires, cornered.wires);
+
+        // A segment moved shortens the one beside it as far as the entry.
+        cornered.buses = {bus({mm(0, 0), mm(0, 20), mm(20, 20)})};
+        moved = withBusSegmentMoved(cornered, library, cornered.buses.first().id, 1, mm(0, -15),
+                                    &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.buses.first().points, QList<Point>({mm(0, 0), mm(0, 12), mm(20, 12)}));
+        QCOMPARE(moved.wires, cornered.wires);
+    }
+
     // A bus drawn on to another is its branch: they are joined, a dot of the
     // bus colour marks the T, and the branch goes with the bus it branches
     // off.

@@ -324,7 +324,10 @@ Sheet withSegmentMoved(const Sheet &sheet, const Library &library, const ObjectI
 // withWireEndAt() and withSegmentMoved() for the bus 'bus', laid as a wire
 // is: the wires that enter it, and its branches (joinedBuses()), are its
 // wires, which follow the segment moved and stay where an end is drawn on,
-// entering it at 45 degrees again. A whole bus moved in
+// entering it at 45 degrees again. None of them is left off the bus: an end
+// drawn back stops at the last of them on its segment, and a segment where
+// the one beside it, shrinking, comes to the last of them there; the edit
+// is not done where that does not help. A whole bus moved in
 // withWiresFollowing() takes them along the same way. A bus joins nothing:
 // the nets the user's edit makes are those of 'sheet', and there is no
 // plain result.
