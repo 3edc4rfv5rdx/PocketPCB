@@ -2587,6 +2587,10 @@
         <translation>Раздвинуть дорожки</translation>
     </message>
     <message>
+        <source>Add bend</source>
+        <translation>Добавить перегиб</translation>
+    </message>
+    <message>
         <source>Replace with track</source>
         <translation>Заменить дорожкой</translation>
     </message>

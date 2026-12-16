@@ -107,6 +107,7 @@ public:
         Autoroute,
         MoveTrack,
         SpreadTracks,
+        AddBend,
         ReplaceLinks,
         TrackSide,
         PlaceText,
@@ -384,12 +385,19 @@ public:
     void spreadTracks();
     // The same for the tracks chosen alone.
     void spreadChosenTracks();
+    // A bend put into the track chosen that the menu was opened on, there
+    // (withTrackBend()), as one step, the part before it chosen;
+    // canAddMenuBend() tells whether one can be.
+    void addMenuBend();
+    bool canAddMenuBend() const;
     // The wire links chosen taken off and their connections laid by the
     // autorouter as tracks, with no link, as one step; nothing changes, said
     // in the status bar, when that leaves a connection unrouted.
     void replaceChosenLinks();
     // Some of what is chosen is a wire link.
     bool linksChosen() const;
+    // The track addMenuBend() is for; null when there is none.
+    ObjectId menuTrack() const;
     // That for the tracks 'ids', every one when empty.
     void spreadTracksOf(const QSet<ObjectId> &ids);
     // The nets of what is chosen: of the pads of the parts and holes, and of

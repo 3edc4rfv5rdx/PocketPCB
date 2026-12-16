@@ -171,6 +171,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Move track");
     case Action::SpreadTracks:
         return tr("Spread tracks");
+    case Action::AddBend:
+        return tr("Add bend");
     case Action::ReplaceLinks:
         return tr("Replace with track");
     case Action::TrackWidth:
@@ -1149,6 +1151,43 @@ void BoardEditor::spreadTracksOf(const QSet<ObjectId> &ids)
         return;
     }
     applyBoard(Action::SpreadTracks, spread, {});
+    emit changed();
+}
+
+ObjectId BoardEditor::menuTrack() const
+{
+    const QSet<ObjectId> chosen = chosenTracks();
+    for (const ObjectId &id :
+         tracksAt(m_document->design().board, m_menuAt,
+                  m_canvas->pixelsToMm(CanvasView::HIT_PIXELS), trackSide())) {
+        if (chosen.contains(id))
+            return id;
+    }
+    return ObjectId();
+}
+
+bool BoardEditor::canAddMenuBend() const
+{
+    const Design &design = m_document->design();
+    return withTrackBend(design.board, design.library, menuTrack(), m_menuAt,
+                         m_canvas->gridStep())
+        .has_value();
+}
+
+void BoardEditor::addMenuBend()
+{
+    if (!m_active || m_dragging)
+        return;
+    const Design &design = m_document->design();
+    const ObjectId track = menuTrack();
+    const std::optional<Board> bent =
+        withTrackBend(design.board, design.library, track, m_menuAt, m_canvas->gridStep());
+    if (!bent)
+        return;
+    dropChosen();
+    // One part alone, so that where the bend is can be seen.
+    m_chosen = {track};
+    applyBoard(Action::AddBend, *bent, {track});
     emit changed();
 }
 

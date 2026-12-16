@@ -1619,6 +1619,9 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
                         [this, side] { m_boardEditor->setChosenTracksSide(side); });
             }
         }
+        QAction *bend = menu.addAction(BoardEditor::actionName(BoardEditor::Action::AddBend));
+        bend->setEnabled(m_boardEditor->canAddMenuBend());
+        connect(bend, &QAction::triggered, m_boardEditor, &BoardEditor::addMenuBend);
         QAction *spread =
             menu.addAction(BoardEditor::actionName(BoardEditor::Action::SpreadTracks));
         spread->setEnabled(tracks);

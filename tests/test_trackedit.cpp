@@ -685,6 +685,99 @@ private slots:
                          mm(-8, 0), mouse));
     }
 
+    // A bend put into a straight track is dragged, or the part on one side
+    // of it, or the part between two; the rest of the line stays.
+    void bendsAreAddedToStraightTracks()
+    {
+        Track line;
+        line.id = newObjectId();
+        line.net = QStringLiteral("A");
+        line.width = MM / 2;
+        line.from = mm(0, 0);
+        line.to = mm(20, 0);
+        line.autorouted = true;
+        Track upright = line;
+        upright.id = newObjectId();
+        upright.from = mm(0, 10);
+        upright.to = mm(0, 0);
+        Board board;
+        board.tracks = {upright, line};
+        const auto has = [](const Board &in, const Point &a, const Point &b) {
+            return std::any_of(in.tracks.cbegin(), in.tracks.cend(), [&](const Track &t) {
+                return (t.from == a && t.to == b) || (t.from == b && t.to == a);
+            });
+        };
+
+        // On the grid nearest to the click, both parts the author's now.
+        const std::optional<Board> bent =
+            withTrackBend(board, library(), line.id, QPointF(5.3, 0.2), MM);
+        QVERIFY(bent.has_value());
+        QCOMPARE(bent->tracks.size(), 3);
+        QCOMPARE(findById(bent->tracks, line.id)->to, mm(5, 0));
+        const ObjectId right = cornerNeighbour(*bent, library(), line.id, true);
+        QVERIFY(!right.isNull());
+        QCOMPARE(findById(bent->tracks, right)->to, mm(20, 0));
+        QVERIFY(!findById(bent->tracks, line.id)->autorouted);
+        QVERIFY(!findById(bent->tracks, right)->autorouted);
+
+        // The part to the right down by 2: the one to the left stays on its
+        // line up to the slant, and the upright as it was.
+        const Board half = withTrackPieceMoved(*bent, library(), right, mm(0, 2), MM);
+        QCOMPARE(half.tracks.size(), 4);
+        QVERIFY(has(half, mm(0, 10), mm(0, 0)));
+        QVERIFY(has(half, mm(0, 0), mm(3, 0)));
+        QVERIFY(has(half, mm(3, 0), mm(5, 2)));
+        QVERIFY(has(half, mm(5, 2), mm(20, 2)));
+
+        // The bend itself: slants to it from both sides.
+        const Board peak =
+            withTrackCornerMoved(*bent, library(), line.id, true, mm(5, -2), false);
+        QCOMPARE(peak.tracks.size(), 5);
+        QVERIFY(has(peak, mm(0, 0), mm(3, 0)));
+        QVERIFY(has(peak, mm(3, 0), mm(5, -2)));
+        QVERIFY(has(peak, mm(5, -2), mm(7, 0)));
+        QVERIFY(has(peak, mm(7, 0), mm(20, 0)));
+
+        // The part between two bends.
+        const std::optional<Board> twice =
+            withTrackBend(*bent, library(), right, QPointF(15, 0), MM);
+        QVERIFY(twice.has_value());
+        const Board middle = withTrackPieceMoved(*twice, library(), right, mm(0, -2), MM);
+        QCOMPARE(middle.tracks.size(), 6);
+        QVERIFY(has(middle, mm(0, 0), mm(3, 0)));
+        QVERIFY(has(middle, mm(5, -2), mm(15, -2)));
+        QVERIFY(has(middle, mm(17, 0), mm(20, 0)));
+
+        // A slanted track keeps to its line at both ends too.
+        Track slant = line;
+        slant.to = mm(10, 10);
+        Board slanted;
+        slanted.tracks = {slant};
+        const std::optional<Board> slantBent =
+            withTrackBend(slanted, library(), slant.id, QPointF(5.1, 4.9), MM);
+        QVERIFY(slantBent.has_value());
+        QCOMPARE(findById(slantBent->tracks, slant.id)->to, mm(5, 5));
+        const Board off =
+            withTrackCornerMoved(*slantBent, library(), slant.id, true, mm(7, 5), false);
+        QCOMPARE(off.tracks.size(), 4);
+        QVERIFY(has(off, mm(0, 0), mm(5, 5)));
+        QVERIFY(has(off, mm(5, 5), mm(7, 5)));
+        QVERIFY(has(off, mm(7, 5), mm(7, 7)));
+        QVERIFY(has(off, mm(7, 7), mm(10, 10)));
+
+        // Not on an end, nor where a track joins it, nor at another angle.
+        QVERIFY(!withTrackBend(board, library(), line.id, QPointF(0.2, 0), MM));
+        Board forked = board;
+        Track branch = upright;
+        branch.id = newObjectId();
+        branch.from = mm(5, 0);
+        branch.to = mm(5, 8);
+        forked.tracks.append(branch);
+        QVERIFY(!withTrackBend(forked, library(), line.id, QPointF(5, 0), MM));
+        slanted.tracks[0].to = mm(10, 4);
+        QVERIFY(!withTrackBend(slanted, library(), slant.id, QPointF(5, 2), MM));
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

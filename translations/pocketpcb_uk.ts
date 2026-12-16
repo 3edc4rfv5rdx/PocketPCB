@@ -2587,6 +2587,10 @@
         <translation>Розсунути доріжки</translation>
     </message>
     <message>
+        <source>Add bend</source>
+        <translation>Додати перегин</translation>
+    </message>
+    <message>
         <source>Replace with track</source>
         <translation>Замінити доріжкою</translation>
     </message>

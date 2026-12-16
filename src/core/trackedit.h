@@ -198,12 +198,21 @@ ObjectId cornerNeighbour(const Board &board, const Library &library, const Objec
 // is when there is no such corner.
 Board withTrackCornerMoved(const Board &board, const Library &library, const ObjectId &id,
                            bool atTo, const Point &to, bool anyAngle);
+// The straight track 'id', at the board's angles, cut in two where it is
+// nearest to 'at' (millimetres), on the grid 'gridStep' along it: a bend to
+// drag (cornerNeighbour()), though straight yet, the track's first part
+// keeping its id. It lasts until a drag makes pieces in one line one again.
+// Nothing when that point is an end of the track, or something is joined to
+// the track there.
+std::optional<Board> withTrackBend(const Board &board, const Library &library, const ObjectId &id,
+                                   const QPointF &at, Coord gridStep);
 // The piece 'id' moved across itself by 'delta': a level piece up or down, an
 // upright one sideways, one at 45 degrees by whole cells of 'gridStep'
 // across it, another by 'delta' as it is. A piece going on from an end is
 // made longer or shorter along its way to meet it; when it cannot, it is
 // laid again to it at the board's angles, with the piece before it as
-// withTracksFollowingPads() does; an end on a pad, a via or a fork gets a
+// withTracksFollowingPads() does, or alone when it is in one line with the
+// piece moved; an end on a pad, a via or a fork gets a
 // new piece to it; a free end just moves. Moved past where the pieces on
 // either side meet, so that it would shrink to nothing or turn round, the
 // board stays as it is. A

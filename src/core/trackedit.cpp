@@ -1021,9 +1021,10 @@ namespace {
 
 // The way of a track from 'from' to 'to': straight, or straight and at 45
 // degrees (trackCorners()).
-QList<Point> trackWay(const Point &from, const Point &to, bool anyAngle)
+QList<Point> trackWay(const Point &from, const Point &to, bool anyAngle,
+                      bool diagonalFirst = false)
 {
-    return anyAngle ? QList<Point>{from, to} : trackCorners(from, to, false);
+    return anyAngle ? QList<Point>{from, to} : trackCorners(from, to, diagonalFirst);
 }
 
 // The pieces of the way 'points', each like 'like', the first with its id
@@ -1178,11 +1179,44 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
     const Point corner = atTo ? track.to : track.from;
     const Point far = atTo ? track.from : track.to;
     const Point otherFar = other.from == corner ? other.to : other.from;
-    // From the far end of the one through the corner to that of the other.
+    // From the far end of the one through the corner to that of the other;
+    // off a bend in a straight track (withTrackBend()) both keep to its line
+    // at their far ends.
+    const Point way = corner - far;
+    const bool straight = cross(way, otherFar - corner) == 0;
+    const bool slanted = way.x != 0 && way.y != 0;
     return withPiecesMerged(
-        withPiecesReplaced(board, id, piecesAlong(trackWay(far, to, anyAngle), track), {otherId},
-                           piecesAlong(trackWay(to, otherFar, anyAngle), other)),
+        withPiecesReplaced(
+            board, id, piecesAlong(trackWay(far, to, anyAngle, straight && slanted), track),
+            {otherId},
+            piecesAlong(trackWay(to, otherFar, anyAngle, straight && !slanted), other)),
         library);
+}
+
+std::optional<Board> withTrackBend(const Board &board, const Library &library, const ObjectId &id,
+                                   const QPointF &at, Coord gridStep)
+{
+    const Track *track = findById(board.tracks, id);
+    if (track == nullptr || !atBoardAngle(track->to - track->from))
+        return std::nullopt;
+    const QPointF nearest = nearestOnPiece(toMm(track->from), toMm(track->to), at);
+    const Point way = track->to - track->from;
+    Point bend = track->from;
+    if (way.x == 0) {
+        bend.y = snapToGrid(mmToNm(nearest.y()), gridStep);
+    } else {
+        bend.x = snapToGrid(mmToNm(nearest.x()), gridStep);
+        bend.y += sign(way.x) * sign(way.y) * (bend.x - track->from.x);
+    }
+    if (!insidePiece(*track, bend))
+        return std::nullopt;
+    const Board bent = withPiecesReplaced(
+        board, id, piecesAlong({track->from, bend, track->to}, *track), {}, {});
+    // Held by a pad, a via or another track there, it is no bend to drag.
+    const ObjectId other = cornerNeighbour(bent, library, id, true);
+    if (other.isNull())
+        return std::nullopt;
+    return withTracksByHand(bent, {id, other});
 }
 
 namespace {
@@ -1254,8 +1288,11 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
                 const ObjectId priorId =
                     cornerNeighbour(board, library, otherId, otherFromAtEnd);
                 const Track *prior = priorId.isNull() ? nullptr : findById(board.tracks, priorId);
+                // Past a bend in a straight track (withTrackBend()) only the
+                // rest of that line is laid again.
                 if (prior != nullptr
                     && (priorId == id || gone.contains(priorId)
+                        || cross(other.to - other.from, way) == 0
                         || !atBoardAngle(prior->to - prior->from)))
                     prior = nullptr;
                 Relaid laid = relaid(other, otherFromAtEnd, movedEnd, prior);

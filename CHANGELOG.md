@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Add bend in the menu of a track puts a bend where it was clicked, to drag the bend or the track on one side of it
 - N: A piece of track dragged past what is in its way goes there when there is room, its ends led round pads and tracks of other nets
 - E: V only puts a via; S and the Layer button switch the side of tracks without one, also from a pad a track stands on
 - F: Class of the chosen wires takes wires of several nets at once
