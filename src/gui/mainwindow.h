@@ -117,6 +117,9 @@ public:
     // none chosen. One chosen goes to the texts chosen, and to the next
     // ones; with no text chosen, texts are put down next.
     void fillTextMenu(QMenu *menu);
+    // Puts the letter heights of texts on a sheet into 'menu', that of the
+    // texts chosen checked, or the next one's with none chosen.
+    void addTextHeights(QMenu *menu);
     // The diameters of the drill set of the project's rules, the one chosen
     // checked, and Other… for a diameter typed. Choosing one places holes of
     // it; with 'chosenHoles' it is given to the holes chosen instead.

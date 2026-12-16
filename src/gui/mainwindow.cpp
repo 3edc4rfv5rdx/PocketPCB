@@ -1246,6 +1246,12 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
             }
             menu.addSeparator();
         }
+        // The letter height of the texts chosen, notes of values too.
+        if (!m_sheetEditor->chosenSheetTexts().isEmpty()) {
+            addTextHeights(menu.addMenu(
+                SheetEditor::actionName(SheetEditor::Action::TextHeight)));
+            menu.addSeparator();
+        }
         // The rated power of the resistors chosen, without the panel.
         const QList<Component> chosen = m_sheetEditor->chosenComponents();
         if (PropertiesPanel::havePower(chosen, m_document->design().library)) {
@@ -4151,6 +4157,31 @@ void MainWindow::fillTextMenu(QMenu *menu)
     menu->clear();
     // The group of the last time the menu opened.
     qDeleteAll(menu->findChildren<QActionGroup *>(Qt::FindDirectChildrenOnly));
+    addTextHeights(menu);
+    // A frame and a leader, for the texts chosen: checked when all have it.
+    const QList<SheetGraphic> chosen = m_sheetEditor->chosenSheetTexts();
+    if (chosen.isEmpty())
+        return;
+    menu->addSeparator();
+    const auto allHave = [&chosen](const std::function<bool(const SheetGraphic &)> &has) {
+        return std::all_of(chosen.cbegin(), chosen.cend(), has);
+    };
+    QAction *frame = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextFrame));
+    frame->setCheckable(true);
+    const bool framed = allHave([](const SheetGraphic &item) { return item.framed; });
+    frame->setChecked(framed);
+    connect(frame, &QAction::triggered, this,
+            [this, framed] { m_sheetEditor->setTextsFramed(!framed); });
+    QAction *leader = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextLeader));
+    leader->setCheckable(true);
+    const bool led = allHave([](const SheetGraphic &item) { return item.leader.has_value(); });
+    leader->setChecked(led);
+    connect(leader, &QAction::triggered, this,
+            [this, led] { m_sheetEditor->setTextsLeader(!led); });
+}
+
+void MainWindow::addTextHeights(QMenu *menu)
+{
     const QList<SheetGraphic> chosen = m_sheetEditor->chosenSheetTexts();
     // The one all the texts chosen have, or the next one; none when they differ.
     std::optional<Coord> height = m_sheetEditor->nextTextHeight();
@@ -4179,25 +4210,6 @@ void MainWindow::fillTextMenu(QMenu *menu)
                     }
                 });
     }
-    // A frame and a leader, for the texts chosen: checked when all have it.
-    if (chosen.isEmpty())
-        return;
-    menu->addSeparator();
-    const auto allHave = [&chosen](const std::function<bool(const SheetGraphic &)> &has) {
-        return std::all_of(chosen.cbegin(), chosen.cend(), has);
-    };
-    QAction *frame = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextFrame));
-    frame->setCheckable(true);
-    const bool framed = allHave([](const SheetGraphic &item) { return item.framed; });
-    frame->setChecked(framed);
-    connect(frame, &QAction::triggered, this,
-            [this, framed] { m_sheetEditor->setTextsFramed(!framed); });
-    QAction *leader = menu->addAction(SheetEditor::actionName(SheetEditor::Action::TextLeader));
-    leader->setCheckable(true);
-    const bool led = allHave([](const SheetGraphic &item) { return item.leader.has_value(); });
-    leader->setChecked(led);
-    connect(leader, &QAction::triggered, this,
-            [this, led] { m_sheetEditor->setTextsLeader(!led); });
 }
 
 void MainWindow::fillPowerMenu(QMenu *menu)

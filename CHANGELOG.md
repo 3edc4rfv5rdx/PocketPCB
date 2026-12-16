@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Letter height in the menu of texts and value notes on the schematic sets the size of those chosen
 - F: A value note is written as small as the designators of parts
 - N: Value note in the menu of parts on the schematic takes their value off them into one note, as D1-D5, D7: 1N4007
 - E: A junction dot at a cross of wires slides along the wire it is dragged along, not looping the other one round
