@@ -226,7 +226,10 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // bus as far as its other end goes along it, staying on the bus. A node with only
 // the ends of two wires in one straight line slides along that line, by as
 // much of the move as goes along it, no further than the first segment of
-// the wire it slides into reaches; so does a node where a straight wire
+// the wire it slides into reaches; but a pin at the bottom of a step of
+// those two wires, going back the way both come from, takes the node with
+// it, so that the step shrinks and is gone when the pin is back on their
+// line. So does a node slide where a straight wire
 // square to such a line ends whose far end goes; but that wire slides on
 // through the nodes it comes to, to the end of the straight line, leaving
 // its node and the line as they are, and so it does, however far, where

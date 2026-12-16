@@ -1736,6 +1736,44 @@ private slots:
                            {h(0, 0), h(0, 6)}}));
     }
 
+    // A part between two others in one line, its upper pin on the line: the
+    // others moved up without it leave the line a step down to the pin, and
+    // the part moved up after them takes the step away, no loop left round
+    // its body and no new wire.
+    void aStepDownToAPinGoesWhenThePinComesBack()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        Component hanging = gridPart(h(0, 4));
+        hanging.rotation = 90;
+        sheet.components = {gridPart(h(-10, 0)), hanging, gridPart(h(14, 0))};
+        sheet.wires = {wire({h(-6, 0), h(0, 0)}), wire({h(0, 0), h(10, 0)})};
+        const QSet<ObjectId> others = {sheet.components.at(0).id, sheet.components.at(2).id};
+        const QSet<ObjectId> part = {hanging.id};
+        bool refused = true;
+        const Sheet stepped = withWiresFollowing(sheet, movedObjects(sheet, others, h(0, -6)),
+                                                 others, library, &refused);
+        QVERIFY(!refused);
+        for (const Wire &w : stepped.wires)
+            QCOMPARE(w.points.size(), 4);
+        const auto back = [&](const Point &delta) {
+            return withWiresFollowing(stepped, movedObjects(stepped, part, delta), part, library,
+                                      &refused);
+        };
+        const Sheet whole = back(h(0, -6));
+        QVERIFY(!refused);
+        QCOMPARE(runShapes(whole, library),
+                 shapesOf({{h(-6, -6), h(0, -6)}, {h(0, -6), h(10, -6)}}));
+        // Part of the way: the step is as much less deep.
+        const Sheet less = back(h(0, -2));
+        QVERIFY(!refused);
+        QCOMPARE(less.wires.size(), 2);
+        for (const Wire &w : less.wires) {
+            QCOMPARE(w.points.size(), 4);
+            QVERIFY(isOnWire(w, h(0, -2)));
+        }
+    }
+
     // An upright wire between two level rails, moved whole: its ends slide
     // along the rails, as those of its segment do, instead of staying with
     // bends back to them.

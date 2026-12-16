@@ -336,6 +336,10 @@ private:
         // A moved wire passed through it and a pin left in place held it:
         // it goes with the wire, and the pin gets a wire of its own to it.
         bool tiesStill = false;
+        // It is at the bottom of a step of its two wires and goes back the
+        // way they come from (comesFrom()): their last segments go across
+        // with it, the step shrinking, whatever the line of the pin.
+        bool stepShrinks = false;
         std::optional<Point> target;
     };
 
@@ -470,6 +474,8 @@ private:
         if (found == m_nodeAt.constEnd() || !m_nodes.at(*found).target)
             return std::nullopt;
         const Node &node = m_nodes.at(*found);
+        if (node.stepShrinks)
+            return std::nullopt;
         for (const int k : node.pins) {
             const MovedPin &pin = m_movedPins.at(k);
             if (pin.to == *node.target && pin.toBodyEnd != pin.to)
@@ -559,6 +565,20 @@ private:
                 along = way;
         }
         return node.at + along;
+    }
+
+    // True when the wire of 'end' comes to its last segment from a corner,
+    // square to it, and from the side 'pull' goes to.
+    bool comesFrom(const End &end, const Point &pull) const
+    {
+        QList<Point> p = m_before.wires.at(end.first).points;
+        if (!end.second)
+            std::reverse(p.begin(), p.end());
+        const int m = int(p.size());
+        if (m < 3)
+            return false;
+        const Point leg = p.at(m - 3) - p.at(m - 2);
+        return dot(leg, p.at(m - 1) - p.at(m - 2)) == 0 && dot(leg, pull) > 0;
     }
 
     // The node at the other end of the wire of 'end'; -1 for none.
@@ -662,7 +682,8 @@ private:
     // does one on a bus unless what moved takes it along the bus, or it is
     // where a wire alone enters the bus, which slides along it; one
     // that what moved takes goes with it, or slides along the line of the
-    // two wires through it, when that is all that lies on it (slidAlong());
+    // two wires through it, when that is all that lies on it (slidAlong()),
+    // but with a pin going back out of a step of those two it goes whole;
     // one on a straight line of wires whose two far ends go the same way
     // goes with them; one where a straight wire square to such a line ends,
     // whose other end goes, slides along the line with it, or, past the
@@ -689,8 +710,15 @@ private:
             } else if (!drives.isEmpty()) {
                 const std::optional<QPair<int, int>> line =
                     node.free.size() == 2 ? lineOf(node.free) : std::nullopt;
-                node.target =
-                    line ? slidAlong(node, *line, drives.first() - node.at) : drives.first();
+                const Point to = drives.first();
+                const Point slid = line ? slidAlong(node, *line, to - node.at) : to;
+                // Not past the corners of the step, where its wires would
+                // run over each other.
+                node.stepShrinks =
+                    line && !node.pins.isEmpty() && (slid.x == to.x || slid.y == to.y)
+                    && comesFrom(node.free.first(), to - node.at)
+                    && comesFrom(node.free.last(), to - node.at);
+                node.target = node.stepShrinks ? to : slid;
             }
         }
         // A wire entering a bus, alone on its point there, whose other end

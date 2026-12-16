@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A part moved back up to its line takes the step of the wire down to it away, leaving no loop round its body
 - F: The history of steps keeps the last 100 steps of a project again, not 25
 - I: The tests build without warnings about the parts shown in value notes
 - F: Letter height in the menu of texts and value notes on the schematic sets the size of those chosen
