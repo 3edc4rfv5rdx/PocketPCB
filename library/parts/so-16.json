@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "dip-16",
+  "footprints": ["so-16"],
+  "prefix": "U",
+  "prefixGost": "DD",
+  "value": "",
+  "connector": false,
+  "group": "chip-packages",
+  "name": {"en": "SO-16 package", "uk": "Корпус SO-16", "ru": "Корпус SO-16"}
+}

@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "nand-4011-a",
   "units": ["nand-4011-b", "nand-4011-c", "nand-4011-d", "power-cmos-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К561ЛА7",

@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "and-7408-a",
   "units": ["and-7408-b", "and-7408-c", "and-7408-d", "power-ttl-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К155ЛИ1",

@@ -1,0 +1,33 @@
+{
+  "type": "pocketpcb-footprint",
+  "format": 1,
+  "pads": [
+    {"number": "1", "at": [-2.54, 0], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "8", "at": [2.54, 0], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "2", "at": [-2.54, 1.27], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "7", "at": [2.54, 1.27], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "3", "at": [-2.54, 2.54], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "6", "at": [2.54, 2.54], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "4", "at": [-2.54, 3.81], "shape": "rect", "size": [2.2, 0.6], "layers": "front"},
+    {"number": "5", "at": [2.54, 3.81], "shape": "rect", "size": [2.2, 0.6], "layers": "front"}
+  ],
+  "graphics": [
+    {"kind": "line", "from": [-1.95, -0.695], "to": [1.95, -0.695]},
+    {"kind": "line", "from": [-1.95, 4.505], "to": [1.95, 4.505]},
+    {"kind": "line", "from": [-3.65, -0.695], "to": [-1.95, -0.695]},
+    {"kind": "circle", "center": [-4.1, 0], "radius": 0.2}
+  ],
+  "refAt": [0, -1.95],
+  "valueAt": [0, 5.76],
+  "bodies": [
+    {"shape": "box", "size": [3.9, 4.9], "height": 1.5, "color": "#272727", "middle": [0, 1.905]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [-2.475, 0]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [2.475, 0]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [-2.475, 1.27]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [2.475, 1.27]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [-2.475, 2.54]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [2.475, 2.54]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [-2.475, 3.81]},
+    {"shape": "box", "size": [1.05, 0.4], "height": 0.25, "color": "#c8c8c8", "middle": [2.475, 3.81]}
+  ]
+}

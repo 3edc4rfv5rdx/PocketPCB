@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "nor-7402-a",
   "units": ["nor-7402-b", "nor-7402-c", "nor-7402-d", "power-ttl-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К155ЛЕ1",

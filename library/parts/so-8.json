@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "dip-8",
+  "footprints": ["so-8"],
+  "prefix": "U",
+  "prefixGost": "DD",
+  "value": "",
+  "connector": false,
+  "group": "chip-packages",
+  "name": {"en": "SO-8 package", "uk": "Корпус SO-8", "ru": "Корпус SO-8"}
+}

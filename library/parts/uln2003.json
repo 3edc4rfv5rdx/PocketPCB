@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "uln2003",
-  "footprints": ["dip-16-7.62"],
+  "footprints": ["dip-16-7.62", "so-16"],
   "prefix": "U",
   "prefixGost": "DA",
   "value": "ULN2003",

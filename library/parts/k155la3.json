@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "nand-7400-a",
   "units": ["nand-7400-b", "nand-7400-c", "nand-7400-d", "power-ttl-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К155ЛА3",

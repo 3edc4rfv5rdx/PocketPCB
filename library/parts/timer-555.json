@@ -2,7 +2,7 @@
   "type": "pocketpcb-part",
   "format": 1,
   "symbol": "timer-555",
-  "footprints": ["dip-8-7.62"],
+  "footprints": ["dip-8-7.62", "so-8"],
   "prefix": "U",
   "prefixGost": "DA",
   "value": "NE555",

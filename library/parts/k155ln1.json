@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "not-7404-a",
   "units": ["not-7404-b", "not-7404-c", "not-7404-d", "not-7404-e", "not-7404-f", "power-ttl-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К155ЛН1",

@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "nor-4001-a",
   "units": ["nor-4001-b", "nor-4001-c", "nor-4001-d", "power-cmos-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К561ЛЕ5",

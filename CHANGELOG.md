@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: SO-8, SO-14 and SO-16 packages, also for the op amps, timer, logic and ULN2003 that had DIP only, and SMD chokes 0805 and CD54
 - N: SMD diodes, LEDs, transistors and voltage regulators in the library: SMA, SMB, SOD-123, MiniMELF, SOT-23, SOT-89, SOT-223, DPAK
 - N: SMD parts, in a section of their own in the Library panel: resistors, ceramic, tantalum and electrolytic capacitors, with pads for soldering by hand
 ## v0.32.698 (2026-12-16)

@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "opamp-dual-a",
   "units": ["opamp-dual-b", "opamp-dual-power"],
-  "footprints": ["dip-8-7.62"],
+  "footprints": ["dip-8-7.62", "so-8"],
   "prefix": "U",
   "prefixGost": "DA",
   "value": "TL072",

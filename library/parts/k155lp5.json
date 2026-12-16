@@ -3,7 +3,7 @@
   "format": 1,
   "symbol": "xor-7486-a",
   "units": ["xor-7486-b", "xor-7486-c", "xor-7486-d", "power-ttl-14"],
-  "footprints": ["dip-14-7.62"],
+  "footprints": ["dip-14-7.62", "so-14"],
   "prefix": "U",
   "prefixGost": "DD",
   "value": "К155ЛП5",
