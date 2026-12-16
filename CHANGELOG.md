@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Now beside the date in Project properties puts today into it
 - E: A bus is dragged also when a wire that enters it passes pins or is taken up whole on the way
 - F: One more colour for the sheet background, the grey-green #e3e4d0
 - E: A bus made shorter stops at the last wire or branch that enters it instead of leaving it hanging

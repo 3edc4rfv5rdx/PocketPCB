@@ -185,6 +185,10 @@
         <translation>Следующая</translation>
     </message>
     <message>
+        <source>Now</source>
+        <translation>Сейчас</translation>
+    </message>
+    <message>
         <source>Sent to the printer</source>
         <translation>Отправлено на принтер</translation>
     </message>

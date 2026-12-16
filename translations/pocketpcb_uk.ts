@@ -185,6 +185,10 @@
         <translation>Наступна</translation>
     </message>
     <message>
+        <source>Now</source>
+        <translation>Зараз</translation>
+    </message>
+    <message>
         <source>Sent to the printer</source>
         <translation>Надіслано на принтер</translation>
     </message>

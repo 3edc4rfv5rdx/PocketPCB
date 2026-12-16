@@ -23,6 +23,7 @@
 #include "outline.h"
 #include "paint.h"
 #include "mainwindow.h"
+#include "projectpropertiesdialog.h"
 #include "saveprojectdialog.h"
 #include "sheeteditor.h"
 #include "sheettabs.h"
@@ -1036,6 +1037,21 @@ private slots:
         QCOMPARE(dialog.name(), QStringLiteral("amp"));
         QVERIFY(save->isEnabled());
         QCOMPARE(dialog.parentFolder(), dir.path());
+    }
+
+    // Now beside the date of the title block puts today into it.
+    void nowPutsTodayIntoTheDate()
+    {
+        Design design;
+        design.project.titleBlock.date = QStringLiteral("2020-01-02");
+        ProjectPropertiesDialog dialog(design);
+        auto *now = dialog.findChild<QPushButton *>(QStringLiteral("dateNowButton"));
+        QVERIFY(now != nullptr);
+        const QString before = QDate::currentDate().toString(Qt::ISODate);
+        now->click();
+        // Midnight may pass between the two.
+        const QString date = dialog.design().project.titleBlock.date;
+        QVERIFY(date == before || date == QDate::currentDate().toString(Qt::ISODate));
     }
 
     // Before the Gerber export: OK takes the revision typed, trimmed, and

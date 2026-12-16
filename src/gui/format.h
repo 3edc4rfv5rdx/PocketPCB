@@ -44,6 +44,9 @@ void setMmSize(QDoubleSpinBox *box, Coord nm);
 // A row of 'edit', which holds a revision, and a Next button after it that
 // puts nextRevision() into it; Enter does not press the button.
 QHBoxLayout *revisionRow(QLineEdit *edit);
+// The same for a date, with a Now button that puts today into it, written
+// as the date of the last save is.
+QHBoxLayout *dateRow(QLineEdit *edit);
 // Lengths as "0.3 / 0.5 / 1.5", in millimetres with a slash between.
 QString formatMmList(const QList<Coord> &list);
 // Lengths typed so: in millimetres (parseMm()), apart by slashes, spaces or

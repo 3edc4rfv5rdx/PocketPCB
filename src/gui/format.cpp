@@ -4,6 +4,7 @@
 #include "project.h"
 
 #include <QCoreApplication>
+#include <QDate>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace ppcb {
 
@@ -134,21 +136,39 @@ QString mmUnit()
     return QCoreApplication::translate("ppcb::Format", "mm");
 }
 
+// A row of 'edit' and the button 'button' after it, which puts 'filled' of
+// the text there into it.
+static QHBoxLayout *filledRow(QLineEdit *edit, QPushButton *button,
+                              const std::function<QString(const QString &)> &filled)
+{
+    // Enter in the dialog accepts it, not presses the button.
+    button->setAutoDefault(false);
+    QObject::connect(button, &QPushButton::clicked, edit, [edit, filled] {
+        edit->setText(filled(edit->text()));
+        edit->setFocus();
+    });
+    auto *row = new QHBoxLayout;
+    row->addWidget(edit);
+    row->addWidget(button);
+    return row;
+}
+
 QHBoxLayout *revisionRow(QLineEdit *edit)
 {
     auto *next = new QPushButton(QCoreApplication::translate("ppcb::Format", "Next"),
                                  edit->parentWidget());
     next->setObjectName(QStringLiteral("nextRevisionButton"));
-    // Enter in the dialog accepts it, not the next revision.
-    next->setAutoDefault(false);
-    QObject::connect(next, &QPushButton::clicked, edit, [edit] {
-        edit->setText(nextRevision(edit->text()));
-        edit->setFocus();
+    return filledRow(edit, next, nextRevision);
+}
+
+QHBoxLayout *dateRow(QLineEdit *edit)
+{
+    auto *now = new QPushButton(QCoreApplication::translate("ppcb::Format", "Now"),
+                                edit->parentWidget());
+    now->setObjectName(QStringLiteral("dateNowButton"));
+    return filledRow(edit, now, [](const QString &) {
+        return QDate::currentDate().toString(Qt::ISODate);
     });
-    auto *row = new QHBoxLayout;
-    row->addWidget(edit);
-    row->addWidget(next);
-    return row;
 }
 
 QString symbolWord()

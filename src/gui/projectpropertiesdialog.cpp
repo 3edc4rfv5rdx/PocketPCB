@@ -99,8 +99,16 @@ QWidget *ProjectPropertiesDialog::makeGeneralTab()
     blockForm->addRow(tr("Author") + colon, m_authorEdit);
     blockForm->addRow(tr("Organization") + colon, m_organizationEdit);
     blockForm->addRow(tr("Contacts") + colon, m_contactsEdit);
-    blockForm->addRow(revisionWord() + colon, revisionRow(m_revisionEdit));
-    blockForm->addRow(tr("Date") + colon, m_dateEdit);
+    QHBoxLayout *revision = revisionRow(m_revisionEdit);
+    QHBoxLayout *date = dateRow(m_dateEdit);
+    // The buttons, one under the other, are as wide as the wider of them.
+    QWidget *nextButton = revision->itemAt(1)->widget();
+    QWidget *nowButton = date->itemAt(1)->widget();
+    const int buttonWidth = qMax(nextButton->sizeHint().width(), nowButton->sizeHint().width());
+    nextButton->setFixedWidth(buttonWidth);
+    nowButton->setFixedWidth(buttonWidth);
+    blockForm->addRow(revisionWord() + colon, revision);
+    blockForm->addRow(tr("Date") + colon, date);
     blockForm->addRow(tr("Note") + colon, m_noteEdit);
 
     // In the order of DesignatorStyle.
