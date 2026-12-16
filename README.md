@@ -42,6 +42,8 @@ Early development. What works now (the user guide, Help > User guide or [`help/h
 - Updates itself from the newest GitHub release (AppImage).
 - Reference of part markings: resistor and inductor colour bands, SMD resistor, capacitor and inductor codes; SMD packages, and SMD transistors and diodes by their marking code.
 
+The full list of features is in [`all-features.md`](all-features.md) (English) and [`all-features.ru.md`](all-features.ru.md) (Russian).
+
 The full specification is in [`tz.md`](tz.md) (English) and [`tz.ru.md`](tz.ru.md) (Russian original).
 
 ## Building
