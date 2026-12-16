@@ -46,6 +46,7 @@ enum class ToolIcon {
     ZoomFitDrawing,
     ActualSize,
     BrightGrid,
+    HideSilkscreen,
     Library,
     Properties,
     Nets,

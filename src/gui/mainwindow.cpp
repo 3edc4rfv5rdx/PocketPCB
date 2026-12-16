@@ -2653,6 +2653,17 @@ void MainWindow::createToolBar()
     });
     layerButton->setMenu(layerMenu);
     layerButton->setPopupMode(QToolButton::MenuButtonPopup);
+    // The silkscreen hidden while the button is down; its arrow hides the
+    // rest. In the menus its mark shows, not the picture.
+    QAction *hideSilkscreen = put("actionSilkscreen", ToolIcon::HideSilkscreen);
+    hideSilkscreen->setIconVisibleInMenu(false);
+    auto *hideButton = qobject_cast<QToolButton *>(bar->widgetForAction(hideSilkscreen));
+    Q_ASSERT(hideButton != nullptr);
+    QMenu *hideMenu = new QMenu(this);
+    for (const char *name : {"actionHideTracks", "actionHideLinks", "actionHidePadLabels"})
+        hideMenu->addAction(findChild<QAction *>(QLatin1String(name)));
+    hideButton->setMenu(hideMenu);
+    hideButton->setPopupMode(QToolButton::MenuButtonPopup);
     // The autoplacer, before the autorouter.
     // Its arrow shortens the connections of the parts as they stand.
     QAction *autoplace = put("actionAutoplace", ToolIcon::Autoplace);

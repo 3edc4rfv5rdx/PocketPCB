@@ -175,6 +175,16 @@ void draw(QPainter &painter, ToolIcon icon, const QColor &color)
         painter.restore();
         break;
     }
+    case ToolIcon::HideSilkscreen: {
+        // An eye crossed out.
+        QPainterPath eye(QPointF(2, 12));
+        eye.quadTo(QPointF(12, 2), QPointF(22, 12));
+        eye.quadTo(QPointF(12, 22), QPointF(2, 12));
+        painter.drawPath(eye);
+        painter.drawEllipse(QPointF(12, 12), 3, 3);
+        painter.drawLine(QPointF(4, 20), QPointF(20, 4));
+        break;
+    }
     case ToolIcon::KeepOut: {
         // A keep-out area: the same outline, crossed out.
         painter.drawPolygon(polygon({{4, 20}, {4, 4}, {14, 4}, {20, 10}, {20, 20}}));

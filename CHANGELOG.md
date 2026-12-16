@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A button on the board strip hides the silkscreen while it is down; its arrow hides tracks, wire links and pad labels
 - F: A bend added to a straight track is marked with a small square until it is dragged
 - N: Add bend in the menu of a track puts a bend where it was clicked, to drag the bend or the track on one side of it
 - N: A piece of track dragged past what is in its way goes there when there is room, its ends led round pads and tracks of other nets
