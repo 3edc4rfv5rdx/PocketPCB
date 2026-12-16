@@ -1,0 +1,22 @@
+{
+  "type": "pocketpcb-footprint",
+  "format": 1,
+  "pads": [
+    {"number": "IN", "at": [-3.175, -2.3], "shape": "rect", "size": [2.2, 1.5], "layers": "front"},
+    {"number": "GND", "at": [-3.175, 0], "shape": "rect", "size": [2.2, 1.5], "layers": "front"},
+    {"number": "OUT", "at": [-3.175, 2.3], "shape": "rect", "size": [2.2, 1.5], "layers": "front"},
+    {"number": "GND", "at": [3.175, 0], "shape": "rect", "size": [2.2, 3.8], "layers": "front"}
+  ],
+  "graphics": [
+    {"kind": "rect", "from": [-4.65, -3.55], "to": [4.65, 3.55]}
+  ],
+  "refAt": [0, -4.8],
+  "valueAt": [0, 4.8],
+  "bodies": [
+    {"shape": "box", "size": [3.5, 6.5], "height": 1.6, "color": "#272727", "middle": [0, 0]},
+    {"shape": "box", "size": [1.75, 0.7], "height": 0.25, "color": "#c8c8c8", "middle": [-2.625, -2.3]},
+    {"shape": "box", "size": [1.75, 0.7], "height": 0.25, "color": "#c8c8c8", "middle": [-2.625, 0]},
+    {"shape": "box", "size": [1.75, 0.7], "height": 0.25, "color": "#c8c8c8", "middle": [-2.625, 2.3]},
+    {"shape": "box", "size": [1.75, 3], "height": 0.25, "color": "#c8c8c8", "middle": [2.625, 0]}
+  ]
+}

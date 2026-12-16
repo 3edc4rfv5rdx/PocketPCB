@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "nmos",
+  "footprints": ["sot23-gsd", "sot223-gds", "dpak-gds"],
+  "prefix": "Q",
+  "prefixGost": "VT",
+  "value": "",
+  "connector": false,
+  "group": "transistors",
+  "name": {"en": "SMD N-channel MOSFET", "uk": "MOSFET, канал N, SMD", "ru": "MOSFET, канал N, SMD"}
+}

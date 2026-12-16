@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "regulator",
+  "footprints": ["sot223-gnd-out-in"],
+  "prefix": "U",
+  "prefixGost": "DA",
+  "value": "AMS1117-3.3",
+  "connector": false,
+  "group": "chips",
+  "name": {"en": "SMD voltage regulator AMS1117", "uk": "Стабілізатор напруги AMS1117 SMD", "ru": "Стабилизатор напряжения AMS1117 SMD"}
+}

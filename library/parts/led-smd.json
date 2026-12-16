@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "led",
+  "footprints": ["led-0805", "led-1206", "led-3528", "led-5050"],
+  "prefix": "LED",
+  "prefixGost": "HL",
+  "value": "",
+  "connector": false,
+  "group": "leds",
+  "name": {"en": "SMD LED", "uk": "Світлодіод SMD", "ru": "Светодиод SMD"}
+}

@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "regulator",
+  "footprints": ["sot89-out-gnd-in", "sot223-in-gnd-out", "dpak-in-gnd-out"],
+  "prefix": "U",
+  "prefixGost": "DA",
+  "value": "78L05",
+  "connector": false,
+  "group": "chips",
+  "name": {"en": "SMD voltage regulator 78Lxx, 78Mxx", "uk": "Стабілізатор напруги 78Lxx, 78Mxx SMD", "ru": "Стабилизатор напряжения 78Lxx, 78Mxx SMD"}
+}

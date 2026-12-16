@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "npn",
+  "footprints": ["sot23-bec", "sot89-bce", "sot223-bce", "dpak-bce"],
+  "prefix": "Q",
+  "prefixGost": "VT",
+  "value": "",
+  "connector": false,
+  "group": "transistors",
+  "name": {"en": "SMD NPN transistor", "uk": "Транзистор NPN SMD", "ru": "Транзистор NPN SMD"}
+}
