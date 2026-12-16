@@ -1705,6 +1705,18 @@
         <source>Leader</source>
         <translation>Виноска</translation>
     </message>
+    <message>
+        <source>Value note</source>
+        <translation>Примітка з номіналом</translation>
+    </message>
+    <message>
+        <source>Add to note</source>
+        <translation>Додати до примітки</translation>
+    </message>
+    <message>
+        <source>Remove from note</source>
+        <translation>Прибрати з примітки</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SheetTabs</name>

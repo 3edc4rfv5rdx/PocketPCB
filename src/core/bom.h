@@ -75,8 +75,10 @@ bool designatorLess(const QString &a, const QString &b);
 
 // 'designators', in the order designatorLess() gives, as a row of the bill
 // of materials writes them: three or more of one prefix numbered one after
-// another as "J1...J49", the rest one by one, ", " between.
-QString designatorRanges(const QStringList &designators);
+// another as "J1...J49", with 'rangeMark' between the two, the rest one by
+// one, ", " between.
+QString designatorRanges(const QStringList &designators,
+                         const QString &rangeMark = QStringLiteral("..."));
 
 // A table, its first row the heading; a later row of one field, when the
 // heading has more, is the heading of a group.

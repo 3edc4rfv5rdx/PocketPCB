@@ -92,6 +92,9 @@ public:
         TextFrame,
         TextLeader,
         LineToPart,
+        ValueNote,
+        AddToNote,
+        RemoveFromNote,
     };
     static QString actionName(Action action);
     // The name of a line style, as the menu of the line tool offers it.
@@ -297,6 +300,28 @@ public:
     void setComponentPower(const QSet<ObjectId> &ids, int powerMw);
     // Their line from the texts to the symbol (withComponentLined()).
     void setComponentsLined(const QSet<ObjectId> &ids, bool lined);
+    // What the menu of the parts chosen offers for notes with their value
+    // (SheetGraphic::valueOf).
+    struct NoteChoices
+    {
+        // The parts chosen a note may have, the other units of theirs on the
+        // sheet with them.
+        QSet<ObjectId> parts;
+        // The one note chosen beside them; null when there is none, or more.
+        ObjectId note;
+        // All the parts have the value of that note.
+        bool fits = false;
+        // One of them is not in that note; one is in some note.
+        bool outside = false;
+        bool noted = false;
+    };
+    NoteChoices noteChoices() const;
+    // The parts put in new notes under them, one for each value, the notes
+    // chosen then; added to the note chosen; or taken out of their notes.
+    // One step each.
+    void makeValueNotes();
+    void addToValueNote();
+    void removeFromValueNotes();
     // Component 'id' made unit 'unit' of its part, where it stands.
     void setComponentUnit(const ObjectId &id, int unit);
     // The units of the part of component 'id' that no component of its

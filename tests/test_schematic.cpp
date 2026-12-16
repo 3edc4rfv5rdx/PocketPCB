@@ -105,6 +105,15 @@ Schematic fullSchematic()
     note.leader = Point{-PIN_GRID, PIN_GRID};
     first.graphics.append(note);
 
+    // A note with the value of the first component.
+    SheetGraphic value = note;
+    value.id = id(0x1a);
+    value.framed = false;
+    value.leader.reset();
+    value.valueOf = {first.components.first().id};
+    value.value = first.components.first().value;
+    first.graphics.append(value);
+
     schematic.sheets.append(first);
 
     Sheet second;
@@ -246,6 +255,8 @@ private slots:
         CHANGED(other.sheets[0].graphics[0].style = LineStyle::Double);
         CHANGED(other.sheets[0].graphics[1].framed = false);
         CHANGED(other.sheets[0].graphics[1].leader.reset());
+        CHANGED(other.sheets[0].graphics[2].valueOf.clear());
+        CHANGED(other.sheets[0].graphics[2].value += QLatin1Char('x'));
 #undef CHANGED
     }
 

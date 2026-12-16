@@ -1705,6 +1705,18 @@
         <source>Leader</source>
         <translation>Выноска</translation>
     </message>
+    <message>
+        <source>Value note</source>
+        <translation>Сноска с номиналом</translation>
+    </message>
+    <message>
+        <source>Add to note</source>
+        <translation>Добавить в сноску</translation>
+    </message>
+    <message>
+        <source>Remove from note</source>
+        <translation>Убрать из сноски</translation>
+    </message>
 </context>
 <context>
     <name>ppcb::SheetTabs</name>

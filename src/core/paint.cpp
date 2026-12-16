@@ -1920,8 +1920,9 @@ QString componentTextShown(const Component &component, ComponentText text,
     }
     if (power.valueHidden.contains(component.id))
         return QString();
-    QString shown = component.value;
-    if (shown.isEmpty()) {
+    const bool noted = power.valueNoted.contains(component.id);
+    QString shown = noted ? QString() : component.value;
+    if (shown.isEmpty() && !noted) {
         const Part *part = library.findPart(component.part);
         if (part == nullptr || !part->noValue)
             shown = QLatin1String(VALUE_PLACEHOLDER);

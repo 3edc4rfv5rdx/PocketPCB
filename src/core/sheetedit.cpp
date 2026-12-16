@@ -27,6 +27,12 @@ const char KEY_PIECE_PARTS[] = "parts";
 // What a bus is named with a number after it (see nextBusName()).
 const char BUS_NAME_PREFIX[] = "BUS";
 
+// In a note: between the first and the last designator of a run, between
+// the designators and the value, and what stands for an empty value.
+const char NOTE_RANGE_MARK[] = "-";
+const char NOTE_SEPARATOR[] = ": ";
+const char NOTE_NO_VALUE[] = "?";
+
 const int QUARTER_TURN = 90;
 const int HALF_TURN_DEGREES = 180;
 const int FULL_TURN_DEGREES = 360;
@@ -402,6 +408,145 @@ Sheet withSheetText(const Sheet &sheet, const ObjectId &id, const QString &text)
     for (SheetGraphic &item : result.graphics) {
         if (item.id == id && item.graphic.kind == GraphicKind::Text)
             item.graphic.text = trimmed;
+    }
+    return result;
+}
+
+QSet<ObjectId> notableParts(const Sheet &sheet, const Library &library, const QSet<ObjectId> &ids)
+{
+    QSet<ObjectId> parts;
+    for (const Component &component : sheet.components) {
+        if (!ids.contains(component.id))
+            continue;
+        const Part *part = library.findPart(component.part);
+        if (!component.value.isEmpty() || part == nullptr || !part->noValue)
+            parts.insert(component.id);
+    }
+    return parts;
+}
+
+Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at, Coord height)
+{
+    QList<Component> parts;
+    for (const Component &component : sheet.components) {
+        if (ids.contains(component.id))
+            parts.append(component);
+    }
+    std::stable_sort(parts.begin(), parts.end(), [](const Component &a, const Component &b) {
+        return designatorLess(a.designator, b.designator);
+    });
+    // Two letter heights from line to line, on the pin grid.
+    const Coord step = (2 * height + PIN_GRID - 1) / PIN_GRID * PIN_GRID;
+    QList<SheetGraphic> notes;
+    for (const Component &part : std::as_const(parts)) {
+        auto note = std::find_if(notes.begin(), notes.end(), [&part](const SheetGraphic &n) {
+            return n.value == part.value;
+        });
+        if (note == notes.end()) {
+            SheetGraphic added = newSheetText(at + Point{0, Coord(notes.size()) * step}, QString(),
+                                              height);
+            added.value = part.value;
+            notes.append(added);
+            note = notes.end() - 1;
+        }
+        note->valueOf.append(part.id);
+    }
+    Sheet result = withoutPartsNoted(sheet, ids);
+    result.graphics.append(notes);
+    return withValueNotesKept(result);
+}
+
+Sheet withPartsNoted(const Sheet &sheet, const ObjectId &note, const QSet<ObjectId> &ids)
+{
+    const SheetGraphic *to = ownerOf(sheet.graphics, note);
+    if (to == nullptr || to->valueOf.isEmpty())
+        return sheet;
+    QSet<ObjectId> added = ids;
+    for (const ObjectId &id : to->valueOf)
+        added.remove(id);
+    Sheet result = withoutPartsNoted(sheet, added);
+    for (SheetGraphic &item : result.graphics) {
+        if (item.id != note)
+            continue;
+        // In the order of the sheet, not of the set.
+        for (const Component &component : sheet.components) {
+            if (added.contains(component.id))
+                item.valueOf.append(component.id);
+        }
+    }
+    return withValueNotesKept(result);
+}
+
+namespace {
+
+// 'sheet' with the notes of the components 'keep' says yes to alone; a note
+// left with none goes.
+Sheet withNotesOf(const Sheet &sheet, const std::function<bool(const ObjectId &)> &keep)
+{
+    Sheet result = sheet;
+    QSet<ObjectId> empty;
+    for (SheetGraphic &item : result.graphics) {
+        if (item.valueOf.isEmpty())
+            continue;
+        item.valueOf.removeIf([&keep](const ObjectId &id) { return !keep(id); });
+        if (item.valueOf.isEmpty())
+            empty.insert(item.id);
+    }
+    result.graphics.removeIf([&empty](const SheetGraphic &item) { return empty.contains(item.id); });
+    return result;
+}
+
+} // namespace
+
+Sheet withoutPartsNoted(const Sheet &sheet, const QSet<ObjectId> &ids)
+{
+    return withValueNotesKept(
+        withNotesOf(sheet, [&ids](const ObjectId &id) { return !ids.contains(id); }));
+}
+
+Sheet withValueNotesKept(const Sheet &sheet)
+{
+    QHash<ObjectId, const Component *> components;
+    for (const Component &component : sheet.components)
+        components.insert(component.id, &component);
+    // Each component once: in the first note that has it.
+    QSet<ObjectId> noted;
+    Sheet result = withNotesOf(sheet, [&](const ObjectId &id) {
+        if (!components.contains(id) || noted.contains(id))
+            return false;
+        noted.insert(id);
+        return true;
+    });
+    for (SheetGraphic &item : result.graphics) {
+        if (item.valueOf.isEmpty())
+            continue;
+        const QString value = components.value(item.valueOf.first())->value;
+        if (std::all_of(item.valueOf.cbegin(), item.valueOf.cend(), [&](const ObjectId &id) {
+                return components.value(id)->value == value;
+            }))
+            item.value = value;
+    }
+    // Those of another value leave; each note is asked of its own.
+    QHash<ObjectId, QString> valueNoted;
+    for (const SheetGraphic &item : std::as_const(result.graphics)) {
+        for (const ObjectId &id : item.valueOf)
+            valueNoted.insert(id, item.value);
+    }
+    result = withNotesOf(result, [&](const ObjectId &id) {
+        return components.value(id)->value == valueNoted.value(id);
+    });
+    for (SheetGraphic &item : result.graphics) {
+        if (item.valueOf.isEmpty())
+            continue;
+        // The units of a part of several share a designator: it is said once.
+        QStringList designators;
+        for (const ObjectId &id : std::as_const(item.valueOf))
+            designators.append(components.value(id)->designator);
+        std::sort(designators.begin(), designators.end(), designatorLess);
+        designators.removeDuplicates();
+        item.graphic.text = designatorRanges(designators, QLatin1String(NOTE_RANGE_MARK))
+                            + QLatin1String(NOTE_SEPARATOR)
+                            + (item.value.isEmpty() ? QLatin1String(NOTE_NO_VALUE) : item.value);
     }
     return result;
 }
@@ -835,6 +980,12 @@ ComponentShown componentShown(const Project &project, const Schematic &schematic
     for (auto it = leaders.cbegin(); it != leaders.cend(); ++it) {
         if (it.key() != it.value())
             shown.valueHidden.insert(it.key());
+    }
+    for (const Sheet &sheet : schematic.sheets) {
+        for (const SheetGraphic &item : sheet.graphics) {
+            for (const ObjectId &id : item.valueOf)
+                shown.valueNoted.insert(id);
+        }
     }
     return shown;
 }
@@ -1301,7 +1452,9 @@ Sheet segmentOf(const Sheet &sheet, const ObjectId &line, int index)
 
 Sheet objectsOf(const Sheet &sheet, const QSet<ObjectId> &ids)
 {
-    const Sheet piece = withoutObjects(sheet, objectIds(withoutObjects(sheet, ids)));
+    const Sheet piece =
+        withNotesOf(withoutObjects(sheet, objectIds(withoutObjects(sheet, ids))),
+                    [&ids](const ObjectId &id) { return ids.contains(id); });
     // A piece is copied to be put elsewhere: nothing of it is locked.
     return withObjectsLocked(piece, objectIds(piece), false);
 }
@@ -1326,9 +1479,13 @@ QSet<ObjectId> objectIds(const Sheet &sheet)
 Sheet withNewIds(const Sheet &piece)
 {
     Sheet result = piece;
-    const auto renew = [](auto &objects) {
-        for (auto &object : objects)
-            object.id = newObjectId();
+    QHash<ObjectId, ObjectId> renewed;
+    const auto renew = [&renewed](auto &objects) {
+        for (auto &object : objects) {
+            const ObjectId id = newObjectId();
+            renewed.insert(object.id, id);
+            object.id = id;
+        }
     };
     renew(result.components);
     renew(result.wires);
@@ -1337,6 +1494,10 @@ Sheet withNewIds(const Sheet &piece)
     renew(result.powerSymbols);
     renew(result.noConnects);
     renew(result.graphics);
+    for (SheetGraphic &item : result.graphics) {
+        for (ObjectId &id : item.valueOf)
+            id = renewed.value(id, id);
+    }
     return result;
 }
 

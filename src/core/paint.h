@@ -229,6 +229,9 @@ struct ComponentShown
     // groups (unitLeaders()): they repeat the leader's value, so it is not
     // drawn on them.
     QSet<ObjectId> valueHidden;
+    // The components whose value a note says (SheetGraphic::valueOf): it is
+    // not drawn at them, but a power shown as text is.
+    QSet<ObjectId> valueNoted;
 
     bool powerMarks() const { return style == DesignatorStyle::Gost; }
 };
@@ -306,7 +309,8 @@ Text textToggled(const Text &chosen, const Text &clicked)
 QRectF placeholderRect(const Point &at, ComponentText text);
 // What is drawn for the text: the designator, with the unit of a part of
 // several after it (unitSuffix()), or the value, nothing for a unit in
-// 'power.valueHidden'; a grey "VALUE"
+// 'power.valueHidden', nor for a component in 'power.valueNoted' but its
+// rated power; a grey "VALUE"
 // mark stands where the value is empty, to show where it goes and to be
 // taken there, unless the component's part in 'library' needs no value.
 // The rated power goes on a line of its own under the value, or the mark

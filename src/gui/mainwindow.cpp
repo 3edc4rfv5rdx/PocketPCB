@@ -1320,6 +1320,20 @@ void MainWindow::showSheetMenu(const QPoint &globalPos)
             connect(line, &QAction::triggered, m_sheetEditor,
                     [this, ids](bool lined) { m_sheetEditor->setComponentsLined(ids, lined); });
         }
+        // A note with the value of the parts chosen, in place of it at each.
+        const SheetEditor::NoteChoices notes = m_sheetEditor->noteChoices();
+        const auto addNote = [this, &menu](SheetEditor::Action action, void (SheetEditor::*run)()) {
+            QAction *item = menu.addAction(SheetEditor::actionName(action));
+            connect(item, &QAction::triggered, m_sheetEditor, run);
+            return item;
+        };
+        if (!notes.parts.isEmpty() && notes.note.isNull())
+            addNote(SheetEditor::Action::ValueNote, &SheetEditor::makeValueNotes);
+        if (!notes.note.isNull() && notes.outside)
+            addNote(SheetEditor::Action::AddToNote, &SheetEditor::addToValueNote)
+                ->setEnabled(notes.fits);
+        if (notes.noted)
+            addNote(SheetEditor::Action::RemoveFromNote, &SheetEditor::removeFromValueNotes);
         // Where the parts chosen are on the board.
         if (!chosen.isEmpty()) {
             QAction *show = menu.addAction(tr("Show on board"));

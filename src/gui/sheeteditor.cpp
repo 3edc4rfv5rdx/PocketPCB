@@ -590,6 +590,9 @@ QString SheetEditor::editInPlaceName(const ObjectId &id) const
     if (findById(sheet->powerSymbols, id) || findById(sheet->labels, id)
         || findById(sheet->buses, id))
         return actionName(Action::Rename);
+    if (const SheetGraphic *item = findById(sheet->graphics, id);
+        item != nullptr && !item->valueOf.isEmpty())
+        return actionName(Action::Value);
     if (!sheetTextsOf(*sheet, {id}).isEmpty())
         return actionName(Action::EditText);
     return QString();
@@ -601,6 +604,13 @@ void SheetEditor::editText(const ObjectId &id)
     const Sheet *sheet = currentSheet();
     if (sheet == nullptr)
         return;
+    // A value a note says is typed at the note, for all its components.
+    for (const SheetGraphic &item : sheet->graphics) {
+        if (item.valueOf.contains(id)) {
+            editText(item.id);
+            return;
+        }
+    }
     const Library &library = m_document->design().library;
     QString text;
     QRectF rect;
@@ -656,10 +666,12 @@ void SheetEditor::editText(const ObjectId &id)
         if (item.id == id && item.graphic.kind == GraphicKind::Text) {
             SheetGraphic across = item;
             across.rotation = 0;
-            text = item.graphic.text;
+            // Of a note, the value alone is typed.
+            const bool note = !item.valueOf.isEmpty();
+            text = note ? item.value : item.graphic.text;
             rect = sheetGraphicRect(across);
             place = InPlaceEdit::Place::Under;
-            lines = true;
+            lines = !note;
         }
     }
     if (rect.isNull())
@@ -681,6 +693,11 @@ void SheetEditor::textEdited(const QString &value)
     // Only the line of a new text has no owner.
     if (m_textOwner.isNull()) {
         placeText(value);
+        return;
+    }
+    if (const SheetGraphic *item = findById(sheet->graphics, m_textOwner);
+        item != nullptr && !item->valueOf.isEmpty()) {
+        setComponentValue(QSet<ObjectId>(item->valueOf.cbegin(), item->valueOf.cend()), value);
         return;
     }
     if (!sheetTextsOf(*sheet, {m_textOwner}).isEmpty()) {
@@ -808,6 +825,79 @@ void SheetEditor::setComponentsLined(const QSet<ObjectId> &ids, bool lined)
 {
     if (const Sheet *sheet = currentSheet())
         applyToComponents(Action::LineToPart, ids, withComponentLined(*sheet, ids, lined));
+}
+
+SheetEditor::NoteChoices SheetEditor::noteChoices() const
+{
+    NoteChoices choices;
+    const Sheet *sheet = currentSheet();
+    if (sheet == nullptr)
+        return choices;
+    const Design &design = m_document->design();
+    choices.parts = notableParts(
+        *sheet, design.library, withUnitSiblings(design.schematic, design.library, chosenIds()));
+    QList<SheetGraphic> notes;
+    for (const SheetGraphic &item : sheet->graphics) {
+        if (item.valueOf.isEmpty())
+            continue;
+        if (m_selection.contains(item.id))
+            notes.append(item);
+        choices.noted = choices.noted
+                        || std::any_of(item.valueOf.cbegin(), item.valueOf.cend(),
+                                       [&choices](const ObjectId &id) {
+                                           return choices.parts.contains(id);
+                                       });
+    }
+    if (notes.size() != 1)
+        return choices;
+    const SheetGraphic &note = notes.first();
+    choices.note = note.id;
+    choices.fits = true;
+    for (const Component &component : sheet->components) {
+        if (!choices.parts.contains(component.id))
+            continue;
+        choices.fits = choices.fits && component.value == note.value;
+        choices.outside = choices.outside || !note.valueOf.contains(component.id);
+    }
+    return choices;
+}
+
+void SheetEditor::makeValueNotes()
+{
+    const Sheet *sheet = currentSheet();
+    const QSet<ObjectId> parts = noteChoices().parts;
+    if (sheet == nullptr || parts.isEmpty())
+        return;
+    // Under the parts, its letters clear of them.
+    const QPointF under = selectionBounds(shapes(), parts).bottomLeft();
+    const Point at = m_canvas->snapped(under + QPointF(0, nmToMm(m_nextTextHeight + PIN_GRID)));
+    const Sheet edited = withValueNotes(*sheet, parts, at, m_nextTextHeight);
+    const QSet<ObjectId> notes = objectIds(edited) - objectIds(*sheet);
+    applyToComponents(Action::ValueNote, parts, edited);
+    // Chosen, to be dragged where there is room; not made when the project
+    // is for reading only.
+    sheet = currentSheet();
+    if (sheet != nullptr && objectIds(*sheet).contains(notes)) {
+        m_chosenText = TextHit();
+        setSelection(notes);
+    }
+}
+
+void SheetEditor::addToValueNote()
+{
+    const Sheet *sheet = currentSheet();
+    const NoteChoices choices = noteChoices();
+    if (sheet != nullptr && !choices.note.isNull() && choices.fits)
+        applyToComponents(Action::AddToNote, choices.parts,
+                          withPartsNoted(*sheet, choices.note, choices.parts));
+}
+
+void SheetEditor::removeFromValueNotes()
+{
+    const Sheet *sheet = currentSheet();
+    const QSet<ObjectId> parts = noteChoices().parts;
+    if (sheet != nullptr)
+        applyToComponents(Action::RemoveFromNote, parts, withoutPartsNoted(*sheet, parts));
 }
 
 void SheetEditor::setComponentUnit(const ObjectId &id, int unit)
@@ -1702,6 +1792,8 @@ void SheetEditor::updateFloating()
         for (Component &component : numbered.components)
             component.designator = m_keptDesignator;
     }
+    // Its notes say the new designators.
+    numbered = withValueNotesKept(numbered);
     m_placed = movedObjects(numbered, objectIds(numbered), m_floatAt);
     m_preview = withObjectsAdded(*sheet, m_placed);
     emit changed();
@@ -2170,6 +2262,12 @@ QString SheetEditor::actionName(Action action)
     // The board's, one string to translate.
     case Action::LineToPart:
         return BoardEditor::actionName(BoardEditor::Action::LineToPart);
+    case Action::ValueNote:
+        return tr("Value note");
+    case Action::AddToNote:
+        return tr("Add to note");
+    case Action::RemoveFromNote:
+        return tr("Remove from note");
     }
     return QString();
 }

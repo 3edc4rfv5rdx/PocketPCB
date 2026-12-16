@@ -62,7 +62,8 @@ public:
 
     // Replaces the content as one step of the history, named 'text' for the
     // menu ("Undo <text>"), its wires made runs from node to node first
-    // (withWiresAsRuns()). Does nothing when 'changed' brings no
+    // (withWiresAsRuns()) and its notes of values made anew
+    // (withValueNotesKept()). Does nothing when 'changed' brings no
     // change.
     // 'page' (the sheets, then the board, as on the tabs; -1 for none) and
     // 'ids' tell where the step was made and what it touched: undoing and

@@ -60,8 +60,7 @@ const int COLUMN_GAP = 2;
 const QChar HEADING_RULE = QLatin1Char('-');
 // What a group heading starts with in plain text.
 const char GROUP_MARK[] = "=== ";
-// Between the first and the last designator of a run, and between runs.
-const char RANGE_MARK[] = "...";
+// Between runs of designators.
 const char LIST_SEPARATOR[] = ", ";
 // The fewest designators in a row written as a range.
 const int RANGE_MIN = 3;
@@ -79,7 +78,7 @@ bool designatorLess(const QString &a, const QString &b)
     return a < b;
 }
 
-QString designatorRanges(const QStringList &designators)
+QString designatorRanges(const QStringList &designators, const QString &rangeMark)
 {
     QStringList parts;
     int start = 0;
@@ -96,8 +95,7 @@ QString designatorRanges(const QStringList &designators)
             }
         }
         if (end - start >= RANGE_MIN) {
-            parts.append(designators.at(start) + QLatin1String(RANGE_MARK)
-                         + designators.at(end - 1));
+            parts.append(designators.at(start) + rangeMark + designators.at(end - 1));
         } else {
             end = start + 1;
             parts.append(designators.at(start));

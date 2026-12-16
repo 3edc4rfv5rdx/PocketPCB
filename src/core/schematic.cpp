@@ -55,6 +55,7 @@ const char KEY_SYMBOL[] = "symbol";
 const char KEY_STYLE[] = "style";
 const char KEY_FRAMED[] = "framed";
 const char KEY_LEADER[] = "leader";
+const char KEY_VALUE_OF[] = "valueOf";
 
 // A wire or a bus.
 const int MIN_CHAIN_POINTS = 2;
@@ -335,6 +336,13 @@ QJsonObject sheetGraphicToJson(const SheetGraphic &item)
         object.insert(QLatin1String(KEY_FRAMED), true);
     if (item.leader)
         object.insert(QLatin1String(KEY_LEADER), pointToJson(*item.leader));
+    if (!item.valueOf.isEmpty()) {
+        QJsonArray parts;
+        for (const ObjectId &id : item.valueOf)
+            parts.append(idToJson(id));
+        object.insert(QLatin1String(KEY_VALUE_OF), parts);
+        object.insert(QLatin1String(KEY_VALUE), item.value);
+    }
     return object;
 }
 
@@ -359,6 +367,19 @@ SheetGraphic sheetGraphicFromJson(const QJsonObject &object, const QString &wher
             item.framed = context.reader.boolean(object, KEY_FRAMED, where);
         if (object.contains(QLatin1String(KEY_LEADER)))
             item.leader = context.reader.point(object, KEY_LEADER, where);
+        if (object.contains(QLatin1String(KEY_VALUE_OF))) {
+            const QJsonArray parts = context.reader.array(object, KEY_VALUE_OF, where);
+            for (int i = 0; i < parts.size(); ++i) {
+                const ObjectId id = idFromString(parts.at(i).toString());
+                if (id.isNull()) {
+                    context.reader.fail(
+                        JsonReader::pathOf(JsonReader::pathOf(where, KEY_VALUE_OF), i),
+                        JsonReader::tr("an object identifier is expected"));
+                }
+                item.valueOf.append(id);
+            }
+            item.value = context.reader.string(object, KEY_VALUE, where);
+        }
     }
     return item;
 }
@@ -498,7 +519,8 @@ bool operator==(const NoConnect &a, const NoConnect &b)
 bool operator==(const SheetGraphic &a, const SheetGraphic &b)
 {
     return a.id == b.id && a.graphic == b.graphic && a.style == b.style
-           && a.rotation == b.rotation && a.framed == b.framed && a.leader == b.leader;
+           && a.rotation == b.rotation && a.framed == b.framed && a.leader == b.leader
+           && a.valueOf == b.valueOf && a.value == b.value;
 }
 
 bool operator==(const Sheet &a, const Sheet &b)

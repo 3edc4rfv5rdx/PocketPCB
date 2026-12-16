@@ -118,6 +118,30 @@ Sheet withSheetTextsLeader(const Sheet &sheet, const QSet<ObjectId> &ids, bool l
 // The leader of the text 'id' pointing to 'to'.
 Sheet withLeaderAt(const Sheet &sheet, const ObjectId &id, const Point &to);
 
+// Notes with the value of components (SheetGraphic::valueOf): each a text
+// of its own, for one component or more of its sheet that have one value;
+// a component is in one note at most.
+
+// The components among 'ids' of 'sheet' whose value a note may say: all but
+// those that have none and need none (Part::noValue).
+QSet<ObjectId> notableParts(const Sheet &sheet, const Library &library, const QSet<ObjectId> &ids);
+// 'sheet' with the components 'ids' in new notes of letter height 'height',
+// one for each value they have, in the order of their designators, the
+// first standing on 'at' and the others under it; they leave the notes they
+// were in.
+Sheet withValueNotes(const Sheet &sheet, const QSet<ObjectId> &ids, const Point &at, Coord height);
+// 'sheet' with the components 'ids' added to the note 'note', out of those
+// they were in. They should have its value: any other does not stay in it.
+Sheet withPartsNoted(const Sheet &sheet, const ObjectId &note, const QSet<ObjectId> &ids);
+// 'sheet' with the components 'ids' in no note; a note left with none goes.
+Sheet withoutPartsNoted(const Sheet &sheet, const QSet<ObjectId> &ids);
+// 'sheet' with its notes as its components are now: a component gone leaves
+// its note, and so does one whose value is no longer that of the note, but
+// when all of them have got one new value, the note takes it; the text is
+// made anew, '?' for an empty value, and a note with no component goes. The
+// document keeps its sheets so after every step.
+Sheet withValueNotesKept(const Sheet &sheet);
+
 // Properties of components. Each returns 'sheet' with the components of
 // 'ids' changed; the other objects stay as they are.
 
@@ -214,11 +238,13 @@ Sheet segmentOf(const Sheet &sheet, const ObjectId &line, int index);
 // Copying and pasting. A piece of a sheet is a Sheet that holds only some
 // objects; its id, title and paper mean nothing.
 
-// The selected objects of 'sheet', none of them locked: a piece to copy.
+// The selected objects of 'sheet', none of them locked: a piece to copy. A
+// note with the value of components (SheetGraphic::valueOf) is of those of
+// them in the piece, and left out when none is.
 Sheet objectsOf(const Sheet &sheet, const QSet<ObjectId> &ids);
 // The ids of every object of 'sheet'.
 QSet<ObjectId> objectIds(const Sheet &sheet);
-// 'piece' with a new id for every object.
+// 'piece' with a new id for every object, its notes of the same components.
 Sheet withNewIds(const Sheet &piece);
 // 'sheet' with the objects of 'piece' added after its own.
 Sheet withObjectsAdded(const Sheet &sheet, const Sheet &piece);
@@ -277,8 +303,8 @@ QSet<ObjectId> withUnitSiblings(const Schematic &schematic, const Library &libra
 // Placing parts.
 
 // How the components of 'schematic' are shown in the designator style of
-// 'project', the value of a part of several on its leader alone
-// (ComponentShown).
+// 'project', the value of a part of several on its leader alone, and none
+// at the components a note of their sheet says it for (ComponentShown).
 ComponentShown componentShown(const Project &project, const Schematic &schematic,
                               const Library &library);
 // The designator prefix of 'part' in 'style': R, VD, DD...

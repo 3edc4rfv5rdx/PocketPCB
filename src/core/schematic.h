@@ -157,6 +157,13 @@ struct SheetGraphic
     // point when what is there moves (see withMarksCarried()). Not written
     // when there is none.
     std::optional<Point> leader;
+    // A text only: a note with the value the components 'valueOf' of its
+    // sheet have, 'value', in place of the value at each of them: its text
+    // is their designators and that value ("D1-D5, D7: 1N4007"), made
+    // anew after every change (withValueNotesKept()). Empty for any other
+    // text. Not written when empty.
+    QList<ObjectId> valueOf;
+    QString value;
 };
 
 enum class PaperSize { A4, A3 };

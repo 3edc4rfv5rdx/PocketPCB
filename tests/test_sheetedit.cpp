@@ -636,6 +636,75 @@ private slots:
         QVERIFY(sized.graphics.at(0) == sheet.graphics.at(0));
     }
 
+    // Notes with the value of components: one for each value, the text made
+    // of the designators as the components are.
+    void valueNotesFollowTheirParts()
+    {
+        Sheet sheet;
+        for (int i = 1; i <= 6; ++i) {
+            Component part;
+            part.id = id(i);
+            part.part = QStringLiteral("resistor");
+            part.designator = QStringLiteral("R") + QString::number(i);
+            part.value = i == 4 ? QStringLiteral("1k") : QStringLiteral("10k");
+            sheet.components.append(part);
+        }
+        const auto texts = [](const Sheet &from) {
+            QStringList result;
+            for (const SheetGraphic &item : from.graphics)
+                result.append(item.graphic.text);
+            return result;
+        };
+        const Sheet noted = withValueNotes(sheet, {id(1), id(2), id(3), id(4), id(6)},
+                                           Point{10 * MM, 10 * MM}, 2 * MM);
+        QCOMPARE(texts(noted), QStringList({QStringLiteral("R1-R3, R6: 10k"),
+                                            QStringLiteral("R4: 1k")}));
+        QCOMPARE(noted.graphics.at(0).graphic.a, Point({10 * MM, 10 * MM}));
+        QVERIFY(noted.graphics.at(1).graphic.a.y > noted.graphics.at(0).graphic.a.y);
+        QVERIFY(noted.components == sheet.components);
+        QVERIFY(withValueNotesKept(noted) == noted);
+
+        // Only they lose the value drawn at them.
+        Schematic schematic;
+        schematic.sheets = {noted};
+        const Library library = resistorLibrary();
+        const ComponentShown shown = componentShown(Project(), schematic, library);
+        QVERIFY(componentTextShown(noted.components.at(0), ComponentText::Value, library, shown)
+                    .isEmpty());
+        QCOMPARE(componentTextShown(noted.components.at(4), ComponentText::Value, library, shown),
+                 QStringLiteral("10k"));
+
+        // Added and taken out; one of another value is not taken in.
+        const ObjectId first = noted.graphics.at(0).id;
+        QCOMPARE(texts(withPartsNoted(noted, first, {id(5)})),
+                 QStringList({QStringLiteral("R1-R3, R5, R6: 10k"), QStringLiteral("R4: 1k")}));
+        QCOMPARE(texts(withoutPartsNoted(noted, {id(2), id(4)})),
+                 QStringList({QStringLiteral("R1, R3, R6: 10k")}));
+
+        // One given another value leaves; all given one, the note takes it.
+        QCOMPARE(texts(withValueNotesKept(
+                     withComponentValue(noted, {id(1)}, QStringLiteral("22k")))),
+                 QStringList({QStringLiteral("R2, R3, R6: 10k"), QStringLiteral("R4: 1k")}));
+        QCOMPARE(texts(withValueNotesKept(withComponentValue(
+                     noted, {id(1), id(2), id(3), id(6)}, QStringLiteral("22k")))),
+                 QStringList({QStringLiteral("R1-R3, R6: 22k"), QStringLiteral("R4: 1k")}));
+        QCOMPARE(texts(withValueNotesKept(withComponentValue(noted, {id(4)}, QString()))),
+                 QStringList({QStringLiteral("R1-R3, R6: 10k"), QStringLiteral("R4: ?")}));
+        // Deleted or renumbered.
+        QCOMPARE(texts(withValueNotesKept(withoutObjects(noted, {id(3), id(4)}))),
+                 QStringList({QStringLiteral("R1, R2, R6: 10k")}));
+        QCOMPARE(texts(withValueNotesKept(
+                     withComponentDesignator(noted, {id(4)}, QStringLiteral("R9")))),
+                 QStringList({QStringLiteral("R1-R3, R6: 10k"), QStringLiteral("R9: 1k")}));
+
+        // A copy has a note of its own components; without them, none.
+        const Sheet copy = withNewIds(objectsOf(noted, {id(1), id(2), first}));
+        QCOMPARE(copy.graphics.size(), 1);
+        QCOMPARE(copy.graphics.at(0).valueOf,
+                 QList<ObjectId>({copy.components.at(0).id, copy.components.at(1).id}));
+        QVERIFY(objectsOf(noted, {first}).graphics.isEmpty());
+    }
+
     void deletingTakesOnlyTheSelection()
     {
         const Sheet sheet = fullSheet();

@@ -1,6 +1,7 @@
 #include "document.h"
 
 #include "contacts.h"
+#include "sheetedit.h"
 #include "wiring.h"
 
 #include <QDir>
@@ -26,13 +27,14 @@ const char *const RESERVED_NAMES[] = {
     "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 };
 
-// 'design' with the wires of each sheet as runs (withWiresAsRuns()): how
-// the document always holds them.
-Design withSheetWiresAsRuns(const Design &design)
+// 'design' with the wires of each sheet as runs (withWiresAsRuns()) and its
+// notes as its components are (withValueNotesKept()): how the document
+// always holds them.
+Design withSheetsKept(const Design &design)
 {
     Design result = design;
     for (Sheet &sheet : result.schematic.sheets)
-        sheet = withWiresAsRuns(sheet, result.library);
+        sheet = withValueNotesKept(withWiresAsRuns(sheet, result.library));
     return result;
 }
 
@@ -236,7 +238,7 @@ void Document::change(const QString &text, const Design &changed, int page,
                       const QSet<ObjectId> &ids)
 {
     // The file names are not the caller's to change.
-    Design after = withSheetWiresAsRuns(changed);
+    Design after = withSheetsKept(changed);
     after.project.schematicFile = m_design.project.schematicFile;
     after.project.boardFile = m_design.project.boardFile;
     if (after == m_design)
@@ -480,7 +482,7 @@ void Document::reset(const Design &design, const QString &projectPath)
     m_outputTag.clear();
     // A project written with its wires as drawn holds them as runs from
     // the start: that is no change of the user's, so it counts as saved.
-    const Design runs = withSheetWiresAsRuns(design);
+    const Design runs = withSheetsKept(design);
     m_design = runs;
     m_design.board = withPadLabels(m_design);
     m_saved = runs;
