@@ -9,7 +9,7 @@
 #include <QRectF>
 
 #include <functional>
-
+#include <optional>
 #include <tuple>
 
 namespace ppcb::wiring {
@@ -116,6 +116,16 @@ QList<Point> gridLaidOn(const QList<Point> &kept, const Point &to, const Obstacl
 QList<QList<Point>> waysOn(const QList<Point> &kept, const Point &to);
 
 // wireedit.cpp
+// True when a wire of 'sheet' that is not of 'net', passing through 'point'
+// or ending there, or a bus lies at 'point': a wire's end or a label put
+// there would join that net too, or enter the bus.
+bool liesOnOther(const Sheet &sheet, const QSet<ObjectId> &net, const Point &point);
+// The point of the wire 'wire' of 'sheet', of the net 'net' (joinedWires()),
+// nearest to 'from' (nearestOnWire()), or, where something else lies there
+// (liesOnOther()), the nearest of those on half the pin grid along the wire
+// where nothing does; nothing when there is none.
+std::optional<Point> freePointOn(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net,
+                                 const Point &from);
 // 'after', where wires of 'before' have been laid again by an edit, with
 // what each held on to joined again to what is left of its net (see
 // wireedit.cpp): the pins and wires of 'moved' left out, which the user

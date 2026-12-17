@@ -1292,6 +1292,69 @@ private slots:
         QVERIFY(isOnWire(after.wires.first(), after.labels.first().at));
     }
 
+    // A label and the end of a branch that would go to where a wire of
+    // another net crosses their own stop beside it (ADD/tofix23.md
+    // finding 2): the drag is done, not given the plain way.
+    void whatFollowsKeepsOffCrossings()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const auto part = [&](Coord x, Coord y) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QStringLiteral("two");
+            component.at = at(x, y);
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        const Library library = partLibrary();
+        const auto drag = [&](const Sheet &sheet, const Point &delta, Sheet &after) {
+            const QSet<ObjectId> moved = {sheet.components.first().id};
+            bool refused = true;
+            after = withWiresFollowing(sheet, movedObjects(sheet, moved, delta), moved, library,
+                                       &refused);
+            const auto before = pinNets(sheet, library);
+            return !refused && lostJoins(before, pinNets(after, library)) == 0
+                   && newJoins(before, pinNets(after, library)) == 0;
+        };
+        // A label five steps from the pin, on the first segment.
+        Sheet labelled;
+        labelled.components = {part(2, 0), part(16, 10), part(9, -6), part(9, 6)};
+        labelled.wires = {wire({at(4, 0), at(14, 0), at(14, 10)}), wire({at(7, -6), at(7, 6)})};
+        Label label;
+        label.id = newObjectId();
+        label.text = QStringLiteral("N");
+        label.at = at(9, 0);
+        labelled.labels = {label};
+        Sheet after;
+        QVERIFY(drag(labelled, at(-2, 2), after));
+        QCOMPARE(int(after.wires.size()), 2);
+        const Wire *led = findById(after.wires, labelled.wires.first().id);
+        QVERIFY(led != nullptr);
+        QCOMPARE(led->points, QList<Point>({at(2, 2), at(14, 2), at(14, 10)}));
+        QVERIFY(isOnWire(*led, after.labels.first().at));
+        QCOMPARE(after.labels.first().at.y, 2 * G);
+        QVERIFY(after.labels.first().at != at(7, 2));
+
+        // A branch down to a pin, its other end sliding along the line of
+        // two wires onto the upright wire at x = 13.
+        Sheet branched;
+        branched.components = {part(12, 6), part(-2, 0), part(22, 0), part(15, -6), part(15, 2)};
+        branched.wires = {wire({at(0, 0), at(10, 0)}), wire({at(10, 0), at(20, 0)}),
+                          wire({at(10, 0), at(10, 6)}), wire({at(13, -6), at(13, 2)})};
+        QVERIFY(drag(branched, at(3, 0), after));
+        QCOMPARE(int(after.wires.size()), 4);
+        const Wire *branch = findById(after.wires, branched.wires.at(2).id);
+        QVERIFY(branch != nullptr);
+        QCOMPARE(branch->points.last(), at(13, 6));
+        QCOMPARE(branch->points.first().y, Coord(0));
+        QVERIFY(branch->points.first().x < 13 * G);
+    }
+
     // A part moved so that its free pin lands on a wire of another net:
     // netsJoined() finds that one point, naming the pin and the wire; moved
     // clear of it, nothing.

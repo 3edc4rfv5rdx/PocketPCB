@@ -51,24 +51,20 @@ static Point alongBus(const Sheet &sheet, const Point &end, const Point &delta)
 
 namespace wiring {
 
-// Where a wire of its own from 'pin' joins the wire 'wire' of 'sheet',
-// whose net (joinedWires()) is 'net': the point of it nearest the pin, of
-// those on half the pin grid along it, that no wire of another net passes
-// through or ends at, which the end of the new wire would join too, and no
-// bus (the new wire would enter it); the nearest point of it
-// (nearestOnWire()) when every one is.
-static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net,
-                     const Point &pin)
+bool liesOnOther(const Sheet &sheet, const QSet<ObjectId> &net, const Point &point)
 {
-    const auto foreign = [&](const Point &point) {
-        return isOnBus(sheet, point)
-               || std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
-                      return !net.contains(other.id) && other.points.size() >= 2
-                             && isOnWire(other, point);
-                  });
-    };
-    const Point nearest = nearestOnWire(wire, pin);
-    if (!foreign(nearest))
+    return isOnBus(sheet, point)
+           || std::any_of(sheet.wires.cbegin(), sheet.wires.cend(), [&](const Wire &other) {
+                  return !net.contains(other.id) && other.points.size() >= 2
+                         && isOnWire(other, point);
+              });
+}
+
+std::optional<Point> freePointOn(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net,
+                                 const Point &from)
+{
+    const Point nearest = nearestOnWire(wire, from);
+    if (!liesOnOther(sheet, net, nearest))
         return nearest;
     const Coord step = PIN_GRID / 2;
     std::optional<Point> best;
@@ -80,14 +76,23 @@ static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> 
         const Coord length = qMax(std::llabs(b.x - a.x), std::llabs(b.y - a.y));
         for (Coord t = 0; t <= length; t += step) {
             const Point point{a.x + heading.x * t, a.y + heading.y * t};
-            const qint64 distance = std::llabs(point.x - pin.x) + std::llabs(point.y - pin.y);
-            if ((!best || distance < bestDistance) && !foreign(point)) {
+            const qint64 distance = std::llabs(point.x - from.x) + std::llabs(point.y - from.y);
+            if ((!best || distance < bestDistance) && !liesOnOther(sheet, net, point)) {
                 best = point;
                 bestDistance = distance;
             }
         }
     }
-    return best.value_or(nearest);
+    return best;
+}
+
+// Where a wire of its own from 'pin' joins the wire 'wire' of 'sheet',
+// whose net (joinedWires()) is 'net': freePointOn(), or the nearest point
+// of it when none is free.
+static Point stubEnd(const Sheet &sheet, const Wire &wire, const QSet<ObjectId> &net,
+                     const Point &pin)
+{
+    return freePointOn(sheet, wire, net, pin).value_or(nearestOnWire(wire, pin));
 }
 
 // 'after', where wires of 'before' have been laid again by an edit, with

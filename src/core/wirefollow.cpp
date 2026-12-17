@@ -567,6 +567,26 @@ private:
         return node.at + along;
     }
 
+    // 'to', where an end at the node 'node' slides along the level or
+    // upright line it is on, or, where a wire of another net or a bus lies
+    // there, which that end would join, the first point back towards the
+    // node, on half the pin grid, where none does; the node itself when
+    // there is none.
+    Point slidClear(const Node &node, const Point &to) const
+    {
+        QSet<ObjectId> net;
+        for (const End &end : node.free)
+            net.unite(joinedWires(m_before, m_before.wires.at(end.first).id, m_busLines));
+        const Coord step = PIN_GRID / 2;
+        Point at = to;
+        while (at != node.at && liesOnOther(m_after, net, at)) {
+            const Point back = node.at - at;
+            at = at + Point{sign(back.x) * qMin<Coord>(step, std::llabs(back.x)),
+                            sign(back.y) * qMin<Coord>(step, std::llabs(back.y))};
+        }
+        return at;
+    }
+
     // True when the wire of 'end' comes to its last segment from a corner,
     // square to it, and from the side 'pull' goes to.
     bool comesFrom(const End &end, const Point &pull) const
@@ -718,7 +738,8 @@ private:
                     line && !node.pins.isEmpty() && (slid.x == to.x || slid.y == to.y)
                     && comesFrom(node.free.first(), to - node.at)
                     && comesFrom(node.free.last(), to - node.at);
-                node.target = node.stepShrinks ? to : slid;
+                // Where the pin itself goes is the user's.
+                node.target = node.stepShrinks || slid == to ? to : slidClear(node, slid);
             }
         }
         // A wire entering a bus, alone on its point there, whose other end
@@ -797,14 +818,15 @@ private:
                 const Point pull = targetOf(far) - far;
                 const Point within = slidAlong(node, *line, pull);
                 const Point to = slidThrough(node, *line, pull);
-                if (to == node.at)
+                const Point clear = slidClear(node, to);
+                if (clear == node.at)
                     continue;
                 if (to == within && node.free.size() == 3) {
-                    node.target = within;
+                    node.target = clear;
                     break;
                 }
-                if (to != within || staysUnder(node, *line, to))
-                    m_slid.insert(qMakePair(m_before.wires.at(end.first).id, end.second), to);
+                if (to != within || staysUnder(node, *line, clear))
+                    m_slid.insert(qMakePair(m_before.wires.at(end.first).id, end.second), clear);
             }
         }
     }
@@ -1102,11 +1124,14 @@ private:
     // The points of the wires laid that pass through 'from' or end there,
     // and of the wires of their net on a level or upright line through
     // 'from', straight across from 'to': level or upright from it, on a
-    // level or upright segment, other than 'from' itself; the nearest to
-    // 'from' first.
+    // level or upright segment, other than 'from' itself and where a wire of
+    // another net or a bus lies; the nearest to 'from' first.
     QList<Point> acrossFrom(const Point &from, const Point &to) const
     {
         const QSet<ObjectId> net = netAt(from);
+        Sheet laid;
+        laid.wires = m_laid;
+        laid.buses = m_after.buses;
         QSet<ObjectId> through;
         for (const Wire &wire : m_laid) {
             if (wire.points.size() >= 2 && net.contains(wire.id) && isOnWire(wire, from))
@@ -1128,7 +1153,8 @@ private:
                     across = Point{to.x, a.y};
                 else if (a.x == b.x && to.y >= qMin(a.y, b.y) && to.y <= qMax(a.y, b.y))
                     across = Point{a.x, to.y};
-                if (across && *across != from && *across != to && !points.contains(*across))
+                if (across && *across != from && *across != to && !points.contains(*across)
+                    && !liesOnOther(laid, net, *across))
                     points.append(*across);
             }
         }
@@ -1433,11 +1459,14 @@ std::optional<Point> pinMovedFrom(const QList<SheetPin> &pinsBefore,
 // a wire, as far along the same segment as it was, when the wire kept its
 // shape, else where it was if the wire is still there, or the nearest
 // point of the wire. Nothing when it lies on neither, or when it stays
-// where it is; 'wireGone' is set when its wire is gone.
+// where it is; 'wireGone' is set when its wire is gone. A mark that 'joins'
+// what it lies on, a label, is kept off the points of the wire where another
+// net or a bus lies, on the same segment if it can (freePointOn()), unless
+// one lay where it was already.
 std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
                                  const QList<SheetPin> &pinsBefore,
                                  const QList<SheetPin> &pinsAfter, const Point &at,
-                                 bool &wireGone)
+                                 bool joins, bool &wireGone)
 {
     wireGone = false;
     if (std::any_of(pinsBefore.cbegin(), pinsBefore.cend(),
@@ -1451,6 +1480,25 @@ std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
             wireGone = true;
             return std::nullopt;
         }
+        // 'to' on the segment 'segment' of the wire, or anywhere on it when
+        // 0, or the free point nearest to it.
+        const auto kept = [&](const Point &to, int segment) {
+            if (!joins || to == at)
+                return to;
+            const QSet<ObjectId> net = joinedWires(after, now->id);
+            if (!liesOnOther(after, net, to)
+                || liesOnOther(before, joinedWires(before, wire.id), at))
+                return to;
+            std::optional<Point> free;
+            if (segment > 0) {
+                Wire piece = *now;
+                piece.points = now->points.mid(segment - 1, 2);
+                free = freePointOn(after, piece, net, to);
+            }
+            if (!free)
+                free = freePointOn(after, *now, net, to);
+            return free.value_or(to);
+        };
         if (now->points.size() == wire.points.size()) {
             int segment = 1;
             while (!isOnSegment(wire.points.at(segment - 1), wire.points.at(segment), at))
@@ -1461,10 +1509,10 @@ std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
             const Coord along = qMax(std::llabs(at.x - from.x), std::llabs(at.y - from.y));
             const Coord length = qMax(std::llabs(b.x - a.x), std::llabs(b.y - a.y));
             const Coord reach = qMin(along, length);
-            return a + Point{sign(b.x - a.x) * reach, sign(b.y - a.y) * reach};
+            return kept(a + Point{sign(b.x - a.x) * reach, sign(b.y - a.y) * reach}, segment);
         }
         if (!isOnWire(*now, at))
-            return nearestOnWire(*now, at);
+            return kept(nearestOnWire(*now, at), 0);
         return std::nullopt;
     }
     return std::nullopt;
@@ -1512,7 +1560,7 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
             continue;
         bool wireGone = false;
         if (const std::optional<Point> now =
-                carriedMark(before, after, pinsBefore, pinsAfter, label.at, wireGone))
+                carriedMark(before, after, pinsBefore, pinsAfter, label.at, true, wireGone))
             label.at = *now;
         else if (wireGone && !liesOnSomething(label.at))
             gone.insert(label.id);
@@ -1533,7 +1581,8 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
         if (!onSomething)
             continue;
         bool wireGone = false;
-        item.leader = carriedMark(before, after, pinsBefore, pinsAfter, at, wireGone).value_or(at);
+        item.leader =
+            carriedMark(before, after, pinsBefore, pinsAfter, at, false, wireGone).value_or(at);
     }
     return result;
 }
