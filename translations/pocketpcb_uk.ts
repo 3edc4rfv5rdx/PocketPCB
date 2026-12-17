@@ -2611,6 +2611,18 @@
         <translation>Доріжка підійшла б надто близько до іншого кола</translation>
     </message>
     <message>
+        <source>The track would come too near a hole</source>
+        <translation>Доріжка підійшла б надто близько до отвору</translation>
+    </message>
+    <message>
+        <source>The track would come too near the edge of the board</source>
+        <translation>Доріжка підійшла б надто близько до краю плати</translation>
+    </message>
+    <message>
+        <source>The track would go into a keep-out area</source>
+        <translation>Доріжка зайшла б у заборонену зону</translation>
+    </message>
+    <message>
         <source>The track cannot go further this way</source>
         <translation>Доріжка не може пройти далі в цей бік</translation>
     </message>

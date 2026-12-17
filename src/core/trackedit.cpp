@@ -1,5 +1,6 @@
 #include "trackedit.h"
 
+#include "boardcopper.h"
 #include "boardedit.h"
 #include "bom.h"
 #include "grid.h"
@@ -1568,7 +1569,7 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after)
     return changed;
 }
 
-QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Design &design)
+TrackHold moveHold(const Board &before, const Board &after, const Design &design)
 {
     // The tracks of 'before' laid otherwise in 'after', or gone.
     QList<Track> were;
@@ -1580,48 +1581,85 @@ QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Des
     const auto shapeOf = [](const Track &track) {
         return CopperShape::line(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2);
     };
+    const Rules &rules = design.project.rules;
     const QList<PadPoint> pads = padPoints(after, design.library);
     const TrackClasses classes(design);
-    QSet<ObjectId> shorting;
-    for (const ObjectId &id : changedTracks(before, after)) {
-        const Track &track = *findById(after.tracks, id);
+    const QPainterPath outline = boardEdgePath(after);
+    const QList<QPolygonF> edgeLines = boardEdgeLines(after);
+    // How far a track is from 'edge': off the board, less than any distance,
+    // so that it can be dragged back over the edge.
+    const auto toEdge = [&](const Track &track, const QPolygonF &edge) {
+        if (!outline.contains(toMm(track.from)) || !outline.contains(toMm(track.to)))
+            return std::numeric_limits<double>::lowest();
         const CopperShape shape = shapeOf(track);
-        // Whether it comes nearer to 'copper' of 'net' than the clearance,
-        // and nearer than the tracks there before were.
-        const auto shorts = [&](const CopperShape &copper, const QString &net) {
-            if (net == track.net)
-                return false;
-            const double apart = copperApart(shape, copper);
-            if (apart >= nmToMm(classes.clearanceBetween(track.net, net)))
-                return false;
-            return std::none_of(were.cbegin(), were.cend(), [&](const Track &was) {
-                return was.side == track.side && was.net == track.net
-                       && copperApart(shapeOf(was), copper) <= apart + SAME_GAP_MM;
+        double apart = std::numeric_limits<double>::max();
+        for (int i = 0; i + 1 < edge.size(); ++i)
+            apart = std::min(apart, copperApart(shape, CopperShape::line(edge.at(i),
+                                                                         edge.at(i + 1), 0)));
+        return apart;
+    };
+    const QSet<ObjectId> changed = changedTracks(before, after);
+    for (const Track &track : after.tracks) {
+        if (!changed.contains(track.id))
+            continue;
+        const CopperShape shape = shapeOf(track);
+        // Whether 'test' holds for one of the tracks there before.
+        const auto held = [&](const auto &test) {
+            return std::any_of(were.cbegin(), were.cend(), [&](const Track &was) {
+                return was.side == track.side && was.net == track.net && test(was);
             });
         };
-        if (std::any_of(after.tracks.cbegin(), after.tracks.cend(),
-                        [&](const Track &other) {
-                            return other.side == track.side && shorts(shapeOf(other), other.net);
-                        })
-            || std::any_of(after.vias.cbegin(), after.vias.cend(),
-                           [&](const Via &via) {
-                               return shorts(CopperShape::round(via.at, via.size), via.net);
-                           })
-            // Also the pads it ends on now: one of another net it ended on
-            // before was as near then.
-            || std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
-                   return pad.on(track.side) && shorts(pad.copper, pad.net);
-               }))
-            shorting.insert(id);
+        // Whether it is nearer to 'copper' than 'clearance', and nearer than
+        // the tracks there before were.
+        const auto tooNear = [&](const CopperShape &copper, Coord clearance) {
+            const double apart = copperApart(shape, copper);
+            return apart < nmToMm(clearance) && !held([&](const Track &was) {
+                return copperApart(shapeOf(was), copper) <= apart + SAME_GAP_MM;
+            });
+        };
+        const auto shorts = [&](const CopperShape &copper, const QString &net) {
+            return net != track.net
+                   && tooNear(copper, classes.clearanceBetween(track.net, net));
+        };
+        for (const Track &other : after.tracks) {
+            if (other.side == track.side && shorts(shapeOf(other), other.net))
+                return TrackHold::Short;
+        }
+        for (const Via &via : after.vias) {
+            if (shorts(CopperShape::round(via.at, via.size), via.net))
+                return TrackHold::Short;
+        }
+        // Also the pads it ends on now: one of another net it ended on
+        // before was as near then.
+        for (const PadPoint &pad : pads) {
+            if (pad.on(track.side) && shorts(pad.copper, pad.net))
+                return TrackHold::Short;
+        }
+        for (const MountingHole &hole : after.holes) {
+            if (!(hole.ring > 0 && holePadOn(after, hole, track.side))
+                && tooNear(CopperShape::round(hole.at, drilledDiameter(hole.drill, rules)),
+                           rules.clearance))
+                return TrackHold::Hole;
+        }
+        for (const QPolygonF &edge : edgeLines) {
+            const double apart = toEdge(track, edge);
+            if (apart < nmToMm(rules.edgeClearance) && !held([&](const Track &was) {
+                    return toEdge(was, edge) <= apart + SAME_GAP_MM;
+                }))
+                return TrackHold::Edge;
+        }
+        const auto inArea = [&after](const Track &piece) { return trackInKeepOut(after, piece); };
+        if (inArea(track) && !held(inArea))
+            return TrackHold::Area;
     }
-    return shorting;
+    return TrackHold::None;
 }
 
 namespace {
 
 // The last of the boards 'step' makes for 1 to 'count' that changes the
-// board of 'design' and makes no short (shortingByMove()), up to the first
-// that does not.
+// board of 'design' and that nothing holds back (moveHold()), up to the
+// first that is not so.
 Board lastClearStep(const Design &design, int count, const std::function<Board(int)> &step,
                     TrackHold *held)
 {
@@ -1633,10 +1671,9 @@ Board lastClearStep(const Design &design, int count, const std::function<Board(i
             hold = TrackHold::Blocked;
             break;
         }
-        if (!shortingByMove(design.board, next, design).isEmpty()) {
-            hold = TrackHold::Short;
+        hold = moveHold(design.board, next, design);
+        if (hold != TrackHold::None)
             break;
-        }
         last = next;
     }
     if (held != nullptr)
@@ -1703,7 +1740,7 @@ std::optional<Board> withTrackPieceMovedRound(const Design &design, const Object
     if (!joined || !keepsJoined(design.board, *joined))
         return std::nullopt;
     const Board merged = withPiecesMerged(*joined, design.library);
-    if (!shortingByMove(design.board, merged, design).isEmpty())
+    if (moveHold(design.board, merged, design) != TrackHold::None)
         return std::nullopt;
     return merged;
 }

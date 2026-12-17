@@ -970,6 +970,76 @@ private slots:
         QCOMPARE(findById(other.tracks, level.id)->to, mm(15, 0));
     }
 
+    // Holes, the edge, slots and keep-out areas stop a drag as other nets do
+    // (ADD/tofix24.md finding 4).
+    void draggedTracksStopAtHolesEdgesAndAreas()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.project.rules.clearance = MM / 5;
+        design.project.rules.edgeClearance = MM / 5;
+        Track own;
+        own.id = newObjectId();
+        own.net = QStringLiteral("A");
+        own.width = MM / 2;
+        own.from = mm(0, 0);
+        own.to = mm(10, 0);
+        // Where the piece dragged down by 'by' steps stops, and why.
+        TrackHold held = TrackHold::None;
+        const auto stopsAt = [&](Coord by) {
+            design.board.tracks = {own};
+            const Board moved = withTrackPieceMovedClear(design, own.id, mm(0, by), MM, &held);
+            return findById(moved.tracks, own.id)->from.y / MM;
+        };
+
+        // A hole 2 mm across at (5, 5).
+        MountingHole hole;
+        hole.id = newObjectId();
+        hole.at = mm(5, 5);
+        hole.drill = 2 * MM;
+        hole.ring = 0;
+        design.board.holes = {hole};
+        QCOMPARE(stopsAt(8), Coord(3));
+        QVERIFY(held == TrackHold::Hole);
+
+        // The edge at y = 6.
+        design.board = Board();
+        const auto corner = [](const Point &at) {
+            OutlineCorner result;
+            result.at = at;
+            return result;
+        };
+        design.board.outline = {corner(mm(-5, -6)), corner(mm(15, -6)), corner(mm(15, 6)),
+                                corner(mm(-5, 6))};
+        QCOMPARE(stopsAt(20), Coord(5));
+        QVERIFY(held == TrackHold::Edge);
+        // Off the board already, it can be dragged back.
+        own.from.y = own.to.y = 9 * MM;
+        QCOMPARE(stopsAt(-5), Coord(4));
+        QVERIFY(held == TrackHold::None);
+        own.from.y = own.to.y = 0;
+
+        // An area from y = 3 down, on the side of the track and on the other.
+        design.board = Board();
+        Zone zone;
+        zone.id = newObjectId();
+        zone.kind = ZoneKind::KeepOut;
+        zone.points = {mm(2, 3), mm(8, 3), mm(8, 6), mm(2, 6)};
+        zone.sides = own.side == BoardSide::Top ? CopperSides::Top : CopperSides::Bottom;
+        design.board.zones = {zone};
+        QCOMPARE(stopsAt(8), Coord(2));
+        QVERIFY(held == TrackHold::Area);
+        design.board.zones[0].sides =
+            own.side == BoardSide::Top ? CopperSides::Bottom : CopperSides::Top;
+        QCOMPARE(stopsAt(8), Coord(8));
+        QVERIFY(held == TrackHold::None);
+        // A slot there.
+        design.board.outline = {corner(mm(-5, -20)), corner(mm(15, -20)), corner(mm(15, 20)),
+                                corner(mm(-5, 20))};
+        design.board.zones[0].kind = ZoneKind::Slot;
+        QCOMPARE(stopsAt(8), Coord(2));
+        QVERIFY(held == TrackHold::Edge);
+    }
+
     // A track too near other copper already can be dragged away, and stops
     // no drag elsewhere (ADD/tofix24.md finding 3).
     void tracksTooNearAreDraggedAway()

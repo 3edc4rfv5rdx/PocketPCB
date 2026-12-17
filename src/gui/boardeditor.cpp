@@ -1094,9 +1094,22 @@ void BoardEditor::deleteTrackStubs()
     emit changed();
 }
 
-QString BoardEditor::trackTooNearMessage()
+QString BoardEditor::trackHoldMessage(TrackHold hold)
 {
-    return tr("The track would come too near another net");
+    switch (hold) {
+    case TrackHold::Short:
+        return tr("The track would come too near another net");
+    case TrackHold::Hole:
+        return tr("The track would come too near a hole");
+    case TrackHold::Edge:
+        return tr("The track would come too near the edge of the board");
+    case TrackHold::Area:
+        return tr("The track would go into a keep-out area");
+    case TrackHold::None:
+    case TrackHold::Blocked:
+        break;
+    }
+    return tr("The track cannot go further this way");
 }
 
 Board BoardEditor::trackDragged(const QPointF &at, TrackHold *held) const
@@ -1957,12 +1970,9 @@ void BoardEditor::move(const QPointF &at)
         TrackHold held = TrackHold::None;
         const Board moved = draggedBoard(at, &held);
         // Why a track stops short of the mouse, each reason once a drag.
-        if (held == TrackHold::Short && !m_trackShortTold) {
-            m_trackShortTold = true;
-            emit message(trackTooNearMessage());
-        } else if (held == TrackHold::Blocked && !m_trackBlockedTold) {
-            m_trackBlockedTold = true;
-            emit message(tr("The track cannot go further this way"));
+        if (held != TrackHold::None && !m_trackHoldsTold.contains(held)) {
+            m_trackHoldsTold.append(held);
+            emit message(trackHoldMessage(held));
         }
         if (!m_movedBoard || *m_movedBoard != moved) {
             m_movedBoard = moved;
@@ -2008,15 +2018,16 @@ void BoardEditor::release(const QPointF &at)
         return;
     }
     if (m_movedBoard && !m_dragTrack.isNull()) {
-        // What the preview shows, which stopped clear of other nets; the
+        // What the preview shows, which stopped clear of what holds it; the
         // check guards against the two rules drifting apart.
         const Board moved = *m_movedBoard;
         const Design &design = m_document->design();
         const QSet<ObjectId> touched = changedTracks(design.board, moved);
         const ObjectId taken = m_dragTrack;
         dropDrag();
-        if (!shortingByMove(design.board, moved, design).isEmpty())
-            emit message(trackTooNearMessage());
+        const TrackHold held = moveHold(design.board, moved, design);
+        if (held != TrackHold::None)
+            emit message(trackHoldMessage(held));
         else if (moved != design.board)
             applyBoard(Action::MoveTrack, withTracksByHand(moved, touched), {taken});
         emit changed();
@@ -3174,8 +3185,7 @@ void BoardEditor::dropDrag()
     m_dragText = false;
     m_dragTrack = ObjectId();
     m_dragTrackCorner = -1;
-    m_trackShortTold = false;
-    m_trackBlockedTold = false;
+    m_trackHoldsTold.clear();
     m_movedBoard.reset();
     m_framing = false;
     m_pressEmpty = false;

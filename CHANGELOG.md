@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A dragged track stops at holes, the edge of the board, slots and keep-out areas as it does at other nets
 - E: A track led round what is in its way goes on from a pad off the grid at the angles of the board, not askew
 - E: A corner of a track dragged right onto a pad of another net stops before it
 - E: A track too near another net can be dragged away from it, and no longer stops the dragging of other tracks

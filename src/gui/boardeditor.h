@@ -707,14 +707,13 @@ private:
     ObjectId m_dragTrack;
     int m_dragTrackCorner = -1;
     // The board with the piece or the corner taken where 'at' puts it, as
-    // far as it goes clear of other nets (withTrackPieceMovedClear()).
+    // far as nothing holds it back (withTrackPieceMovedClear()).
     Board trackDragged(const QPointF &at, TrackHold *held) const;
-    // What to tell when a track would come too near another net.
-    static QString trackTooNearMessage();
+    // What to tell when a drag of track is held back by 'hold', not None.
+    static QString trackHoldMessage(TrackHold hold);
     // The reasons a drag of track was held back already told since the
     // press.
-    bool m_trackShortTold = false;
-    bool m_trackBlockedTold = false;
+    QList<TrackHold> m_trackHoldsTold;
     Point m_dragAnchor;
     ObjectId m_dragTaken;
     std::optional<Board> m_movedBoard;

@@ -2611,6 +2611,18 @@
         <translation>Дорожка подошла бы слишком близко к другой цепи</translation>
     </message>
     <message>
+        <source>The track would come too near a hole</source>
+        <translation>Дорожка подошла бы слишком близко к отверстию</translation>
+    </message>
+    <message>
+        <source>The track would come too near the edge of the board</source>
+        <translation>Дорожка подошла бы слишком близко к краю платы</translation>
+    </message>
+    <message>
+        <source>The track would go into a keep-out area</source>
+        <translation>Дорожка зашла бы в запретную зону</translation>
+    </message>
+    <message>
         <source>The track cannot go further this way</source>
         <translation>Дорожка не может пройти дальше в эту сторону</translation>
     </message>
