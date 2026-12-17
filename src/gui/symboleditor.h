@@ -104,8 +104,9 @@ protected:
     bool startPasting(const ItemClip &clip) override;
 
 private:
-    // The piece being placed moved to where the cursor puts it.
-    Point placingAt() const;
+    // Where the piece being placed goes with the cursor at 'at': on the grid
+    // of the pins, a ready-made one without pins on the grid of the drawings.
+    Point placingAt(const QPointF &at) const;
 
     Pin m_nextPin;
     Symbol m_placing;

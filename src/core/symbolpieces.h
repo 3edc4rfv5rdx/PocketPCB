@@ -58,4 +58,8 @@ constexpr Coord CHIP_PIN_LENGTH = 2 * PIN_GRID;
 constexpr Coord CHIP_MIN_WIDTH = 10000000;
 Symbol chipSymbol(int left, int right, Coord width, const QString &function);
 
+// The dot where lines inside a symbol join, as large as the one where wires
+// join on a sheet, about the origin: a drawing alone, without pins.
+Symbol junctionDot();
+
 } // namespace ppcb

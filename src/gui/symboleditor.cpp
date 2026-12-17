@@ -146,9 +146,9 @@ void SymbolEditor::setNextPin(const Pin &pin)
     emit changed();
 }
 
-Point SymbolEditor::placingAt() const
+Point SymbolEditor::placingAt(const QPointF &at) const
 {
-    return terminalSnapped(m_hoverAt);
+    return m_placing.pins.isEmpty() && !m_placingPasted ? snapped(at) : terminalSnapped(at);
 }
 
 QList<Pin> SymbolEditor::floatingPins() const
@@ -156,7 +156,7 @@ QList<Pin> SymbolEditor::floatingPins() const
     if (!m_cursorKnown)
         return {};
     if (m_mode == Mode::Row)
-        return withPiece(Symbol(), m_placing, placingAt()).pins;
+        return withPiece(Symbol(), m_placing, placingAt(m_hoverAt)).pins;
     if (m_mode != Mode::Place)
         return {};
     Pin pin = m_nextPin;
@@ -196,6 +196,9 @@ void SymbolEditor::addPlacingTools(QToolBar *bar)
     addPieceActions(
         pieces, [this](const Symbol &piece) { placePiece(piece); },
         [this] { askChip(); });
+    // Only to put into a symbol: none is started from a dot.
+    QAction *dot = pieces->addAction(tr("Junction dot"));
+    connect(dot, &QAction::triggered, this, [this] { placePiece(junctionDot()); });
     // The button opens the menu: a click alone has nothing to place yet.
     bar->removeAction(readyMade);
     QToolButton *button = new QToolButton(bar);
@@ -391,8 +394,9 @@ Symbol SymbolEditor::withTerminalEnd(const Symbol &item, int terminal, const Poi
 void SymbolEditor::placeAt(const QPointF &at)
 {
     if (m_mode == Mode::Row) {
-        Symbol changed = withPiece(m_item, m_placing, terminalSnapped(at));
-        if (m_placingPasted) {
+        Symbol changed = withPiece(m_item, m_placing, placingAt(at));
+        // A drawing alone has no texts and switches of its own to give.
+        if (m_placingPasted || m_placing.pins.isEmpty()) {
             changed.refAt = m_item.refAt;
             changed.valueAt = m_item.valueAt;
             changed.showPinNumbers = m_item.showPinNumbers;
@@ -485,7 +489,7 @@ void SymbolEditor::paintFloating(QPainter &painter, const QList<Graphic> &graphi
     paintSymbolPins(painter, floatingPins(), m_item.showPinNumbers, m_item.showPinNames);
     paintSymbolGraphics(painter, graphics);
     if (m_mode == Mode::Row && m_cursorKnown)
-        paintSymbolGraphics(painter, withPiece(Symbol(), m_placing, placingAt()).graphics);
+        paintSymbolGraphics(painter, withPiece(Symbol(), m_placing, placingAt(m_hoverAt)).graphics);
 }
 
 } // namespace ppcb

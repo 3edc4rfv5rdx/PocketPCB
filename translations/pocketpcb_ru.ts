@@ -4076,6 +4076,10 @@
         <translation>Микросхема</translation>
     </message>
     <message>
+        <source>Junction dot</source>
+        <translation>Точка соединения</translation>
+    </message>
+    <message>
         <source>Ready-made</source>
         <translation>Готовые</translation>
     </message>

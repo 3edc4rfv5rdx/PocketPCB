@@ -87,7 +87,7 @@ const double TITLE_TEXT_MARGIN = 2.0;
 const double WIRE_WIDTH = SYMBOL_LINE_WIDTH;
 const double BUS_WIDTH = 1.0;
 // The dot where wires join.
-const double JUNCTION_DIAMETER = 1.6;
+const double JUNCTION_DIAMETER = double(SHEET_JUNCTION_DIAMETER) / NM_PER_MM;
 // Where buses meet: larger, as a bus is wider than a wire.
 const double BUS_JUNCTION_DIAMETER = 2.0;
 const double LABEL_TEXT_HEIGHT = SHEET_NAME_HEIGHT;

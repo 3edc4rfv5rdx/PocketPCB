@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A junction dot among the ready-made pieces of the symbol editor
 ## v0.33.709 (2026-12-17)
 - F: A part dragged over another one moves more smoothly
 - E: A wire drawn through a part along its pins is no longer joined to a pin of it by another wire ending there

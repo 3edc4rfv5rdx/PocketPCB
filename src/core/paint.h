@@ -23,6 +23,8 @@ namespace ppcb {
 // How thick wires and the lines of symbols are drawn on a sheet, and the
 // lines drawn on it at first.
 constexpr Coord SHEET_WIRE_WIDTH = 500000;
+// The dot where wires join.
+constexpr Coord SHEET_JUNCTION_DIAMETER = 1600000;
 
 // Drawing of library objects, of a schematic sheet and of the board. The
 // painter works in millimetres, the unit of the canvas scene; the model's

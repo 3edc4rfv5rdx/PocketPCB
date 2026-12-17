@@ -57,7 +57,7 @@ Symbol withSwapGroup(const Symbol &symbol, const QSet<int> &pins, bool swap);
 // The group of Symbol::swappablePins the pin 'number' is in; empty for none.
 QStringList swapGroupOf(const Symbol &symbol, const QString &number);
 // 'symbol' with 'piece' put into it, moved by 'at', which must be on
-// PIN_GRID: its drawings and pins added after those there, a pin whose
+// PIN_GRID if the piece has pins: its drawings and pins added after those there, a pin whose
 // number is taken given the next free one. An empty symbol takes the
 // places of the designator and the value of the piece too.
 Symbol withPiece(const Symbol &symbol, const Symbol &piece, const Point &at);

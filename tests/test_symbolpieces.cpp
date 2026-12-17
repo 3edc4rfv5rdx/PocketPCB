@@ -103,6 +103,18 @@ private slots:
                 >= CHIP_MIN_WIDTH);
         QCOMPARE(narrow.graphics.size(), 1);
     }
+
+    // Solid to its middle and as large as the dot on a sheet.
+    void aJunctionDotIsSolid()
+    {
+        const Symbol dot = junctionDot();
+        QVERIFY(dot.pins.isEmpty());
+        QCOMPARE(dot.graphics.size(), 1);
+        const Graphic &circle = dot.graphics.first();
+        QCOMPARE(circle.a, Point{});
+        QCOMPARE(circle.width, 2 * circle.radius);
+        QCOMPARE(2 * circle.radius + circle.width, SHEET_JUNCTION_DIAMETER);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestSymbolPieces)

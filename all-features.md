@@ -130,7 +130,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - Interchangeable pins
 - Power symbols with the name of a net
 - The name of a power symbol in each language
-- Ready-made ESKD pieces: resistor, capacitors, diodes, LED, photodiode, potentiometer, transistors, coils
+- Ready-made ESKD pieces: resistor, capacitors, diodes, LED, photodiode, potentiometer, transistors, coils; a junction dot
 - Chip builder: number of pins on each side, width, function
 
 ### Part

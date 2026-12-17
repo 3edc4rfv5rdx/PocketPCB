@@ -1,6 +1,7 @@
 #include "symbolpieces.h"
 
 #include "graphicedit.h"
+#include "paint.h"
 #include "symboledit.h"
 #include "units.h"
 
@@ -302,6 +303,16 @@ Symbol chipSymbol(int left, int right, Coord width, const QString &function)
     }
     symbol.refAt = Point{middle, top - PIN_GRID};
     symbol.valueAt = Point{middle, bottom + PIN_GRID};
+    return symbol;
+}
+
+Symbol junctionDot()
+{
+    // A circle whose line is as wide as the circle fills it to the middle.
+    Graphic dot = circleThrough(Point{}, Point{SHEET_JUNCTION_DIAMETER / 4, 0});
+    dot.width = SHEET_JUNCTION_DIAMETER / 2;
+    Symbol symbol;
+    symbol.graphics = {dot};
     return symbol;
 }
 
