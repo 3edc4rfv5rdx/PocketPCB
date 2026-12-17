@@ -854,6 +854,67 @@ private slots:
         }));
     }
 
+    // What is joined to the pieces a drag changes is not left hanging
+    // (ADD/tofix24.md finding 2).
+    void dragsLeaveNothingHanging()
+    {
+        const auto track = [](const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.net = QStringLiteral("A");
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        // A corner at (10, 0), a branch on the middle of its level piece:
+        // led on to the slant that comes over it.
+        const Track level = track(mm(0, 0), mm(10, 0));
+        const Track upright = track(mm(10, 0), mm(10, 10));
+        const Track branch = track(mm(5, 5), mm(5, 0));
+        Design design = newDesign(QStringLiteral("t"));
+        design.board.tracks = {level, upright, branch};
+        const Board led =
+            withTrackCornerMoved(design.board, library(), level.id, true, mm(8, -4), false);
+        QCOMPARE(findById(led.tracks, branch.id)->from, mm(5, 5));
+        QCOMPARE(findById(led.tracks, branch.id)->to, mm(5, -1));
+        QVERIFY(joinedCopper(led, library(), branch.id).contains(level.id));
+
+        // Down to (8, 8) the slant would reach where the branch begins: the
+        // corner stops a step before.
+        QCOMPARE(withTrackCornerMoved(design.board, library(), level.id, true, mm(8, 8), false),
+                 design.board);
+        TrackHold held = TrackHold::None;
+        const Board stopped =
+            withTrackCornerMovedClear(design, level.id, true, mm(8, 8), false, MM, &held);
+        QVERIFY(held == TrackHold::Blocked);
+        QCOMPARE(findById(stopped.tracks, branch.id)->to, mm(5, 4));
+        QVERIFY(joinedCopper(stopped, library(), branch.id).contains(level.id));
+
+        // A via on the middle of a piece holds it.
+        Board board;
+        board.tracks = {level};
+        Via via;
+        via.id = newObjectId();
+        via.net = QStringLiteral("A");
+        via.at = mm(5, 0);
+        via.size = MM;
+        board.vias = {via};
+        QCOMPARE(withTrackPieceMoved(board, library(), level.id, mm(0, 2), MM), board);
+        board.vias[0].net = QStringLiteral("B");
+        QVERIFY(withTrackPieceMoved(board, library(), level.id, mm(0, 2), MM) != board);
+
+        // A branch on the stem of the piece moved: the stem gets shorter as
+        // far as the branch.
+        const Track stem = track(mm(5, 10), mm(5, 0));
+        const Track onStem = track(mm(9, 2), mm(5, 2));
+        board = Board();
+        board.tracks = {level, stem, onStem};
+        const Board shorter = withTrackPieceMoved(board, library(), level.id, mm(0, 1), MM);
+        QCOMPARE(findById(shorter.tracks, stem.id)->to, mm(5, 1));
+        QCOMPARE(withTrackPieceMoved(board, library(), level.id, mm(0, 4), MM), board);
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to
