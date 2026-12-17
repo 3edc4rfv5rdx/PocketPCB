@@ -665,7 +665,8 @@ Sheet withJointMoved(const Sheet &original, const Library &library, const Point 
     QList<PulledEnd> pulls;
     for (const auto &[id, last] : ending)
         pulls.append({id, last, target});
-    return checkedEdit(sheet, wiresFollowing(sheet, sheet, {}, library, pulls),
+    // Not done, the sheet as it was given, its line still of two wires.
+    return checkedEdit(original, wiresFollowing(sheet, sheet, {}, library, pulls),
                        {sheet, {}, {}}, {}, library, refused);
 }
 

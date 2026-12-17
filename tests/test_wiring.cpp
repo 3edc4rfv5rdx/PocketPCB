@@ -2081,6 +2081,28 @@ private slots:
                  sheet.wires);
     }
 
+    // A joint of a line of two wires slid to where a wire of another net
+    // crosses the line: not done, and the sheet is just as it was, the two
+    // wires not made one.
+    void aJointNotSlidLeavesTheSheetAsItWas()
+    {
+        Sheet sheet;
+        sheet.wires = {wire({h(0, 0), h(10, 0)}), wire({h(10, 0), h(20, 0)}),
+                       wire({h(10, 0), h(10, 10)}), wire({h(14, -6), h(14, 6)})};
+        const auto label = [](const Point &at, const char *text) {
+            Label result;
+            result.id = newObjectId();
+            result.at = at;
+            result.text = QLatin1String(text);
+            return result;
+        };
+        sheet.labels = {label(h(2, 0), "A"), label(h(14, -4), "B")};
+        bool refused = false;
+        const Sheet moved = withJointMoved(sheet, Library(), h(10, 0), h(14, 0), &refused);
+        QVERIFY(refused);
+        QVERIFY(moved == sheet);
+    }
+
     // A joint where two lines cross slides along the one it is dragged
     // along, not the first in the list, which steps aside near it: that one
     // would take the joint to its step and the other line after it.
