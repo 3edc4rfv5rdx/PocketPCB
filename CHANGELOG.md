@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: A part dragged over another one moves more smoothly
 - E: A wire drawn through a part along its pins is no longer joined to a pin of it by another wire ending there
 - E: A pin moved onto the place of a label of a wire that follows the part no longer joins that label's net
 - E: A branch of a moved bus is led on to it where the plain way is taken

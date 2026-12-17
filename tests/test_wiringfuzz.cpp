@@ -1388,6 +1388,21 @@ private slots:
         QCOMPARE(lostJoins(before, after), 0);
     }
 
+    // A wire to a point inside a body has no way on the grid; to one
+    // beyond the body or on its edge it has.
+    void aPointInsideABodyHasNoWayOnTheGrid()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        wiring::Obstacles obstacles;
+        obstacles.bodies.append(QRectF(QPointF(8.0 * G, -4.0 * G), QPointF(16.0 * G, 4.0 * G)));
+        QVERIFY(wiring::gridLaidOn({at(0, 0)}, at(12, 0), obstacles).isEmpty());
+        const QList<Point> beside = wiring::gridLaidOn({at(0, 0)}, at(18, 0), obstacles);
+        QVERIFY(beside.size() > 2);
+        QCOMPARE(beside.last(), at(18, 0));
+        QCOMPARE(wiring::gridLaidOn({at(0, 0)}, at(8, 0), obstacles),
+                 QList<Point>({at(0, 0), at(8, 0)}));
+    }
+
     // The plain way of a drag leads what enters a moved bus on to it
     // (ADD/tofix23.md finding 3): a wire and a branch left in place.
     void thePlainWayKeepsTheEntriesOfAMovedBus()

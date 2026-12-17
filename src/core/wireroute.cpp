@@ -295,6 +295,33 @@ QList<Point> gridNodesOn(const Point &a, const Point &b, const Point &origin)
     return nodes;
 }
 
+// True when no way on the grid comes into 'to' by one of its four sides:
+// each step into it goes through a body or along a pin's line, or comes
+// from a node inside a body that is not one of 'starts'. The search would
+// find that out only by going over the whole sheet.
+bool isShutIn(const Point &to, const QList<Point> &starts, const Obstacles &obstacles)
+{
+    const auto insideBody = [&obstacles](double x, double y) {
+        return std::any_of(obstacles.bodies.cbegin(), obstacles.bodies.cend(),
+                           [&](const QRectF &body) {
+                               return x > body.left() && x < body.right() && y > body.top()
+                                      && y < body.bottom();
+                           });
+    };
+    for (const Point &side : {Point{BEND_GRID, 0}, Point{-BEND_GRID, 0}, Point{0, BEND_GRID},
+                              Point{0, -BEND_GRID}}) {
+        const Point from = to + side;
+        if (insideBody((from.x + to.x) / 2.0, (from.y + to.y) / 2.0)
+            || (insideBody(from.x, from.y) && !starts.contains(from)))
+            continue;
+        if (std::none_of(obstacles.pins.cbegin(), obstacles.pins.cend(), [&](const auto &pin) {
+                return overlap(from, to, pin.first, pin.second);
+            }))
+            return false;
+    }
+    return true;
+}
+
 // Where a wire laid on the grid may start: a point, the points of the wire
 // it goes on from that come before it, and the way that wire goes into it
 // (zero for none): a first step another way is a bend, and none goes back.
@@ -316,6 +343,11 @@ struct GridStart
 QList<Point> gridLaid(const Obstacles &obstacles, const QList<Point> &own,
                       const QList<GridStart> &starts, const Point &to)
 {
+    QList<Point> startPoints;
+    for (const GridStart &start : starts)
+        startPoints.append(start.at);
+    if (!startPoints.contains(to) && isShutIn(to, startPoints, obstacles))
+        return {};
     const Coord step = BEND_GRID;
     // The nodes of the grid cover everything with a margin round it.
     Coord lowX = to.x, highX = to.x, lowY = to.y, highY = to.y;
