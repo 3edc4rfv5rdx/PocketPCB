@@ -1554,6 +1554,9 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     return keepsJoined(board, laid) ? withPiecesMerged(laid, library) : board;
 }
 
+// Two gaps this much apart, in millimetres, are the same one measured twice.
+const double SAME_GAP_MM = 1e-6;
+
 QSet<ObjectId> changedTracks(const Board &before, const Board &after)
 {
     QSet<ObjectId> changed;
@@ -1565,10 +1568,60 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after)
     return changed;
 }
 
+QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Design &design)
+{
+    // The tracks of 'before' laid otherwise in 'after', or gone.
+    QList<Track> were;
+    for (const Track &track : before.tracks) {
+        const Track *now = findById(after.tracks, track.id);
+        if (now == nullptr || now->from != track.from || now->to != track.to)
+            were.append(track);
+    }
+    const auto shapeOf = [](const Track &track) {
+        return CopperShape::line(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2);
+    };
+    const QList<PadPoint> pads = padPoints(after, design.library);
+    const TrackClasses classes(design);
+    QSet<ObjectId> shorting;
+    for (const ObjectId &id : changedTracks(before, after)) {
+        const Track &track = *findById(after.tracks, id);
+        const CopperShape shape = shapeOf(track);
+        // Whether it comes nearer to 'copper' of 'net' than the clearance,
+        // and nearer than the tracks there before were.
+        const auto shorts = [&](const CopperShape &copper, const QString &net) {
+            if (net == track.net)
+                return false;
+            const double apart = copperApart(shape, copper);
+            if (apart >= nmToMm(classes.clearanceBetween(track.net, net)))
+                return false;
+            return std::none_of(were.cbegin(), were.cend(), [&](const Track &was) {
+                return was.side == track.side && was.net == track.net
+                       && copperApart(shapeOf(was), copper) <= apart + SAME_GAP_MM;
+            });
+        };
+        if (std::any_of(after.tracks.cbegin(), after.tracks.cend(),
+                        [&](const Track &other) {
+                            return other.side == track.side && shorts(shapeOf(other), other.net);
+                        })
+            || std::any_of(after.vias.cbegin(), after.vias.cend(),
+                           [&](const Via &via) {
+                               return shorts(CopperShape::round(via.at, via.size), via.net);
+                           })
+            // The pads it ends on are its own, whatever their nets.
+            || std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
+                   return pad.on(track.side) && pad.at != track.from && pad.at != track.to
+                          && shorts(pad.copper, pad.net);
+               }))
+            shorting.insert(id);
+    }
+    return shorting;
+}
+
 namespace {
 
 // The last of the boards 'step' makes for 1 to 'count' that changes the
-// board of 'design' and shorts nothing, up to the first that does not.
+// board of 'design' and makes no short (shortingByMove()), up to the first
+// that does not.
 Board lastClearStep(const Design &design, int count, const std::function<Board(int)> &step,
                     TrackHold *held)
 {
@@ -1580,7 +1633,7 @@ Board lastClearStep(const Design &design, int count, const std::function<Board(i
             hold = TrackHold::Blocked;
             break;
         }
-        if (!shortingTracks(next, design, changedTracks(design.board, next)).isEmpty()) {
+        if (!shortingByMove(design.board, next, design).isEmpty()) {
             hold = TrackHold::Short;
             break;
         }
@@ -1650,7 +1703,7 @@ std::optional<Board> withTrackPieceMovedRound(const Design &design, const Object
     if (!joined || !keepsJoined(design.board, *joined))
         return std::nullopt;
     const Board merged = withPiecesMerged(*joined, design.library);
-    if (!shortingTracks(merged, design, changedTracks(design.board, merged)).isEmpty())
+    if (!shortingByMove(design.board, merged, design).isEmpty())
         return std::nullopt;
     return merged;
 }

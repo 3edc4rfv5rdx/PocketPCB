@@ -915,6 +915,57 @@ private slots:
         QCOMPARE(withTrackPieceMoved(board, library(), level.id, mm(0, 4), MM), board);
     }
 
+    // A track too near other copper already can be dragged away, and stops
+    // no drag elsewhere (ADD/tofix24.md finding 3).
+    void tracksTooNearAreDraggedAway()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.project.rules.clearance = 2 * MM;
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.clearance = 2 * MM;
+        const auto track = [](const QString &net, const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.net = net;
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        // A corner at (7, 0), 0.75 mm off pad 2 of net B; a step away from it
+        // is too near still.
+        const QString x = QStringLiteral("X");
+        const Track level = track(x, mm(20, 0), mm(7, 0));
+        const Track upright = track(x, mm(7, 0), mm(7, 8));
+        design.board = boardWithPart();
+        design.board.tracks = {level, upright};
+        QVERIFY(!shortingTracks(design.board, design, {level.id}).isEmpty());
+        TrackHold held = TrackHold::None;
+        const Board away =
+            withTrackCornerMovedClear(design, level.id, true, mm(9, 0), false, MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(findById(away.tracks, level.id)->to, mm(9, 0));
+        // Nearer it does not go.
+        const Board nearer =
+            withTrackCornerMovedClear(design, level.id, true, mm(6, 0), false, MM, &held);
+        QVERIFY(held == TrackHold::Short);
+        QCOMPARE(nearer, design.board);
+
+        // Two pieces in one line too near another net, made one by a drag of
+        // a track far from them: that goes all the way.
+        const Track dragged = track(x, mm(0, 40), mm(10, 40));
+        const QString d = QStringLiteral("D");
+        design.board = Board();
+        design.board.tracks = {dragged, track(d, mm(30, 60), mm(35, 60)),
+                               track(d, mm(35, 60), mm(40, 60)),
+                               track(QStringLiteral("E"), mm(30, 61), mm(40, 61))};
+        const Board far = withTrackPieceMovedClear(design, dragged.id, mm(0, 3), MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(findById(far.tracks, dragged.id)->from, mm(0, 43));
+        QCOMPARE(far.tracks.size(), 3);
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

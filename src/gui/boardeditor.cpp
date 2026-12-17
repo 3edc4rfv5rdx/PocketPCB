@@ -2015,7 +2015,7 @@ void BoardEditor::release(const QPointF &at)
         const QSet<ObjectId> touched = changedTracks(design.board, moved);
         const ObjectId taken = m_dragTrack;
         dropDrag();
-        if (!shortingTracks(moved, design, touched).isEmpty())
+        if (!shortingByMove(design.board, moved, design).isEmpty())
             emit message(trackTooNearMessage());
         else if (moved != design.board)
             applyBoard(Action::MoveTrack, withTracksByHand(moved, touched), {taken});

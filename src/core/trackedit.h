@@ -240,9 +240,14 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
 enum class TrackHold { None, Short, Blocked };
 // The tracks of 'after' that are new or whose ends differ from 'before'.
 QSet<ObjectId> changedTracks(const Board &before, const Board &after);
+// Those of them that come nearer to copper of another net than the clearance
+// by the change from 'before': too near as they were there already, and no
+// nearer now, they do not count, so that a track can be dragged out of
+// where it is too near.
+QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Design &design);
 // withTrackPieceMoved() of the board of 'design' a grid step across at a
 // time, up to 'delta': the last move that changes the board and leaves no
-// changed track (changedTracks()) shorting (shortingTracks()), stopping at
+// changed track shorting by the move (shortingByMove()), stopping at
 // the first that does not; the board as it is when even the first does not.
 // 'held' says why it stopped short of 'delta', if it did.
 Board withTrackPieceMovedClear(const Design &design, const ObjectId &id, const Point &delta,
