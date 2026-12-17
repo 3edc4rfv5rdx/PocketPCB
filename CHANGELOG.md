@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A track ending on the middle of another is no longer torn off it when dragged
 - N: Resistors, capacitors, inductors, diodes, LEDs, transistors and voltage regulators have their SMD packages in one list with the leaded ones
 - N: The footprint is chosen in the BOM, for all the parts of the selected rows at once
 - N: The Reference has the packages of SMD parts and finds a part by the code on it; the voltage letter of tantalum capacitors is read (C107: 16 V)

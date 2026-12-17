@@ -1086,6 +1086,47 @@ bool padOrViaAt(const Board &board, const QList<PadPoint> &pads, BoardSide side,
               });
 }
 
+} // namespace
+
+bool joinedBeside(const Board &board, const Library &library, const Track &track, const Point &at)
+{
+    const QList<PadPoint> pads = padPoints(board, library);
+    if (std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
+            return pad.on(track.side) && pad.net == track.net && joinsPad(pad, at);
+        }))
+        return true;
+    QList<Via> vias = board.vias;
+    vias.removeIf([&track](const Via &via) { return via.net != track.net; });
+    QList<Track> tracks = board.tracks;
+    tracks.removeIf([&track](const Track &other) {
+        return other.net != track.net || other.from == track.from || other.from == track.to
+               || other.to == track.from || other.to == track.to;
+    });
+    return endOnTrackCopper(vias, tracks, track, at);
+}
+
+namespace {
+
+// How far off the middle line of a track, in millimetres, a point rounded to
+// whole nanometres may be and still lie on it.
+const double ON_LINE_MM = 1e-5;
+
+// The track of 'board' on 'side' and of 'net' that goes on through 'at',
+// its ends elsewhere, but for 'id': what ends there is joined to it. Null
+// when there is none.
+const Track *trackThrough(const Board &board, BoardSide side, const QString &net, const Point &at,
+                          const ObjectId &id = ObjectId())
+{
+    for (const Track &track : board.tracks) {
+        if (track.id != id && track.side == side && track.net == net && track.from != at
+            && track.to != at
+            && QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), toMm(at)), toMm(at)).length()
+                   <= ON_LINE_MM)
+            return &track;
+    }
+    return nullptr;
+}
+
 Coord dot(const Point &a, const Point &b)
 {
     return a.x * b.x + a.y * b.y;
@@ -1119,8 +1160,8 @@ bool goesOnStraight(const Track &a, const Track &b, const Point &at)
 }
 
 // 'board' with no piece twice, and with every two pieces of one track that
-// go on straight from each other, alone at their point with no pad and no
-// via there, made one.
+// go on straight from each other, alone at their point with no pad, no via
+// and no track going through there, made one.
 Board withPiecesMerged(const Board &board, const Library &library)
 {
     Board result = board;
@@ -1148,7 +1189,8 @@ Board withPiecesMerged(const Board &board, const Library &library)
                 const Track &other = *others.first();
                 const Point far = atTo ? track.from : track.to;
                 const Point otherFar = other.from == end ? other.to : other.from;
-                if (!goesOnStraight(track, other, end))
+                if (!goesOnStraight(track, other, end)
+                    || trackThrough(result, track.side, track.net, end) != nullptr)
                     continue;
                 const ObjectId otherId = other.id;
                 tracks[i].from = far;
@@ -1172,7 +1214,8 @@ ObjectId cornerNeighbour(const Board &board, const Library &library, const Objec
         return ObjectId();
     const Point at = atTo ? track->to : track->from;
     const QList<const Track *> others = piecesAt(board, track->side, at, id);
-    if (others.size() != 1 || padOrViaAt(board, padPoints(board, library), track->side, at))
+    if (others.size() != 1 || trackThrough(board, track->side, track->net, at) != nullptr
+        || padOrViaAt(board, padPoints(board, library), track->side, at))
         return ObjectId();
     return others.first()->id;
 }
@@ -1247,7 +1290,8 @@ QList<Point> straightBends(const Board &board, const Library &library)
                 continue;
             if (!pads)
                 pads = padPoints(board, library);
-            if (!padOrViaAt(board, *pads, pieces.at(0)->side, at))
+            if (!padOrViaAt(board, *pads, pieces.at(0)->side, at)
+                && trackThrough(board, pieces.at(0)->side, pieces.at(0)->net, at) == nullptr)
                 bends.append(at);
         }
     }
@@ -1293,7 +1337,8 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     // piece, or would turn back), it is laid again to the end moved at the
     // board's angles, with the piece before it (relaid()), when both are at
     // them; else, and at an end on a pad, a via or a fork, a piece straight
-    // across joins the old end to the new; a free end moves.
+    // across joins the old end to the new; an end on the middle of another
+    // track slides along that one's line; a free end moves.
     Track moved = track;
     moved.from = track.from + across;
     moved.to = track.to + across;
@@ -1301,6 +1346,8 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     QList<Track> added;
     // The pieces going on from the ends as they were and as they become.
     QList<std::pair<Track, QList<Track>>> stretched;
+    // The tracks an end slides along.
+    QSet<ObjectId> bases;
     for (const bool atTo : {false, true}) {
         const Point end = atTo ? track.to : track.from;
         Point &movedEnd = atTo ? moved.to : moved.from;
@@ -1343,7 +1390,30 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
             }
         } else if (!padOrViaAt(board, padPoints(board, library), track.side, end)
                    && piecesAt(board, track.side, end, id).isEmpty()) {
-            continue;
+            const Track *base = trackThrough(board, track.side, track.net, end, id);
+            if (base != nullptr && atBoardAngle(way) && atBoardAngle(base->to - base->from)) {
+                const std::optional<Point> meet =
+                    linesMeet(base->from, base->to - base->from, movedEnd, way);
+                if (meet) {
+                    movedEnd = *meet;
+                    bases.insert(base->id);
+                    // Past the end of that track a piece goes on from it.
+                    const QPointF nearest =
+                        nearestOnPiece(toMm(base->from), toMm(base->to), toMm(*meet));
+                    if (QLineF(nearest, toMm(*meet)).length() > ON_LINE_MM) {
+                        const bool pastTo =
+                            dot(*meet - base->from, base->to - base->from) > 0;
+                        Track onward = *base;
+                        onward.id = newObjectId();
+                        onward.from = pastTo ? base->to : base->from;
+                        onward.to = *meet;
+                        added.append(onward);
+                    }
+                    continue;
+                }
+            }
+            if (base == nullptr && !joinedBeside(board, library, track, end))
+                continue;
         }
         Track joiner = track;
         joiner.id = newObjectId();
@@ -1377,6 +1447,9 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
             added.append(longer);
         }
     }
+    // Nor is it when a track an end slides along is itself laid again.
+    if (bases.intersects(gone))
+        return board;
     // A piece ending on one of those made shorter must still end on it;
     // else the piece is not moved, as the piece would be left hanging.
     for (const auto &[was, now] : std::as_const(stretched)) {

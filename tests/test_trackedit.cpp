@@ -782,6 +782,78 @@ private slots:
         QVERIFY(!withTrackBend(slanted, library(), slant.id, QPointF(5, 2), MM));
     }
 
+    // A track ending on the middle of another stays joined to it when it, or
+    // a track elsewhere, is dragged (ADD/tofix24.md finding 1).
+    void endsOnTheMiddleOfATrackStayJoined()
+    {
+        const auto track = [](const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.net = QStringLiteral("A");
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        const auto joined = [](const Board &board, const Track &a, const Track &b) {
+            return joinedCopper(board, library(), a.id).contains(b.id);
+        };
+
+        // On a slanted track: the end slides along it.
+        const Track slant = track(mm(0, 0), mm(10, 10));
+        const Track stem = track(mm(5, 5), mm(20, 5));
+        Board board;
+        board.tracks = {slant, stem};
+        QVERIFY(joined(board, slant, stem));
+        const Board slid = withTrackPieceMoved(board, library(), stem.id, mm(0, -1), MM);
+        QCOMPARE(slid.tracks.size(), 2);
+        QCOMPARE(findById(slid.tracks, stem.id)->from, mm(4, 4));
+        QCOMPARE(findById(slid.tracks, stem.id)->to, mm(20, 4));
+        QVERIFY(joined(slid, slant, stem));
+
+        // Past the end of a level one: a piece goes on from that end, and the
+        // two in one line are made one.
+        const Track level = track(mm(0, 0), mm(10, 0));
+        const Track upright = track(mm(5, 8), mm(5, 0));
+        board.tracks = {level, upright};
+        const Board along = withTrackPieceMoved(board, library(), upright.id, mm(3, 0), MM);
+        QCOMPARE(along.tracks.size(), 2);
+        QCOMPARE(findById(along.tracks, upright.id)->to, mm(8, 0));
+        const Board past = withTrackPieceMoved(board, library(), upright.id, mm(8, 0), MM);
+        QCOMPARE(past.tracks.size(), 2);
+        QCOMPARE(findById(past.tracks, upright.id)->to, mm(13, 0));
+        QVERIFY(joined(past, level, upright));
+
+        // Also where a track not joined to it ends already.
+        const Track island = track(mm(13, 0), mm(20, 0));
+        board.tracks = {level, upright, island};
+        const Board met = withTrackPieceMoved(board, library(), upright.id, mm(8, 0), MM);
+        QVERIFY(joined(met, level, upright));
+
+        // Two in one line meeting on the middle of a third are no corner, and
+        // stay two, as their ends join them to it.
+        const Track before = track(mm(5, -6), mm(5, 0));
+        const Track far = track(mm(30, 0), mm(40, 0));
+        board.tracks = {level, upright, before, far};
+        QVERIFY(cornerNeighbour(board, library(), upright.id, true).isNull());
+        QVERIFY(straightBends(board, library()).isEmpty());
+        const Board elsewhere = withTrackPieceMoved(board, library(), far.id, mm(0, 2), MM);
+        QCOMPARE(elsewhere.tracks.size(), 4);
+        QVERIFY(joined(elsewhere, level, upright));
+        QVERIFY(joined(elsewhere, level, before));
+
+        // An end on pad 1 at (-5, 0) beside its middle gets a piece to where
+        // it was.
+        Board onPad = boardWithPart();
+        const Track beside = track(mm(-5, 0) + Point{0, MM / 2}, mm(-15, 0) + Point{0, MM / 2});
+        onPad.tracks = {beside};
+        const Board off = withTrackPieceMoved(onPad, library(), beside.id, mm(0, 4), MM);
+        QCOMPARE(off.tracks.size(), 2);
+        QVERIFY(std::any_of(off.tracks.cbegin(), off.tracks.cend(), [&beside](const Track &t) {
+            return t.from == beside.from || t.to == beside.from;
+        }));
+    }
+
     void tracksAreDraggedByPiecesAndCorners()
     {
         // From pad 1 at (-5, 0) down to (-5, 10), right to (5, 10), up to

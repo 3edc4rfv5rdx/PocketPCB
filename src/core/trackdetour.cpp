@@ -352,10 +352,12 @@ std::optional<Rest> restFrom(const Design &design, const Track &track, bool atTo
                 others.append(&other);
         }
         if (others.isEmpty()) {
-            // On a pad or a via beside its middle it is joined all the same.
+            // On a pad, a via or a track beside its middle it is joined all
+            // the same.
             rest.free = rest.pieces.isEmpty()
                         && !copperAt(withoutPieces(board), design.library,
-                                     toMm(rest.end), 0);
+                                     toMm(rest.end), 0)
+                        && !joinedBeside(board, design.library, track, rest.end);
             return rest;
         }
         // A fork, or the end on the middle of another track.

@@ -187,9 +187,16 @@ Board withoutShortingStretches(const Board &before, const Board &after, const De
 // the pads a track ends on are its own.
 QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QSet<ObjectId> &ids);
 
+// Whether the end 'at' of 'track', where no other track ends, lies on copper
+// of its net though not on the middle of it: a pad, a via or a track of its
+// side. The tracks that share an end with 'track' do not count.
+bool joinedBeside(const Board &board, const Library &library, const Track &track,
+                  const Point &at);
+
 // Dragging tracks. The other piece of track ending where the end 'atTo'
 // (else the start) of the track 'id' is, on its side, when the two alone
-// meet there with no pad and no via: a corner of one track. Null otherwise.
+// meet there with no pad, no via and no track of their net going on through
+// the point: a corner of one track. Null otherwise.
 ObjectId cornerNeighbour(const Board &board, const Library &library, const ObjectId &id,
                          bool atTo);
 // The corner at that end of the track 'id' (cornerNeighbour()) moved to
@@ -217,7 +224,9 @@ QList<Point> straightBends(const Board &board, const Library &library);
 // laid again to it at the board's angles, with the piece before it as
 // withTracksFollowingPads() does, or alone when it is in one line with the
 // piece moved; an end on a pad, a via or a fork gets a
-// new piece to it; a free end just moves. Moved past where the pieces on
+// new piece to it, and so does one on copper of its net beside the middle of
+// that; an end on the middle of another track slides along it, and past its
+// end a new piece goes on from there; a free end just moves. Moved past where the pieces on
 // either side meet, so that it would shrink to nothing or turn round, the
 // board stays as it is. A
 // piece ending on it between its ends is made longer or shorter along its
