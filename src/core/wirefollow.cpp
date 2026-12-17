@@ -1459,16 +1459,16 @@ std::optional<Point> pinMovedFrom(const QList<SheetPin> &pinsBefore,
 // a wire, as far along the same segment as it was, when the wire kept its
 // shape, else where it was if the wire is still there, or the nearest
 // point of the wire. Nothing when it lies on neither, or when it stays
-// where it is; 'wireGone' is set when its wire is gone. A mark that 'joins'
+// where it is; 'wireGone' gets its wire when that is gone, else null. A mark that 'joins'
 // what it lies on, a label, is kept off the points of the wire where another
 // net or a bus lies, on the same segment if it can (freePointOn()), unless
 // one lay where it was already.
 std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
                                  const QList<SheetPin> &pinsBefore,
                                  const QList<SheetPin> &pinsAfter, const Point &at,
-                                 bool joins, bool &wireGone)
+                                 bool joins, ObjectId &wireGone)
 {
-    wireGone = false;
+    wireGone = ObjectId();
     if (std::any_of(pinsBefore.cbegin(), pinsBefore.cend(),
                     [&at](const SheetPin &p) { return p.at == at; }))
         return pinMovedFrom(pinsBefore, pinsAfter, at);
@@ -1477,7 +1477,7 @@ std::optional<Point> carriedMark(const Sheet &before, const Sheet &after,
             continue;
         const Wire *now = findById(after.wires, wire.id);
         if (now == nullptr || now->points.size() < 2) {
-            wireGone = true;
+            wireGone = wire.id;
             return std::nullopt;
         }
         // 'to' on the segment 'segment' of the wire, or anywhere on it when
@@ -1524,8 +1524,10 @@ namespace wiring {
 
 // 'after', where the labels and the no-connect marks that lay on a pin of
 // 'before', and the labels that lay on a wire, and are not among 'moved',
-// have gone with it: see withWiresFollowing(). A label whose wire is gone,
-// lying on nothing left, is gone too. The leader of a text that pointed to
+// have gone with it: see withWiresFollowing(). A label whose wire is gone
+// goes to what is left of its net (netLivesOn()), or is gone too with no
+// such net or when the wire is among 'moved', drawn to nothing by the user,
+// unless it lies on something. The leader of a text that pointed to
 // a pin or a wire points to that point still, wherever the text went.
 Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                        const Library &library)
@@ -1540,8 +1542,9 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
         if (const std::optional<Point> now = pinMovedFrom(pinsBefore, pinsAfter, mark.at))
             mark.at = *now;
     }
-    // The labels whose wire is gone and whose point lies on nothing left:
-    // they go with the wire.
+    // The labels whose wire is gone, each with that wire, and those of them
+    // that go with it.
+    QList<QPair<ObjectId, ObjectId>> wireless;
     QSet<ObjectId> gone;
     const auto liesOnSomething = [&](const Point &point) {
         return isOnBus(after, point)
@@ -1558,12 +1561,30 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
         const Label *was = findById(before.labels, label.id);
         if (was == nullptr || was->at != label.at)
             continue;
-        bool wireGone = false;
+        ObjectId wireGone;
         if (const std::optional<Point> now =
-                carriedMark(before, after, pinsBefore, pinsAfter, label.at, true, wireGone))
+                carriedMark(before, after, pinsBefore, pinsAfter, label.at, true, wireGone)) {
             label.at = *now;
-        else if (wireGone && !liesOnSomething(label.at))
+        } else if (!wireGone.isNull()) {
+            wireless.append(qMakePair(label.id, wireGone));
             gone.insert(label.id);
+        }
+    }
+    // One after another: the first to come to a net names it for the next.
+    for (const auto &[id, wire] : std::as_const(wireless)) {
+        Sheet rest = result;
+        rest.labels.removeIf([&gone](const Label &label) { return gone.contains(label.id); });
+        Label &label = *std::find_if(result.labels.begin(), result.labels.end(),
+                                     [&id = id](const Label &each) { return each.id == id; });
+        std::optional<Point> to;
+        if (!moved.contains(wire) && netLivesOn(before, rest, library, wire, label, to)) {
+            if (!to)
+                continue;
+            label.at = *to;
+        } else if (!liesOnSomething(label.at)) {
+            continue;
+        }
+        gone.remove(id);
     }
     result.labels.removeIf([&gone](const Label &label) { return gone.contains(label.id); });
     // A leader stays on the pin or the wire it pointed to.
@@ -1580,7 +1601,7 @@ Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<Objec
                });
         if (!onSomething)
             continue;
-        bool wireGone = false;
+        ObjectId wireGone;
         item.leader =
             carriedMark(before, after, pinsBefore, pinsAfter, at, false, wireGone).value_or(at);
     }
@@ -1700,7 +1721,13 @@ Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectI
     Sheet followed = RunsFollowing(from, to, moved, library, busLines, pulls).result();
     followed = wiresAsBuses(followed, after, buses, movedBuses);
     followed = withBusEntriesKept(before, followed);
-    return withMarksCarried(before, followed, moved, library);
+    // A wire whose end the user draws is his as a moved one is.
+    QSet<ObjectId> users = moved;
+    for (const PulledEnd &pull : pulls) {
+        if (pull.asDrawn)
+            users.insert(pull.wire);
+    }
+    return withMarksCarried(before, followed, users, library);
 }
 
 } // namespace wiring

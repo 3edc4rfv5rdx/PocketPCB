@@ -160,6 +160,14 @@ struct MeantNets
 // True when 'result' makes of the pins, power symbols and labels the nets
 // 'meant' makes of them: those of the two that both have.
 bool joinsAs(const Sheet &result, const MeantNets &meant, const Library &library);
+// True when the net the wire 'wire' of 'before' was of still has in 'after'
+// two or more of its wires and of the pins they join on one net, the wire
+// itself being gone; 'to' then gets the point of that net nearest to where
+// 'label', which lay on the wire, is, a pin or a point of a wire where
+// nothing else lies, or nothing when the net has that name without the
+// label. 'label' is not to be in 'after'.
+bool netLivesOn(const Sheet &before, const Sheet &after, const Library &library,
+                const ObjectId &wire, const Label &label, std::optional<Point> &to);
 // True when a pin, a wire or a label of 'sheet' lies at 'point'.
 bool joinsSomethingAt(const Sheet &sheet, const Library &library, const Point &point);
 // A wire of a new id along 'points'.

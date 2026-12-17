@@ -177,7 +177,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 
 ### Labels and marks
 - Net labels with automatic numbers (D0, D1…)
-- A label attached to nothing is white on red; labels move together with their wire or pin
+- A label attached to nothing is white on red; labels move together with their wire or pin, and stay on the net when the wire is gone
 - The name of a power net and the name of a bus are edited by a double click and dragged separately
 - "Not connected" mark
 

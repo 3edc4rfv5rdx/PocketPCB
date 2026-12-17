@@ -9,6 +9,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cstdlib>
 #include <numeric>
 
 namespace ppcb {
@@ -184,6 +185,75 @@ bool joinsAs(const Sheet &result, const MeantNets &meant, const Library &library
             return false;
         gotToWant.insert(it.value(), *other);
         wantToGot.insert(*other, it.value());
+    }
+    return true;
+}
+
+bool netLivesOn(const Sheet &before, const Sheet &after, const Library &library,
+                const ObjectId &wire, const Label &label, std::optional<Point> &to)
+{
+    to.reset();
+    // What was of the net of the wire: wires, and the pins they join.
+    const QSet<ObjectId> wires = joinedWires(before, wire);
+    QSet<QString> pins;
+    for (const NetThing &thing : netThings(before, library)) {
+        if (findById(before.labels, thing.owner) == nullptr
+            && std::any_of(before.wires.cbegin(), before.wires.cend(), [&](const Wire &each) {
+                   return wires.contains(each.id)
+                          && pinJoinsWire(thing.at, thing.bodyEnd, each.points);
+               }))
+            pins.insert(thing.key);
+    }
+    // The net of 'after' that has the most of it, the first of such.
+    const QList<NetThing> things = netThings(after, library);
+    const QList<int> nets = nodeNets({after, {}, {}}, things);
+    const auto wasOfNet = [&](int node) {
+        return node < things.size() ? pins.contains(things.at(node).key)
+                                    : wires.contains(after.wires.at(node - things.size()).id);
+    };
+    QHash<int, int> counts;
+    int net = -1;
+    for (int i = 0; i < nets.size(); ++i) {
+        if (wasOfNet(i))
+            ++counts[nets.at(i)];
+    }
+    for (const int each : nets) {
+        if (counts.value(each) >= 2 && (net < 0 || counts.value(each) > counts.value(net)))
+            net = each;
+    }
+    if (net < 0)
+        return false;
+    QSet<ObjectId> netWires;
+    for (int w = 0; w < after.wires.size(); ++w) {
+        if (nets.at(things.size() + w) == net)
+            netWires.insert(after.wires.at(w).id);
+    }
+    for (int i = 0; i < things.size(); ++i) {
+        if (nets.at(i) == net && things.at(i).name == label.text)
+            return true;
+    }
+    qint64 best = 0;
+    const auto consider = [&](const Point &point) {
+        const qint64 distance =
+            std::llabs(point.x - label.at.x) + std::llabs(point.y - label.at.y);
+        if ((to && distance >= best) || liesOnOther(after, netWires, point))
+            return;
+        for (int i = 0; i < things.size(); ++i) {
+            if (things.at(i).at == point && nets.at(i) != net)
+                return;
+        }
+        to = point;
+        best = distance;
+    };
+    for (const Wire &each : after.wires) {
+        if (!netWires.contains(each.id) || each.points.size() < 2)
+            continue;
+        if (const std::optional<Point> free = freePointOn(after, each, netWires, label.at))
+            consider(*free);
+    }
+    for (int i = 0; i < things.size(); ++i) {
+        if (nets.at(i) == net)
+            consider(things.at(i).at);
     }
     return true;
 }

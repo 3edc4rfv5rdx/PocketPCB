@@ -281,8 +281,10 @@ QList<QList<Point>> wiresNotTurningBack(const QList<Point> &points);
 // the pin; a label that lay on a wire stays as far along the same segment as
 // it was while the wire keeps its number of corners, else where it was while
 // still on the wire, else at the nearest point of the wire; a label whose
-// wire is removed, and that lies on no wire, pin or bus after, is removed
-// with it.
+// wire is removed goes to the nearest point of what is left of the wire's
+// net, where that is still two pins or wires or more joined, unless the net
+// has that name without it; else, lying on no wire, pin or bus after, it is
+// removed with the wire.
 // The nets the user's edit makes: those of 'after' with each pin, power
 // symbol and wire end of 'moved' joined to where it was; a moved wire
 // leaves what lay on its middle, a moved label what it lay on.
@@ -296,8 +298,8 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
 // corner leads across to it; laid round what that runs into as in
 // withWiresFollowing(). The rest of the wire, and what else lay at that
 // end, stay.
-// The wire is removed when left with no length; labels on it go with it as
-// in withWiresFollowing(). 'sheet' as it is when it has no such wire. The
+// The wire is removed when left with no length, and the labels on it with
+// it; else they go as in withWiresFollowing(). 'sheet' as it is when it has no such wire. The
 // nets the user's edit makes: those of 'sheet' with the end taken off what
 // it lay on and joined to what lies at 'to'; what it lay on may also stay
 // joined, when the wire still passes it.

@@ -385,7 +385,7 @@ Sheet withWireEndAt(const Sheet &sheet, const Library &library, const ObjectId &
         laidPlain.wires.removeIf([](const Wire &w) { return w.points.size() < 2; });
         return withMarksCarried(sheet,
                                 withPinsKept(sheet, laidPlain, library, {}, takenOff),
-                                QSet<ObjectId>(), library);
+                                {wire}, library);
     };
     // The dragged wire is what moved: its end, now at 'off', is joined to
     // what lies at 'to'.

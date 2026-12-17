@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A label whose wire goes when pins are put together stays on their net
 - E: A bus moved with parts no longer leaves the wires that enter it hanging where the plain way is taken
 - E: A label or a branch that would come onto a crossing with another net as wires follow a part stops beside it
 - E: A part moved together with a bus onto a branch of it no longer cuts the bus and loses its wire

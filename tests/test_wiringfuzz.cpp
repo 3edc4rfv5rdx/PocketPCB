@@ -1391,6 +1391,103 @@ private slots:
         QCOMPARE(after.wires.last().points.last(), at(10, 4));
     }
 
+    // The label of a wire that goes in a drag stays on the net that lives on
+    // (ADD/tofix23.md finding 4): two pins put together, the other sheet
+    // still joined by the name; a pin put on the rail its wire came from.
+    // The name already on the
+    // net, or the wire drawn back to nothing by its end, the label goes.
+    void aLabelStaysOnTheNetItsWireLeaves()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const Library library = partLibrary();
+        const auto part = [&](Coord x, Coord y, int rotation) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QStringLiteral("two");
+            component.at = at(x, y);
+            component.rotation = rotation;
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        const auto label = [](const Point &point) {
+            Label result;
+            result.id = newObjectId();
+            result.text = QStringLiteral("SDA");
+            result.at = point;
+            return result;
+        };
+        const auto joined = [&](const QList<Sheet> &sheets, const Component &a, const char *pinA,
+                                const Component &b, const char *pinB) {
+            Schematic schematic;
+            schematic.sheets = sheets;
+            const QList<Net> found = nets(schematic, library);
+            return std::any_of(found.cbegin(), found.cend(), [&](const Net &net) {
+                return netHasPin(net, a.id, QLatin1String(pinA))
+                       && netHasPin(net, b.id, QLatin1String(pinB));
+            });
+        };
+        const auto drag = [&](const Sheet &sheet, const Point &delta, bool &refused) {
+            const QSet<ObjectId> moved = {sheet.components.first().id};
+            return withWiresFollowing(sheet, movedObjects(sheet, moved, delta), moved, library,
+                                      &refused);
+        };
+
+        Sheet second;
+        second.components = {part(0, 0, 0)};
+        second.labels = {label(at(2, 0))};
+        const Component &far = second.components.first();
+
+        Sheet pins;
+        pins.components = {part(2, 0, 0), part(12, 0, 0)};
+        pins.wires = {wire({at(4, 0), at(10, 0)})};
+        pins.labels = {label(at(7, 0))};
+        QVERIFY(joined({pins, second}, pins.components.first(), "2", far, "2"));
+        bool refused = true;
+        Sheet after = drag(pins, at(6, 0), refused);
+        QVERIFY(!refused);
+        QVERIFY(after.wires.isEmpty());
+        QCOMPARE(int(after.labels.size()), 1);
+        QCOMPARE(after.labels.first().at, at(10, 0));
+        QVERIFY(joined({after, second}, pins.components.first(), "2", far, "2"));
+        QVERIFY(joined({after, second}, pins.components.at(1), "1", far, "2"));
+
+        // The name on the net already, on a wire from the other pin.
+        Sheet named = pins;
+        named.wires.append(wire({at(10, 0), at(10, 6)}));
+        named.labels.append(label(at(10, 4)));
+        after = drag(named, at(6, 0), refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.labels.size()), 1);
+        QCOMPARE(after.labels.first().id, named.labels.at(1).id);
+
+        Sheet rail;
+        rail.components = {part(10, 0, 90)};
+        rail.wires = {wire({at(0, 10), at(20, 10)}), wire({at(10, 2), at(10, 10)})};
+        rail.labels = {label(at(10, 5))};
+        const char *lower =
+            joined({rail, second}, rail.components.first(), "2", far, "2") ? "2" : "1";
+        after = drag(rail, at(0, 8), refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.labels.size()), 1);
+        QCOMPARE(after.labels.first().at, at(10, 10));
+        QVERIFY(joined({after, second}, rail.components.first(), lower, far, "2"));
+
+        // The pin has another wire: a net still, but the user's own doing.
+        Sheet drawn;
+        drawn.components = {part(2, 0, 0)};
+        drawn.wires = {wire({at(4, 0), at(4, -6)}), wire({at(4, 0), at(10, 0)})};
+        drawn.labels = {label(at(4, -3))};
+        after = withWireEndAt(drawn, library, drawn.wires.first().id, true, at(4, 0), &refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.wires.size()), 1);
+        QVERIFY(after.labels.isEmpty());
+    }
+
     // A part moved so that its free pin lands on a wire of another net:
     // netsJoined() finds that one point, naming the pin and the wire; moved
     // clear of it, nothing.
