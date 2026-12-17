@@ -114,6 +114,8 @@ PartEditor::PartEditor(const QString &name, const Part &part, bool inUserLibrary
     unitButtons->addStretch();
     m_footprints = new QListWidget(form);
     m_footprints->setObjectName(QStringLiteral("partFootprints"));
+    const int footprintRows = 7;
+    m_footprints->setMaximumHeight(m_footprints->fontMetrics().height() * (footprintRows + 1));
     connect(m_footprints, &QListWidget::currentRowChanged, this, [this] { showDrawings(); });
     QPushButton *add = formButton(form, tr("Add") + QStringLiteral("…"), "partAddFootprint");
     connect(add, &QPushButton::clicked, this, &PartEditor::askFootprint);

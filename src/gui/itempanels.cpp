@@ -6,6 +6,7 @@
 #include <QFormLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QScrollBar>
 #include <QStyle>
 #include <QStyleOptionFrame>
 #include <QVBoxLayout>
@@ -31,6 +32,39 @@ SplitterSide::SplitterSide(int width, QWidget *parent)
 QSize SplitterSide::sizeHint() const
 {
     return {m_width > 0 ? m_width : minimumSizeHint().width(), QWidget::sizeHint().height()};
+}
+
+PanelScroll::PanelScroll(QWidget *panels, QWidget *parent)
+    : QScrollArea(parent)
+{
+    setFrameShape(QFrame::NoFrame);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setWidgetResizable(true);
+    setWidget(panels);
+    for (QComboBox *box : panels->findChildren<QComboBox *>())
+        box->installEventFilter(this);
+}
+
+QSize PanelScroll::minimumSizeHint() const
+{
+    const QSize least = QScrollArea::minimumSizeHint();
+    if (widget() == nullptr)
+        return least;
+    return {widget()->minimumSizeHint().width() + verticalScrollBar()->sizeHint().width(),
+            least.height()};
+}
+
+bool PanelScroll::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Wheel && qobject_cast<QComboBox *>(watched) != nullptr) {
+        // Left to the widgets under the box, the scroll area among them.
+        event->ignore();
+        return true;
+    }
+    // Other panels shown may need another width.
+    if (watched == widget() && event->type() == QEvent::LayoutRequest)
+        updateGeometry();
+    return QScrollArea::eventFilter(watched, event);
 }
 
 QLabel *panelHeading(QWidget *parent)

@@ -217,12 +217,16 @@ void ItemEditor::build(ItemPanel *terminalPanel, ItemPanel *itemPanel, Coord gri
     m_panels->addWidget(m_terminalPanel);
     m_panels->addWidget(m_graphicPanel);
     // The panel of what is chosen, that of the item under it.
+    QWidget *panels = new QWidget(this);
+    QVBoxLayout *panelsLayout = new QVBoxLayout(panels);
+    panelsLayout->setContentsMargins(0, 0, 0, 0);
+    panelsLayout->addWidget(m_panels);
+    panelsLayout->addWidget(m_itemPanel);
+    panelsLayout->addStretch();
     QWidget *side = new SplitterSide(AppSettings::itemPanelWidth(), this);
     QVBoxLayout *sideLayout = new QVBoxLayout(side);
     sideLayout->setContentsMargins(0, 0, 0, 0);
-    sideLayout->addWidget(m_panels);
-    sideLayout->addWidget(m_itemPanel);
-    sideLayout->addStretch();
+    sideLayout->addWidget(new PanelScroll(panels, side));
 
     // The strip over the canvas, the panels beside it.
     QSplitter *splitter = new QSplitter(Qt::Horizontal, this);

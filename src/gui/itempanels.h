@@ -6,6 +6,7 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLineEdit>
+#include <QScrollArea>
 
 #include <algorithm>
 #include <functional>
@@ -63,6 +64,19 @@ public:
 
 private:
     int m_width;
+};
+
+// 'panels' scrolled up and down where the window is too low for them, so
+// that they do not set its height; never narrower than they need. The wheel
+// over a box of choices scrolls them, it does not change the choice.
+class PanelScroll : public QScrollArea
+{
+public:
+    PanelScroll(QWidget *panels, QWidget *parent);
+    QSize minimumSizeHint() const override;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 };
 
 // Esc in one of the line fields of a panel: the panel shows what is chosen
