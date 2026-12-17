@@ -1,0 +1,12 @@
+{
+  "type": "pocketpcb-part",
+  "format": 1,
+  "symbol": "diode-dual-ca",
+  "footprints": ["sot23-k1-k2-a"],
+  "prefix": "D",
+  "prefixGost": "VD",
+  "value": "",
+  "connector": false,
+  "group": "diodes",
+  "name": {"en": "Dual diode, common anode", "uk": "Діодна збірка, спільний анод", "ru": "Диодная сборка, общий анод"}
+}

@@ -76,9 +76,9 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 ## 3. Library
 
 ### Contents
-- Built in: 171 parts, 174 symbols, 182 footprints; symbols by ESKD
+- Built in: 172 parts, 175 symbols, 183 footprints; symbols by ESKD
 - Passive: resistors, potentiometers, thermistors, a photoresistor, capacitors, inductors, transformers, a crystal
-- Semiconductors: diodes, a dual diode, a bridge, an LED, bipolar and field-effect transistors, IGBT, thyristors, a triac, dynistors, optocouplers
+- Semiconductors: diodes, dual diodes, a bridge, an LED, bipolar and field-effect transistors, IGBT, thyristors, a triac, dynistors, optocouplers
 - Chips: K155 and K561 logic, op amps, power amplifiers, voltage regulators, 555, TL431, ULN2003/2803, ATtiny, ATmega, PIC12F, Arduino Nano; blank packages DIP-8…40 and SO-8…16; op amps, 555, logic, ULN2003 and PIC12F come in DIP or SO
 - Connectors: pin headers 1×1…1×10 and 2×3…2×20, IDC sockets, Dupont housings, terminal blocks, 3.5 and 6.3 mm audio jacks, a DC-005 power jack
 - Other: relays, buttons, toggle switches, rotary switches, reed switches, fuses and protection, sensors, indicators, lamps, sound, a motor, batteries, an antenna
