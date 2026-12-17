@@ -86,6 +86,18 @@ QList<int> nodeNets(const MeantNets &meant, const QList<NetThing> &things)
     const auto isFollowing = [&](int node) {
         return node >= wireBase && following.at(node - wireBase);
     };
+    // A label not moved on such a wire goes with it, so a moved pin put on
+    // the label where it was joins nothing either.
+    QList<bool> labelFollowing(wireBase, false);
+    for (int i = 0; i < wireBase; ++i) {
+        if (isMoved(i) || findById(sheet.labels, things.at(i).owner) == nullptr)
+            continue;
+        for (int w = 0; w < sheet.wires.size() && !labelFollowing.at(i); ++w)
+            labelFollowing[i] = following.at(w) && isOnWire(sheet.wires.at(w), things.at(i).at);
+    }
+    const auto isPinOnLabel = [&](int pin, int label) {
+        return pin < wireBase && label < wireBase && isMoved(pin) && labelFollowing.at(label);
+    };
     // False when one of 'a' and 'b' is a wire and the other a thing that
     // wire does not join (pinJoinsWire()).
     const auto meet = [&](int a, int b) {
@@ -106,15 +118,16 @@ QList<int> nodeNets(const MeantNets &meant, const QList<NetThing> &things)
         }
     };
     // What meets at 'point' joined to 'node', but a moved thing and one not
-    // moved at a point a link left, and a moved thing and a following wire
-    // anywhere.
+    // moved at a point a link left, and a moved thing and a following wire,
+    // or a label on one, anywhere.
     const auto meetAt = [&](const Point &point, int node) {
         const bool atLeft = left.contains(point);
         const bool moved = isMoved(node);
         joinAt(point, node, [&](int other) {
             const bool otherMoved = isMoved(other);
             return !(atLeft && otherMoved != moved) && !(moved && isFollowing(other))
-                   && !(otherMoved && isFollowing(node));
+                   && !(otherMoved && isFollowing(node)) && !isPinOnLabel(node, other)
+                   && !isPinOnLabel(other, node);
         });
     };
     QHash<QString, int> named;

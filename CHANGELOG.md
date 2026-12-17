@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A pin moved onto the place of a label of a wire that follows the part no longer joins that label's net
 - E: A branch of a moved bus is led on to it where the plain way is taken
 - E: A joint that cannot be put where it was dragged no longer leaves an empty step in the undo list
 - E: A wire laid round a part keeps the branches that slid along it in the same move

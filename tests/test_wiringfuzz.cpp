@@ -1482,6 +1482,15 @@ private slots:
         QCOMPARE(int(after.labels.size()), 1);
         QCOMPARE(after.labels.first().at, at(10, 10));
         QVERIFY(joined({after, second}, rail.components.first(), lower, far, "2"));
+        // The label where the upper pin comes: that one joins nothing.
+        Sheet under = rail;
+        under.labels.first().at = at(10, 6);
+        after = drag(under, at(0, 8), refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.labels.size()), 1);
+        QCOMPARE(after.labels.first().at, at(10, 10));
+        QVERIFY(joined({after, second}, under.components.first(), lower, far, "2"));
+        QVERIFY(!joined({after}, under.components.first(), "1", under.components.first(), "2"));
 
         // The pin has another wire: a net still, but the user's own doing.
         Sheet drawn;
