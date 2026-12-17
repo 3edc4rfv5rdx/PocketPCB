@@ -1741,6 +1741,126 @@ Links movedPoints(const Sheet &before, const Sheet &after, const QSet<ObjectId> 
 
 } // namespace
 
+namespace wiring {
+
+Sheet plainlyFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                       const Library &library)
+{
+    Sheet staying = after;
+    staying.components.removeIf([&](const Component &c) { return moved.contains(c.id); });
+    staying.powerSymbols.removeIf([&](const PowerSymbol &p) { return moved.contains(p.id); });
+    staying.wires.removeIf([&](const Wire &w) { return moved.contains(w.id); });
+    staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
+    Sheet result = after;
+    Obstacles obstacles = obstaclesOf(result, library);
+    // Two pins on one point that go together, or a pin and a wire's end,
+    // are one link: one wire, not two laid round each other.
+    QSet<QPair<quint64, quint64>> laid;
+    const auto lay = [&](const Point &left, const Point &went) {
+        const QPair<quint64, quint64> pair = qMakePair(key(left), key(went));
+        if (laid.contains(pair))
+            return;
+        laid.insert(pair);
+        const Wire wire = newWire(laidBetween(left, went, left.x == went.x, obstacles));
+        if (wire.points.size() >= 2) {
+            obstacles.add(wire);
+            result.wires.append(wire);
+        }
+    };
+    for (const Link &link : movedPoints(before, after, moved, library)) {
+        if (joinsSomethingAt(staying, library, link.left))
+            lay(link.left, link.went);
+    }
+    // Where the point 'at' of a moved bus went, if no bus is left at it.
+    const auto wentWithBus = [&](const Point &at) -> std::optional<Point> {
+        if (isOnBus(after, at))
+            return std::nullopt;
+        for (const Bus &was : before.buses) {
+            const Bus *now = findById(after.buses, was.id);
+            if (!moved.contains(was.id) || now == nullptr
+                || now->points.size() != was.points.size())
+                continue;
+            for (int k = 1; k < was.points.size(); ++k) {
+                if (isOnSegment(was.points.at(k - 1), was.points.at(k), at))
+                    return carriedAlong(was.points.at(k - 1), was.points.at(k),
+                                        now->points.at(k - 1), now->points.at(k), at);
+            }
+        }
+        return std::nullopt;
+    };
+    // What entered a moved bus is led on to it: a wire by a new one, a
+    // branch itself.
+    for (const Wire &wire : std::as_const(staying.wires)) {
+        if (wire.points.size() < 2)
+            continue;
+        for (const Point &end : {wire.points.first(), wire.points.last()}) {
+            if (const std::optional<Point> went = wentWithBus(end))
+                lay(end, *went);
+        }
+    }
+    for (Bus &bus : result.buses) {
+        if (moved.contains(bus.id) || bus.points.size() < 2)
+            continue;
+        const std::optional<Point> first = wentWithBus(bus.points.first());
+        const std::optional<Point> last = wentWithBus(bus.points.last());
+        if (last)
+            bus.points = extendedTo(bus.points, *last);
+        if (first) {
+            std::reverse(bus.points.begin(), bus.points.end());
+            bus.points = extendedTo(bus.points, *first);
+            std::reverse(bus.points.begin(), bus.points.end());
+        }
+    }
+    return withMarksCarried(before, result, moved, library);
+}
+
+} // namespace wiring
+
+namespace {
+
+// True when each end of a wire or a bus of 'before' not among 'moved' that
+// lay on a bus lies on one in 'after', the plain way (plainlyFollowing()),
+// or has a wire leading on from it.
+bool entriesHeld(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved)
+{
+    const auto isOnOtherBus = [](const Sheet &sheet, const ObjectId &id, const Point &at) {
+        return std::any_of(sheet.buses.cbegin(), sheet.buses.cend(), [&](const Bus &bus) {
+            return bus.id != id && isOnWire(bus.points, at);
+        });
+    };
+    const auto held = [&](const auto &was, const auto &linesNow, const auto &leadsOn) {
+        if (moved.contains(was.id) || was.points.size() < 2)
+            return true;
+        const auto *now = findById(linesNow, was.id);
+        if (now == nullptr || now->points.size() < 2)
+            return false;
+        for (const bool last : {false, true}) {
+            const Point from = last ? was.points.last() : was.points.first();
+            const Point at = last ? now->points.last() : now->points.first();
+            if (isOnOtherBus(before, was.id, from) && !isOnOtherBus(after, was.id, at)
+                && !leadsOn(at))
+                return false;
+        }
+        return true;
+    };
+    return std::all_of(before.wires.cbegin(), before.wires.cend(),
+                       [&](const Wire &wire) {
+                           return held(wire, after.wires, [&](const Point &at) {
+                               return std::any_of(after.wires.cbegin(), after.wires.cend(),
+                                                  [&](const Wire &other) {
+                                                      return other.id != wire.id
+                                                             && other.points.size() >= 2
+                                                             && isOnWire(other, at);
+                                                  });
+                           });
+                       })
+           && std::all_of(before.buses.cbegin(), before.buses.cend(), [&](const Bus &bus) {
+                  return held(bus, after.buses, [](const Point &) { return false; });
+              });
+}
+
+} // namespace
+
 Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                          const Library &library, bool *refused)
 {
@@ -1749,37 +1869,19 @@ Sheet withWiresFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
     // The labels on the moved wires go with them.
     const MeantNets meant{withMarksCarried(before, after, moved, library), moved,
                           movedPoints(before, after, moved, library)};
-    // The plain way: a new wire from each point that went, where something
-    // not moved is left there, to where it went.
-    const auto plain = [&]() {
-        Sheet staying = after;
-        staying.components.removeIf([&](const Component &c) { return moved.contains(c.id); });
-        staying.powerSymbols.removeIf([&](const PowerSymbol &p) { return moved.contains(p.id); });
-        staying.wires.removeIf([&](const Wire &w) { return moved.contains(w.id); });
-        staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
-        Sheet result = after;
-        Obstacles obstacles = obstaclesOf(result, library);
-        // Two pins on one point that go together, or a pin and a wire's
-        // end, are one link: one wire, not two laid round each other.
-        QSet<QPair<quint64, quint64>> laid;
-        for (const Link &link : meant.links) {
-            if (!joinsSomethingAt(staying, library, link.left))
-                continue;
-            const QPair<quint64, quint64> pair = qMakePair(key(link.left), key(link.went));
-            if (laid.contains(pair))
-                continue;
-            laid.insert(pair);
-            const Wire wire = newWire(
-                laidBetween(link.left, link.went, link.left.x == link.went.x, obstacles));
-            if (wire.points.size() >= 2) {
-                obstacles.add(wire);
-                result.wires.append(wire);
-            }
-        }
-        return withMarksCarried(before, result, moved, library);
-    };
-    return checkedEdit(before, wiresFollowing(before, after, moved, library), meant,
-                       plain, library, refused);
+    bool notDone = false;
+    bool held = true;
+    const Sheet result = checkedEdit(
+        before, wiresFollowing(before, after, moved, library), meant,
+        [&]() {
+            const Sheet plain = plainlyFollowing(before, after, moved, library);
+            held = entriesHeld(before, plain, moved);
+            return plain;
+        },
+        library, &notDone);
+    if (refused != nullptr)
+        *refused = notDone || !held;
+    return held ? result : before;
 }
 
 } // namespace ppcb

@@ -1355,6 +1355,42 @@ private slots:
         QVERIFY(branch->points.first().x < 13 * G);
     }
 
+    // The plain way of a drag leads what enters a moved bus on to it
+    // (ADD/tofix23.md finding 3): a wire and a branch left in place.
+    void thePlainWayKeepsTheEntriesOfAMovedBus()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        part.at = at(-2, -10);
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {at(0, 0), at(40, 0)};
+        Bus branch;
+        branch.id = newObjectId();
+        branch.points = {at(30, 0), at(30, 20)};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(0, -10), at(8, -10), at(8, -2), at(10, 0)};
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.buses = {bus, branch};
+        sheet.wires = {wire};
+        const Sheet after = wiring::plainlyFollowing(
+            sheet, movedObjects(sheet, {bus.id}, at(0, 4)), {bus.id}, library);
+        const Bus *movedBus = findById(after.buses, bus.id);
+        const Bus *movedBranch = findById(after.buses, branch.id);
+        QVERIFY(movedBus != nullptr && movedBranch != nullptr);
+        QCOMPARE(movedBus->points.first(), at(0, 4));
+        QCOMPARE(movedBranch->points.first(), at(30, 4));
+        QCOMPARE(movedBranch->points.last(), at(30, 20));
+        QCOMPARE(int(after.wires.size()), 2);
+        QCOMPARE(after.wires.last().points.first(), at(10, 0));
+        QCOMPARE(after.wires.last().points.last(), at(10, 4));
+    }
+
     // A part moved so that its free pin lands on a wire of another net:
     // netsJoined() finds that one point, naming the pin and the wire; moved
     // clear of it, nothing.

@@ -187,6 +187,13 @@ struct PulledEnd
 // laid as a wire is.
 Sheet wiresFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                      const Library &library, const QList<PulledEnd> &pulls = {});
+// The plain way to follow the objects 'moved', when wiresFollowing() joins
+// what it should not: a new wire from each point that went, where something
+// not moved is left there, to where it went, and from each end of a wire on
+// a moved bus to where that point of the bus went; a branch of it is led on
+// there itself.
+Sheet plainlyFollowing(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
+                       const Library &library);
 Sheet withBusEntriesKept(const Sheet &before, const Sheet &after);
 Sheet withMarksCarried(const Sheet &before, const Sheet &after, const QSet<ObjectId> &moved,
                        const Library &library);
