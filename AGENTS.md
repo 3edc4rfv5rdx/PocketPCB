@@ -20,7 +20,8 @@ Only on an explicit request — "запиши", "коммит", "commit". A work
 - One fix, one commit; nothing unrelated from the working tree goes in.
 - Commit message: one line, subject only.
 - Every commit carries its `CHANGELOG.md` entry (format below), except changes to files that touch neither the app nor its build (`AGENTS.md`, `README.md`, `.gitignore`).
-- `README.md` says what the app can do now, a few words per feature, and how to build it; it never repeats `help.html`. A commit that adds a feature carries its README line.
+- `README.md` says in a few short lines the main things the app can do, and how to build it; it is no changelog and never repeats `help.html`. Only something significant (SMD parts, say) gets a word there; most commits leave it alone.
+- `all-features.md` and its translation `all-features.ru.md` are the full list of features: a commit that adds or changes a feature carries the same edit in both.
 - `help/help.html` is the user's guide, with a table of contents: how to use every feature, short. A commit that adds or changes a feature carries its help edit too. `help/help_ru.html` and `help/help_uk.html` are its translations, opened by the app in those languages: the same commit carries the same edit in both.
 - Exactly the intended changes: no chmod, no side tweaks; a file mode the author changed is committed as it is.
 - `build_number.txt` is the author's: never edit it by hand, but stage it when a build has left it dirty.
