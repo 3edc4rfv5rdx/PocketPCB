@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A track led round what is in its way goes on from a pad off the grid at the angles of the board, not askew
 - E: A corner of a track dragged right onto a pad of another net stops before it
 - E: A track too near another net can be dragged away from it, and no longer stops the dragging of other tracks
 - E: Dragging a track or its corner no longer leaves the branches and vias on it hanging

@@ -676,6 +676,22 @@ private slots:
         }));
         QVERIFY(shortingTracks(*round, design, changedTracks(design.board, *round)).isEmpty());
 
+        // From an end off the grid of the piece: on to it at the board's
+        // angles (ADD/tofix24.md finding 6).
+        const Point offGrid{MM / 5, -MM / 10};
+        design.board = Board();
+        design.board.tracks = {track(a, offGrid, mm(0, 0)), piece, lower};
+        const std::optional<Board> fromOff =
+            withTrackPieceMovedRound(design, piece.id, mm(-8, 0), mouse, MM);
+        QVERIFY(fromOff.has_value());
+        QVERIFY(std::any_of(
+            fromOff->tracks.cbegin(), fromOff->tracks.cend(),
+            [&](const Track &t) { return t.from == offGrid || t.to == offGrid; }));
+        for (const Track &t : fromOff->tracks) {
+            const Point d = t.to - t.from;
+            QVERIFY(d.x == 0 || d.y == 0 || std::llabs(d.x) == std::llabs(d.y));
+        }
+
         // Onto that track, along the piece, or where another net closes it
         // in: no way.
         QVERIFY(!dragged({across}, mm(-4, 0), QPointF(-4, 5)));

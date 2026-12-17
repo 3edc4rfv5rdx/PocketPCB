@@ -256,6 +256,12 @@ public:
         const double half = QLineF(toMm(from), toMm(to)).length() / 2;
         return nearer >= half || m_surroundings.room(toMm(from), toMm(to), half) >= 0;
     }
+    // The same from any point to any other.
+    bool clear(const Point &from, const Point &to) const
+    {
+        return m_surroundings.outOfAreas(from, to)
+               && m_surroundings.room(toMm(from), toMm(to), SOFT_ROOM_MM) >= 0;
+    }
 
 private:
     static constexpr double UNKNOWN = std::numeric_limits<double>::max();
@@ -491,7 +497,31 @@ std::optional<Joined> joinedTo(DetourGrid &grid, const Rest &rest, const GridNod
     joined.gone = start.piece;
     joined.keptTo = start.at;
     joined.way = {start.at};
-    for (const GridNode &corner : gridCorners(path)) {
+    QList<GridNode> onGrid = path;
+    if (!grid.isNode(start.at)) {
+        // Off the grid: on to it at the board's angles, to the second node
+        // of the way so as not to go back over the first, else to the first.
+        joined.way.clear();
+        for (const int to : {1, 0}) {
+            // The last step, into the piece, is taken as it was found.
+            if (to > 0 && path.size() < 3)
+                continue;
+            for (const bool diagonalFirst : {true, false}) {
+                const QList<Point> on =
+                    trackCorners(start.at, grid.point(path.at(to)), diagonalFirst);
+                bool clear = joined.way.isEmpty();
+                for (int i = 1; i < on.size() && clear; ++i)
+                    clear = grid.clear(on.at(i - 1), on.at(i));
+                if (clear) {
+                    joined.way = on;
+                    onGrid = path.mid(to);
+                }
+            }
+        }
+        if (joined.way.isEmpty())
+            return std::nullopt;
+    }
+    for (const GridNode &corner : gridCorners(onGrid)) {
         if (grid.point(corner) != joined.way.last())
             joined.way.append(grid.point(corner));
     }
