@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A corner of a track dragged right onto a pad of another net stops before it
 - E: A track too near another net can be dragged away from it, and no longer stops the dragging of other tracks
 - E: Dragging a track or its corner no longer leaves the branches and vias on it hanging
 - E: A track ending on the middle of another is no longer torn off it when dragged

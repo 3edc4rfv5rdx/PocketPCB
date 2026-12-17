@@ -243,7 +243,8 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after);
 // Those of them that come nearer to copper of another net than the clearance
 // by the change from 'before': too near as they were there already, and no
 // nearer now, they do not count, so that a track can be dragged out of
-// where it is too near.
+// where it is too near. Unlike for shortingTracks(), a pad of another net is
+// not its own for ending on it.
 QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Design &design);
 // withTrackPieceMoved() of the board of 'design' a grid step across at a
 // time, up to 'delta': the last move that changes the board and leaves no

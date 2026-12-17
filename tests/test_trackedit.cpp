@@ -915,6 +915,45 @@ private slots:
         QCOMPARE(withTrackPieceMoved(board, library(), level.id, mm(0, 4), MM), board);
     }
 
+    // A corner brought right to the middle of a pad of another net stops a
+    // step before it, though that step is clear (ADD/tofix24.md finding 5).
+    void cornersStopBeforePadsOfOtherNets()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        const Coord grid = 3 * MM;
+        // Two steps to the right of pad 2 of net B, on the grid at (6, 0).
+        Track level;
+        level.id = newObjectId();
+        level.net = QStringLiteral("X");
+        level.width = MM / 2;
+        level.from = mm(20, 0);
+        level.to = mm(12, 0);
+        Track upright = level;
+        upright.id = newObjectId();
+        upright.from = mm(12, 0);
+        upright.to = mm(12, 12);
+        design.board = boardWithPart();
+        design.board.placements[0].at = mm(1, 0);
+        design.board.tracks = {level, upright};
+        TrackHold held = TrackHold::None;
+        const Board stopped =
+            withTrackCornerMovedClear(design, level.id, true, mm(6, 0), false, grid, &held);
+        QVERIFY(held == TrackHold::Short);
+        QCOMPARE(findById(stopped.tracks, level.id)->to, mm(9, 0));
+
+        // One that ends on that pad already is dragged by its other end.
+        level.from = mm(6, 0);
+        level.to = mm(12, 0);
+        upright.from = mm(12, 0);
+        upright.to = mm(12, 12);
+        design.board.tracks = {level, upright};
+        const Board other =
+            withTrackCornerMovedClear(design, level.id, true, mm(15, 0), false, grid, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(findById(other.tracks, level.id)->to, mm(15, 0));
+    }
+
     // A track too near other copper already can be dragged away, and stops
     // no drag elsewhere (ADD/tofix24.md finding 3).
     void tracksTooNearAreDraggedAway()

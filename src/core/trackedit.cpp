@@ -1607,10 +1607,10 @@ QSet<ObjectId> shortingByMove(const Board &before, const Board &after, const Des
                            [&](const Via &via) {
                                return shorts(CopperShape::round(via.at, via.size), via.net);
                            })
-            // The pads it ends on are its own, whatever their nets.
+            // Also the pads it ends on now: one of another net it ended on
+            // before was as near then.
             || std::any_of(pads.cbegin(), pads.cend(), [&](const PadPoint &pad) {
-                   return pad.on(track.side) && pad.at != track.from && pad.at != track.to
-                          && shorts(pad.copper, pad.net);
+                   return pad.on(track.side) && shorts(pad.copper, pad.net);
                }))
             shorting.insert(id);
     }
