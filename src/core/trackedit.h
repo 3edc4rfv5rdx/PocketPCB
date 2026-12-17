@@ -193,6 +193,13 @@ QSet<ObjectId> shortingTracks(const Board &board, const Design &design, const QS
 bool joinedBeside(const Board &board, const Library &library, const Track &track,
                   const Point &at);
 
+// 'board' with 'track' laid on it, a new piece. A piece it goes straight on
+// from or to, as one track, the two alone at that point with nothing to hold
+// them there (cornerNeighbour()), is made one with it, under the id of
+// 'track'; not those of 'apart', nor one the autorouter narrowed.
+Board withTrackLaid(const Board &board, const Library &library, const Track &track,
+                    const QSet<ObjectId> &apart = {});
+
 // Dragging tracks. The other piece of track ending where the end 'atTo'
 // (else the start) of the track 'id' is, on its side, when the two alone
 // meet there with no pad, no via and no track of their net going on through

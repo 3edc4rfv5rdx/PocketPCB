@@ -1040,6 +1040,50 @@ private slots:
         QVERIFY(held == TrackHold::Edge);
     }
 
+    // Pieces laid on in one line are one track (ADD/tofix24.md finding 8).
+    void piecesLaidStraightOnAreOne()
+    {
+        const auto track = [](const Point &from, const Point &to) {
+            Track result;
+            result.id = newObjectId();
+            result.net = QStringLiteral("A");
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        const Track first = track(mm(0, 0), mm(5, 0));
+        const Track next = track(mm(5, 0), mm(9, 0));
+        Board board;
+        board.tracks = {first};
+        const Board on = withTrackLaid(board, library(), next);
+        QCOMPARE(on.tracks.size(), 1);
+        QCOMPARE(on.tracks.first().id, next.id);
+        QCOMPARE(on.tracks.first().from, mm(0, 0));
+        QCOMPARE(on.tracks.first().to, mm(9, 0));
+        QVERIFY(straightBends(on, library()).isEmpty());
+        // Between two, all three.
+        board.tracks = {first, track(mm(9, 0), mm(12, 0))};
+        const Board between = withTrackLaid(board, library(), next);
+        QCOMPARE(between.tracks.size(), 1);
+        QCOMPARE(between.tracks.first().to, mm(12, 0));
+
+        // Not round a corner, of another width, kept apart, or at a via.
+        board.tracks = {first};
+        QCOMPARE(withTrackLaid(board, library(), track(mm(5, 0), mm(5, 5))).tracks.size(), 2);
+        Track wide = next;
+        wide.width = MM;
+        QCOMPARE(withTrackLaid(board, library(), wide).tracks.size(), 2);
+        QCOMPARE(withTrackLaid(board, library(), next, {first.id}).tracks.size(), 2);
+        Via via;
+        via.id = newObjectId();
+        via.net = first.net;
+        via.at = mm(5, 0);
+        via.size = MM;
+        board.vias = {via};
+        QCOMPARE(withTrackLaid(board, library(), next).tracks.size(), 2);
+    }
+
     // A track too near other copper already can be dragged away, and stops
     // no drag elsewhere (ADD/tofix24.md finding 3).
     void tracksTooNearAreDraggedAway()

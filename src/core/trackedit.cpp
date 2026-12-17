@@ -1302,6 +1302,29 @@ ObjectId cornerNeighbour(const Board &board, const Library &library, const Objec
     return others.first()->id;
 }
 
+Board withTrackLaid(const Board &board, const Library &library, const Track &track,
+                    const QSet<ObjectId> &apart)
+{
+    Board result = board;
+    Track laid = track;
+    result.tracks.append(laid);
+    for (const bool atTo : {false, true}) {
+        const ObjectId otherId = cornerNeighbour(result, library, laid.id, atTo);
+        if (otherId.isNull() || apart.contains(otherId))
+            continue;
+        const Track other = *findById(result.tracks, otherId);
+        Point &end = atTo ? laid.to : laid.from;
+        if (other.necked || !goesOnStraight(laid, other, end))
+            continue;
+        end = other.from == end ? other.to : other.from;
+        result.tracks.removeIf([&](const Track &piece) {
+            return piece.id == otherId || piece.id == laid.id;
+        });
+        result.tracks.append(laid);
+    }
+    return result;
+}
+
 Board withTrackCornerMoved(const Board &board, const Library &library, const ObjectId &id,
                            bool atTo, const Point &to, bool anyAngle)
 {

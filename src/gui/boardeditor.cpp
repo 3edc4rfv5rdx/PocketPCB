@@ -605,6 +605,19 @@ void BoardEditor::layTrack(const Point &target, Action action, const std::option
         }
         m_trackWidth = *width;
     }
+    // First, as a piece is not made one with another at a via.
+    if (via) {
+        board.vias.append(*via);
+        ids.insert(via->id);
+    }
+    // A track begun on the copper of a group of pins may get another width
+    // as it ends: what was there before it stays apart from it.
+    QSet<ObjectId> apart;
+    if (!m_trackGroupClass.isEmpty() && !m_laid.isEmpty()) {
+        for (const Track &track : m_laid.first().design.board.tracks)
+            apart.insert(track.id);
+    }
+    const Library &library = m_document->design().library;
     const QList<Point> points = trackPieces(target);
     for (int i = 1; i < points.size(); ++i) {
         Track track;
@@ -614,12 +627,8 @@ void BoardEditor::layTrack(const Point &target, Action action, const std::option
         track.width = m_trackWidth;
         track.from = points.at(i - 1);
         track.to = points.at(i);
-        board.tracks.append(track);
+        board = withTrackLaid(board, library, track, apart);
         ids.insert(track.id);
-    }
-    if (via) {
-        board.vias.append(*via);
-        ids.insert(via->id);
     }
     if (!ids.isEmpty()) {
         m_layingStep = true;
