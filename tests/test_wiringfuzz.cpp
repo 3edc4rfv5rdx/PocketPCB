@@ -432,7 +432,13 @@ private slots:
                     sheet.wires.append(wire);
             }
             sheet.wires.append(entries);
+            const auto netsDrawn = pinNets(sheet, library);
             sheet = withWiresAsRuns(sheet, library);
+            const auto netsOfRuns = pinNets(sheet, library);
+            if (const int lost = lostJoins(netsDrawn, netsOfRuns))
+                failures[QStringLiteral("lost runs")] += lost;
+            if (const int made = newJoins(netsDrawn, netsOfRuns))
+                failures[QStringLiteral("made runs")] += made;
             if (sheet.wires.isEmpty() || !keepsTheShapeRules(sheet) || !isPlain(sheet, library))
                 continue;
             // A label or two, each with a name of its own, on a point of a
@@ -1486,6 +1492,54 @@ private slots:
         QVERIFY(!refused);
         QCOMPARE(int(after.wires.size()), 1);
         QVERIFY(after.labels.isEmpty());
+    }
+
+    // A wire from a pin along another wire, which runs through the part on
+    // the pin's own line and so does not join it (ADD/tofix23.md
+    // finding 5): made runs, the pin stays on the net, no wire lies on
+    // another, and runs made again are the same.
+    void aPinJoinedByADoubledEndStaysOnItsNet()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const Library library = partLibrary();
+        const auto part = [&](Coord x, Coord y) {
+            Component component;
+            component.id = newObjectId();
+            component.part = QStringLiteral("two");
+            component.at = at(x, y);
+            return component;
+        };
+        const auto wire = [](const QList<Point> &points) {
+            Wire result;
+            result.id = newObjectId();
+            result.points = points;
+            return result;
+        };
+        Sheet sheet;
+        sheet.components = {part(10, 0), part(22, 0), part(18, 8)};
+        sheet.wires = {wire({at(0, 0), at(20, 0)}), wire({at(12, 0), at(16, 0), at(16, 8)})};
+        const auto before = pinNets(sheet, library);
+        const auto pin = [](const Component &component, const char *number) {
+            return qMakePair(component.id.value, QString::fromLatin1(number));
+        };
+        QCOMPARE(before.value(pin(sheet.components.at(0), "2")),
+                 before.value(pin(sheet.components.at(1), "1")));
+        const Sheet runs = withWiresAsRuns(sheet, library);
+        const auto after = pinNets(runs, library);
+        QCOMPARE(lostJoins(before, after), 0);
+        QCOMPARE(newJoins(before, after), 0);
+        for (int i = 0; i < runs.wires.size(); ++i) {
+            for (int j = i + 1; j < runs.wires.size(); ++j) {
+                for (int a = 1; a < runs.wires.at(i).points.size(); ++a) {
+                    for (int b = 1; b < runs.wires.at(j).points.size(); ++b)
+                        QVERIFY(!overlap(runs.wires.at(i).points.at(a - 1),
+                                         runs.wires.at(i).points.at(a),
+                                         runs.wires.at(j).points.at(b - 1),
+                                         runs.wires.at(j).points.at(b)));
+                }
+            }
+        }
+        QVERIFY(withWiresAsRuns(runs, library) == runs);
     }
 
     // A part moved so that its free pin lands on a wire of another net:

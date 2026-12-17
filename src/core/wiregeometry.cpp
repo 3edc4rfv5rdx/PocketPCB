@@ -497,28 +497,61 @@ static Point coveredUntil(const QList<Point> &along, const Point &from, const Po
 // 'wires' with each end piece of a wire that runs along another wire it
 // ends on cut off, up to where it leaves that wire, and a wire lying
 // wholly on others gone: the two are one net, and the piece only doubles
-// the other wire, with a junction dot at each end of it.
-static void cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet)
+// the other wire, with a junction dot at each end of it. A piece without
+// which the two would join other pins of 'pins' (pinJoinsWire()) or other
+// wires than with it stays; false when there is one.
+static bool cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet, const QList<SheetPin> &pins)
 {
+    // True when the wires 'i', with the points 'points', and 'j' join the
+    // same as 'j' and 'i' cut to 'cut', of one point when it is gone.
+    const auto joinSame = [&](int i, const QList<Point> &points, int j, const QList<Point> &cut) {
+        const bool left = cut.size() >= 2;
+        for (const SheetPin &pin : pins) {
+            if (isOnWire(points, pin.at) && !pinJoinsWire(pin, wires.at(j).points)
+                && pinJoinsWire(pin, points) != (left && pinJoinsWire(pin, cut)))
+                return false;
+        }
+        for (int k = 0; k < wires.size(); ++k) {
+            if (k == i || k == j || wires.at(k).points.size() < 2
+                || wiresJoined(wires.at(j).points, wires.at(k).points))
+                continue;
+            if (wiresJoined(points, wires.at(k).points)
+                != (left && wiresJoined(cut, wires.at(k).points)))
+                return false;
+        }
+        return true;
+    };
+    bool allCut = true;
     for (int i = 0; i < wires.size(); ++i) {
         for (const bool last : {false, true}) {
             QList<Point> points = wires.at(i).points;
             if (last)
                 std::reverse(points.begin(), points.end());
             bool cut = false;
-            while (points.size() >= 2 && !isOnBus(sheet, points.first())) {
-                Point reach = points.first();
-                for (int j = 0; j < wires.size() && reach == points.first(); ++j) {
-                    if (j != i && isOnWire(wires.at(j), points.first()))
-                        reach = coveredUntil(wires.at(j).points, points.first(), points.at(1));
+            bool shorter = true;
+            while (shorter && points.size() >= 2 && !isOnBus(sheet, points.first())) {
+                shorter = false;
+                for (int j = 0; j < wires.size() && !shorter; ++j) {
+                    if (j == i || wires.at(j).points.size() < 2
+                        || !isOnWire(wires.at(j), points.first()))
+                        continue;
+                    const Point reach =
+                        coveredUntil(wires.at(j).points, points.first(), points.at(1));
+                    if (reach == points.first())
+                        continue;
+                    QList<Point> rest = points;
+                    if (reach == points.at(1))
+                        rest.removeFirst();
+                    else
+                        rest.first() = reach;
+                    if (!joinSame(i, points, j, rest)) {
+                        allCut = false;
+                        continue;
+                    }
+                    points = rest;
+                    shorter = true;
                 }
-                if (reach == points.first())
-                    break;
-                if (reach == points.at(1))
-                    points.removeFirst();
-                else
-                    points.first() = reach;
-                cut = true;
+                cut = cut || shorter;
             }
             if (!cut)
                 continue;
@@ -528,6 +561,7 @@ static void cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet)
         }
     }
     wires.removeIf([](const Wire &wire) { return wire.points.size() < 2; });
+    return allCut;
 }
 
 // 'wires' cut at every point inside one of them where a run ends: where the
@@ -560,9 +594,16 @@ Sheet withWiresAsRuns(const Sheet &sheet, const Library &library)
 {
     Sheet result = sheet;
     QList<Wire> &wires = result.wires;
-    cutDoubledEnds(wires, result);
     const QList<SheetPin> pins = sheetPins(result, library);
-    cutAtNodes(wires, pins);
+    // A doubled piece may stay for what it joins at its end; the wire it
+    // runs along, cut there, joins that itself, and the piece can go.
+    bool again = true;
+    while (again) {
+        const QList<Wire> was = wires;
+        again = !cutDoubledEnds(wires, result, pins);
+        cutAtNodes(wires, pins);
+        again = again && wires != was;
+    }
     // Whether wire 'i' may be joined at its end 'at' (its first point when
     // not 'last') to another one: the index of that one, or -1.
     const auto partnerAt = [&](int i, const Point &at) {
@@ -616,8 +657,16 @@ Sheet withWiresAsRuns(const Sheet &sheet, const Library &library)
                 const Point out = on.at(1) - at;
                 if (cross(in, out) == 0 && dot(in, out) < 0)
                     continue;
+                // So do two that as one would not join a pin one of them
+                // does, the other running along its line.
+                const QList<Point> whole = simplifiedWire(into + on.mid(1));
+                if (std::any_of(pins.cbegin(), pins.cend(), [&](const SheetPin &pin) {
+                        return (pinJoinsWire(pin, into) || pinJoinsWire(pin, on))
+                               && !pinJoinsWire(pin, whole);
+                    }))
+                    continue;
                 const int kept = qMin(i, j);
-                wires[kept].points = simplifiedWire(into + on.mid(1));
+                wires[kept].points = whole;
                 wires.removeAt(qMax(i, j));
                 merged = true;
                 break;
