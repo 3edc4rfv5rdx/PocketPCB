@@ -1,4 +1,4 @@
 base_version=0.33
-build=704
-version=0.33.704
+build=706
+version=0.33.706
 build_date=2026-12-17
