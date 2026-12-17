@@ -367,6 +367,8 @@ private:
     // past the next one or where other wires hold their own, by wire and
     // whether it is the last end, with where each goes (slidThrough()).
     QHash<QPair<ObjectId, bool>, Point> m_slid;
+    // Where the ends of moved wires stay on a wire left as it is (heldAt()).
+    QList<Point> m_heldOn;
     QList<Node> m_nodes;
     QHash<quint64, int> m_nodeAt;
     // The wires as they are laid.
@@ -831,22 +833,33 @@ private:
         }
     }
 
-    // The points inside the wire 'id' of 'before' that the ends of other
-    // wires lie on: they must stay on it (a bus laid as a wire).
-    QList<Point> keptOn(const ObjectId &id) const
+    // The points inside the wire 'index' of 'm_laid' that must stay on it
+    // when it is laid round something: those the ends of other wires lay on
+    // in 'before' (a bus laid as a wire), and, where it runs now, those the
+    // branches slid to (m_slid) and the ends of the moved wires left on it
+    // (m_heldOn).
+    QList<Point> keptOn(int index) const
     {
         QList<Point> kept;
-        const Wire *wire = m_wiresBefore.value(id);
-        if (wire == nullptr)
-            return kept;
-        for (const Wire &other : m_before.wires) {
-            if (other.id == id || other.points.size() < 2)
-                continue;
-            for (const Point &end : {other.points.first(), other.points.last()}) {
-                if (passesThrough(*wire, end) && !kept.contains(end))
-                    kept.append(end);
+        const Wire &laid = m_laid.at(index);
+        const auto keep = [&kept](const Wire &wire, const Point &point) {
+            if (passesThrough(wire, point) && !kept.contains(point))
+                kept.append(point);
+        };
+        if (const Wire *wire = m_wiresBefore.value(laid.id)) {
+            for (const Wire &other : m_before.wires) {
+                if (other.id == laid.id || other.points.size() < 2)
+                    continue;
+                keep(*wire, other.points.first());
+                keep(*wire, other.points.last());
             }
         }
+        for (auto it = m_slid.cbegin(); it != m_slid.cend(); ++it) {
+            if (it.key().first != laid.id)
+                keep(laid, it.value());
+        }
+        for (const Point &point : m_heldOn)
+            keep(laid, point);
         return kept;
     }
 
@@ -869,6 +882,9 @@ private:
         obstacles.own = {laid.id};
         if (laid.points.size() < 2)
             return obstacles;
+        // It passes the ends that must stay on it.
+        const QList<Point> kept = keptOn(index);
+        obstacles.ends.removeIf([&kept](const auto &end) { return kept.contains(end.second); });
         QList<Point> ends = {laid.points.first(), laid.points.last()};
         const Wire *put = m_wiresAfter.value(laid.id);
         if (m_moved.contains(laid.id) && put != nullptr && put->points.size() >= 2)
@@ -937,6 +953,42 @@ private:
         return ways;
     }
 
+    // The wire 'line' laid between its ends as it runs, from one of them up
+    // to the last of the points 'kept' on it, and from there on round what
+    // it runs into: the best fine way (bestFine()); empty when none is.
+    QList<Point> laidPastKept(const QList<Point> &line, const QList<Point> &kept,
+                              const Obstacles &obstacles) const
+    {
+        QList<QList<Point>> ways;
+        for (const bool backwards : {false, true}) {
+            QList<Point> points = line;
+            if (backwards)
+                std::reverse(points.begin(), points.end());
+            for (int i = int(points.size()) - 1; i > 0; --i) {
+                const Point a = points.at(i - 1);
+                const Point b = points.at(i);
+                std::optional<Point> farthest;
+                for (const Point &point : kept) {
+                    if (isOnSegment(a, b, point)
+                        && (!farthest || dot(point - *farthest, b - a) > 0))
+                        farthest = point;
+                }
+                if (!farthest || *farthest == a)
+                    continue;
+                QList<Point> start = points.mid(0, i);
+                start.append(*farthest);
+                for (QList<Point> &way :
+                     waysFrom(start, int(start.size()), points.last(), obstacles)) {
+                    if (backwards)
+                        std::reverse(way.begin(), way.end());
+                    ways.append(way);
+                }
+                break;
+            }
+        }
+        return bestFine(ways, kept, obstacles);
+    }
+
     // The wire 'base' laid to its new ends 'first' and 'last' instead, as
     // the best fine way (bestFine()) on the grid or by hand: with one end
     // going, kept from the other as far as it can be, or all of it, the
@@ -996,6 +1048,12 @@ private:
                                         : endTarget(was->id, false, was->points.first());
                 const Point last = movedOnes ? heldAt(was->points.last(), wire.points.last())
                                              : endTarget(was->id, true, was->points.last());
+                if (movedOnes) {
+                    if (first != targetOf(was->points.first()))
+                        m_heldOn.append(first);
+                    if (last != targetOf(was->points.last()))
+                        m_heldOn.append(last);
+                }
                 QList<Point> base = movedOnes ? wire.points : was->points;
                 if (base.first() == first && base.last() == last)
                     continue;
@@ -1033,7 +1091,7 @@ private:
         }
         QSet<ObjectId> left;
         for (const int i : std::as_const(changed)) {
-            if (!isFine(m_laid.at(i).points, keptOn(m_laid.at(i).id), obstaclesFor(i)))
+            if (!isFine(m_laid.at(i).points, keptOn(i), obstaclesFor(i)))
                 left.insert(m_laid.at(i).id);
         }
         layRoundMovedParts(QSet<int>(changed.cbegin(), changed.cend()), left);
@@ -1041,9 +1099,13 @@ private:
             const ObjectId id = m_laid.at(i).id;
             if (!left.contains(id))
                 continue;
-            const QList<Point> round =
-                laidRound(bases.value(i), ends.value(i).first, ends.value(i).second, keptOn(id),
-                          obstaclesFor(i, left), m_moved.contains(id));
+            const QList<Point> kept = keptOn(i);
+            const Obstacles obstacles = obstaclesFor(i, left);
+            QList<Point> round =
+                laidRound(bases.value(i), ends.value(i).first, ends.value(i).second, kept,
+                          obstacles, m_moved.contains(id));
+            if (round.isEmpty() && !m_moved.contains(id))
+                round = laidPastKept(m_laid.at(i).points, kept, obstacles);
             if (!round.isEmpty())
                 m_laid[i].points = round;
             else
@@ -1082,16 +1144,13 @@ private:
             if (std::get<1>(onNow) <= std::get<1>(onThen) && std::get<2>(onNow) <= std::get<2>(onThen))
                 continue;
             const Obstacles obstacles = obstaclesFor(i, left);
-            // The branches slid onto it stay on it too.
-            QList<Point> kept = keptOn(wire.id);
-            for (const Point &to : m_slid) {
-                if (passesThrough(wire, to))
-                    kept.append(to);
-            }
-            const QList<Point> round =
+            const QList<Point> kept = keptOn(i);
+            QList<Point> round =
                 bestFine(waysFrom(wire.points.mid(0, wire.points.size() - 1), 1,
                                   wire.points.last(), obstacles),
                          kept, obstacles);
+            if (round.isEmpty())
+                round = laidPastKept(wire.points, kept, obstacles);
             if (!round.isEmpty())
                 m_laid[i].points = round;
         }

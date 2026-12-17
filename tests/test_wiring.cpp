@@ -1763,6 +1763,61 @@ private slots:
                            {h(8, 8), h(8, 20)}}));
     }
 
+    // The same with the far end of the line on a pin of another part, moved
+    // too, so that the line grows over a pin of a third one: it is laid
+    // round that pin, and the branch slid along it stays on it.
+    void aLineLaidRoundAPinKeepsTheBranchSlidAlongIt()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        Component part = gridPart(h(0, 0));
+        part.rotation = 90;
+        Component third = gridPart(h(30, 12));
+        third.rotation = 90;
+        sheet.components = {part, gridPart(h(24, 8)), third};
+        sheet.wires = {wire({h(0, 4), h(0, 8)}), wire({h(-10, 8), h(0, 8)}),
+                       wire({h(0, 8), h(8, 8)}), wire({h(8, 8), h(20, 8)}),
+                       wire({h(8, 8), h(8, 20)})};
+        const QSet<ObjectId> ids = {sheet.components.at(0).id, sheet.components.at(1).id};
+        bool refused = true;
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, h(14, 0)), ids,
+                                               library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.wires.size(), sheet.wires.size());
+        const Wire &branch = moved.wires.at(0);
+        QCOMPARE(branch.points, QList<Point>({h(14, 4), h(14, 8)}));
+        const Wire &line = moved.wires.at(3);
+        QVERIFY(isOnWire(line, h(14, 8)));
+        QVERIFY(line.points.contains(h(34, 8)));
+        QVERIFY(!isOnWire(line, h(30, 8)));
+    }
+
+    // A wire moved together with a part, its end sliding off a pin along a
+    // line whose far side the part comes onto: the line is laid round the
+    // part, and the end stays on it.
+    void aLineLaidRoundAMovedPartKeepsTheMovedWireOnIt()
+    {
+        const Library library = gridLibrary();
+        Sheet sheet;
+        Component still = gridPart(h(10, -4));
+        still.rotation = 90;
+        sheet.components = {gridPart(h(28, 10)), still};
+        sheet.wires = {wire({h(0, 0), h(10, 0)}), wire({h(10, 0), h(40, 0), h(40, 20)}),
+                       wire({h(10, 0), h(10, 10)})};
+        const QSet<ObjectId> ids = {sheet.components.first().id, sheet.wires.at(2).id};
+        bool refused = true;
+        const Sheet moved = withWiresFollowing(sheet, movedObjects(sheet, ids, h(12, 0)), ids,
+                                               library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(moved.wires.size(), sheet.wires.size());
+        QCOMPARE(moved.wires.at(2).points, QList<Point>({h(22, 0), h(22, 10)}));
+        const Wire &line = moved.wires.at(1);
+        QCOMPARE(line.points.first(), h(10, 0));
+        QCOMPARE(line.points.last(), h(40, 20));
+        QVERIFY(isOnWire(line, h(22, 0)));
+        QVERIFY(!passesInside(line.points, h(38, 9), h(42, 11)));
+    }
+
     // A cross on a level line, a part hanging on it by a short wire and
     // another wire coming down to it: the part moved sideways, its wire
     // slides along the line alone and stays straight, the rest stays.

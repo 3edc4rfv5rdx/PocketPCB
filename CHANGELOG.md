@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A wire laid round a part keeps the branches that slid along it in the same move
 - E: A pin joined only by the end of a wire lying on another wire no longer comes off its net
 - E: A label whose wire goes when pins are put together stays on their net
 - E: A bus moved with parts no longer leaves the wires that enter it hanging where the plain way is taken
