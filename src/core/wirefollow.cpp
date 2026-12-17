@@ -1838,6 +1838,48 @@ Sheet plainlyFollowing(const Sheet &before, const Sheet &after, const QSet<Objec
     staying.wires.removeIf([&](const Wire &w) { return moved.contains(w.id); });
     staying.labels.removeIf([&](const Label &l) { return moved.contains(l.id); });
     Sheet result = after;
+    // Where the point 'at' of a moved bus went; nothing when none
+    // was there.
+    const auto wentWithBus = [&](const Point &at) -> std::optional<Point> {
+        for (const Bus &was : before.buses) {
+            const Bus *now = findById(after.buses, was.id);
+            if (!moved.contains(was.id) || now == nullptr
+                || now->points.size() != was.points.size())
+                continue;
+            for (int k = 1; k < was.points.size(); ++k) {
+                if (isOnSegment(was.points.at(k - 1), was.points.at(k), at))
+                    return carriedAlong(was.points.at(k - 1), was.points.at(k),
+                                        now->points.at(k - 1), now->points.at(k), at);
+            }
+        }
+        return std::nullopt;
+    };
+    // Where the end 'at' of the branch 'bus' of a moved bus is led on to:
+    // nothing when it lies on that still, or along another one left in
+    // place. One that only ends there too is led on with it.
+    const auto branchWent = [&](const Bus &bus, const Point &at) -> std::optional<Point> {
+        for (const Bus &other : after.buses) {
+            if (other.id == bus.id || !isOnWire(other.points, at))
+                continue;
+            if (moved.contains(other.id)
+                || (other.points.first() != at && other.points.last() != at))
+                return std::nullopt;
+        }
+        return wentWithBus(at);
+    };
+    for (Bus &bus : result.buses) {
+        if (moved.contains(bus.id) || bus.points.size() < 2)
+            continue;
+        const std::optional<Point> first = branchWent(bus, bus.points.first());
+        const std::optional<Point> last = branchWent(bus, bus.points.last());
+        if (last)
+            bus.points = extendedTo(bus.points, *last);
+        if (first) {
+            std::reverse(bus.points.begin(), bus.points.end());
+            bus.points = extendedTo(bus.points, *first);
+            std::reverse(bus.points.begin(), bus.points.end());
+        }
+    }
     Obstacles obstacles = obstaclesOf(result, library);
     // Two pins on one point that go together, or a pin and a wire's end,
     // are one link: one wire, not two laid round each other.
@@ -1857,44 +1899,16 @@ Sheet plainlyFollowing(const Sheet &before, const Sheet &after, const QSet<Objec
         if (joinsSomethingAt(staying, library, link.left))
             lay(link.left, link.went);
     }
-    // Where the point 'at' of a moved bus went, if no bus is left at it.
-    const auto wentWithBus = [&](const Point &at) -> std::optional<Point> {
-        if (isOnBus(after, at))
-            return std::nullopt;
-        for (const Bus &was : before.buses) {
-            const Bus *now = findById(after.buses, was.id);
-            if (!moved.contains(was.id) || now == nullptr
-                || now->points.size() != was.points.size())
-                continue;
-            for (int k = 1; k < was.points.size(); ++k) {
-                if (isOnSegment(was.points.at(k - 1), was.points.at(k), at))
-                    return carriedAlong(was.points.at(k - 1), was.points.at(k),
-                                        now->points.at(k - 1), now->points.at(k), at);
-            }
-        }
-        return std::nullopt;
-    };
-    // What entered a moved bus is led on to it: a wire by a new one, a
-    // branch itself.
+    // A wire that entered a moved bus is led on to it by a new one, where
+    // no bus is at its end now.
     for (const Wire &wire : std::as_const(staying.wires)) {
         if (wire.points.size() < 2)
             continue;
         for (const Point &end : {wire.points.first(), wire.points.last()}) {
+            if (isOnBus(result, end))
+                continue;
             if (const std::optional<Point> went = wentWithBus(end))
                 lay(end, *went);
-        }
-    }
-    for (Bus &bus : result.buses) {
-        if (moved.contains(bus.id) || bus.points.size() < 2)
-            continue;
-        const std::optional<Point> first = wentWithBus(bus.points.first());
-        const std::optional<Point> last = wentWithBus(bus.points.last());
-        if (last)
-            bus.points = extendedTo(bus.points, *last);
-        if (first) {
-            std::reverse(bus.points.begin(), bus.points.end());
-            bus.points = extendedTo(bus.points, *first);
-            std::reverse(bus.points.begin(), bus.points.end());
         }
     }
     return withMarksCarried(before, result, moved, library);
