@@ -101,8 +101,10 @@ bool isConnectionPoint(const Sheet &sheet, const Library &library, const Point &
 
 // The ids of the wires joined to the wire 'wire' of 'sheet', one through
 // another, the wire itself among them: where an end of one lies on another.
-// Empty when the sheet has no such wire.
-QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire);
+// Empty when the sheet has no such wire. The wires 'ends' are found, but
+// nothing is looked for through them.
+QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire,
+                           const QSet<ObjectId> &ends = {});
 // The same for the drawn line 'line' of 'sheet' (SheetGraphic, a Line):
 // the lines of its style joined to it. Empty when the sheet has no such
 // line.

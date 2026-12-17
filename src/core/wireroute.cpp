@@ -69,22 +69,12 @@ Obstacles obstaclesOf(const Sheet &sheet, const Library &library, const QSet<Obj
 Obstacles Obstacles::laying(const Sheet &sheet, const ObjectId &id) const
 {
     Obstacles result = without(id);
-    // The wires joined to it, one through another, as joinedWires() finds
-    // them, but going on from no bus laid as a wire.
-    result.own = {id};
-    QList<ObjectId> waiting = {id};
-    while (!waiting.isEmpty()) {
-        const ObjectId from = waiting.takeLast();
-        const Wire *wire = findById(sheet.wires, from);
-        if (wire == nullptr || (from != id && busLines.contains(from)))
-            continue;
-        for (const Wire &other : sheet.wires) {
-            if (!result.own.contains(other.id) && wiresJoined(wire->points, other.points)) {
-                result.own.insert(other.id);
-                waiting.append(other.id);
-            }
-        }
-    }
+    // The wires joined to it, one through another, but going on from no bus
+    // laid as a wire other than itself.
+    QSet<ObjectId> ends = busLines;
+    ends.remove(id);
+    result.own = joinedWires(sheet, id, ends);
+    result.own.insert(id);
     return result;
 }
 

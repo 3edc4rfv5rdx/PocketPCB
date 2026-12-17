@@ -115,12 +115,13 @@ void splitAt(QList<Wire> &wires, int index, const Point &point, const ObjectId &
 
 // 'wires' with the first wire that passes through 'point' without ending
 // there cut in two at it (splitAt()), the second part with a new id; with
-// 'bodyEnd', the first such wire that the pin from 'point' to it joins
-// (pinJoinsWire()).
-void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd)
+// 'bodyEnd', the first such wire, not one of 'except', that the pin from
+// 'point' to it joins (pinJoinsWire()).
+void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd,
+           const QSet<ObjectId> &except)
 {
     for (int i = 0; i < wires.size(); ++i) {
-        if (passesThrough(wires.at(i), point)
+        if (!except.contains(wires.at(i).id) && passesThrough(wires.at(i), point)
             && pinJoinsWire(point, bodyEnd, wires.at(i).points)) {
             splitAt(wires, i, point, newObjectId());
             return;
@@ -130,7 +131,7 @@ void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd)
 
 void cutAt(QList<Wire> &wires, const Point &point)
 {
-    cutAt(wires, point, point);
+    cutAt(wires, point, point, {});
 }
 
 } // namespace wiring
@@ -383,7 +384,7 @@ bool isConnectionPoint(const Sheet &sheet, const Library &library, const Point &
     return false;
 }
 
-QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire)
+QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire, const QSet<ObjectId> &ends)
 {
     QSet<ObjectId> found;
     QList<const Wire *> waiting;
@@ -395,6 +396,8 @@ QSet<ObjectId> joinedWires(const Sheet &sheet, const ObjectId &wire)
     }
     while (!waiting.isEmpty()) {
         const Wire *current = waiting.takeLast();
+        if (ends.contains(current->id))
+            continue;
         for (const Wire &other : sheet.wires) {
             if (!found.contains(other.id) && wiresJoined(current->points, other.points)) {
                 found.insert(other.id);

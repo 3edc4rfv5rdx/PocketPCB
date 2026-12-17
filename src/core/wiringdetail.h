@@ -25,7 +25,8 @@ bool overlap(const Point &a, const Point &b, const Point &c, const Point &d);
 bool passesThrough(const Wire &wire, const Point &point);
 void splitAt(QList<Wire> &wires, int index, const Point &point, const ObjectId &restId);
 void cutAt(QList<Wire> &wires, const Point &point);
-void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd);
+void cutAt(QList<Wire> &wires, const Point &point, const Point &bodyEnd,
+           const QSet<ObjectId> &except);
 int wiresThrough(const QList<Wire> &wires, const Point &point);
 Point nearestOnWire(const Wire &wire, const Point &point);
 

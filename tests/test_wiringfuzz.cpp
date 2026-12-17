@@ -1247,6 +1247,51 @@ private slots:
         }
     }
 
+    // A part moved together with a bus, its pin landing on a branch of that
+    // bus, left to follow (ADD/tofix23.md finding 1): the branch stays one
+    // bus, and the pin keeps its own wire into it and the label there.
+    void aPinPutOnABranchOfAMovedBusCutsNothing()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        part.at = at(48, 40);
+        Bus bus;
+        bus.id = newObjectId();
+        bus.points = {at(0, 0), at(60, 0)};
+        Bus branch;
+        branch.id = newObjectId();
+        branch.points = {at(40, 0), at(40, 20), at(60, 20), at(60, 60)};
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {at(50, 40), at(58, 40), at(60, 42)};
+        Label label;
+        label.id = newObjectId();
+        label.text = QStringLiteral("D0");
+        label.at = at(54, 40);
+        Sheet sheet;
+        sheet.components = {part};
+        sheet.buses = {bus, branch};
+        sheet.wires = {wire};
+        sheet.labels = {label};
+        const QSet<ObjectId> moved = {bus.id, part.id};
+        bool refused = true;
+        const Sheet after = withWiresFollowing(sheet, movedObjects(sheet, moved, at(10, 0)), moved,
+                                               library, &refused);
+        QVERIFY(!refused);
+        QCOMPARE(int(after.buses.size()), 2);
+        const Bus *laid = findById(after.buses, branch.id);
+        QVERIFY(laid != nullptr);
+        QCOMPARE(laid->points.first(), at(50, 0));
+        QCOMPARE(laid->points.last(), at(60, 60));
+        QCOMPARE(int(after.wires.size()), 1);
+        QCOMPARE(after.wires.first().id, wire.id);
+        QCOMPARE(int(after.labels.size()), 1);
+        QVERIFY(isOnWire(after.wires.first(), after.labels.first().at));
+    }
+
     // A part moved so that its free pin lands on a wire of another net:
     // netsJoined() finds that one point, naming the pin and the wire; moved
     // clear of it, nothing.

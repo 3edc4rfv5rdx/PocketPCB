@@ -851,25 +851,13 @@ private:
         const Wire *put = m_wiresAfter.value(laid.id);
         if (m_moved.contains(laid.id) && put != nullptr && put->points.size() >= 2)
             ends += QList<Point>{put->points.first(), put->points.last()};
-        QList<ObjectId> waiting;
+        QSet<ObjectId> notThrough = m_busLines;
+        notThrough.insert(laid.id);
         for (const Wire &other : std::as_const(now.wires)) {
             if (other.id != laid.id && other.points.size() >= 2
                 && std::any_of(ends.cbegin(), ends.cend(),
-                               [&other](const Point &end) { return isOnWire(other, end); })) {
-                obstacles.own.insert(other.id);
-                waiting.append(other.id);
-            }
-        }
-        while (!waiting.isEmpty()) {
-            const Wire *wire = findById(now.wires, waiting.takeLast());
-            if (wire == nullptr || m_busLines.contains(wire->id))
-                continue;
-            for (const Wire &other : std::as_const(now.wires)) {
-                if (!obstacles.own.contains(other.id) && wiresJoined(wire->points, other.points)) {
-                    obstacles.own.insert(other.id);
-                    waiting.append(other.id);
-                }
-            }
+                               [&other](const Point &end) { return isOnWire(other, end); }))
+                obstacles.own.unite(joinedWires(now, other.id, notThrough));
         }
         return obstacles;
     }
@@ -1087,6 +1075,30 @@ private:
         }
     }
 
+    // The wires laid that join what lies at 'point', one through another;
+    // the buses laid as wires join nothing.
+    QSet<ObjectId> netAt(const Point &point) const
+    {
+        Sheet laid;
+        laid.wires = m_laid;
+        QSet<ObjectId> net;
+        for (const Wire &wire : m_laid) {
+            if (wire.points.size() >= 2 && !m_busLines.contains(wire.id) && isOnWire(wire, point))
+                net.unite(joinedWires(laid, wire.id, m_busLines));
+        }
+        return net.subtract(m_busLines);
+    }
+
+    // True when a wire, not a bus laid as one, ends on the node 'node'.
+    bool hasWireEnd(const Node &node) const
+    {
+        const auto isWire = [this](const End &end) {
+            return !m_busLines.contains(m_before.wires.at(end.first).id);
+        };
+        return std::any_of(node.free.cbegin(), node.free.cend(), isWire)
+               || std::any_of(node.movedEnds.cbegin(), node.movedEnds.cend(), isWire);
+    }
+
     // The points of the wires laid that pass through 'from' or end there,
     // and of the wires of their net on a level or upright line through
     // 'from', straight across from 'to': level or upright from it, on a
@@ -1094,15 +1106,11 @@ private:
     // 'from' first.
     QList<Point> acrossFrom(const Point &from, const Point &to) const
     {
-        Sheet laid;
-        laid.wires = m_laid;
+        const QSet<ObjectId> net = netAt(from);
         QSet<ObjectId> through;
-        QSet<ObjectId> net;
         for (const Wire &wire : m_laid) {
-            if (wire.points.size() >= 2 && isOnWire(wire, from)) {
+            if (wire.points.size() >= 2 && net.contains(wire.id) && isOnWire(wire, from))
                 through.insert(wire.id);
-                net.unite(joinedWires(laid, wire.id));
-            }
         }
         QList<Point> points;
         for (const Wire &wire : m_laid) {
@@ -1175,13 +1183,7 @@ private:
     // True when the wires laid join 'from' and 'to', one through another.
     bool netReaches(const Point &from, const Point &to) const
     {
-        Sheet laid;
-        laid.wires = m_laid;
-        QSet<ObjectId> reached;
-        for (const Wire &wire : m_laid) {
-            if (wire.points.size() >= 2 && isOnWire(wire, from))
-                reached.unite(joinedWires(laid, wire.id));
-        }
+        const QSet<ObjectId> reached = netAt(from);
         return std::any_of(m_laid.cbegin(), m_laid.cend(), [&](const Wire &wire) {
             return reached.contains(wire.id) && isOnWire(wire, to);
         });
@@ -1219,7 +1221,7 @@ private:
                 if (pin.to == from || tied.contains(pair) || netReaches(from, pin.to))
                     continue;
                 // Nothing to tie a pin to that had nothing on it.
-                if (node.free.isEmpty() && node.movedEnds.isEmpty() && !node.fixed)
+                if (!hasWireEnd(node) && !node.fixed)
                     continue;
                 tied.insert(pair);
                 m_laid.append(newWire({from}));
@@ -1236,7 +1238,8 @@ private:
     // new wire from where the other end is held instead (addTies()).
     void untieFromPin(int index, const QList<Point> &base, const Point &first, const Point &last)
     {
-        if (m_moved.contains(m_laid.at(index).id) || (first != base.first()) == (last != base.last()))
+        if (m_moved.contains(m_laid.at(index).id) || m_busLines.contains(m_laid.at(index).id)
+            || (first != base.first()) == (last != base.last()))
             return;
         const bool lastGoes = last != base.last();
         const Point held = lastGoes ? first : last;
@@ -1271,10 +1274,13 @@ private:
             const MovedPin &moved = m_movedPins.at(*pin);
             const End end = node.free.first();
             const Wire &run = m_before.wires.at(end.first);
+            if (m_busLines.contains(run.id))
+                continue;
             const auto laid = std::find_if(m_laid.begin(), m_laid.end(),
                                            [&run](const Wire &w) { return w.id == run.id; });
             const bool joins = std::any_of(m_laid.cbegin(), m_laid.cend(), [&](const Wire &w) {
-                return w.id != run.id && w.points.size() >= 2 && passesThrough(w, moved.to)
+                return w.id != run.id && !m_busLines.contains(w.id) && w.points.size() >= 2
+                       && passesThrough(w, moved.to)
                        && pinJoinsWire(moved.to, moved.toBodyEnd, w.points);
             });
             if (laid == m_laid.end() || !joins)
@@ -1337,21 +1343,22 @@ private:
 
     // The wires cut where a moved pin that was joined to something has come
     // to lie on the middle of one, which it joins (pinJoinsWire()), with no
-    // wire ending there: so it is joined to it.
+    // wire ending there: so it is joined to it. A bus laid as a wire joins
+    // nothing and is not cut.
     void cutWhereJoined()
     {
         for (const Node &node : std::as_const(m_nodes)) {
-            if (node.free.isEmpty() && node.movedEnds.isEmpty() && !node.fixed)
+            if (!hasWireEnd(node) && !node.fixed)
                 continue;
             for (const int k : node.pins) {
                 const MovedPin &pin = m_movedPins.at(k);
                 const bool endsThere =
-                    std::any_of(m_laid.cbegin(), m_laid.cend(), [&pin](const Wire &w) {
-                        return w.points.size() >= 2
+                    std::any_of(m_laid.cbegin(), m_laid.cend(), [&](const Wire &w) {
+                        return w.points.size() >= 2 && !m_busLines.contains(w.id)
                                && (w.points.first() == pin.to || w.points.last() == pin.to);
                     });
                 if (!endsThere)
-                    cutAt(m_laid, pin.to, pin.toBodyEnd);
+                    cutAt(m_laid, pin.to, pin.toBodyEnd, m_busLines);
             }
         }
     }
