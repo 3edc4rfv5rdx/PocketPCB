@@ -1361,6 +1361,33 @@ private slots:
         QVERIFY(branch->points.first().x < 13 * G);
     }
 
+    // Two wires through one part along its pins, each from the other pin on
+    // past the first: they join neither pin, nor do the runs made of them.
+    void wiresAlongThePinsOfAPartJoinNoneAsRuns()
+    {
+        const auto at = [](Coord x, Coord y) { return Point{x * G, y * G}; };
+        const Library library = partLibrary();
+        Component part;
+        part.id = newObjectId();
+        part.part = QStringLiteral("two");
+        Component right = part;
+        right.id = newObjectId();
+        right.at = at(12, 0);
+        Wire one;
+        one.id = newObjectId();
+        one.points = {at(-2, 0), at(10, 0)};
+        Wire other;
+        other.id = newObjectId();
+        other.points = {at(2, 0), at(-8, 0)};
+        Sheet sheet;
+        sheet.components = {part, right};
+        sheet.wires = {one, other};
+        const auto before = pinNets(sheet, library);
+        const auto after = pinNets(withWiresAsRuns(sheet, library), library);
+        QCOMPARE(newJoins(before, after), 0);
+        QCOMPARE(lostJoins(before, after), 0);
+    }
+
     // The plain way of a drag leads what enters a moved bus on to it
     // (ADD/tofix23.md finding 3): a wire and a branch left in place.
     void thePlainWayKeepsTheEntriesOfAMovedBus()

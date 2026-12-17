@@ -129,7 +129,8 @@ Sheet withLinesFollowing(const Sheet &before, const Sheet &after, const QSet<Obj
 // a wire running along another wire it ends on is cut off up to where it
 // leaves it, and a wire lying wholly on others is dropped: the piece only
 // doubled the other wire; but not what a pin or a third wire is joined by
-// alone, so the nets stay as they were. The document keeps its sheets so after every
+// alone, and no wire is cut where its parts would join a pin whose line
+// the whole wire runs along: the nets stay as they were. The document keeps its sheets so after every
 // step.
 Sheet withWiresAsRuns(const Sheet &sheet, const Library &library);
 

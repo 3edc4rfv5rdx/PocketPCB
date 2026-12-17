@@ -564,9 +564,44 @@ static bool cutDoubledEnds(QList<Wire> &wires, const Sheet &sheet, const QList<S
     return allCut;
 }
 
+// True when the wire 'index' of 'wires' cut in two at 'at' joins nothing
+// more than it does whole. A pin it passes but runs along the line of, and
+// so does not join (pinJoinsWire()), a part of it may join; and where no
+// wire ends at 'at', a wire that only crosses it there would be joined.
+static bool mayCutAt(const QList<Wire> &wires, int index, const Point &at,
+                     const QList<SheetPin> &pins)
+{
+    const QList<Point> &whole = wires.at(index).points;
+    QList<Wire> parts = {wires.at(index)};
+    splitAt(parts, 0, at, ObjectId());
+    // True when a pin at 'at' joins the wire 'wire'.
+    const auto joinsPinThere = [&](const Wire &wire) {
+        return std::any_of(pins.cbegin(), pins.cend(), [&](const SheetPin &pin) {
+            return pin.at == at && pinJoinsWire(pin, wire.points);
+        });
+    };
+    const bool pinIsOfNet = std::any_of(wires.cbegin(), wires.cend(), joinsPinThere);
+    for (const SheetPin &pin : pins) {
+        if ((pin.at != at || !pinIsOfNet) && isOnWire(whole, pin.at) && !pinJoinsWire(pin, whole)
+            && (pinJoinsWire(pin, parts.at(0).points) || pinJoinsWire(pin, parts.at(1).points)))
+            return false;
+    }
+    const bool endsThere = std::any_of(wires.cbegin(), wires.cend(), [&at](const Wire &wire) {
+        return !wire.points.isEmpty() && (wire.points.first() == at || wire.points.last() == at);
+    });
+    if (endsThere)
+        return true;
+    for (int i = 0; i < wires.size(); ++i) {
+        if (i != index && isOnWire(wires.at(i), at) && !joinsPinThere(wires.at(i)))
+            return false;
+    }
+    return true;
+}
+
 // 'wires' cut at every point inside one of them where a run ends: where the
 // end of a wire lies, or the end of one of 'pins' that joins it
-// (pinJoinsWire()). The part after each cut has a new id.
+// (pinJoinsWire()), but not where that would join more (mayCutAt()). The
+// part after each cut has a new id.
 static void cutAtNodes(QList<Wire> &wires, const QList<SheetPin> &pins)
 {
     // Each node with the other end of its line: a wire's end has none, so
@@ -584,7 +619,8 @@ static void cutAtNodes(QList<Wire> &wires, const QList<SheetPin> &pins)
         // A wire passing the point twice is cut at the first pass; its
         // second part, next in the list, at the other.
         for (int i = 0; i < wires.size(); ++i) {
-            if (passesThrough(wires.at(i), at) && pinJoinsWire(at, bodyEnd, wires.at(i).points))
+            if (passesThrough(wires.at(i), at) && pinJoinsWire(at, bodyEnd, wires.at(i).points)
+                && mayCutAt(wires, i, at, pins))
                 splitAt(wires, i, at, newObjectId());
         }
     }
