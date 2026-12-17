@@ -1,0 +1,22 @@
+{
+  "type": "pocketpcb-symbol",
+  "format": 1,
+  "graphics": [
+    {"kind": "polygon", "points": [[-7.08, -2], [-7.08, 2], [-3.08, 0]]},
+    {"kind": "line", "from": [-3.08, -2], "to": [-3.08, 2]},
+    {"kind": "polygon", "points": [[7.08, 2], [7.08, -2], [3.08, 0]]},
+    {"kind": "line", "from": [3.08, 2], "to": [3.08, -2]},
+    {"kind": "line", "from": [-7.08, 0], "to": [7.08, 0]},
+    {"kind": "line", "from": [0, -2.54], "to": [0, 0]},
+    {"kind": "circle", "center": [0, 0], "radius": 0.4, "width": 0.8}
+  ],
+  "pins": [
+    {"number": "A1", "name": "A1", "at": [-10.16, 0], "side": "left", "length": 3.08},
+    {"number": "A2", "name": "A2", "at": [10.16, 0], "side": "right", "length": 3.08},
+    {"number": "K", "name": "K", "at": [0, -5.08], "side": "up", "length": 2.54}
+  ],
+  "refAt": [-5.08, -7.62],
+  "valueAt": [7.62, -7.62],
+  "showPinNumbers": true,
+  "showPinNames": false
+}

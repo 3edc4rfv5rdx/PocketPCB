@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A dual diode with a common cathode in SOT-23 (BAV70) in the library
 - F: The library editor window fits a lower screen: the panels of a footprint or symbol scroll, the list of footprints of a part is shorter
 - N: A junction dot among the ready-made pieces of the symbol editor
 ## v0.33.709 (2026-12-17)
