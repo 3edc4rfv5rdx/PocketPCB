@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.34.718 (2026-12-18)
 - E: The autorouter keeps the clearance where a track wider than its pad or via joins it
 - E: Spreading the tracks, the autorouter's last step too, no longer puts a corner on a pad of another net or a track too near a mounting hole
 - N: Autoplace finds the circuits that repeat on the board, such as the drivers of several lamps, and lays them out alike in a row or a column
