@@ -11,8 +11,9 @@ namespace ppcb {
 // values or the labels of wire pads, moved where they can be read: off the
 // other texts of their side of the board, the pads, the holes and the other
 // parts, and on the board. One that stands clear stays; another goes beside
-// its part or inside its drawing, the nearer to the part the better. Where
-// no place is clear it takes the one that covers least; the labels that are
+// its part, the nearer the better, inside its drawing only when there is no
+// room beside it. Where no place is clear it takes the one that covers
+// least; the labels that are
 // on the screen only give way to the texts of the silkscreen. Nothing else
 // moves. The same board gives the same places.
 Board withTextsClear(const Board &board, const Library &library, const QSet<ObjectId> &ids);

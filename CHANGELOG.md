@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Texts are put inside their part only when there is no room beside it
 - N: Move texts apart, under the arrow of the Autoplace button, puts the designators, values and pad labels of the board off what they cover
 - F: Autoplace puts the designators, values and pad labels of the parts it places off one another, the pads and the other parts
 - F: Autoplace keeps connectors and wire pads in groups, the two of the supply together, and on an empty board at the left or right edge as on the sheet

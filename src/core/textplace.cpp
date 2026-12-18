@@ -26,14 +26,19 @@ const double PART_COST = 40.0;
 const double OUTSIDE_COST = 200.0;
 const double AREA_COST = 5.0;
 
-// Moved from where it stood; inside the drawing of its part, where the part
-// hides it; beside another part nearer than its own; and each millimetre
-// from its part and along its side from the middle.
+// Moved from where it stood; put inside the drawing of its part, where the
+// part hides it: only when no place beside it is clear; beside another part
+// nearer than its own; and each millimetre from its part and along its side
+// from the middle.
 const double MOVED_COST = 2.0;
-const double INSIDE_COST = 2.0;
+const double INSIDE_COST = 22.0;
 const double ASTRAY_COST = 10.0;
 const double AWAY_COST = 2.0;
 const double ALONG_COST = 0.3;
+
+// A text with more than this share of it inside its part, but not all, lies
+// across its edge.
+const double ACROSS_SHARE = 0.25;
 
 // The room kept round a text, in millimetres.
 const double TEXT_GAP = 0.2;
@@ -192,9 +197,16 @@ std::vector<Place> placesOf(const Board &board, int index, ComponentText which, 
             place.cost += OUTSIDE_COST;
         if (astray)
             place.cost += ASTRAY_COST;
-        // The one it has costs no more than what it covers: it was chosen
-        // by the user or the footprint.
-        if (!places.empty()) {
+        // The one it has costs no more than what it covers, as the user or
+        // the footprint chose it, unless it lies across the edge of its
+        // part.
+        if (places.empty()) {
+            const QRectF common = rect.intersected(body);
+            if (!body.contains(rect)
+                && common.width() * common.height()
+                       > ACROSS_SHARE * rect.width() * rect.height())
+                place.cost += INSIDE_COST;
+        } else {
             const QPointF off = rect.center() - body.center();
             place.cost += MOVED_COST + AWAY_COST * own
                           + ALONG_COST * std::min(std::abs(off.x()), std::abs(off.y()));

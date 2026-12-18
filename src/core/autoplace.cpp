@@ -1681,10 +1681,16 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
 {
     const QSet<ObjectId> movable = partsToPlace(design, chosen);
     AutoplaceResult result = bestPlacing(design, movable, progress, work);
-    // Not of those left beside the board.
+    // Not of those left beside the board or kept where they stood.
     Design done = design;
     done.board = result.board;
-    const QSet<ObjectId> placed = movable - partsToPlace(done, {});
+    QSet<ObjectId> placed = movable - partsToPlace(done, {});
+    for (int i = 0; i < int(design.board.placements.size()); ++i) {
+        const Placement &before = design.board.placements.at(i);
+        const Placement &after = result.board.placements.at(i);
+        if (after.at == before.at && after.rotation == before.rotation)
+            placed.remove(before.id);
+    }
     result.board = withTextsClear(result.board, design.library, placed);
     return result;
 }
