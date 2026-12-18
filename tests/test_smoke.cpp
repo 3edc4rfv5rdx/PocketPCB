@@ -2224,6 +2224,37 @@ private slots:
         QVERIFY(onLine(label.at));
     }
 
+    // A click chooses a segment of a wire; Ctrl and a click on another wire
+    // keeps the first one, and on one chosen takes it away.
+    void aSecondWireIsAddedToOneClicked()
+    {
+        MainWindow window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(window.openProject(QStringLiteral(PPCB_SOURCE_DIR "/examples/demo/demo.ppcb")));
+        SheetEditor *editor = window.sheetEditor();
+        const auto wireTo = [&window](double x, double y) {
+            const Point end{mmToNm(x), mmToNm(y)};
+            for (const Wire &wire : window.document()->design().schematic.sheets.at(0).wires) {
+                if (wire.points.first() == end || wire.points.last() == end)
+                    return wire.id;
+            }
+            return ObjectId();
+        };
+        const ObjectId down = wireTo(116.84, 83.82);
+        const ObjectId right = wireTo(127, 76.2);
+        QVERIFY(!down.isNull() && !right.isNull() && down != right);
+        const auto click = [editor](const QPointF &at, bool adding) {
+            editor->press(at, adding);
+            editor->release(at, false);
+        };
+        click(QPointF(116.84, 80), false);
+        click(QPointF(125, 76.2), true);
+        QCOMPARE(editor->selection(), (QSet<ObjectId>{down, right}));
+        click(QPointF(116.84, 80), true);
+        QCOMPARE(editor->selection(), QSet<ObjectId>{right});
+    }
+
     void partsArePlacedUntilEsc()
     {
         MainWindow window;

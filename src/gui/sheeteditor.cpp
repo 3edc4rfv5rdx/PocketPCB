@@ -195,6 +195,9 @@ void SheetEditor::press(const QPointF &at, bool adding, bool net)
     m_chosenText = TextHit();
     m_narrowText = false;
     m_narrowTo = ObjectId();
+    // Ctrl adds to what is chosen: a line with a segment chosen counts whole.
+    if (adding && hasSegment())
+        m_selection.insert(m_segmentLine);
     dropSegment();
     // A leader, its arrow included, taken anywhere along it: the text is
     // chosen, and a drag moves the leader's end. Its very tip lies on what
