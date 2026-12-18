@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: Autoplace keeps connectors and wire pads in groups, the two of the supply together, and on an empty board at the left or right edge as on the sheet
 - E: A part chosen for Autoplace that finds no room no longer has others put over it
 - F: Autoplace puts the parts in rows and columns, turns like ones alike and finds shorter connections
 - F: Place by schematic is gone: Autoplace goes by the connections alone

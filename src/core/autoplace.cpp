@@ -34,7 +34,28 @@ namespace {
 // ones hold the parts where they first fell.
 const double CROSSING_COST = 5.0;
 const double PAD_COST = 3.0;
-const double EDGE_COST = 2.0;
+const double EDGE_COST = 4.0;
+
+// On a board where no part stays, the connectors go where the sheet has
+// them (connectorLayout()): those drawn in its left or right part, this
+// share of the width its connectors take, cost this much for each
+// millimetre from that side of the board.
+const double SIDE_SHARE = 1.0 / 3;
+const double SIDE_COST = 1.0;
+
+// Two connectors of one group (connectorLayout()) cost this much for each
+// millimetre between them over MATE_GAP, and OFF_LINE_COST when they stand
+// in no row or column. A shift of one takes its whole group along in
+// GROUP_SHARE of the cases.
+const double MATE_COST = 1.0;
+const double MATE_GAP = 2.6;
+const double OFF_LINE_COST = 10.0;
+const double GROUP_SHARE = 0.5;
+
+// Connectors no further than this from one another on the sheet, in a
+// column or a row no wider than SHEET_LINE, are one group, in millimetres.
+const double SHEET_NEAR = 20.4;
+const double SHEET_LINE = 2.6;
 // A net of more connections than this counts for less, as this share of
 // them: the many pads of the ground and the supply would pull all the parts
 // together, though their tracks reach every part anyway.
@@ -251,6 +272,123 @@ bool placesPart(const Placement &placement, const Library &library, const QPolyg
            || !rectInside(polygon, sides, placementBodyRect(placement, library));
 }
 
+// What the sheets say of where the connectors go.
+struct ConnectorLayout
+{
+    // By component: -1 for the left side of the board, 1 for the right one;
+    // none for a connector that may go to any.
+    QHash<ObjectId, int> sides;
+    // The components that stand side by side.
+    QList<std::pair<ObjectId, ObjectId>> mates;
+};
+
+// The layout of the connectors of 'board' on the sheets of 'schematic'.
+// Mates are the neighbours in a column or a row of the sheet, and the two
+// connectors that bring the supply: on two nets of power symbols, each the
+// nearest such one to the other, however far apart.
+ConnectorLayout connectorLayout(const Schematic &schematic, const Board &board,
+                                const Library &library)
+{
+    QHash<ObjectId, const Placement *> placements;
+    for (const Placement &placement : board.placements)
+        placements.insert(placement.component, &placement);
+
+    QSet<QString> powerNets;
+    for (const Sheet &sheet : schematic.sheets) {
+        for (const PowerSymbol &power : sheet.powerSymbols)
+            powerNets.insert(power.name);
+    }
+
+    ConnectorLayout result;
+    for (const Sheet &sheet : schematic.sheets) {
+        struct Drawn
+        {
+            ObjectId id;
+            QPointF at;
+            // The one net of power symbols it is on; empty when on none, or
+            // on several: such a one has the whole supply by itself.
+            QString supply;
+        };
+        std::vector<Drawn> drawn;
+        for (const Component &component : sheet.components) {
+            const Part *part = library.findPart(component.part);
+            const Placement *placement = placements.value(component.id);
+            if (part == nullptr || !part->connector || placement == nullptr)
+                continue;
+            QSet<QString> supplies;
+            for (const QString &net : placement->padNets) {
+                if (powerNets.contains(net))
+                    supplies.insert(net);
+            }
+            drawn.push_back(Drawn{component.id, toMm(component.at),
+                                  supplies.size() == 1 ? *supplies.cbegin() : QString()});
+        }
+        if (drawn.size() < 2)
+            continue;
+
+        const auto [left, right] =
+            std::minmax_element(drawn.begin(), drawn.end(), [](const Drawn &a, const Drawn &b) {
+                return a.at.x() < b.at.x();
+            });
+        const double from = left->at.x();
+        const double width = right->at.x() - from;
+        // All in one column tell no side.
+        if (width > SHEET_NEAR) {
+            for (const Drawn &one : drawn) {
+                const double share = (one.at.x() - from) / width;
+                if (share <= SIDE_SHARE)
+                    result.sides.insert(one.id, -1);
+                else if (share >= 1 - SIDE_SHARE)
+                    result.sides.insert(one.id, 1);
+            }
+        }
+
+        const auto join = [&result](const Drawn &a, const Drawn &b) {
+            if (!result.mates.contains(std::make_pair(a.id, b.id))
+                && !result.mates.contains(std::make_pair(b.id, a.id)))
+                result.mates.append(std::make_pair(a.id, b.id));
+        };
+        // The next one down the column, or along the row.
+        const auto next = [&drawn](const Drawn &one, bool column) {
+            const Drawn *found = nullptr;
+            double nearest = SHEET_NEAR;
+            for (const Drawn &other : drawn) {
+                const QPointF off = other.at - one.at;
+                const double along = column ? off.y() : off.x();
+                const double across = column ? off.x() : off.y();
+                if (along > SHEET_LINE && along <= nearest && std::abs(across) <= SHEET_LINE) {
+                    nearest = along;
+                    found = &other;
+                }
+            }
+            return found;
+        };
+        const auto otherSupply = [&drawn](const Drawn &one) {
+            const Drawn *found = nullptr;
+            double nearest = std::numeric_limits<double>::max();
+            for (const Drawn &other : drawn) {
+                const double apart = QLineF(one.at, other.at).length();
+                if (!one.supply.isEmpty() && !other.supply.isEmpty()
+                    && one.supply != other.supply && apart < nearest) {
+                    nearest = apart;
+                    found = &other;
+                }
+            }
+            return found;
+        };
+        for (const Drawn &one : drawn) {
+            for (const bool column : {true, false}) {
+                if (const Drawn *other = next(one, column))
+                    join(one, *other);
+            }
+            const Drawn *other = otherSupply(one);
+            if (other != nullptr && otherSupply(*other) == &one)
+                join(one, *other);
+        }
+    }
+    return result;
+}
+
 // Where a part stands: the grid point its pad 1 lands on and its turn,
 // in quarters clockwise.
 struct PartPlace
@@ -265,6 +403,12 @@ struct Item
     int index = 0;
     int quarter0 = 0;
     bool connector = false;
+    // From connectorLayout(): its side of the board, 0 for any, as for all
+    // when some part stays on the board; the items it stands beside, and
+    // the bodies of those of them that stay.
+    int side = 0;
+    std::vector<int> mates;
+    std::vector<QRectF> fixedMates;
     QString footprint;
     // It covers LARGE_PART or more.
     bool large = false;
@@ -462,6 +606,7 @@ public:
             }
             m_items.push_back(item);
         }
+        joinConnectors(design);
         m_netItems.assign(m_fixedPads.size(), {});
         for (int i = 0; i < int(m_items.size()); ++i) {
             for (const int net : m_items[i].nets)
@@ -906,7 +1051,71 @@ private:
         if (m_items[item].footprint == m_items[other].footprint
             && place.quarter % 2 != otherPlace.quarter % 2)
             cost += ACROSS_COST;
+        const std::vector<int> &mates = m_items[item].mates;
+        if (std::find(mates.begin(), mates.end(), other) != mates.end())
+            cost += mateCost(a, b);
         return cost + crowdedCost(a, b);
+    }
+
+    // What two connectors of one group cost, standing apart or out of line.
+    static double mateCost(const QRectF &a, const QRectF &b)
+    {
+        const double dx = std::max({a.left() - b.right(), b.left() - a.right(), 0.0});
+        const double dy = std::max({a.top() - b.bottom(), b.top() - a.bottom(), 0.0});
+        const QPointF off = a.center() - b.center();
+        const bool lined = std::min(std::abs(off.x()), std::abs(off.y())) <= LINED_OFF;
+        return MATE_COST * std::max(0.0, dx + dy - MATE_GAP) + (lined ? 0 : OFF_LINE_COST);
+    }
+
+    // Takes the sides and the groups of the connectors from the sheets.
+    void joinConnectors(const Design &design)
+    {
+        const ConnectorLayout layout =
+            connectorLayout(design.schematic, design.board, m_library);
+        QHash<ObjectId, int> items;
+        for (int i = 0; i < int(m_items.size()); ++i) {
+            const ObjectId component = design.board.placements.at(m_items[i].index).component;
+            items.insert(component, i);
+        }
+        // Those that stay on the board.
+        QHash<ObjectId, QRectF> fixed;
+        for (const Placement &placement : design.board.placements) {
+            const QRectF rect = placementBodyRect(placement, m_library);
+            if (!items.contains(placement.component) && m_bounds.intersects(rect))
+                fixed.insert(placement.component, rect);
+        }
+        // Parts that stay say by themselves where the rest goes.
+        if (fixed.isEmpty()) {
+            for (auto it = items.cbegin(); it != items.cend(); ++it)
+                m_items[it.value()].side = layout.sides.value(it.key());
+        }
+        const auto join = [&](const ObjectId &one, const ObjectId &other) {
+            const auto item = items.constFind(one);
+            if (item == items.constEnd())
+                return;
+            if (items.contains(other))
+                m_items[*item].mates.push_back(items.value(other));
+            else if (fixed.contains(other))
+                m_items[*item].fixedMates.push_back(fixed.value(other));
+        };
+        for (const auto &[one, other] : layout.mates) {
+            join(one, other);
+            join(other, one);
+        }
+    }
+
+    // 'item' and the connectors of its group that may move.
+    std::vector<int> groupOf(int item) const
+    {
+        std::vector<int> group{item};
+        for (std::size_t k = 0; k < group.size(); ++k) {
+            for (const int mate : m_items[group[k]].mates) {
+                if (m_active[mate] && !m_kept[mate]
+                    && std::find(group.begin(), group.end(), mate) == group.end())
+                    group.push_back(mate);
+            }
+        }
+        return group;
     }
 
     // How much 'moves' change what the parts cost two by two.
@@ -932,7 +1141,9 @@ private:
     }
 
     // What 'item' at 'place' costs by itself: out of line with the parts that
-    // stay or too close to them and to the holes, a connector away from the edge, the pads of any other part too near it (ESCAPE_TRACKS).
+    // stay or too close to them and to the holes, a connector away from the
+    // edge, from its side of the board and from those of its group that stay,
+    // the pads of any other part too near the edge (ESCAPE_TRACKS).
     double ownCost(int item, const PartPlace &place) const
     {
         const QRectF rect = covers(item, place);
@@ -941,6 +1152,12 @@ private:
             beside += linedCost(rect.center(), middle);
         for (const QRectF &body : m_fixedBodies)
             beside += crowdedCost(rect, body);
+        for (const QRectF &mate : m_items[item].fixedMates)
+            beside += mateCost(rect, mate);
+        if (m_items[item].side < 0)
+            beside += SIDE_COST * (rect.left() - m_bounds.left());
+        else if (m_items[item].side > 0)
+            beside += SIDE_COST * (m_bounds.right() - rect.right());
         return beside + edgeCost(item, place);
     }
 
@@ -1207,8 +1424,12 @@ private:
                 const int dy = below(2 * reach + 1) - reach;
                 if (dx == 0 && dy == 0)
                     return moves;
-                moves.push_back(Move{
-                    item, PartPlace{place.grid + Point{dx * m_step, dy * m_step}, place.quarter}});
+                const bool together = !m_items[item].mates.empty() && chance() < GROUP_SHARE;
+                for (const int one : together ? groupOf(item) : std::vector<int>{item}) {
+                    const PartPlace &from = m_places[one];
+                    moves.push_back(Move{one, PartPlace{from.grid + Point{dx * m_step, dy * m_step},
+                                                        from.quarter}});
+                }
                 return moves;
             }
             if (kind < SHIFT_SHARE + TURN_SHARE) {

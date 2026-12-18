@@ -254,6 +254,57 @@ private slots:
         QVERIFY2(edge < 2.6, qPrintable(QString::number(edge)));
     }
 
+    // The connectors drawn at the left of the sheet stand at the left edge,
+    // those at the right at the right one, neighbours side by side, though
+    // their net would have them all together.
+    void connectorsStandAsOnTheSheet()
+    {
+        Design design = emptyBoard();
+        const QList<Point> drawn{mm(0, 0), mm(0, 10), mm(100, 0), mm(100, 10)};
+        QList<ObjectId> ids;
+        for (int i = 0; i < drawn.size(); ++i) {
+            ids.append(addPart(design, QStringLiteral("J%1").arg(i + 1), QStringLiteral("conn"),
+                               mm(100, 10 * i), QStringLiteral("A"), QString()));
+            design.schematic.sheets[0].components.last().at = drawn[i];
+        }
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 4);
+        const auto rect = [&](int i) {
+            return placementBodyRect(placementOf(result.board, ids[i]), design.library);
+        };
+        QVERIFY(rect(0).center().x() < 12 && rect(1).center().x() < 12);
+        QVERIFY(rect(2).center().x() > 28 && rect(3).center().x() > 28);
+        QVERIFY(rect(0).adjusted(-4, -4, 4, 4).intersects(rect(1)));
+        QVERIFY(rect(2).adjusted(-4, -4, 4, 4).intersects(rect(3)));
+    }
+
+    // The two connectors of the supply stand side by side, however far
+    // apart they are drawn, though their parts are at the ends of the board.
+    void supplyConnectorsStandTogether()
+    {
+        Design design = emptyBoard();
+        QList<ObjectId> ids;
+        for (const bool ground : {false, true}) {
+            const QString net = ground ? QStringLiteral("GND") : QStringLiteral("+5V");
+            PowerSymbol power;
+            power.id = newObjectId();
+            power.name = net;
+            design.schematic.sheets[0].powerSymbols.append(power);
+            addPart(design, ground ? QStringLiteral("R2") : QStringLiteral("R1"),
+                    QStringLiteral("res"), mm(20, ground ? 26 : 4), net, net);
+            design.board.placements.last().locked = true;
+            ids.append(addPart(design, ground ? QStringLiteral("J2") : QStringLiteral("J1"),
+                               QStringLiteral("conn"), mm(100, ground ? 10 : 0), net, QString()));
+            design.schematic.sheets[0].components.last().at = mm(0, ground ? 150 : 0);
+        }
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 2);
+        const auto rect = [&](int i) {
+            return placementBodyRect(placementOf(result.board, ids[i]), design.library);
+        };
+        QVERIFY(rect(0).adjusted(-4, -4, 4, 4).intersects(rect(1)));
+    }
+
     // On a board not much bigger, a large part tied to nothing finds
     // room beside the small ones joined to each other, whether it stood on
     // the board or not, and nothing lies over it.

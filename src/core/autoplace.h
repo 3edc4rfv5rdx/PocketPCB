@@ -17,23 +17,25 @@ namespace ppcb {
 // nets or running into their pads, the nets of many pads, such as the
 // ground, counting for less; room between parts; pads of parts room for
 // tracks from the edge, and connectors and wire pads near the edge of the
-// board. That is done several times, the parts put down in another order
-// each time, and each placing is routed on trial (autorouted()): the one
-// that found room for most parts, then the one left with the fewest
-// unrouted connections, then with the fewest wire links and vias and the
-// best by the measure above, is kept, without the trial tracks. A trial
-// that does too much work (TrialWork) counts as worse than any; when the
-// first does, no more are made, and the placing best by that measure is
-// kept. Each part's body (placementBodyRect(): its texts may stand over
-// others) stays wholly inside the outline, as far from its edge as the
-// rules keep copper; parts keep a small gap between them, and one that a
-// track fits through, at least NEW_PLACEMENT_GAP, where there is room; they
-// keep off the parts that stay, the holes, tracks, vias and wire links;
-// between copper of two nets, at least the clearance their classes ask, as
-// DRC does, each pad by the class of its own net. A part turns by quarters
-// and keeps its side; its pad 1 lands on the board's grid. The tracks of
-// the parts placed are taken up (tracksOfPads()). The outline is never
-// changed.
+// board: neighbours on the sheet and the two of the supply side by side
+// and, when no part stays on the board, those at the left of the sheet at
+// the left edge, those at the right at the right one. That is done several
+// times, the parts put down in another order each time, and each placing is
+// routed on trial (autorouted()): the one that found room for most parts,
+// then the one left with the fewest unrouted connections, then with the
+// fewest wire links and vias and the best by the measure above, is kept,
+// without the trial tracks. A trial that does too much work (TrialWork)
+// counts as worse than any; when the first does, no more are made, and the
+// placing best by that measure is kept. Each part's body
+// (placementBodyRect(): its texts may stand over others) stays wholly
+// inside the outline, as far from its edge as the rules keep copper; parts
+// keep a small gap between them, and one that a track fits through, at
+// least NEW_PLACEMENT_GAP, where there is room; they keep off the parts
+// that stay, the holes, tracks, vias and wire links; between copper of two
+// nets, at least the clearance their classes ask, as DRC does, each pad by
+// the class of its own net. A part turns by quarters and keeps its side;
+// its pad 1 lands on the board's grid. The tracks of the parts placed are
+// taken up (tracksOfPads()). The outline is never changed.
 
 // The placements 'design' places: every one not locked that does not lie
 // wholly inside the outline, and those of 'chosen' that are not locked.
