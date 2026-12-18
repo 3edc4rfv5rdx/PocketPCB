@@ -189,7 +189,7 @@ private slots:
                     continue;
                 const QRectF a = placementBodyRect(placementOf(result.board, id), design.library);
                 const QRectF b = placementBodyRect(placementOf(result.board, other), design.library);
-                QVERIFY(!a.adjusted(-1.2, -1.2, 1.2, 1.2).intersects(b));
+                QVERIFY(!a.adjusted(-0.59, -0.59, 0.59, 0.59).intersects(b));
             }
         }
         QVERIFY(padsOnGrid(result.board, design.library, placed, design.project.boardGridStep));
@@ -214,6 +214,29 @@ private slots:
         Q_UNUSED(b);
     }
 
+    // Parts of one footprint joined in a chain are turned alike, and each
+    // stands in line with another.
+    void partsStandInRows()
+    {
+        Design design = emptyBoard();
+        for (int i = 0; i < 6; ++i)
+            addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                    mm(60.96, 5.08 * i), QStringLiteral("N%1").arg(i), QStringLiteral("N%1").arg(i + 1));
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 6);
+        const QList<Placement> &parts = result.board.placements;
+        for (const Placement &part : parts) {
+            QCOMPARE(part.rotation % 180, parts.first().rotation % 180);
+            const QPointF middle = placementBodyRect(part, design.library).center();
+            QVERIFY(std::any_of(parts.cbegin(), parts.cend(), [&](const Placement &other) {
+                const QPointF at = placementBodyRect(other, design.library).center();
+                return other.id != part.id
+                       && (std::abs(at.x() - middle.x()) < 0.1
+                           || std::abs(at.y() - middle.y()) < 0.1);
+            }));
+        }
+    }
+
     // A connector goes to the edge of the board.
     void connectorAtEdge()
     {
@@ -229,6 +252,66 @@ private slots:
         const double edge = std::min({rect.left(), rect.top(), 40 - rect.right(),
                                       30 - rect.bottom()});
         QVERIFY2(edge < 2.6, qPrintable(QString::number(edge)));
+    }
+
+    // On a board not much bigger, a large part tied to nothing finds
+    // room beside the small ones joined to each other, whether it stood on
+    // the board or not, and nothing lies over it.
+    void aLargePartFindsRoom()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(32), mmToNm(19));
+        Footprint large = design.library.footprints.value(QStringLiteral("fp"));
+        large.pads[0].at = mm(-7, -7);
+        large.pads[1].at = mm(7, 7);
+        design.library.footprints.insert(QStringLiteral("large"), large);
+        QSet<ObjectId> chosen;
+        for (int i = 0; i < 4; ++i)
+            chosen.insert(addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                                  mm(60.96, 5.08 * i), QStringLiteral("N%1").arg(i),
+                                  QStringLiteral("N%1").arg(i + 1)));
+        chosen.insert(addPart(design, QStringLiteral("U1"), QStringLiteral("res"), mm(16, 9.5),
+                              QStringLiteral("X"), QStringLiteral("Y")));
+        design.board.placements.last().footprint = QStringLiteral("large");
+        for (const bool onBoard : {true, false}) {
+            if (!onBoard)
+                design.board.placements.last().at = mm(60.96, 40.64);
+            const AutoplaceResult result = autoplaced(design, chosen);
+            QCOMPARE(result.placed, 5);
+            QCOMPARE(result.left, 0);
+            for (const Placement &a : result.board.placements) {
+                for (const Placement &b : result.board.placements)
+                    QVERIFY(a.id == b.id
+                            || !placementBodyRect(a, design.library)
+                                    .intersects(placementBodyRect(b, design.library)));
+            }
+        }
+    }
+
+    // A part that fits nowhere on the grid keeps its place, and the parts
+    // placed keep off it, though that leaves them beside the board.
+    void nothingGoesOverAPartThatStays()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(26), mmToNm(17));
+        Footprint large = design.library.footprints.value(QStringLiteral("fp"));
+        large.pads[0].at = mm(-7, -7);
+        large.pads[1].at = mm(7, 7);
+        design.library.footprints.insert(QStringLiteral("large"), large);
+        QSet<ObjectId> chosen{addPart(design, QStringLiteral("U1"), QStringLiteral("res"),
+                                      mm(13, 8.5), QStringLiteral("X"), QStringLiteral("Y"))};
+        design.board.placements.last().footprint = QStringLiteral("large");
+        for (int i = 0; i < 4; ++i)
+            chosen.insert(addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                                  mm(60.96, 5.08 * i), QStringLiteral("N%1").arg(i),
+                                  QStringLiteral("N%1").arg(i + 1)));
+        const AutoplaceResult result = autoplaced(design, chosen);
+        const Placement &stays = result.board.placements.first();
+        QCOMPARE(stays, design.board.placements.first());
+        for (const Placement &other : result.board.placements)
+            QVERIFY(other.id == stays.id
+                    || !placementBodyRect(stays, design.library)
+                            .intersects(placementBodyRect(other, design.library)));
     }
 
     // What has no room is packed beside the board again.

@@ -3,6 +3,8 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A part chosen for Autoplace that finds no room no longer has others put over it
+- F: Autoplace puts the parts in rows and columns, turns like ones alike and finds shorter connections
 - F: Place by schematic is gone: Autoplace goes by the connections alone
 - F: The autorouter puts no via on an SMD pad
 - E: Ctrl and a click on a second wire or bus keeps the first one, chosen by a click, chosen

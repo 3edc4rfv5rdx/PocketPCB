@@ -30,9 +30,36 @@ namespace {
 // What makes a placing worse, in millimetres of ratsnest: a crossing of
 // two lines of different nets, a line running into a pad of another net,
 // and each millimetre a connector stands from the edge.
-const double CROSSING_COST = 20.0;
-const double PAD_COST = 20.0;
+// The first two are small: the autorouter goes round most of them, and dear
+// ones hold the parts where they first fell.
+const double CROSSING_COST = 5.0;
+const double PAD_COST = 3.0;
 const double EDGE_COST = 2.0;
+// A net of more connections than this counts for less, as this share of
+// them: the many pads of the ground and the supply would pull all the parts
+// together, though their tracks reach every part anyway.
+const double FULL_WEIGHT_CONNECTIONS = 3.0;
+// Two parts with their middles in line, level or upright, make the placing
+// better by this much up to LINED_NEAR millimetres apart, less and less up
+// to LINED_FAR: they come to stand in rows and columns.
+const double LINED_GAIN = 10.0;
+const double LINED_NEAR = 6.0;
+const double LINED_FAR = 16.0;
+// Middles no further than this out of line are in line, in millimetres.
+const double LINED_OFF = 0.02;
+// What two parts of one footprint cost when one is turned across the other.
+const double ACROSS_COST = 4.0;
+// The gap parts always keep, in millimetres, and what each millimetre short
+// of the one they want (Placer::m_easyGap) costs two parts: on a tight board
+// they stand closer rather than find no room.
+const double LEAST_GAP = 0.6;
+const double CROWDED_COST = 8.0;
+// Parts that cover at least this, in square millimetres, are put on the board
+// first in every other placing: the small ones find room round them.
+const double LARGE_PART = 50.0;
+// How many times the parts are put on the board anew, those left without
+// room first, while any is.
+const int SEED_TRIES = 4;
 // The tracks a pad of a part not a connector wants room for between it and
 // the edge of the board, past the edge clearance, and what each millimetre
 // short of that costs: a part with its pads along the edge leaves their
@@ -47,9 +74,15 @@ const double MIDDLE_COST = 0.001;
 // far into the whole one of them and the trial routing of it go.
 const int CANDIDATES = 6;
 const int PROGRESS_SHARE = 1000;
-// The least routed placing wins: an unrouted connection counts as so many
-// wire links or vias.
-const int UNROUTED_WEIGHT = 1000;
+// The least routed placing wins: what an unrouted connection counts, more
+// than anything else.
+const double UNROUTED_WEIGHT = 1000.0;
+// What a part left without room counts (Placer::withoutRoom()), more than
+// any routing: the trial does not see the connections of one off the board.
+const double NO_ROOM_WEIGHT = 1e6;
+// What a wire link or a via of the trial counts beside the cost of the placing
+// (Placer::cost()).
+const double LINK_OR_VIA_WEIGHT = 5.0;
 // A trial routing is given up past the most work (TrialWork), or past this
 // many times the work of the least one before it but no less than the
 // least work: so long a routing comes of a placing that leaves it much to
@@ -64,8 +97,8 @@ const qint64 TRIAL_SAFETY_MS = 60000;
 const int SEED_POINTS = 2500;
 const int QUARTERS = 4;
 // Steps of the annealing for each part placed, and the most in all.
-const int STEPS_PER_PART = 1500;
-const int MOST_STEPS = 60000;
+const int STEPS_PER_PART = 4500;
+const int MOST_STEPS = 180000;
 // The steps between two questions to 'progress'; putting a part on the
 // board counts as many steps as the points it is tried at.
 const int PROGRESS_EVERY = 100;
@@ -73,7 +106,7 @@ const int SEED_WEIGHT = SEED_POINTS * QUARTERS / PROGRESS_EVERY;
 // Moves tried to find how much a step of the annealing changes the cost
 // at first, and the share of the temperature left at the end.
 const int SAMPLE_MOVES = 50;
-const double FINAL_TEMPERATURE = 0.001;
+const double FINAL_TEMPERATURE = 0.02;
 // The shares of the steps that shift a part and that turn one; the rest
 // swap two.
 const double SHIFT_SHARE = 0.6;
@@ -232,6 +265,9 @@ struct Item
     int index = 0;
     int quarter0 = 0;
     bool connector = false;
+    QString footprint;
+    // It covers LARGE_PART or more.
+    bool large = false;
     // From its grid point: its own point (Placement::at), in nanometres;
     // what it covers and its pads, in millimetres.
     Point atFromGrid[QUARTERS];
@@ -284,7 +320,9 @@ public:
         }
         m_step = std::max<Coord>(design.project.boardGridStep, 1);
         const Rules &rules = design.project.rules;
-        m_gap = nmToMm(std::max(NEW_PLACEMENT_GAP, rules.defaultTrackWidth + 2 * rules.clearance));
+        m_easyGap =
+            nmToMm(std::max(NEW_PLACEMENT_GAP, rules.defaultTrackWidth + 2 * rules.clearance));
+        m_gap = std::max(LEAST_GAP, nmToMm(rules.clearance));
         m_margin = nmToMm(rules.edgeClearance);
         m_clearance = nmToMm(rules.clearance);
         m_trackReach = m_clearance + nmToMm(rules.defaultTrackWidth) / 2;
@@ -332,6 +370,7 @@ public:
             const Footprint *footprint = m_library.findFootprint(placement.footprint);
             const QRectF rect = placementBodyRect(placement, m_library);
             if (rect.intersects(m_bounds)) {
+                m_fixedBodies.push_back(rect);
                 m_rects.push_back(rect.adjusted(-half, -half, half, half));
                 for (const Pad &pad : footprint != nullptr ? footprint->pads : QList<Pad>()) {
                     addCopper(toMm(placedPadPoint(placement, pad.at)),
@@ -341,6 +380,7 @@ public:
             }
             if (footprint == nullptr || !rectInside(m_polygon, m_sides, rect))
                 continue;
+            m_fixedMiddles.push_back(rect.center());
             for (const Pad &pad : footprint->pads) {
                 const int net = netIndex(placement.padNets.value(pad.number));
                 const QPointF at = toMm(placedPadPoint(placement, pad.at));
@@ -353,6 +393,7 @@ public:
             const double radius = nmToMm(holeOuterDiameter(hole)) / 2 + half;
             const QPointF at = toMm(hole.at);
             m_rects.push_back(QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius)));
+            m_fixedBodies.push_back(m_rects.back().adjusted(half, half, -half, -half));
             addCopper(at, nmToMm(holeOuterDiameter(hole)) / 2, copperClearance(hole.net));
             const int net = netIndex(hole.net);
             if (net >= 0)
@@ -394,6 +435,7 @@ public:
             item.original = PartPlace{placementGridPoint(placement, m_library), item.quarter0};
             const Part *part = m_library.findPart(parts.value(placement.component));
             item.connector = part != nullptr && part->connector;
+            item.footprint = placement.footprint;
             for (int q = 0; q < QUARTERS; ++q) {
                 Placement turned = placement;
                 turned.rotation = q * 90;
@@ -405,6 +447,7 @@ public:
                 for (const Pad &pad : footprint.pads)
                     item.pads[q].push_back(toMm(placedPadPoint(turned, pad.at)) - gridMm);
             }
+            item.large = item.rect[0].width() * item.rect[0].height() >= LARGE_PART;
             for (const Pad &pad : footprint.pads) {
                 const int net = netIndex(placement.padNets.value(pad.number));
                 const double clearance = copperClearance(placement.padNets.value(pad.number));
@@ -424,27 +467,107 @@ public:
             for (const int net : m_items[i].nets)
                 m_netItems[net].push_back(i);
         }
-        m_places.assign(m_items.size(), PartPlace());
-        m_active.assign(m_items.size(), false);
-        m_kept.assign(m_items.size(), false);
+        for (int net = 0; net < int(m_fixedPads.size()); ++net) {
+            std::ptrdiff_t pads = std::ptrdiff_t(m_fixedPads[net].size());
+            for (const int item : m_netItems[net]) {
+                const std::vector<int> &padNets = m_items[item].padNets;
+                pads += std::count(padNets.begin(), padNets.end(), net);
+            }
+            m_weights.push_back(
+                pads > 1 ? std::min(1.0, FULL_WEIGHT_CONNECTIONS / double(pads - 1)) : 1.0);
+        }
+        m_first.assign(m_items.size(), 0);
+        // Shuffled by hand, the same on any machine, unlike std::shuffle().
+        std::mt19937 random(m_start);
+        for (int i = 0; i < int(m_items.size()); ++i)
+            m_rank.push_back(i);
+        for (std::size_t i = m_rank.size(); i > 1; --i)
+            std::swap(m_rank[i - 1], m_rank[random() % i]);
         m_edges.assign(m_fixedPads.size(), {});
         m_lengths.assign(m_fixedPads.size(), 0);
+        clear();
         m_totalSteps = std::min(MOST_STEPS, STEPS_PER_PART * int(m_items.size()));
         m_progressTotal = int(m_items.size()) * SEED_WEIGHT + m_totalSteps / PROGRESS_EVERY;
-        for (int net = 0; net < int(m_fixedPads.size()); ++net) {
-            m_edges[net] = netEdges(net, {});
-            m_lengths[net] = edgesLength(m_edges[net]);
-        }
     }
 
-    // Puts the parts on the board one by one, then anneals; false when
-    // 'progress' stopped it.
+    // Puts the parts on the board one by one, anew while some are left
+    // without room (SEED_TRIES), then anneals; false when 'progress' stopped
+    // it.
     bool run(const std::function<bool(int, int)> &progress)
     {
         m_progress = progress;
-        if (!seed())
-            return false;
+        // The seed that left the fewest without room, the last of those alike.
+        int fewest = -1;
+        std::vector<PartPlace> places;
+        std::vector<bool> active;
+        std::vector<bool> kept;
+        const auto takeBest = [&] {
+            m_places = places;
+            m_active = active;
+            m_kept = kept;
+            measureNets();
+        };
+        for (int k = 0; k < SEED_TRIES && fewest != 0; ++k) {
+            clear();
+            if (!seed()) {
+                if (fewest >= 0)
+                    takeBest();
+                return false;
+            }
+            for (std::size_t i = 0; i < m_items.size(); ++i) {
+                if (!m_active[i] || m_kept[i])
+                    ++m_first[i];
+            }
+            const int without = withoutRoom();
+            if (fewest < 0 || without <= fewest) {
+                fewest = without;
+                places = m_places;
+                active = m_active;
+                kept = m_kept;
+            }
+        }
+        takeBest();
         return anneal();
+    }
+
+    // How many parts found no room; one that had to stay where it stood with
+    // another over it counts as more than all the parts off the board.
+    int withoutRoom() const
+    {
+        int count = 0;
+        for (int item = 0; item < int(m_items.size()); ++item) {
+            if (!m_active[item])
+                ++count;
+            else if (m_kept[item])
+                count += placeFree(item, m_places[item]) ? 1 : 1 + int(m_items.size());
+        }
+        return count;
+    }
+
+    // What the placing costs to choose it by: its parts without room, then
+    // cost().
+    double score() const { return withoutRoom() * NO_ROOM_WEIGHT + cost(); }
+
+    // What the placing costs as it stands, in millimetres of ratsnest.
+    double cost() const
+    {
+        double cost = 0;
+        for (int net = 0; net < int(m_edges.size()); ++net) {
+            cost += m_weights[net]
+                    * (m_lengths[net] + PAD_COST * padHits(m_edges[net], net, {}));
+            for (int other = net + 1; other < int(m_edges.size()); ++other)
+                cost += crossingCost(net, other) * crossings(m_edges[net], m_edges[other]);
+        }
+        for (int item = 0; item < int(m_items.size()); ++item) {
+            if (!m_active[item])
+                continue;
+            cost += ownCost(item, m_places[item]);
+            for (int other = item + 1; other < int(m_items.size()); ++other) {
+                if (m_active[other])
+                    cost += pairCost(item, m_places[item], other, m_places[other]);
+            }
+        }
+        return cost;
     }
 
     AutoplaceResult result() const
@@ -502,6 +625,30 @@ private:
         int net = -1;
     };
 
+    // Takes every part to place off the board.
+    void clear()
+    {
+        m_places.assign(m_items.size(), PartPlace());
+        m_active.assign(m_items.size(), false);
+        m_kept.assign(m_items.size(), false);
+        measureNets();
+    }
+
+    // The ratsnest of every net with the parts as they stand.
+    void measureNets()
+    {
+        for (int net = 0; net < int(m_edges.size()); ++net) {
+            m_edges[net] = netEdges(net, {});
+            m_lengths[net] = edgesLength(m_edges[net]);
+        }
+    }
+
+    // What a crossing of lines of two nets costs: by the lighter of them.
+    double crossingCost(int net, int other) const
+    {
+        return CROSSING_COST * std::min(m_weights[net], m_weights[other]);
+    }
+
     static int hits(const std::vector<QLineF> &edges, const QPointF &at, double reach)
     {
         int count = 0;
@@ -542,10 +689,12 @@ private:
         return count;
     }
 
-    // Asks 'progress' with 'done' of the whole; false when it stops.
-    bool goOn(int done) const
+    // Asks 'progress' with 'done' of the whole; false when it stops. What it
+    // is told never goes back, though the parts are put on the board anew.
+    bool goOn(int done)
     {
-        return !m_progress || m_progress(std::min(done, m_progressTotal), m_progressTotal);
+        m_progressDone = std::max(m_progressDone, std::min(done, m_progressTotal));
+        return !m_progress || m_progress(m_progressDone, m_progressTotal);
     }
 
     QRectF covers(int item, const PartPlace &place) const
@@ -573,7 +722,7 @@ private:
         return QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius));
     }
 
-    // Two parts to place keep a track's room between them, and each pad
+    // Two parts to place keep the least gap between them, and each pad
     // whose class asks more keeps that much from the pads of the other's
     // other nets, as DRC asks between two nets (the larger clearance).
     bool partsApart(int item, const PartPlace &place, int other, const PartPlace &otherPlace) const
@@ -727,6 +876,74 @@ private:
         return length;
     }
 
+    // What two parts with their middles at 'a' and 'b' cost by standing in
+    // line: less than nothing (LINED_GAIN), or nothing.
+    static double linedCost(const QPointF &a, const QPointF &b)
+    {
+        const double dx = std::abs(a.x() - b.x());
+        const double dy = std::abs(a.y() - b.y());
+        const double apart = std::max(dx, dy);
+        if (std::min(dx, dy) > LINED_OFF || apart > LINED_FAR)
+            return 0;
+        return -LINED_GAIN * std::min(1.0, (LINED_FAR - apart) / (LINED_FAR - LINED_NEAR));
+    }
+
+    // What 'a' and 'b' cost by standing closer than parts want to.
+    double crowdedCost(const QRectF &a, const QRectF &b) const
+    {
+        const double gap = std::max({a.left() - b.right(), b.left() - a.right(),
+                                     a.top() - b.bottom(), b.top() - a.bottom(), 0.0});
+        return CROWDED_COST * std::max(0.0, m_easyGap - gap);
+    }
+
+    // What 'item' at 'place' and 'other' at 'otherPlace' cost together: out
+    // of line, turned across one another, too close.
+    double pairCost(int item, const PartPlace &place, int other, const PartPlace &otherPlace) const
+    {
+        const QRectF a = covers(item, place);
+        const QRectF b = covers(other, otherPlace);
+        double cost = linedCost(a.center(), b.center());
+        if (m_items[item].footprint == m_items[other].footprint
+            && place.quarter % 2 != otherPlace.quarter % 2)
+            cost += ACROSS_COST;
+        return cost + crowdedCost(a, b);
+    }
+
+    // How much 'moves' change what the parts cost two by two.
+    double pairsChange(const std::vector<Move> &moves) const
+    {
+        double delta = 0;
+        for (std::size_t k = 0; k < moves.size(); ++k) {
+            const int item = moves[k].item;
+            for (int other = 0; other < int(m_items.size()); ++other) {
+                // Two parts moved together count once.
+                const bool counted =
+                    std::any_of(moves.begin(), moves.begin() + std::ptrdiff_t(k),
+                                [other](const Move &move) { return move.item == other; });
+                if (other == item || counted)
+                    continue;
+                if (const PartPlace *place = placeOf(other, moves))
+                    delta += pairCost(item, moves[k].place, other, *place);
+                if (m_active[item] && m_active[other])
+                    delta -= pairCost(item, m_places[item], other, m_places[other]);
+            }
+        }
+        return delta;
+    }
+
+    // What 'item' at 'place' costs by itself: out of line with the parts that
+    // stay or too close to them and to the holes, a connector away from the edge, the pads of any other part too near it (ESCAPE_TRACKS).
+    double ownCost(int item, const PartPlace &place) const
+    {
+        const QRectF rect = covers(item, place);
+        double beside = 0;
+        for (const QPointF &middle : m_fixedMiddles)
+            beside += linedCost(rect.center(), middle);
+        for (const QRectF &body : m_fixedBodies)
+            beside += crowdedCost(rect, body);
+        return beside + edgeCost(item, place);
+    }
+
     // What 'item' at 'place' costs by the edge: a connector away from it,
     // the pads of any other part too near it.
     double edgeCost(int item, const PartPlace &place) const
@@ -766,41 +983,44 @@ private:
         double delta = 0;
         for (std::size_t a = 0; a < nets.size(); ++a) {
             edges[a] = netEdges(nets[a], moves);
-            delta += edgesLength(edges[a]) - m_lengths[nets[a]];
+            delta += m_weights[nets[a]] * (edgesLength(edges[a]) - m_lengths[nets[a]]);
         }
-        int crossed = 0;
         for (std::size_t a = 0; a < nets.size(); ++a) {
             const std::vector<QLineF> &before = m_edges[nets[a]];
             for (int other = 0; other < int(m_edges.size()); ++other) {
                 if (m_edges[other].empty()
                     || std::find(nets.begin(), nets.end(), other) != nets.end())
                     continue;
-                crossed += crossings(edges[a], m_edges[other]) - crossings(before, m_edges[other]);
+                delta += crossingCost(nets[a], other)
+                         * (crossings(edges[a], m_edges[other])
+                            - crossings(before, m_edges[other]));
             }
             for (std::size_t b = a + 1; b < nets.size(); ++b)
-                crossed += crossings(edges[a], edges[b])
-                           - crossings(before, m_edges[nets[b]]);
+                delta += crossingCost(nets[a], nets[b])
+                         * (crossings(edges[a], edges[b]) - crossings(before, m_edges[nets[b]]));
         }
-        delta += CROSSING_COST * crossed;
         // Lines over pads: those of the nets moved, and those of the other
         // nets over the pads of the parts moved.
-        int hit = 0;
         for (std::size_t a = 0; a < nets.size(); ++a)
-            hit += padHits(edges[a], nets[a], moves) - padHits(m_edges[nets[a]], nets[a], {});
+            delta += PAD_COST * m_weights[nets[a]]
+                     * (padHits(edges[a], nets[a], moves)
+                        - padHits(m_edges[nets[a]], nets[a], {}));
         for (int other = 0; other < int(m_edges.size()); ++other) {
             if (m_edges[other].empty() || std::find(nets.begin(), nets.end(), other) != nets.end())
                 continue;
+            int hit = 0;
             for (const Move &move : moves) {
                 hit += itemHits(m_edges[other], other, move.item, move.place);
                 if (m_active[move.item])
                     hit -= itemHits(m_edges[other], other, move.item, m_places[move.item]);
             }
+            delta += PAD_COST * m_weights[other] * hit;
         }
-        delta += PAD_COST * hit;
+        delta += pairsChange(moves);
         for (const Move &move : moves) {
-            delta += edgeCost(move.item, move.place);
+            delta += ownCost(move.item, move.place);
             if (m_active[move.item])
-                delta -= edgeCost(move.item, m_places[move.item]);
+                delta -= ownCost(move.item, m_places[move.item]);
         }
         return delta;
     }
@@ -836,8 +1056,28 @@ private:
         return Point{snapToGrid(mmToNm(at.x()), m_step), snapToGrid(mmToNm(at.y()), m_step)};
     }
 
-    // Each part put where it costs least, the one tied most to what is on
-    // the board first; one without room at any point of the board's grid
+    // Whether 'item' is put on the board before 'other', tied to what is
+    // there by 'ties' and 'otherTies' nets: one left without room before,
+    // then, at every other start, large ones, in an order of the start's own,
+    // and the one tied more; at the others in an order of their own alone.
+    // On a tight board the annealing moves the large parts little, so each
+    // start has to put them down in another way.
+    bool goesBefore(int item, int ties, int other, int otherTies) const
+    {
+        if (m_first[item] != m_first[other])
+            return m_first[item] > m_first[other];
+        if (m_start % 2 == 1) {
+            const bool large = m_items[item].large;
+            if (large != m_items[other].large)
+                return large;
+            if (!large && ties != otherTies)
+                return ties > otherTies;
+        }
+        return m_rank[item] < m_rank[other];
+    }
+
+    // Each part put where it costs least, in the order of goesBefore();
+    // one without room at any point of the board's grid
     // stays off it, or where it stood (Item::stood).
     bool seed()
     {
@@ -907,8 +1147,7 @@ private:
                 if (tried[i])
                     continue;
                 const int t = ties(i);
-                if (item < 0 || t > itemTies
-                    || (t == itemTies && m_items[i].nets.size() > m_items[item].nets.size())) {
+                if (item < 0 || goesBefore(i, t, item, itemTies)) {
                     item = i;
                     itemTies = t;
                 }
@@ -1038,6 +1277,7 @@ private:
             }
         }
         m_places = bestPlaces;
+        measureNets();
         return !stopped;
     }
 
@@ -1058,9 +1298,10 @@ private:
     std::vector<KeptOut> m_keepOuts;
     QRectF m_bounds;
     Coord m_step = 1;
-    // In millimetres: the gap between parts, from the edge, and the
-    // clearance of copper.
+    // In millimetres: the gap parts keep and the one they want, so that a
+    // track fits between; from the edge; and the clearance of copper.
     double m_gap = 0;
+    double m_easyGap = 0;
     double m_margin = 0;
     double m_clearance = 0;
     double m_trackReach = 0;
@@ -1076,7 +1317,17 @@ private:
     // By net: the pads of what stays, the parts to place on it.
     std::vector<std::vector<QPointF>> m_fixedPads;
     std::vector<std::vector<int>> m_netItems;
+    // By net: how much it counts (FULL_WEIGHT_CONNECTIONS).
+    std::vector<double> m_weights;
+    // The middles of the parts that stay, which the others line up with, and
+    // what those and the holes cover, which they keep off (crowdedCost()).
+    std::vector<QPointF> m_fixedMiddles;
+    std::vector<QRectF> m_fixedBodies;
     std::vector<Item> m_items;
+    // How many times each part was left without room by a seed.
+    std::vector<int> m_first;
+    // The place of each part in the order of this start (goesBefore()).
+    std::vector<int> m_rank;
     // Where each part stands, whether it is on the board yet, and whether it
     // was kept where it stood (Item::stood), given no new place.
     std::vector<PartPlace> m_places;
@@ -1087,6 +1338,7 @@ private:
     std::vector<double> m_lengths;
     int m_totalSteps = 0;
     int m_progressTotal = 0;
+    int m_progressDone = 0;
     std::function<bool(int, int)> m_progress;
 };
 
@@ -1127,9 +1379,18 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
         return progress(base + std::min(share, PROGRESS_SHARE), total);
     };
     // The placing the autorouter leaves least to do on wins, the first of
-    // those alike; its trial tracks are not kept.
+    // those alike; its trial tracks are not kept. With no trials the one that
+    // costs least wins.
+    bool trials = true;
     bool found = false;
-    int bestScore = 0;
+    double bestScore = 0;
+    const auto consider = [&](const AutoplaceResult &placed, double score) {
+        if (found && score >= bestScore)
+            return;
+        found = true;
+        bestScore = score;
+        result = placed;
+    };
     // The least work a finished trial took: the questions its routing asked
     // 'progress', which are the same on any machine.
     qint64 least = -1;
@@ -1145,6 +1406,10 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
         }
         const AutoplaceResult placed = placer.result();
         base += PROGRESS_SHARE;
+        if (!trials) {
+            consider(placed, placer.score());
+            continue;
+        }
         Design trial = cleared;
         trial.board = placed.board;
         QElapsedTimer clock;
@@ -1167,23 +1432,19 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
             result.stopped = true;
             return result;
         }
-        // Kept unless one routes within its work; when the first does not,
-        // the board is too big for trials and no more placings are made.
-        if (candidate == 0)
-            result = placed;
-        if (tooSlow && candidate == 0)
-            break;
-        if (tooSlow)
+        if (tooSlow) {
+            // When the first does not route within its work, the board is too
+            // big for trials.
+            if (candidate == 0) {
+                trials = false;
+                consider(placed, placer.score());
+            }
             continue;
-        least = least < 0 ? done : std::min(least, done);
-        const int score = routed.unrouted * UNROUTED_WEIGHT + routed.links + routed.vias;
-        if (!found || score < bestScore) {
-            found = true;
-            bestScore = score;
-            result = placed;
         }
-        if (score == 0)
-            break;
+        least = least < 0 ? done : std::min(least, done);
+        consider(placed, routed.unrouted * UNROUTED_WEIGHT
+                             + (routed.links + routed.vias) * LINK_OR_VIA_WEIGHT
+                             + placer.score());
     }
     return result;
 }
