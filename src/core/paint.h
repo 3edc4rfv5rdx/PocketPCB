@@ -399,6 +399,8 @@ struct ContactLabelPlace
     TextAlign align = TextAlign::Left;
 };
 QList<ContactLabelPlace> contactLabelPlaces(const Placement &placement, const Footprint &footprint);
+// A rectangle surely holding that text as it is drawn, in millimetres.
+QRectF contactLabelRect(const ContactLabelPlace &place);
 // Where that text stands on the board: the placement's point and the
 // text's offset.
 Point placementTextPoint(const Placement &placement, ComponentText text);

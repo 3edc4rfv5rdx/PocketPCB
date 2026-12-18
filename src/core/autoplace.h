@@ -78,8 +78,9 @@ struct TrialWork
 
 // The board of 'design' with the parts partsToPlace() gives placed; the
 // board as it is when there are none or the outline is missing or wrong
-// (outlineProblem()). 'progress', when set, is told how far it is, of a
-// whole that does not change; false stops it. The same design gives the
+// (outlineProblem()). The texts of the parts placed are put clear
+// (withTextsClear()). 'progress', when set, is told how far it is, of
+// a whole that does not change; false stops it. The same design gives the
 // same board.
 AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
                            const std::function<bool(int done, int total)> &progress = {},

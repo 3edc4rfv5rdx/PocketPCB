@@ -7,6 +7,7 @@
 #include "outline.h"
 #include "paint.h"
 #include "ratsnest.h"
+#include "textplace.h"
 #include "trackedit.h"
 
 #include <QElapsedTimer>
@@ -1577,13 +1578,15 @@ QSet<ObjectId> partsToPlace(const Design &design, const QSet<ObjectId> &chosen)
     return parts;
 }
 
-AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
-                           const std::function<bool(int done, int total)> &progress,
-                           const TrialWork &work)
+namespace {
+
+// autoplaced() for the parts 'movable', their texts as they fall.
+AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
+                            const std::function<bool(int done, int total)> &progress,
+                            const TrialWork &work)
 {
     AutoplaceResult result;
     result.board = design.board;
-    const QSet<ObjectId> movable = partsToPlace(design, chosen);
     if (movable.isEmpty() || outlinePolygon(design.board).isEmpty())
         return result;
     // The tracks of the parts placed go, as when they are taken off.
@@ -1667,6 +1670,22 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
                              + (routed.links + routed.vias) * LINK_OR_VIA_WEIGHT
                              + placer.score());
     }
+    return result;
+}
+
+} // namespace
+
+AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
+                           const std::function<bool(int done, int total)> &progress,
+                           const TrialWork &work)
+{
+    const QSet<ObjectId> movable = partsToPlace(design, chosen);
+    AutoplaceResult result = bestPlacing(design, movable, progress, work);
+    // Not of those left beside the board.
+    Design done = design;
+    done.board = result.board;
+    const QSet<ObjectId> placed = movable - partsToPlace(done, {});
+    result.board = withTextsClear(result.board, design.library, placed);
     return result;
 }
 

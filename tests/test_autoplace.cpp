@@ -305,6 +305,31 @@ private slots:
         QVERIFY(rect(0).adjusted(-4, -4, 4, 4).intersects(rect(1)));
     }
 
+    // The designators of the parts placed come apart, off one another and
+    // off the other parts, though each stands on its neighbour at first.
+    void designatorsOfPlacedAreClear()
+    {
+        Design design = emptyBoard();
+        QSet<ObjectId> ids;
+        for (int i = 0; i < 6; ++i) {
+            ids.insert(addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                               mm(100, 10 * i), QStringLiteral("A"), QStringLiteral("B")));
+            design.board.placements.last().refAt = mm(0, 2.54);
+        }
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 6);
+        for (const Placement &one : result.board.placements) {
+            const QRectF text = placementTextRect(one, ComponentText::Designator);
+            QVERIFY(boardRect().contains(text));
+            for (const Placement &other : result.board.placements) {
+                if (other.id == one.id)
+                    continue;
+                QVERIFY(!text.intersects(placementTextRect(other, ComponentText::Designator)));
+                QVERIFY(!text.intersects(placementBodyRect(other, design.library)));
+            }
+        }
+    }
+
     // On a board not much bigger, a large part tied to nothing finds
     // room beside the small ones joined to each other, whether it stood on
     // the board or not, and nothing lies over it.

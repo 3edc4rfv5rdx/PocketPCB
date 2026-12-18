@@ -1,0 +1,141 @@
+#include "textplace.h"
+
+#include "outline.h"
+#include "paint.h"
+#include "project.h"
+
+#include <QtTest>
+
+using namespace ppcb;
+
+namespace {
+
+Point mm(double x, double y)
+{
+    return Point{mmToNm(x), mmToNm(y)};
+}
+
+// A footprint "fp" with pads at (-2.54, 0) and (2.54, 0) mm, 1.6 mm round.
+Library library()
+{
+    Footprint footprint;
+    for (const int way : {-1, 1}) {
+        Pad pad;
+        pad.number = way < 0 ? QStringLiteral("1") : QStringLiteral("2");
+        pad.at = mm(2.54 * way, 0);
+        pad.sizeX = mmToNm(1.6);
+        pad.sizeY = mmToNm(1.6);
+        pad.hole = mmToNm(0.8);
+        footprint.pads.append(pad);
+    }
+    Library result;
+    result.footprints.insert(QStringLiteral("fp"), footprint);
+    return result;
+}
+
+// A board 40 by 30 mm with its top left corner at the origin.
+Board emptyBoard()
+{
+    Board board;
+    board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+    return board;
+}
+
+ObjectId addPart(Board &board, const QString &designator, const Point &at, const Point &refAt)
+{
+    Placement placement;
+    placement.id = newObjectId();
+    placement.component = newObjectId();
+    placement.footprint = QStringLiteral("fp");
+    placement.designator = designator;
+    placement.at = at;
+    placement.refAt = refAt;
+    board.placements.append(placement);
+    return placement.id;
+}
+
+QRectF textOf(const Board &board, int index, ComponentText text = ComponentText::Designator)
+{
+    return placementTextRect(board.placements.at(index), text);
+}
+
+} // namespace
+
+class TestTextPlace : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // A designator that covers nothing stays where the user put it.
+    void aClearTextStays()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 15), mm(3, -4));
+        const ObjectId r2 = addPart(board, QStringLiteral("R2"), mm(20, 25), mm(0, -2));
+        QCOMPARE(withTextsClear(board, library(), {r1, r2}), board);
+    }
+
+    // Of two designators one over the other, one moves; both are clear.
+    void textsComeApart()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 12), mm(0, 2));
+        const ObjectId r2 = addPart(board, QStringLiteral("R2"), mm(20, 16), mm(0, -2));
+        const Board clear = withTextsClear(board, library(), {r1, r2});
+        QVERIFY(!textOf(clear, 0).intersects(textOf(clear, 1)));
+        for (int i = 0; i < 2; ++i)
+            QVERIFY(!textOf(clear, i).intersects(
+                placementBodyRect(clear.placements.at(1 - i), library())));
+    }
+
+    // Off a pad of its own part, and back from over the edge of the board.
+    void offThePadsAndOnTheBoard()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 15), mm(2.54, 0));
+        const ObjectId r2 = addPart(board, QStringLiteral("R2"), mm(5, 2), mm(0, -2.5));
+        const Board clear = withTextsClear(board, library(), {r1, r2});
+        QVERIFY(!textOf(clear, 0).intersects(QRectF(21.74, 14.2, 1.6, 1.6)));
+        QVERIFY(QRectF(0, 0, 40, 30).contains(textOf(clear, 1)));
+    }
+
+    // Only the texts of the parts asked for move; they keep off the others.
+    void othersStay()
+    {
+        Board board = emptyBoard();
+        addPart(board, QStringLiteral("R1"), mm(20, 12), mm(0, 2));
+        const ObjectId r2 = addPart(board, QStringLiteral("R2"), mm(20, 16), mm(0, -2));
+        const Board clear = withTextsClear(board, library(), {r2});
+        QCOMPARE(clear.placements.at(0), board.placements.at(0));
+        QCOMPARE(clear.placements.at(1).at, board.placements.at(1).at);
+        QVERIFY(!textOf(clear, 0).intersects(textOf(clear, 1)));
+    }
+
+    // The value shown moves too, off the designator of its own part.
+    void theValueMovesToo()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 15), mm(0, -2));
+        Placement &placement = board.placements.last();
+        placement.value = QStringLiteral("10k");
+        placement.showValue = true;
+        placement.valueAt = placement.refAt;
+        const Board clear = withTextsClear(board, library(), {r1});
+        QVERIFY(!textOf(clear, 0).intersects(textOf(clear, 0, ComponentText::Value)));
+    }
+
+    // Where there is no room for all, it still ends, the same every time.
+    void crowdedEndsAlike()
+    {
+        Board board = emptyBoard();
+        QSet<ObjectId> ids;
+        for (int i = 0; i < 30; ++i)
+            ids.insert(addPart(board, QStringLiteral("R%1").arg(100 + i),
+                               mm(5 + 7 * (i % 5), 3 + 1.9 * (i / 5)), Point()));
+        const Board clear = withTextsClear(board, library(), ids);
+        QCOMPARE(withTextsClear(board, library(), ids), clear);
+    }
+};
+
+QTEST_APPLESS_MAIN(TestTextPlace)
+#include "test_textplace.moc"

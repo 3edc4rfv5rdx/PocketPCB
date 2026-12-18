@@ -2089,6 +2089,13 @@ QList<ContactLabelPlace> contactLabelPlaces(const Placement &placement, const Fo
     return places;
 }
 
+QRectF contactLabelRect(const ContactLabelPlace &place)
+{
+    return place.turn
+        .mapRect(textBounds(QPointF(0, 0), place.text, PLACEHOLDER_TEXT_HEIGHT, place.align))
+        .translated(place.at);
+}
+
 Point placementTextPoint(const Placement &placement, ComponentText text)
 {
     return placement.at
