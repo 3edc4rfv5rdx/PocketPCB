@@ -140,6 +140,28 @@ bool newTracksJoined(const Board &before, const Board &board, const Library &lib
     return true;
 }
 
+// What DRC finds wrong with the gaps of a track of 'board' laid on the board
+// of 'design': empty when every one keeps its clearance.
+QString newTrackTooNear(const Design &design, const Board &board)
+{
+    Design after = design;
+    after.board = board;
+    for (const DrcProblem &problem : drcProblems(after)) {
+        if (problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance)
+            continue;
+        for (const DrcItem &item : problem.items) {
+            if (item.kind == DrcItem::Kind::Track
+                && findById(design.board.tracks, item.id) == nullptr)
+                return QStringLiteral("gap %1 of %2 mm at %3, %4")
+                    .arg(nmToMm(problem.actual))
+                    .arg(nmToMm(problem.required))
+                    .arg(nmToMm(problem.at.x))
+                    .arg(nmToMm(problem.at.y));
+        }
+    }
+    return QString();
+}
+
 } // namespace
 
 class TestAutoroute : public QObject
@@ -267,21 +289,51 @@ private slots:
         design.board.tracks = {above, below, aboveBottom, belowBottom};
         const AutorouteResult result = autorouted(design);
         QCOMPARE(result.unrouted, 0);
-        Design after = design;
-        after.board = result.board;
-        for (const DrcProblem &problem : drcProblems(after)) {
-            if (problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance)
-                continue;
-            for (const DrcItem &item : problem.items) {
-                QVERIFY2(item.kind != DrcItem::Kind::Track
-                             || findById(design.board.tracks, item.id) != nullptr,
-                         qPrintable(QStringLiteral("gap %1 of %2 mm at %3, %4")
-                                        .arg(nmToMm(problem.actual))
-                                        .arg(nmToMm(problem.required))
-                                        .arg(nmToMm(problem.at.x))
-                                        .arg(nmToMm(problem.at.y))));
-            }
+        const QString near = newTrackTooNear(design, result.board);
+        QVERIFY2(near.isEmpty(), qPrintable(near));
+    }
+
+    // Pad 1 of the left part has tracks of W 0.35 mm over it on both sides;
+    // a track 2 mm wide, wider than the pad, would come within 0.15 mm of
+    // them at its middle: it starts there narrower.
+    void aTrackWiderThanItsPadKeepsItsClearanceThere()
+    {
+        Design design = twoParts();
+        for (NetClass &netClass : design.project.netClasses)
+            netClass.trackWidth = mmToNm(2);
+        design.project.rules.trackWidths = {mmToNm(0.5), mmToNm(2)};
+        design.project.powerClass = design.project.defaultClass;
+        Track above = wall(BoardSide::Top);
+        above.from = mm(6, 13.84);
+        above.to = mm(9.2, 13.84);
+        Track aboveBottom = above;
+        aboveBottom.id = newObjectId();
+        aboveBottom.side = BoardSide::Bottom;
+        design.board.tracks = {above, aboveBottom};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        const QString near = newTrackTooNear(design, result.board);
+        QVERIFY2(near.isEmpty(), qPrintable(near));
+    }
+
+    // A wall of W on the bottom and another on the top 4 mm before it. A via
+    // of 1 mm has room between them, but not a track 3 mm wide on either
+    // side of it: the connection is left, not laid too near.
+    void aTrackWiderThanItsViaNeedsItsOwnRoomThere()
+    {
+        Design design = twoParts();
+        for (NetClass &netClass : design.project.netClasses) {
+            netClass.trackWidth = mmToNm(3);
+            netClass.viaSize = mmToNm(1);
+            netClass.viaDrill = mmToNm(0.5);
         }
+        design.project.rules.trackWidths = {mmToNm(3)};
+        Track top = wall(BoardSide::Top);
+        top.from.x = top.to.x = mm(16, 0).x;
+        design.board.tracks = {top, wall(BoardSide::Bottom)};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 1);
+        QCOMPARE(result.board, design.board);
     }
 
     void aConnectionGoesOnFromATrackInsteadOfBesideIt()

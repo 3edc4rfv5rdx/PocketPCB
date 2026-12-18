@@ -488,6 +488,13 @@ private:
         }
     }
     void buildGrid();
+    // The copper 'piece' of 'net' on 'side' keeps the room the rules ask from
+    // the copper of other nets, the holes, the edge of the board and the
+    // keep-out areas, or comes no nearer to them than 'own', the copper of
+    // its net it joins, does already. 'pads' are those of the board, the
+    // pads of its wire links among them (padPoints()).
+    bool keepsRoom(const CopperShape &piece, BoardSide side, const QString &net,
+                   const CopperShape &own, const QList<PadPoint> &pads) const;
 
     const Design &m_design;
     // The classes of the nets, for the clearance between two of them.
@@ -668,6 +675,55 @@ void Router::buildGrid()
     }
 }
 
+bool Router::keepsRoom(const CopperShape &piece, BoardSide side, const QString &net,
+                       const CopperShape &own, const QList<PadPoint> &pads) const
+{
+    // Two gaps this much apart, in millimetres, are the same.
+    constexpr double SAME_GAP = 1e-6;
+    const auto clear = [&piece, &own](const CopperShape &other, double room) {
+        const double apart = copperApart(piece, other) + SAME_GAP;
+        return apart >= room || apart >= copperApart(own, other);
+    };
+    const auto clearOfNet = [&](const CopperShape &other, const QString &otherNet) {
+        return clear(other, nmToMm(m_classes.clearanceBetween(net, otherNet)));
+    };
+    for (const PadPoint &pad : pads) {
+        if (pad.on(side) && pad.net != net && !clearOfNet(pad.copper, pad.net))
+            return false;
+    }
+    for (const Track &track : m_board.tracks) {
+        if (track.side == side && track.net != net
+            && !clearOfNet(CopperShape::line(toMm(track.from), toMm(track.to),
+                                             nmToMm(track.width) / 2),
+                           track.net))
+            return false;
+    }
+    for (const Via &via : m_board.vias) {
+        if (via.net != net && !clearOfNet(CopperShape::round(via.at, via.size), via.net))
+            return false;
+    }
+    const Rules &rules = m_design.project.rules;
+    for (const MountingHole &hole : m_board.holes) {
+        if (!(hole.ring > 0 && holePadOn(m_board, hole, side))
+            && !clear(CopperShape::round(hole.at, drilledDiameter(hole.drill, rules)),
+                      nmToMm(rules.clearance)))
+            return false;
+    }
+    for (const QPolygonF &edge : m_edgeLines) {
+        for (int i = 0; i + 1 < edge.size(); ++i) {
+            if (!clear(CopperShape::line(edge.at(i), edge.at(i + 1), 0), m_edgeRoom))
+                return false;
+        }
+    }
+    for (const Zone &zone : m_board.zones) {
+        if (zone.kind == ZoneKind::KeepOut && copperOn(zone.sides, side)
+            && copperInArea(toPolygon(zone.points), piece)
+            && !copperInArea(toPolygon(zone.points), own))
+            return false;
+    }
+    return true;
+}
+
 bool Router::route(const RatsnestLine &line)
 {
     if (m_laid.contains(lineKey(line)))
@@ -718,27 +774,44 @@ bool Router::route(const RatsnestLine &line)
     const int net = netIndex(line.net);
 
     // The copper of the two groups the line joins: the way may start from
-    // and end on any of it, the pads, the vias and the tracks laid, whatever
-    // lies round it, so a connection goes on from a track there instead of
+    // and end on any of it, the pads, the vias and the tracks laid, where a
+    // track there comes no nearer to anything than it may or than that copper
+    // is (ownOpen()), so a connection goes on from a track there instead of
     // running beside it. Each node is tied to the point of copper it stands
-    // for, the middle of a pad, or itself on a track.
+    // for, the middle of a pad, or itself on a track, and to that copper.
+    struct OwnCopper
+    {
+        Point at;
+        CopperShape shape;
+    };
+    const QList<PadPoint> padsThere = padPoints(m_board, library);
     QList<GridNode> starts;
     QList<GridNode> goals;
-    QHash<qint64, Point> own;
-    const auto take = [&](int group, const Point &at, int layer, const Point &copper) {
+    QHash<qint64, OwnCopper> own;
+    const auto take = [&](int group, const Point &at, int layer, const Point &copper,
+                          const CopperShape &shape) {
         if (layer < 0 || (group != fromGroup && group != toGroup))
             return;
         const GridNode node = m_grid->nearest(at, layer);
         if (!m_grid->contains(node) || own.contains(m_grid->key(node)))
             return;
         (group == fromGroup ? starts : goals).append(node);
-        own.insert(m_grid->key(node), copper);
+        own.insert(m_grid->key(node), OwnCopper{copper, shape});
+    };
+    // The copper of a pad, of its net and at its point.
+    const auto shapeOfPad = [&padsThere](const NetPad &pad) {
+        for (const PadPoint &there : padsThere) {
+            if (there.at == pad.at && there.net == pad.net)
+                return there.copper;
+        }
+        return CopperShape::round(pad.at, std::min(pad.sizeX, pad.sizeY));
     };
     for (int i = 0; i < pads.size(); ++i) {
-        if (pads.at(i).top)
-            take(groups.at(i), pads.at(i).at, layerOf(BoardSide::Top), pads.at(i).at);
-        if (pads.at(i).bottom)
-            take(groups.at(i), pads.at(i).at, layerOf(BoardSide::Bottom), pads.at(i).at);
+        const NetPad &pad = pads.at(i);
+        for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+            if (side == BoardSide::Top ? pad.top : pad.bottom)
+                take(groups.at(i), pad.at, layerOf(side), pad.at, shapeOfPad(pad));
+        }
     }
     const int trackCount = int(joining.tracks.size());
     for (int t = 0; t < trackCount; ++t) {
@@ -754,13 +827,15 @@ bool Router::route(const RatsnestLine &line)
         const Coord count = onGrid && length > 0 ? length / m_step : 1;
         for (Coord k = 0; k <= count; ++k) {
             const Point at{track.from.x + way.x / count * k, track.from.y + way.y / count * k};
-            take(group, at, layer, onGrid ? m_grid->point(m_grid->nearest(at, layer)) : at);
+            take(group, at, layer, onGrid ? m_grid->point(m_grid->nearest(at, layer)) : at,
+                 CopperShape::line(toMm(track.from), toMm(track.to), nmToMm(track.width) / 2));
         }
     }
     for (int v = 0; v < joining.vias.size(); ++v) {
         const int group = groups.at(pads.size() + trackCount + v);
+        const Via &via = joining.vias.at(v);
         for (int layer = 0; layer < m_grid->layers(); ++layer)
-            take(group, joining.vias.at(v).at, layer, joining.vias.at(v).at);
+            take(group, via.at, layer, via.at, CopperShape::round(via.at, via.size));
     }
     // A line to an area ends where the way first comes into its piece: the
     // nodes of it a track may go through with one beside them outside it;
@@ -790,7 +865,8 @@ bool Router::route(const RatsnestLine &line)
                 if (!edge)
                     continue;
                 nodes.append(node);
-                own.insert(m_grid->key(node), m_grid->point(node));
+                const Point at = m_grid->point(node);
+                own.insert(m_grid->key(node), OwnCopper{at, CopperShape::round(at, 0)});
             }
         }
     };
@@ -810,9 +886,43 @@ bool Router::route(const RatsnestLine &line)
         return GridNode{node.column, node.row, node.layer % sides};
     };
     const auto thinner = [sides](const GridNode &node) { return node.layer / sides; };
-    const auto open = [&grid, &own, &levels, net, onGrid, thinner](const GridNode &node) {
-        return own.contains(grid.key(onGrid(node)))
-               || grid.usable(onGrid(node), net, levels.at(thinner(node)));
+    // The track from the node 'from' of the copper of the line's own to 'to',
+    // a point beside it, as wide as 'from' is laid, keeps its room
+    // (keepsRoom()). Kept once asked: nothing is laid while the way is sought.
+    QHash<std::pair<qint64, std::pair<Coord, Coord>>, bool> ownAsked;
+    const auto ownClear = [&](const GridNode &from, const Point &to) {
+        const std::pair<qint64, std::pair<Coord, Coord>> asked{
+            (grid.key(onGrid(from)) * widths.size()) + thinner(from), {to.x, to.y}};
+        const auto found = ownAsked.constFind(asked);
+        if (found != ownAsked.constEnd())
+            return *found;
+        const double half = nmToMm(widths.at(thinner(from))) / 2;
+        const bool clear =
+            keepsRoom(CopperShape::line(toMm(grid.point(onGrid(from))), toMm(to), half),
+                      sideOf(onGrid(from).layer), line.net,
+                      own.constFind(grid.key(onGrid(from)))->shape, padsThere);
+        ownAsked.insert(asked, clear);
+        return clear;
+    };
+    const auto usable = [&grid, &levels, net, onGrid, thinner](const GridNode &node) {
+        return grid.usable(onGrid(node), net, levels.at(thinner(node)));
+    };
+    // A node of its own copper: the piece from there to the point of copper
+    // it stands for.
+    const auto ownOpen = [&](const GridNode &node) {
+        const Point at = own.constFind(grid.key(onGrid(node)))->at;
+        return (at == grid.point(onGrid(node)) && usable(node)) || ownClear(node, at);
+    };
+    const auto open = [&](const GridNode &node) {
+        return own.contains(grid.key(onGrid(node))) ? ownOpen(node) : usable(node);
+    };
+    // A step from 'a' to 'b' beside it, both open. The grid knows how near it
+    // comes only when a track may go through both ends (RouteGrid::passable()).
+    const auto stepOpen = [&](const GridNode &a, const GridNode &b) {
+        if (!grid.passable(onGrid(a), onGrid(b), net, levels.at(thinner(b))))
+            return false;
+        return (usable(a) || ownClear(a, grid.point(onGrid(b))))
+               && (usable(b) || ownClear(b, grid.point(onGrid(a))));
     };
     // The way may start and end at any width.
     const auto everyWidth = [&widths, sides](const QList<GridNode> &nodes) {
@@ -824,6 +934,7 @@ bool Router::route(const RatsnestLine &line)
         return result;
     };
     starts = everyWidth(starts);
+    starts.removeIf([&open](const GridNode &node) { return !open(node); });
     goals = everyWidth(goals);
     GridRouteRules rules;
     rules.keepGoing = m_keepGoing;
@@ -840,9 +951,9 @@ bool Router::route(const RatsnestLine &line)
     // The bottom preferred: the top dear, the bottom any way along.
     const bool preferBottom = m_design.project.routePreferBottom && sides == 2;
     const int bottom = layerOf(BoardSide::Bottom);
-    rules.stepCost = [&open, &grid, &levels, net, preferBottom, bottom, sides, onGrid,
+    rules.stepCost = [&open, &stepOpen, &grid, &levels, net, preferBottom, bottom, sides, onGrid,
                       thinner](const GridNode &a, const GridNode &b) {
-        if (!open(b) || !grid.passable(onGrid(a), onGrid(b), net, levels.at(thinner(b))))
+        if (!open(b) || !stepOpen(a, b))
             return -1;
         const bool near = grid.crowded(onGrid(b), net, levels.at(thinner(b)));
         const int crowded = (near ? CROWDED_COST : 0) + thinner(b) * NECK_STEP_COST;
@@ -859,7 +970,6 @@ bool Router::route(const RatsnestLine &line)
             return crowded + ACROSS_GRAIN_COST;
         return crowded;
     };
-    const QList<PadPoint> padsThere = padPoints(m_board, library);
     // The nodes where a via would touch a pad of its own net on one side only,
     // an SMD one: the solder of the pad would run off into its hole. The pads
     // of other nets keep it off by their clearance.
@@ -889,8 +999,9 @@ bool Router::route(const RatsnestLine &line)
         if (onGrid(to).layer == onGrid(at).layer)
             return open(to) ? neckChangeCost : -1;
         // A via, between tracks of the class's width, needs room for its
-        // own copper at the node on both sides (the level of its size).
-        if (thinner(at) != 0 || thinner(to) != 0
+        // own copper at the node on both sides (the level of its size), and
+        // the track going on from it, which may be wider, its own.
+        if (thinner(at) != 0 || thinner(to) != 0 || !open(to)
             || onSmdPad.contains(grid.key(GridNode{at.column, at.row, 0})))
             return -1;
         for (int side = 0; side < sides; ++side) {
@@ -1118,7 +1229,7 @@ bool Router::route(const RatsnestLine &line)
         markTrack(track);
     };
     const QList<GridNode> corners = gridCorners(path);
-    layTrack(own.value(grid.key(onGrid(corners.first()))), grid.point(corners.first()),
+    layTrack(own.value(grid.key(onGrid(corners.first()))).at, grid.point(corners.first()),
              corners.first());
     for (int i = 1; i < corners.size(); ++i) {
         const GridNode &a = corners.at(i - 1);
@@ -1156,7 +1267,7 @@ bool Router::route(const RatsnestLine &line)
         m_board.vias.append(via);
         markVia(via);
     }
-    layTrack(grid.point(corners.last()), own.value(grid.key(onGrid(corners.last()))),
+    layTrack(grid.point(corners.last()), own.value(grid.key(onGrid(corners.last()))).at,
              corners.last());
     // What was laid cuts the fills of the areas of other nets: made again,
     // so that what they no longer join is laid too.
