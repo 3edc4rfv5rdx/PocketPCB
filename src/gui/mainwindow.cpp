@@ -8,6 +8,7 @@
 #include "boardeditor.h"
 #include "printdialog.h"
 #include "bompanel.h"
+#include "boardcopper.h"
 #include "canvasview.h"
 #include "designviewitem.h"
 #include "differencespanel.h"
@@ -37,6 +38,7 @@
 #include "sheeteditor.h"
 #include "sheettabs.h"
 #include "swatches.h"
+#include "textplace.h"
 #include "toolicons.h"
 #include "updater.h"
 #include "version.h"
@@ -862,6 +864,9 @@ void MainWindow::createMenus()
     QAction *shortenAction = editMenu->addAction(shortenTitle());
     shortenAction->setObjectName(QStringLiteral("actionShorten"));
     connect(shortenAction, &QAction::triggered, this, &MainWindow::shortenConnections);
+    QAction *textsApartAction = editMenu->addAction(textsApartTitle());
+    textsApartAction->setObjectName(QStringLiteral("actionTextsApart"));
+    connect(textsApartAction, &QAction::triggered, this, &MainWindow::moveTextsApart);
     QAction *routeAll = editMenu->addAction(tr("Route all"));
     routeAll->setObjectName(QStringLiteral("actionRouteAll"));
     connect(routeAll, &QAction::triggered, this, [this] { routeBoard(false); });
@@ -2663,16 +2668,19 @@ void MainWindow::createToolBar()
     hideButton->setMenu(hideMenu);
     hideButton->setPopupMode(QToolButton::MenuButtonPopup);
     // The autoplacer, before the autorouter.
-    // Its arrow shortens the connections of the parts as they stand.
+    // Its arrow shortens the connections of the parts as they stand, and
+    // moves their texts apart.
     QAction *autoplace = put("actionAutoplace", ToolIcon::Autoplace);
     QMenu *placeMenu = new QMenu(this);
     placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionShorten")));
+    placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionTextsApart")));
     auto *placeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoplace));
     Q_ASSERT(placeButton != nullptr);
     placeButton->setMenu(placeMenu);
     placeButton->setPopupMode(QToolButton::MenuButtonPopup);
     m_boardActions.append(autoplace);
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionShorten")));
+    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionTextsApart")));
     // The autorouter: the button lays every net, its arrow chooses which.
     QAction *autoroute =
         new QAction(BoardEditor::actionName(BoardEditor::Action::Autoroute), this);
@@ -3223,6 +3231,39 @@ void MainWindow::shortenConnections()
                     report + reportTable(shortenedRows(*done)), QMessageBox::Ok, this);
     setDetails(box, shortenedSteps(*done));
     box.exec();
+}
+
+QString MainWindow::textsApartTitle()
+{
+    return tr("Move texts apart");
+}
+
+void MainWindow::moveTextsApart()
+{
+    if (!m_boardEditor->isActive())
+        return;
+    if (m_document->isReadOnly()) {
+        showStatus(Document::readOnlyMessage());
+        return;
+    }
+    Design design = m_document->design();
+    QSet<ObjectId> ids = m_boardEditor->chosenPlacements();
+    if (ids.isEmpty()) {
+        for (const Placement &placement : design.board.placements)
+            ids.insert(placement.id);
+    }
+    // Those beside the board wait to be placed.
+    ids -= placementsOffBoard(design.board, design.library);
+    const QList<Placement> before = design.board.placements;
+    design.board = withTextsClear(design.board, design.library, ids);
+    int moved = 0;
+    for (int i = 0; i < before.size(); ++i) {
+        const Placement &placement = design.board.placements.at(i);
+        moved += int(placement.refAt != before.at(i).refAt)
+                 + int(placement.valueAt != before.at(i).valueAt);
+    }
+    m_document->change(textsApartTitle(), design);
+    showStatus(tr("Texts moved") + QStringLiteral(": %1").arg(moved));
 }
 
 void MainWindow::placeParts()

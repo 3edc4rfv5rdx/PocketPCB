@@ -844,6 +844,44 @@ private slots:
         QCOMPARE(checked(), QStringList({power}));
     }
 
+    // Move texts apart takes a designator off the pad it covers, on the
+    // board but not beside it, as one step.
+    void textsAreMovedApart()
+    {
+        MainWindow window;
+        window.newProject();
+        Design design = window.document()->design();
+        Footprint footprint;
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = 2000000;
+        pad.sizeY = 2000000;
+        footprint.pads.append(pad);
+        design.library.footprints.insert(QStringLiteral("p"), footprint);
+        design.board.outline = {OutlineCorner{Point{0, 0}, 0},
+                                OutlineCorner{Point{40000000, 0}, 0},
+                                OutlineCorner{Point{40000000, 40000000}, 0},
+                                OutlineCorner{Point{0, 40000000}, 0}};
+        for (const Coord x : {Coord(20000000), Coord(60000000)}) {
+            Placement placement;
+            placement.id = newObjectId();
+            placement.component = newObjectId();
+            placement.footprint = QStringLiteral("p");
+            placement.designator = QStringLiteral("J1");
+            placement.at = Point{x, 20000000};
+            design.board.placements.append(placement);
+        }
+        window.document()->change(QStringLiteral("Set up"), design);
+        window.showPage(window.designItem()->boardPage());
+        QVERIFY(window.boardEditor()->isActive());
+        window.findChild<QAction *>(QStringLiteral("actionTextsApart"))->trigger();
+        const QList<Placement> &placements = window.document()->design().board.placements;
+        QVERIFY(placements.at(0).refAt != Point());
+        QCOMPARE(placements.at(1).refAt, Point());
+        QVERIFY2(window.statusText().endsWith(QStringLiteral(": 1")),
+                 qPrintable(window.statusText()));
+    }
+
     // Autoplace with the board out of line with the schematic says it did
     // not shorten the connections, and why.
     void autoplaceSaysWhyItDidNotShorten()
@@ -937,7 +975,7 @@ private slots:
         QVERIFY(copy.boardEditor()->isActive());
         for (const QString &action :
              {QStringLiteral("actionAutoplace"), QStringLiteral("actionShorten"),
-              QStringLiteral("actionAutoroute")}) {
+              QStringLiteral("actionTextsApart"), QStringLiteral("actionAutoroute")}) {
             bool boxShown = false;
             QTimer::singleShot(0, [&boxShown] {
                 if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {

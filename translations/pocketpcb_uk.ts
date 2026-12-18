@@ -1263,6 +1263,14 @@
         <translation>Скоротити зв’язки</translation>
     </message>
     <message>
+        <source>Move texts apart</source>
+        <translation>Рознести написи</translation>
+    </message>
+    <message>
+        <source>Texts moved</source>
+        <translation>Пересунуто написів</translation>
+    </message>
+    <message>
         <source>parts turned over</source>
         <translation>розвернуто деталей</translation>
     </message>

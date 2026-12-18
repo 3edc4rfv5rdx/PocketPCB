@@ -268,6 +268,9 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - Swapping gates and inputs, turning two-pin parts by 180°
 - As a separate command and after automatic placement, with a report
 
+### Moving texts apart
+- Designators, values and pad labels taken off one another, the pads and other parts, of the chosen parts or of the whole board
+
 ### Routing by hand
 - Tracks with 45° corners or at any angle, width by the net class
 - A via (V) and a change of side without one (S) on the go

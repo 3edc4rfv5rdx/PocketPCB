@@ -301,6 +301,11 @@ private:
     // board is not in line or the document is read only.
     std::optional<Shortened> shortenedConnections();
     static QString shortenTitle();
+    // The texts of the parts chosen on the board, of all the parts on it
+    // when none is, moved off what they cover (withTextsClear()) as one
+    // step; how many moved in the status bar.
+    void moveTextsApart();
+    static QString textsApartTitle();
     // The board is not in line with the schematic, so connections are not
     // shortened.
     static QString updateBoardFirstMessage();
