@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: Autoplace finds the circuits that repeat on the board, such as the drivers of several lamps, and lays them out alike in a row or a column
 - F: Texts are put inside their part only when there is no room beside it
 - N: Move texts apart, under the arrow of the Autoplace button, puts the designators, values and pad labels of the board off what they cover
 - F: Autoplace puts the designators, values and pad labels of the parts it places off one another, the pads and the other parts

@@ -3,6 +3,7 @@
 #include "autoroute.h"
 #include "boardedit.h"
 #include "bom.h"
+#include "channels.h"
 #include "grid.h"
 #include "outline.h"
 #include "paint.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <random>
 #include <utility>
@@ -52,6 +54,26 @@ const double MATE_COST = 1.0;
 const double MATE_GAP = 2.6;
 const double OFF_LINE_COST = 10.0;
 const double GROUP_SHARE = 0.5;
+
+// The channels of one repeated circuit (repeatedChannels()) are laid out
+// alike: a part that does not stand to the first of its channel as its like
+// in the channel before costs UNLIKE_COST and UNLIKE_MM_COST for each
+// millimetre it is off, up to UNLIKE_MOST; turned otherwise,
+// UNLIKE_TURN_COST. Each channel off the row or column of the first costs
+// CHANNELS_OFF_LINE_COST. In CHANNEL_SHARE of the cases a part of a channel
+// moves along with its channel, its likes or its whole circuit.
+const double UNLIKE_COST = 25.0;
+const double UNLIKE_MM_COST = 2.0;
+const double UNLIKE_MOST = 80.0;
+const double UNLIKE_TURN_COST = 20.0;
+const double CHANNELS_OFF_LINE_COST = 20.0;
+const double CHANNEL_SHARE = 0.5;
+// How many distances between channels in a row are tried, a step of the grid
+// apart.
+const int ROW_PITCHES = 6;
+// What a connector of a channel costs for each millimetre from the edge,
+// in place of EDGE_COST: it may stay with its channel.
+const double CHANNEL_EDGE_COST = 1.0;
 
 // Connectors no further than this from one another on the sheet, in a
 // column or a row no wider than SHEET_LINE, are one group, in millimetres.
@@ -410,6 +432,11 @@ struct Item
     int side = 0;
     std::vector<int> mates;
     std::vector<QRectF> fixedMates;
+    // Its repeated circuit in Placer::m_circuits, -1 for none, the channel
+    // it is in and which part of it.
+    int circuit = -1;
+    int channel = 0;
+    int member = 0;
     QString footprint;
     // It covers LARGE_PART or more.
     bool large = false;
@@ -608,6 +635,7 @@ public:
             m_items.push_back(item);
         }
         joinConnectors(design);
+        joinChannels(design);
         m_netItems.assign(m_fixedPads.size(), {});
         for (int i = 0; i < int(m_items.size()); ++i) {
             for (const int net : m_items[i].nets)
@@ -713,6 +741,8 @@ public:
                     cost += pairCost(item, m_places[item], other, m_places[other]);
             }
         }
+        for (const Circuit &circuit : m_circuits)
+            cost += unlikeCost(circuit, {});
         return cost;
     }
 
@@ -1105,6 +1135,309 @@ private:
         }
     }
 
+    // A part of a channel: an item, or one that stays (item -1).
+    struct Member
+    {
+        int item = -1;
+        QPointF middle;
+        int quarter = 0;
+    };
+    // The channels of one repeated circuit, the parts alike at one index.
+    using Circuit = std::vector<std::vector<Member>>;
+
+    // Takes the repeated circuits that have parts to place, with those of
+    // their parts that stay on the board.
+    void joinChannels(const Design &design)
+    {
+        QHash<ObjectId, int> items;
+        for (int i = 0; i < int(m_items.size()); ++i)
+            items.insert(design.board.placements.at(m_items[i].index).id, i);
+        QHash<ObjectId, const Placement *> placements;
+        for (const Placement &placement : design.board.placements)
+            placements.insert(placement.id, &placement);
+        // Connectors of two channels of one circuit stand apart as those do.
+        const auto unjoin = [this](int item) {
+            std::vector<int> &mates = m_items[item].mates;
+            mates.erase(std::remove_if(mates.begin(), mates.end(),
+                                       [&](int mate) {
+                                           return m_items[mate].circuit == m_items[item].circuit
+                                                  && m_items[mate].channel != m_items[item].channel;
+                                       }),
+                        mates.end());
+        };
+        for (const Channels &found : repeatedChannels(design)) {
+            Circuit circuit;
+            bool moves = false;
+            for (const QList<ObjectId> &ids : found.channels) {
+                std::vector<Member> channel;
+                for (const ObjectId &id : ids) {
+                    Member member;
+                    member.item = items.value(id, -1);
+                    if (member.item >= 0) {
+                        Item &item = m_items[member.item];
+                        item.circuit = int(m_circuits.size());
+                        item.channel = int(circuit.size());
+                        item.member = int(channel.size());
+                        moves = true;
+                    } else {
+                        const Placement &placement = *placements.value(id);
+                        member.middle = placementBodyRect(placement, m_library).center();
+                        member.quarter = (placement.rotation / 90) % QUARTERS;
+                    }
+                    channel.push_back(member);
+                }
+                circuit.push_back(channel);
+            }
+            if (moves)
+                m_circuits.push_back(circuit);
+        }
+        for (int i = 0; i < int(m_items.size()); ++i) {
+            if (m_items[i].circuit >= 0)
+                unjoin(i);
+        }
+    }
+
+    // What the channels of 'circuit' cost by being unlike, 'moves' made;
+    // the parts not on the board yet count for nothing.
+    double unlikeCost(const Circuit &circuit, const std::vector<Move> &moves) const
+    {
+        struct Stand
+        {
+            bool known = false;
+            QPointF middle;
+            int quarter = 0;
+        };
+        const auto standOf = [&](const Member &member) {
+            if (member.item < 0)
+                return Stand{true, member.middle, member.quarter};
+            const PartPlace *place = placeOf(member.item, moves);
+            if (place == nullptr)
+                return Stand();
+            return Stand{true, covers(member.item, *place).center(), place->quarter};
+        };
+        double cost = 0;
+        // All in one row or one column: those off the column, and off the
+        // row, of the first.
+        const Stand first = standOf(circuit.front().front());
+        int offColumn = 0;
+        int offRow = 0;
+        for (std::size_t c = 1; c < circuit.size() && first.known; ++c) {
+            const Stand other = standOf(circuit[c].front());
+            if (!other.known)
+                continue;
+            offColumn += int(std::abs(other.middle.x() - first.middle.x()) > LINED_OFF);
+            offRow += int(std::abs(other.middle.y() - first.middle.y()) > LINED_OFF);
+        }
+        cost += CHANNELS_OFF_LINE_COST * std::min(offColumn, offRow);
+        for (std::size_t c = 1; c < circuit.size(); ++c) {
+            const Stand before = standOf(circuit[c - 1].front());
+            const Stand after = standOf(circuit[c].front());
+            if (!before.known || !after.known)
+                continue;
+            const QPointF apart = after.middle - before.middle;
+            if (before.quarter != after.quarter)
+                cost += UNLIKE_TURN_COST;
+            for (std::size_t m = 1; m < circuit[c].size(); ++m) {
+                const Stand one = standOf(circuit[c - 1][m]);
+                const Stand other = standOf(circuit[c][m]);
+                if (!one.known || !other.known)
+                    continue;
+                const QPointF off = other.middle - one.middle - apart;
+                const double distance = off.manhattanLength();
+                if (distance > LINED_OFF)
+                    cost += std::min(UNLIKE_MOST, UNLIKE_COST + UNLIKE_MM_COST * distance);
+                if (one.quarter != other.quarter)
+                    cost += UNLIKE_TURN_COST;
+            }
+        }
+        return cost;
+    }
+
+    // How much 'moves' change unlikeCost() of the circuits they touch.
+    double unlikeChange(const std::vector<Move> &moves) const
+    {
+        double delta = 0;
+        for (std::size_t k = 0; k < moves.size(); ++k) {
+            const int circuit = m_items[moves[k].item].circuit;
+            const bool counted =
+                std::any_of(moves.begin(), moves.begin() + std::ptrdiff_t(k),
+                            [&](const Move &move) { return m_items[move.item].circuit == circuit; });
+            if (circuit >= 0 && !counted)
+                delta += unlikeCost(m_circuits[circuit], moves)
+                         - unlikeCost(m_circuits[circuit], {});
+        }
+        return delta;
+    }
+
+    // The items that may move of the channel of 'item', of its whole circuit,
+    // or its likes in all the channels.
+    std::vector<int> channelOf(int item) const
+    {
+        std::vector<int> result;
+        for (const Member &member : m_circuits[m_items[item].circuit][m_items[item].channel]) {
+            if (canMove(member.item))
+                result.push_back(member.item);
+        }
+        return result;
+    }
+    std::vector<int> circuitOf(int item) const
+    {
+        std::vector<int> result;
+        for (const std::vector<Member> &channel : m_circuits[m_items[item].circuit]) {
+            for (const Member &member : channel) {
+                if (canMove(member.item))
+                    result.push_back(member.item);
+            }
+        }
+        return result;
+    }
+    std::vector<int> likesOf(int item) const
+    {
+        std::vector<int> result;
+        for (const std::vector<Member> &channel : m_circuits[m_items[item].circuit]) {
+            const int like = channel[m_items[item].member].item;
+            if (canMove(like))
+                result.push_back(like);
+        }
+        return result;
+    }
+    bool canMove(int item) const { return item >= 0 && m_active[item] && !m_kept[item]; }
+
+    // A channel that stands whole, for that of 'item', its first part, of
+    // which nothing does; -1 when there is none.
+    int modelFor(int item) const
+    {
+        const Item &own = m_items[item];
+        if (own.circuit < 0 || own.member != 0)
+            return -1;
+        const Circuit &circuit = m_circuits[own.circuit];
+        const auto stands = [this](const Member &member) {
+            return member.item < 0 || m_active[member.item];
+        };
+        if (std::any_of(circuit[own.channel].begin(), circuit[own.channel].end(), stands))
+            return -1;
+        for (int c = 0; c < int(circuit.size()); ++c) {
+            if (std::all_of(circuit[c].begin(), circuit[c].end(), stands))
+                return c;
+        }
+        return -1;
+    }
+
+    // True when the channel of 'item' is the one of its circuit that stands,
+    // whole, and nothing of the others does.
+    bool onlyWholeChannel(int item) const
+    {
+        const Item &own = m_items[item];
+        if (own.circuit < 0)
+            return false;
+        const Circuit &circuit = m_circuits[own.circuit];
+        for (int c = 0; c < int(circuit.size()); ++c) {
+            for (const Member &member : circuit[c]) {
+                if (member.item < 0 || m_kept[member.item]
+                    || m_active[member.item] != (c == own.channel))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    // All channels of 'circuit', of which one stands (onlyWholeChannel()),
+    // as that one in a row or a column, evenly, with the first of them at
+    // the cheapest of 'points'; none when they fit at none.
+    std::vector<Move> cheapestRow(int circuit, const std::vector<Point> &points) const
+    {
+        const Circuit &channels = m_circuits[circuit];
+        int model = 0;
+        while (!m_active[channels[model].front().item])
+            ++model;
+        QRectF body;
+        for (const Member &member : channels[model])
+            body = body.united(covers(member.item, m_places[member.item]));
+        const Point origin = m_places[channels[model].front().item].grid;
+        std::vector<int> nets;
+        std::vector<std::vector<QLineF>> edges;
+        std::vector<Move> chosen;
+        double best = std::numeric_limits<double>::max();
+        for (const bool column : {true, false}) {
+            const double length = column ? body.height() : body.width();
+            const Coord closest =
+                Coord(std::ceil((length + m_gap) / nmToMm(m_step) - LINED_OFF)) * m_step;
+            for (int wider = 0; wider < ROW_PITCHES; ++wider) {
+                const Coord pitch = closest + wider * m_step;
+                if (nmToMm(pitch) * double(channels.size() - 1) + length
+                    > (column ? m_bounds.height() : m_bounds.width()))
+                    break;
+                for (const Point &point : points) {
+                    std::vector<Move> moves;
+                    for (std::size_t c = 0; c < channels.size(); ++c) {
+                        const Coord along = Coord(c) * pitch;
+                        const Point shift =
+                            point - origin + (column ? Point{0, along} : Point{along, 0});
+                        for (std::size_t m = 0; m < channels[c].size(); ++m) {
+                            const PartPlace &place = m_places[channels[model][m].item];
+                            moves.push_back(Move{channels[c][m].item,
+                                                 PartPlace{place.grid + shift, place.quarter}});
+                        }
+                    }
+                    if (!fits(moves))
+                        continue;
+                    const double cost = change(moves, nets, edges);
+                    if (cost < best) {
+                        best = cost;
+                        chosen = std::move(moves);
+                    }
+                }
+            }
+        }
+        return chosen;
+    }
+
+    // The channel of 'item', its first part, as the channel 'model' stands,
+    // 'item' at 'point'.
+    std::vector<Move> channelAs(int item, int model, const Point &point) const
+    {
+        const Circuit &circuit = m_circuits[m_items[item].circuit];
+        const auto standOf = [this](const Member &member) {
+            return member.item < 0 ? std::make_pair(member.middle, member.quarter)
+                                   : std::make_pair(covers(member.item, m_places[member.item]).center(),
+                                                    m_places[member.item].quarter);
+        };
+        const auto [first, firstQuarter] = standOf(circuit[model].front());
+        const QPointF shift = covers(item, PartPlace{point, firstQuarter}).center() - first;
+        std::vector<Move> moves;
+        for (std::size_t m = 0; m < circuit[model].size(); ++m) {
+            const int own = circuit[m_items[item].channel][m].item;
+            const auto [middle, quarter] = standOf(circuit[model][m]);
+            moves.push_back(Move{own, PartPlace{snapped(middle + shift
+                                                        - m_items[own].rect[quarter].center()),
+                                                quarter}});
+        }
+        return moves;
+    }
+
+    // 'item' put as its like in the channel 'model' stands; nothing for the
+    // first of a channel, or when some part it goes by is not on the board.
+    std::vector<Move> asInChannel(int item, int model) const
+    {
+        const Item &own = m_items[item];
+        const Circuit &circuit = m_circuits[own.circuit];
+        if (own.member == 0 || model == own.channel)
+            return {};
+        std::vector<QPointF> middles;
+        int quarter = 0;
+        for (const Member *member : {&circuit[own.channel].front(), &circuit[model].front(),
+                                     &circuit[model][own.member]}) {
+            if (member->item >= 0 && !m_active[member->item])
+                return {};
+            middles.push_back(member->item < 0
+                                  ? member->middle
+                                  : covers(member->item, m_places[member->item]).center());
+            quarter = member->item < 0 ? member->quarter : m_places[member->item].quarter;
+        }
+        const QPointF middle = middles[0] + middles[2] - middles[1];
+        return {Move{item, PartPlace{snapped(middle - own.rect[quarter].center()), quarter}}};
+    }
+
     // 'item' and the connectors of its group that may move.
     std::vector<int> groupOf(int item) const
     {
@@ -1182,7 +1515,7 @@ private:
         double edge = std::numeric_limits<double>::max();
         for (const QLineF &side : m_sides)
             edge = std::min(edge, lineRectDistance(side, rect));
-        return EDGE_COST * edge;
+        return (m_items[item].circuit < 0 ? EDGE_COST : CHANNEL_EDGE_COST) * edge;
     }
 
     // How much 'moves' change the cost, and the new ratsnest of the nets
@@ -1234,7 +1567,7 @@ private:
             }
             delta += PAD_COST * m_weights[other] * hit;
         }
-        delta += pairsChange(moves);
+        delta += pairsChange(moves) + unlikeChange(moves);
         for (const Move &move : moves) {
             delta += ownCost(move.item, move.place);
             if (m_active[move.item])
@@ -1276,7 +1609,7 @@ private:
 
     // Whether 'item' is put on the board before 'other', tied to what is
     // there by 'ties' and 'otherTies' nets: one left without room before,
-    // then, at every other start, large ones, in an order of the start's own,
+    // one of a repeated circuit, then, at every other start, large ones, in an order of the start's own,
     // and the one tied more; at the others in an order of their own alone.
     // On a tight board the annealing moves the large parts little, so each
     // start has to put them down in another way.
@@ -1284,6 +1617,10 @@ private:
     {
         if (m_first[item] != m_first[other])
             return m_first[item] > m_first[other];
+        // A repeated circuit takes the most room in one piece.
+        const bool repeated = m_items[item].circuit >= 0;
+        if (repeated != (m_items[other].circuit >= 0))
+            return repeated;
         if (m_start % 2 == 1) {
             const bool large = m_items[item].large;
             if (large != m_items[other].large)
@@ -1326,20 +1663,24 @@ private:
         // Whether 'progress' stopped the search of a place.
         bool stopped = false;
         int asked = 0;
-        // The cheapest of 'candidates' where 'item' fits, at any turn; none
-        // when it fits at none, or when 'progress' stops it on the way,
-        // asked every PROGRESS_EVERY tries ('done' of the whole so far): a
-        // fine grid on a big board takes long.
-        const auto cheapest = [&](int item, const std::vector<Point> &candidates, int done) {
+        // The cheapest of 'candidates' where 'item' fits, at any turn, or at
+        // that of 'model' with all its channel as that one stands
+        // (channelAs()); none when it fits at none, or when 'progress'
+        // stops it on the way, asked every PROGRESS_EVERY tries ('done' of
+        // the whole so far): a fine grid on a big board takes long.
+        const auto cheapest = [&](int item, const std::vector<Point> &candidates, int done,
+                                  int model = -1) {
             double best = std::numeric_limits<double>::max();
             std::vector<Move> chosen;
             for (const Point &point : candidates) {
-                for (int q = 0; q < QUARTERS; ++q) {
+                for (int q = 0; q < (model < 0 ? QUARTERS : 1); ++q) {
                     if (++asked % PROGRESS_EVERY == 0 && !goOn(done)) {
                         stopped = true;
                         return std::vector<Move>();
                     }
-                    const std::vector<Move> moves{Move{item, PartPlace{point, q}}};
+                    const std::vector<Move> moves =
+                        model < 0 ? std::vector<Move>{Move{item, PartPlace{point, q}}}
+                                  : channelAs(item, model, point);
                     if (!fits(moves))
                         continue;
                     const double cost =
@@ -1356,22 +1697,55 @@ private:
             }
             return chosen;
         };
-        for (std::size_t doneCount = 0; doneCount < m_items.size(); ++doneCount) {
-            if (!goOn(int(doneCount) * SEED_WEIGHT))
+        // The rest of the repeated circuit being placed, one channel after
+        // another.
+        std::deque<int> rest;
+        for (;;) {
+            const int doneCount = int(std::count(tried.begin(), tried.end(), true));
+            if (doneCount == int(m_items.size()))
+                break;
+            if (!goOn(doneCount * SEED_WEIGHT))
                 return false;
-            int item = -1;
-            int itemTies = -1;
-            for (int i = 0; i < int(m_items.size()); ++i) {
-                if (tried[i])
+            while (!rest.empty() && tried[rest.front()])
+                rest.pop_front();
+            int item = rest.empty() ? -1 : rest.front();
+            if (rest.empty()) {
+                int itemTies = -1;
+                for (int i = 0; i < int(m_items.size()); ++i) {
+                    if (tried[i])
+                        continue;
+                    const int t = ties(i);
+                    if (item < 0 || goesBefore(i, t, item, itemTies)) {
+                        item = i;
+                        itemTies = t;
+                    }
+                }
+                if (m_items[item].circuit >= 0) {
+                    for (const std::vector<Member> &channel : m_circuits[m_items[item].circuit]) {
+                        for (const Member &member : channel) {
+                            if (member.item >= 0 && !tried[member.item])
+                                rest.push_back(member.item);
+                        }
+                    }
+                    item = rest.front();
+                }
+            }
+            const int done = doneCount * SEED_WEIGHT;
+            // A whole channel as one that stands already, where it fits.
+            const int model = modelFor(item);
+            if (model >= 0) {
+                const std::vector<Move> channel = cheapest(item, points, done, model);
+                if (stopped)
+                    return false;
+                if (!channel.empty()) {
+                    change(channel, nets, edges);
+                    commit(channel, nets, edges);
+                    for (const Move &move : channel)
+                        tried[move.item] = true;
                     continue;
-                const int t = ties(i);
-                if (item < 0 || goesBefore(i, t, item, itemTies)) {
-                    item = i;
-                    itemTies = t;
                 }
             }
             tried[item] = true;
-            const int done = int(doneCount) * SEED_WEIGHT;
             std::vector<Move> chosen = cheapest(item, points, done);
             if (chosen.empty() && !stopped && step > m_step) {
                 if (finePoints.empty())
@@ -1389,6 +1763,17 @@ private:
             if (!chosen.empty()) {
                 change(chosen, nets, edges);
                 commit(chosen, nets, edges);
+            }
+            // The first channel of a circuit stands: all of them in a row or
+            // a column, where that fits.
+            if (onlyWholeChannel(item)) {
+                const std::vector<Move> row = cheapestRow(m_items[item].circuit, points);
+                if (!row.empty()) {
+                    change(row, nets, edges);
+                    commit(row, nets, edges);
+                    for (const Move &move : row)
+                        tried[move.item] = true;
+                }
             }
         }
         return true;
@@ -1425,8 +1810,17 @@ private:
                 const int dy = below(2 * reach + 1) - reach;
                 if (dx == 0 && dy == 0)
                     return moves;
-                const bool together = !m_items[item].mates.empty() && chance() < GROUP_SHARE;
-                for (const int one : together ? groupOf(item) : std::vector<int>{item}) {
+                std::vector<int> along{item};
+                if (m_items[item].circuit >= 0 && chance() < CHANNEL_SHARE) {
+                    const int way = below(4);
+                    if (way == 0)
+                        return asInChannel(
+                            item, below(int(m_circuits[m_items[item].circuit].size())));
+                    along = way == 1 ? channelOf(item) : way == 2 ? likesOf(item) : circuitOf(item);
+                } else if (!m_items[item].mates.empty() && chance() < GROUP_SHARE) {
+                    along = groupOf(item);
+                }
+                for (const int one : along) {
                     const PartPlace &from = m_places[one];
                     moves.push_back(Move{one, PartPlace{from.grid + Point{dx * m_step, dy * m_step},
                                                         from.quarter}});
@@ -1435,11 +1829,15 @@ private:
             }
             if (kind < SHIFT_SHARE + TURN_SHARE) {
                 // Turned about its middle.
-                const int quarter = (place.quarter + 1 + below(QUARTERS - 1)) % QUARTERS;
-                const QPointF middle = covers(item, place).center();
-                moves.push_back(Move{item, PartPlace{snapped(middle - m_items[item].rect[quarter]
-                                                                          .center()),
-                                                     quarter}});
+                const int turns = 1 + below(QUARTERS - 1);
+                const bool likes = m_items[item].circuit >= 0 && chance() < CHANNEL_SHARE;
+                for (const int one : likes ? likesOf(item) : std::vector<int>{item}) {
+                    const int quarter = (m_places[one].quarter + turns) % QUARTERS;
+                    const QPointF middle = covers(one, m_places[one]).center();
+                    moves.push_back(Move{
+                        one, PartPlace{snapped(middle - m_items[one].rect[quarter].center()),
+                                       quarter}});
+                }
                 return moves;
             }
             // Two swapped, middle for middle.
@@ -1546,6 +1944,7 @@ private:
     std::vector<QPointF> m_fixedMiddles;
     std::vector<QRectF> m_fixedBodies;
     std::vector<Item> m_items;
+    std::vector<Circuit> m_circuits;
     // How many times each part was left without room by a seed.
     std::vector<int> m_first;
     // The place of each part in the order of this start (goesBefore()).

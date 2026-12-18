@@ -1,6 +1,7 @@
 #include "autoplace.h"
 
 #include "boardedit.h"
+#include "channels.h"
 #include "drc.h"
 #include "outline.h"
 #include "paint.h"
@@ -326,6 +327,44 @@ private slots:
                     continue;
                 QVERIFY(!text.intersects(placementTextRect(other, ComponentText::Designator)));
                 QVERIFY(!text.intersects(placementBodyRect(other, design.library)));
+            }
+        }
+    }
+
+    // The channels of a repeated circuit are laid out alike: each part stands
+    // to the first of its channel as its like in the other channel, and goes
+    // as one that stays does.
+    void channelsAreLaidOutAlike()
+    {
+        for (const bool staying : {false, true}) {
+            Design design = emptyBoard();
+            for (const QString &name : {QStringLiteral("a"), QStringLiteral("b")}) {
+                // Three parts in a chain from the ground.
+                const QString kinds[] = {QStringLiteral("res"), QStringLiteral("one"),
+                                         QStringLiteral("two")};
+                for (int i = 0; i < 3; ++i) {
+                    addPart(design, kinds[i] + name, kinds[i], mm(100, 10 * i),
+                            i == 0 ? QStringLiteral("GND") : name + QString::number(i),
+                            name + QString::number(i + 1));
+                    // The first channel stands already.
+                    if (staying && name == QStringLiteral("a")) {
+                        design.board.placements.last().at = mm(7.62 + 7.62 * i, 5.08 + 2.54 * i);
+                        design.board.placements.last().locked = true;
+                    }
+                }
+            }
+            const QList<Channels> found = repeatedChannels(design);
+            QCOMPARE(found.size(), 1);
+            const AutoplaceResult result = autoplaced(design, {});
+            QCOMPARE(result.placed, staying ? 3 : 6);
+            const QList<QList<ObjectId>> &channels = found.first().channels;
+            const auto partOf = [&](int channel, int part) {
+                return placementOf(result.board, channels.at(channel).at(part));
+            };
+            for (int part = 0; part < 3; ++part) {
+                QCOMPARE(partOf(1, part).rotation, partOf(0, part).rotation);
+                QCOMPARE(partOf(1, part).at - partOf(1, 0).at,
+                         partOf(0, part).at - partOf(0, 0).at);
             }
         }
     }

@@ -12,21 +12,22 @@ namespace ppcb {
 // (partsToPlace()) are taken off the board and put back one by one, each
 // where its connections come out shortest; then they are shifted, turned
 // and swapped while that makes the board better (simulated annealing).
-// Better is: parts in rows and columns, those of one footprint turned
-// alike; a shorter ratsnest, fewer of its lines crossing lines of other
-// nets or running into their pads, the nets of many pads, such as the
-// ground, counting for less; room between parts; pads of parts room for
-// tracks from the edge, and connectors and wire pads near the edge of the
-// board: neighbours on the sheet and the two of the supply side by side
-// and, when no part stays on the board, those at the left of the sheet at
-// the left edge, those at the right at the right one. That is done several
-// times, the parts put down in another order each time, and each placing is
-// routed on trial (autorouted()): the one that found room for most parts,
-// then the one left with the fewest unrouted connections, then with the
-// fewest wire links and vias and the best by the measure above, is kept,
-// without the trial tracks. A trial that does too much work (TrialWork)
-// counts as worse than any; when the first does, no more are made, and the
-// placing best by that measure is kept. Each part's body
+// Better is: the channels of a repeated circuit (repeatedChannels()) laid
+// out alike, in a row or a column; parts in rows and columns, those of one
+// footprint turned alike; a shorter ratsnest, fewer of its lines crossing
+// lines of other nets or running into their pads, the nets of many pads,
+// such as the ground, counting for less; room between parts; pads of parts
+// room for tracks from the edge, and connectors and wire pads near the edge
+// of the board: neighbours on the sheet and the two of the supply side by
+// side and, when no part stays on the board, those at the left of the sheet
+// at the left edge, those at the right at the right one. That is done
+// several times, the parts put down in another order each time, and each
+// placing is routed on trial (autorouted()): the one that found room for
+// most parts, then the one left with the fewest unrouted connections, then
+// with the fewest wire links and vias and the best by the measure above, is
+// kept, without the trial tracks. A trial that does too much work
+// (TrialWork) counts as worse than any; when the first does, no more are
+// made, and the placing best by that measure is kept. Each part's body
 // (placementBodyRect(): its texts may stand over others) stays wholly
 // inside the outline, as far from its edge as the rules keep copper; parts
 // keep a small gap between them, and one that a track fits through, at

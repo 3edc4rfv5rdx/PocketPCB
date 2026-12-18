@@ -257,6 +257,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - Places the parts lying off the board, or the selected ones
 - Short connections, fewer crossings, connectors and pads for wires at the edge
 - Designators, values and pad labels put off one another, the pads and the other parts
+- Repeated circuits (channels) found by their connections and laid out alike, in a row or a column
 - Neighbouring connectors in a group, plus and ground of the supply together; on an empty board left or right as on the sheet
 - Parts in rows and columns, those of one footprint turned alike; closer together on a tight board
 - A window with the result: length of connections before and after

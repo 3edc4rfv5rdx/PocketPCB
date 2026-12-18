@@ -787,6 +787,9 @@ choice.</p>
     right one, the rest to any; where parts stay, such as locked ones, the connections alone choose the edge. Those drawn near one another in a column or a row stay side by side, and so do the two
     of the supply, such as +12V and GND, when their nets have power symbols. To have them elsewhere, put
     them where you want and lock them.</li>
+  <li>It finds the circuits that repeat on the board by their connections, such as several drivers each with its transistor, resistors
+    and pads, and lays them out alike, in a row or a column where there is room. To have them your way, lay out one
+    of them, lock its parts and run Autoplace: the others follow it.</li>
   <li>It puts the parts in rows and columns, those of one footprint turned alike; nets of many pads, such as GND and
     the supply, pull the parts together less than the others. It makes six
     placings and routes each on trial, keeping the one with the fewest unrouted connections, then the one with few
