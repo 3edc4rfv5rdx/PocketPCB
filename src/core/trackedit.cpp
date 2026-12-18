@@ -1928,13 +1928,10 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
                     const Coord by = sign * cells;
                     const Board candidate = withTrackPieceMoved(
                         result, library, id, Point{cell.x * by, cell.y * by}, gridStep);
-                    QSet<ObjectId> changed;
-                    for (const Track &piece : candidate.tracks) {
-                        const Track *was = findById(result.tracks, piece.id);
-                        if (was == nullptr || was->from != piece.from || was->to != piece.to)
-                            changed.insert(piece.id);
-                    }
-                    if (changed.isEmpty() || !shortingTracks(candidate, design, changed).isEmpty())
+                    // Held back by a hole too, and by a pad of another net it
+                    // would end on, which shortingTracks() takes for its own.
+                    if (changedTracks(result, candidate).isEmpty()
+                        || moveHold(result, candidate, design) != TrackHold::None)
                         continue;
                     const std::optional<double> room = leastRoom(result, candidate);
                     if (room && *room > best + SPREAD_GAIN_MM) {

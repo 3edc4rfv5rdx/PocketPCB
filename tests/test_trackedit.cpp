@@ -1408,6 +1408,45 @@ private slots:
         QCOMPARE(withTracksSpread(held, design, MM), held);
     }
 
+    // A piece of A with a track of C 1 mm above it would have more room 2 mm
+    // lower, but for a corner on the middle of pad 2, of net B, in one case
+    // and a mounting hole in the other: it stays.
+    void tracksAreNotSpreadOntoPadsOrHoles()
+    {
+        Board board = boardWithPart();
+        const auto lay = [&board](const Point &from, const Point &to, const QString &net) {
+            Track track;
+            track.id = newObjectId();
+            track.net = net;
+            track.width = MM / 2;
+            track.from = from;
+            track.to = to;
+            board.tracks.append(track);
+        };
+        const auto hook = [&lay](int left, int right, int y) {
+            const QString a = QStringLiteral("A");
+            lay(mm(left, y - 6), mm(left, y), a);
+            lay(mm(left, y), mm(right, y), a);
+            lay(mm(right, y), mm(right, y - 6), a);
+            lay(mm(left + 2, y - 1), mm(right - 2, y - 1), QStringLiteral("C"));
+        };
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        hook(0, 5, -2);
+        QCOMPARE(withTracksSpread(board, design, MM), board);
+
+        board.tracks.clear();
+        hook(0, 10, -22);
+        MountingHole hole;
+        hole.id = newObjectId();
+        hole.at = mm(5, -19);
+        hole.drill = 3 * MM;
+        Board holed = board;
+        holed.holes = {hole};
+        QVERIFY(withTracksSpread(board, design, MM) != board);
+        QCOMPARE(withTracksSpread(holed, design, MM), holed);
+    }
+
     // Wire links without a designator are numbered on after the components
     // of the schematic with the links' prefix and the other links.
     void wireLinksAreNumberedWithTheSchematic()

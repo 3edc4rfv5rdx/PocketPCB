@@ -280,8 +280,8 @@ Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool a
 // 'board' with its pieces of track 'ids' (every one when empty) moved across
 // themselves (withTrackPieceMoved()), a cell of 'gridStep' at a time and a
 // few cells at most, wherever that leaves them more room to the copper of
-// other nets on their side and to the edge of the board, keeping the
-// clearances: tracks put in the middle of the room they run in. Only a
+// other nets on their side and to the edge of the board, where nothing holds
+// them back (moveHold()): tracks put in the middle of the room they run in. Only a
 // piece between two corners (cornerNeighbour()) moves, so none is added.
 // 'keepGoing', when set, is asked before each piece: false stops it with
 // what is moved so far.
