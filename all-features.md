@@ -255,7 +255,6 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 
 ### Automatic placement
 - Places the parts lying off the board, or the selected ones
-- Optionally follows the arrangement on the schematic
 - Short connections, fewer crossings, connectors and pads for wires at the edge
 - A window with the result: length of connections before and after
 - Six variants with trial routing, the best one is kept

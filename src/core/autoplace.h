@@ -8,35 +8,28 @@
 
 namespace ppcb {
 
-// Placing the parts of the board by the program. When the project places
-// by the schematic (Project::placeBySchematic), the layout of the
-// schematic is stretched over the board: each part is drawn to where it
-// stands on the sheet (the middle of its units; sheets side by side). The
-// parts to place (partsToPlace()) are taken off the board and put back one
-// by one, the one with most connections to what stands there first, each
-// where its connections come out shortest and nearest its place from the
-// sheet; then they are shifted, turned and swapped while that makes the
-// board better (simulated annealing, started cool so that it shapes the
-// layout rather than shuffling it). Better is: a part near its place from
-// the sheet, a shorter ratsnest, fewer of its lines crossing lines of
-// other nets or running into their pads (each a wire link or a via later),
-// pads of parts room for tracks from the edge, and
-// connectors and wire pads near the edge of the board. That is done
-// several times, from different random starts, and each placing is routed
-// on trial (autorouted()): the one left with the fewest unrouted
-// connections, then wire links and vias, is kept, without the trial
-// tracks; a trial that does too much work (TrialWork) counts as worse than
-// any, and when the first does, the first placing is kept and no more are
-// made. Each
-// part's body (placementBodyRect(): its texts may stand over others)
-// stays wholly inside the outline, as far from its edge as the rules
-// keep copper; parts keep a gap between them that a track fits through,
-// at least NEW_PLACEMENT_GAP, and keep off the parts that stay, the
-// holes, tracks, vias and wire links; between copper of two nets, at
-// least the clearance their classes ask, as DRC does, each pad by the
-// class of its own net. A part turns by quarters and keeps
-// its side; its pad 1 lands on the board's grid. The tracks of the parts
-// placed are taken up (tracksOfPads()). The outline is never changed.
+// Placing the parts of the board by the program. The parts to place
+// (partsToPlace()) are taken off the board and put back one by one, the one
+// with most connections to what stands there first, each where its
+// connections come out shortest; then they are shifted, turned and swapped
+// while that makes the board better (simulated annealing). Better is: a
+// shorter ratsnest, fewer of its lines crossing lines of other nets or
+// running into their pads (each a wire link or a via later), pads of parts
+// room for tracks from the edge, and connectors and wire pads near the edge
+// of the board. That is done several times, from different random starts,
+// and each placing is routed on trial (autorouted()): the one left with the
+// fewest unrouted connections, then wire links and vias, is kept, without
+// the trial tracks; a trial that does too much work (TrialWork) counts as
+// worse than any, and when the first does, the first placing is kept and no
+// more are made. Each part's body (placementBodyRect(): its texts may stand
+// over others) stays wholly inside the outline, as far from its edge as the
+// rules keep copper; parts keep a gap between them that a track fits
+// through, at least NEW_PLACEMENT_GAP, and keep off the parts that stay,
+// the holes, tracks, vias and wire links; between copper of two nets, at
+// least the clearance their classes ask, as DRC does, each pad by the class
+// of its own net. A part turns by quarters and keeps its side; its pad 1
+// lands on the board's grid. The tracks of the parts placed are taken up
+// (tracksOfPads()). The outline is never changed.
 
 // The placements 'design' places: every one not locked that does not lie
 // wholly inside the outline, and those of 'chosen' that are not locked.

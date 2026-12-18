@@ -868,11 +868,9 @@ void MainWindow::createMenus()
     QAction *routeChosen = editMenu->addAction(tr("Route chosen"));
     routeChosen->setObjectName(QStringLiteral("actionRouteChosen"));
     connect(routeChosen, &QAction::triggered, this, [this] { routeBoard(true); });
-    // Kept to the bottom, placed by the sheet, as the project has it.
+    // Kept to the bottom, as the project has it.
     addProjectSwitch(editMenu, tr("Prefer bottom"), "actionRoutePreferBottom",
                      &Project::routePreferBottom);
-    addProjectSwitch(editMenu, tr("Place by schematic"), "actionPlaceBySchematic",
-                     &Project::placeBySchematic);
 
     QMenu *viewMenu = m_mainMenu->addMenu(tr("&View"));
 
@@ -2669,14 +2667,12 @@ void MainWindow::createToolBar()
     QAction *autoplace = put("actionAutoplace", ToolIcon::Autoplace);
     QMenu *placeMenu = new QMenu(this);
     placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionShorten")));
-    placeMenu->addAction(findChild<QAction *>(QStringLiteral("actionPlaceBySchematic")));
     auto *placeButton = qobject_cast<QToolButton *>(bar->widgetForAction(autoplace));
     Q_ASSERT(placeButton != nullptr);
     placeButton->setMenu(placeMenu);
     placeButton->setPopupMode(QToolButton::MenuButtonPopup);
     m_boardActions.append(autoplace);
     m_boardActions.append(findChild<QAction *>(QStringLiteral("actionShorten")));
-    m_boardActions.append(findChild<QAction *>(QStringLiteral("actionPlaceBySchematic")));
     // The autorouter: the button lays every net, its arrow chooses which.
     QAction *autoroute =
         new QAction(BoardEditor::actionName(BoardEditor::Action::Autoroute), this);
