@@ -1,5 +1,6 @@
 #include "autoroute.h"
 
+#include "coppershape.h"
 #include "drc.h"
 #include "outline.h"
 #include "paint.h"
@@ -681,6 +682,26 @@ private slots:
                 continue;
             for (const DrcItem &item : problem.items)
                 QVERIFY(item.kind != DrcItem::Kind::Via);
+        }
+    }
+
+    // With SMD pads on the top and a wall there, A goes below by two vias:
+    // neither touches a pad.
+    void viasKeepOffSmdPads()
+    {
+        Design design = twoParts();
+        for (Pad &pad : design.library.footprints[QStringLiteral("fp")].pads) {
+            pad.hole = 0;
+            pad.layers = PadLayers::Front;
+            pad.shape = PadShape::Rect;
+        }
+        design.board.tracks = {wall(BoardSide::Top)};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        QCOMPARE(int(result.board.vias.size()), 2);
+        for (const Via &via : result.board.vias) {
+            for (const PadPoint &pad : padPoints(result.board, design.library))
+                QVERIFY(copperApart(CopperShape::round(via.at, via.size), pad.copper) > 0);
         }
     }
 

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The autorouter puts no via on an SMD pad
 - E: Ctrl and a click on a second wire or bus keeps the first one, chosen by a click, chosen
 - N: A dual diode with a common anode in SOT-23 (BAW56) in the library
 - N: A dual diode with a common cathode in SOT-23 (BAV70) in the library

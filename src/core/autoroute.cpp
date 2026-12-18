@@ -859,15 +859,39 @@ bool Router::route(const RatsnestLine &line)
             return crowded + ACROSS_GRAIN_COST;
         return crowded;
     };
-    rules.layerCost = [&open, &grid, net, sides, viaLevel, neckChangeCost, viaCost, onGrid,
-                       thinner](const GridNode &at, int layer) {
+    const QList<PadPoint> padsThere = padPoints(m_board, library);
+    // The nodes where a via would touch a pad of its own net on one side only,
+    // an SMD one: the solder of the pad would run off into its hole. The pads
+    // of other nets keep it off by their clearance.
+    QSet<qint64> onSmdPad;
+    for (const PadPoint &pad : padsThere) {
+        if (sides != 2 || pad.net != line.net || pad.top == pad.bottom)
+            continue;
+        const QRectF core = pad.copper.core.boundingRect();
+        const double reach = pad.copper.radius + nmToMm(viaSize) / 2;
+        const GridNode low = grid.nearest(
+            Point{mmToNm(core.left() - reach), mmToNm(core.top() - reach)}, 0);
+        const GridNode high = grid.nearest(
+            Point{mmToNm(core.right() + reach), mmToNm(core.bottom() + reach)}, 0);
+        for (int row = low.row; row <= high.row; ++row) {
+            for (int column = low.column; column <= high.column; ++column) {
+                const GridNode node{column, row, 0};
+                if (grid.contains(node)
+                    && copperApart(CopperShape::round(grid.point(node), viaSize), pad.copper) <= 0)
+                    onSmdPad.insert(grid.key(node));
+            }
+        }
+    }
+    rules.layerCost = [&open, &grid, &onSmdPad, net, sides, viaLevel, neckChangeCost, viaCost,
+                       onGrid, thinner](const GridNode &at, int layer) {
         const GridNode to{at.column, at.row, layer};
         // Another width on the same side, where the track of it passes.
         if (onGrid(to).layer == onGrid(at).layer)
             return open(to) ? neckChangeCost : -1;
         // A via, between tracks of the class's width, needs room for its
         // own copper at the node on both sides (the level of its size).
-        if (thinner(at) != 0 || thinner(to) != 0)
+        if (thinner(at) != 0 || thinner(to) != 0
+            || onSmdPad.contains(grid.key(GridNode{at.column, at.row, 0})))
             return -1;
         for (int side = 0; side < sides; ++side) {
             if (!grid.usable(GridNode{at.column, at.row, side}, net, viaLevel))
@@ -891,7 +915,6 @@ bool Router::route(const RatsnestLine &line)
     QList<QRectF> bodies;
     for (const Placement &placement : m_board.placements)
         bodies.append(placementBodyRect(placement, library));
-    const QList<PadPoint> padsThere = padPoints(m_board, library);
     // Where a pad of a link may go: on the board, its edge clearance off, not
     // under a part, clear of every pad, hole and link pad there is, and out
     // of the keep-out areas on a side with copper.

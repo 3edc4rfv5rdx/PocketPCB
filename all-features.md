@@ -280,7 +280,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 
 ### Automatic routing
 - All unrouted connections or only the nets of what is selected
-- One and two sides, as few vias as possible
+- One and two sides, as few vias as possible, none on SMD pads
 - "Prefer the bottom" for two-sided boards
 - Lays its own tracks anew if they are in the way; leaves those made by hand alone
 - Narrows a track in a tight place, except in the power class; such places can be shown on the board
