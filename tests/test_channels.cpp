@@ -96,6 +96,52 @@ private slots:
         QCOMPARE(found.size(), 1);
         QCOMPARE(found.first().channels.first().size(), 3);
     }
+
+    // Many parts alike that are no circuit, alone or two by two, are told so
+    // at once: as a search through each three of them it would take minutes.
+    void manyAlikeTakeNoTime()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        const QString ground = QStringLiteral("GND");
+        for (int i = 0; i < 200; ++i) {
+            const QString net = QStringLiteral("n%1").arg(i);
+            addPart(design, QStringLiteral("res"),
+                    {{QStringLiteral("1"), ground}, {QStringLiteral("2"), net}});
+            addPart(design, QStringLiteral("cap"),
+                    {{QStringLiteral("1"), ground}, {QStringLiteral("2"), net + QLatin1Char('c')}});
+            addPart(design, QStringLiteral("led"),
+                    {{QStringLiteral("1"), ground}, {QStringLiteral("2"), net + QLatin1Char('c')}});
+        }
+        QElapsedTimer clock;
+        clock.start();
+        QVERIFY(repeatedChannels(design).isEmpty());
+        QVERIFY2(clock.elapsed() < 10000, qPrintable(QString::number(clock.elapsed())));
+        // With channels among them, these are still found.
+        addChannel(design, QStringLiteral("a"));
+        addChannel(design, QStringLiteral("b"));
+        const QList<Channels> found = repeatedChannels(design);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().channels.size(), 2);
+        QCOMPARE(found.first().channels.first().size(), 3);
+    }
+
+    // A long chain of parts alike, where each reaches all the others, takes
+    // long: a stop is heeded on the way.
+    void aStopIsHeeded()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        for (int i = 0; i < 60; ++i)
+            addPart(design, QStringLiteral("res"),
+                    {{QStringLiteral("1"), QStringLiteral("n%1").arg(i)},
+                     {QStringLiteral("2"), QStringLiteral("n%1").arg(i + 1)}});
+        int asked = 0;
+        const QList<Channels> found = repeatedChannels(design, [&asked] {
+            ++asked;
+            return false;
+        });
+        QCOMPARE(asked, 1);
+        QVERIFY(found.isEmpty());
+    }
 };
 
 QTEST_APPLESS_MAIN(TestChannels)

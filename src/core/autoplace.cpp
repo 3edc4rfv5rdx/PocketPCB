@@ -477,7 +477,9 @@ struct Move
 class Placer
 {
 public:
-    Placer(const Design &design, const QSet<ObjectId> &movable, unsigned start)
+    // 'channels' are the repeatedChannels() of 'design'.
+    Placer(const Design &design, const QSet<ObjectId> &movable, const QList<Channels> &channels,
+           unsigned start)
         : m_design(design), m_library(design.library), m_start(start)
     {
         const Board &board = design.board;
@@ -642,7 +644,7 @@ public:
             m_items.push_back(item);
         }
         joinConnectors(design);
-        joinChannels(design);
+        joinChannels(design, channels);
         m_netItems.assign(m_fixedPads.size(), {});
         for (int i = 0; i < int(m_items.size()); ++i) {
             for (const int net : m_items[i].nets)
@@ -1205,7 +1207,7 @@ private:
 
     // Takes the repeated circuits that have parts to place, with those of
     // their parts that stay on the board.
-    void joinChannels(const Design &design)
+    void joinChannels(const Design &design, const QList<Channels> &repeated)
     {
         QHash<ObjectId, int> items;
         for (int i = 0; i < int(m_items.size()); ++i)
@@ -1223,7 +1225,7 @@ private:
                                        }),
                         mates.end());
         };
-        for (const Channels &found : repeatedChannels(design)) {
+        for (const Channels &found : repeated) {
             Circuit circuit;
             bool moves = false;
             for (const QList<ObjectId> &ids : found.channels) {
@@ -2065,12 +2067,19 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
 
     // Each placing, then its trial routing, takes a share of the whole.
     int base = 0;
-    const auto part = [&progress, &base](int done, int whole) {
+    bool stopped = false;
+    const auto part = [&progress, &base, &stopped](int done, int whole) {
         if (!progress)
             return true;
+        if (stopped)
+            return false;
         const int share = whole > 0 ? int(qint64(done) * PROGRESS_SHARE / whole) : 0;
-        return progress(base + std::min(share, PROGRESS_SHARE), PROGRESS_WHOLE);
+        stopped = !progress(base + std::min(share, PROGRESS_SHARE), PROGRESS_WHOLE);
+        return !stopped;
     };
+    // Found once for all the placings: they hang on the connections alone.
+    // Stopped there, the first placing stops at once.
+    const QList<Channels> channels = repeatedChannels(cleared, [&part] { return part(0, 1); });
     // The placing the autorouter leaves least to do on wins, the first of
     // those alike; its trial tracks are not kept. With no trials the one that
     // costs least wins.
@@ -2089,7 +2098,7 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
     qint64 least = -1;
     for (int candidate = 0; candidate < CANDIDATES; ++candidate) {
         base = candidate * 2 * PROGRESS_SHARE;
-        Placer placer(cleared, movable, unsigned(candidate + 1));
+        Placer placer(cleared, movable, channels, unsigned(candidate + 1));
         const bool finished = placer.run(part);
         if (!finished) {
             if (candidate == 0)

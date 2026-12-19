@@ -4,6 +4,8 @@
 
 #include <QList>
 
+#include <functional>
+
 namespace ppcb {
 
 struct Design;
@@ -23,8 +25,9 @@ struct Channels
 // as long as each channel has exactly one such part at either end. A net
 // the channels share, such as the ground, leads nowhere. Circuits of fewer
 // than CHANNEL_PARTS parts are none, nor those of parts of two pads whose
-// nets differ in the number of pads.
+// nets differ in the number of pads. 'goOn', when set, is asked on the way;
+// false stops the search, and those found by then are given.
 constexpr int CHANNEL_PARTS = 3;
-QList<Channels> repeatedChannels(const Design &design);
+QList<Channels> repeatedChannels(const Design &design, const std::function<bool()> &goOn = {});
 
 } // namespace ppcb
