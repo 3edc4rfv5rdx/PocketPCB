@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoroute lays a connection that passes by the clearance of its own class where a wider class was in the way
 - E: Autoroute and Delete track stubs no longer delete tracks and vias that end in a copper area of their net
 - E: A second click no longer starts Autoplace, Autoroute or Shorten connections again while it runs
 - E: Autoplace puts parts near a locked one they are joined to also when it reaches over the edge of the board
