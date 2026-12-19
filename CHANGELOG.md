@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: A second click no longer starts Autoplace, Autoroute or Shorten connections again while it runs
 - E: Autoplace puts parts near a locked one they are joined to also when it reaches over the edge of the board
 - E: Autoplace keeps the tracks of the chosen parts it does not move
 - E: Stopping Autoplace leaves every chosen part on the board, also when another part was put on its place
