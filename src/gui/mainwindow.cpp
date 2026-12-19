@@ -87,6 +87,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QAbstractButton>
+#include <QEventLoop>
 #include <QPushButton>
 #include <QShowEvent>
 #include <QStatusBar>
@@ -197,6 +198,17 @@ QString reportTable(const QString &rows)
 {
     return QStringLiteral("<table cellspacing=\"0\" cellpadding=\"2\">") + rows
            + QStringLiteral("</table>");
+}
+
+// Lets the program paint and take events in the middle of a search that has
+// the progress box 'box'; false when Stop was pressed. The box keeps clicks
+// and keys off the window only once it is shown (ROUTE_BOX_DELAY_MS): till
+// then they wait, or a second click would start the search inside itself.
+bool goesOn(const QProgressDialog &box)
+{
+    QCoreApplication::processEvents(box.isVisible() ? QEventLoop::AllEvents
+                                                    : QEventLoop::ExcludeUserInputEvents);
+    return !box.wasCanceled();
 }
 
 // A line of a report box above its table, ended with a full stop.
@@ -3200,8 +3212,7 @@ std::optional<Shortened> MainWindow::shortenedConnections()
     box.setMinimumDuration(ROUTE_BOX_DELAY_MS);
     const Shortened shortened = connectionsShortened(design, [&box](const Shortened &so) {
         box.setLabelText(shortenedText(so));
-        QCoreApplication::processEvents();
-        return !box.wasCanceled();
+        return goesOn(box);
     });
     box.reset();
     m_document->change(shortenTitle(), shortened.design);
@@ -3293,8 +3304,7 @@ void MainWindow::placeParts()
     const AutoplaceResult result = autoplaced(design, chosen, [&box](int done, int total) {
         box.setMaximum(total);
         box.setValue(done);
-        QCoreApplication::processEvents();
-        return !box.wasCanceled();
+        return goesOn(box);
     });
     box.reset();
     m_boardEditor->applyPlaced(result.board);
@@ -3383,8 +3393,7 @@ void MainWindow::routeBoard(bool chosen)
         }
         box.setMaximum(total);
         box.setValue(done);
-        QCoreApplication::processEvents();
-        return !box.wasCanceled();
+        return goesOn(box);
     };
     AutorouteResult result = autorouted(m_document->design(), nets, progress);
     box.reset();
