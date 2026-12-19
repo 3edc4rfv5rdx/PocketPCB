@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Stop is heeded while Autoplace lays out repeated circuits and moves the texts
 - E: Replace with track takes away a wire link whose pads a copper area joins
 - E: Autoroute keeps wire links off mounting holes as they are drilled
 - E: Spreading and dragging tracks no longer take a corner off a pad it alone joins
