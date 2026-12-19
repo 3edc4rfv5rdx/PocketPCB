@@ -1408,6 +1408,41 @@ private slots:
         QCOMPARE(withTracksSpread(held, design, MM), held);
     }
 
+    // Two pieces of A meet 0.3 mm off the middle of pad 1, with nothing else
+    // on it: the spread away from a track of C does not take them off it.
+    void theSpreadLeavesThePadsJoined()
+    {
+        Board board = boardWithPart();
+        const auto track = [&board](const Point &from, const Point &to, const QString &net) {
+            Track result;
+            result.id = newObjectId();
+            result.net = net;
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            board.tracks.append(result);
+        };
+        const QString a = QStringLiteral("A");
+        const Point corner{-4700000, 0};
+        const Point bend{-4700000, 10 * MM};
+        track(corner, bend, a);
+        track(mm(-14, 0), corner, a);
+        track(bend, mm(5, 10), a);
+        track(Point{-3700000, 3 * MM}, Point{-3700000, 8 * MM}, QStringLiteral("C"));
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        const QList<NetPad> pads = netPads(board, library());
+        const int onA = pads.first().net == a ? 0 : 1;
+        const auto joined = [&pads, onA](const Board &laid) {
+            const QList<int> roots = copperRoots(laid, pads);
+            return roots.at(onA) == roots.at(pads.size());
+        };
+        QVERIFY(joined(board));
+        const Board spread = withTracksSpread(board, design, MM);
+        QVERIFY(spread != board);
+        QVERIFY(joined(spread));
+    }
+
     // A piece is not spread where that changes one that is kept, and pieces
     // in one line that the spread does not touch stay apart; nor is one the
     // autorouter laid made one with one laid by hand.

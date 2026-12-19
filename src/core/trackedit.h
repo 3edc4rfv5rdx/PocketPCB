@@ -218,7 +218,7 @@ ObjectId cornerNeighbour(const Board &board, const Library &library, const Objec
 // 45 degrees (trackCorners()), or straight with 'anyAngle'. A piece ending on
 // the middle of either is made longer or shorter along its way to meet them
 // again. The board as it is when there is no such corner, or when such a
-// piece, or a via on either, would be left hanging.
+// piece, a via on either, or a pad it alone joins would be left hanging.
 Board withTrackCornerMoved(const Board &board, const Library &library, const ObjectId &id,
                            bool atTo, const Point &to, bool anyAngle);
 // The straight track 'id', at the board's angles, cut in two where it is
@@ -247,7 +247,8 @@ QList<Point> straightBends(const Board &board, const Library &library);
 // board stays as it is. A
 // piece ending on it between its ends is made longer or shorter along its
 // way to meet it again; when one cannot, or a via on it or a piece joined to
-// one made shorter would be left hanging, the board stays as it is.
+// one made shorter would be left hanging, or a pad unjoined, the board stays
+// as it is.
 Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
                           const Point &delta, Coord gridStep);
 // Why a drag of track stopped short of where the mouse is: copper of another

@@ -1168,9 +1168,11 @@ std::optional<Point> linesMeet(const Point &a, const Point &alongA, const Point 
 
 // Whether what was joined to the tracks of 'before' that are laid otherwise
 // in 'after', or gone, is joined to a track there still: the tracks ending
-// on the middle of one, and the vias on one.
-bool keepsJoined(const Board &before, const Board &after)
+// on the middle of one, the vias on one, and the pads of its net one ended
+// on, beside their middle too.
+bool keepsJoined(const Board &before, const Board &after, const Library &library)
 {
+    const QList<PadPoint> pads = padPoints(before, library);
     for (const Track &was : before.tracks) {
         const Track *now = findById(after.tracks, was.id);
         if (now != nullptr && now->from == was.from && now->to == was.to)
@@ -1206,6 +1208,18 @@ bool keepsJoined(const Board &before, const Board &after)
                                 [&](const Track &track) {
                                     return track.net == was.net && onVia(track);
                                 }))
+                return false;
+        }
+        for (const PadPoint &pad : pads) {
+            const auto joins = [&pad](const Track &track) {
+                return track.net == pad.net && pad.on(track.side)
+                       && (joinsPad(pad, track.from) || joinsPad(pad, track.to));
+            };
+            if (!pad.net.isEmpty() && joins(was)
+                && std::none_of(after.tracks.cbegin(), after.tracks.cend(), joins)
+                && std::none_of(after.vias.cbegin(), after.vias.cend(), [&pad](const Via &via) {
+                       return via.net == pad.net && joinsPad(pad, via.at);
+                   }))
                 return false;
         }
     }
@@ -1386,7 +1400,7 @@ Board withTrackCornerMoved(const Board &board, const Library &library, const Obj
         }
     }
     const Board laid = withPiecesReplaced(board, id, first, gone, added);
-    return keepsJoined(board, laid) ? withPiecesMerged(laid, library) : board;
+    return keepsJoined(board, laid, library) ? withPiecesMerged(laid, library) : board;
 }
 
 std::optional<Board> withTrackBend(const Board &board, const Library &library, const ObjectId &id,
@@ -1589,7 +1603,7 @@ Board pieceMoved(const Board &board, const Library &library, const ObjectId &id,
     // must still be; else the piece is not moved, as that would be left
     // hanging.
     const Board laid = withPiecesReplaced(board, id, {moved}, gone, added);
-    return keepsJoined(board, laid) ? laid : board;
+    return keepsJoined(board, laid, library) ? laid : board;
 }
 
 } // namespace
@@ -1783,7 +1797,7 @@ std::optional<Board> withTrackPieceMovedRound(const Design &design, const Object
     moved.from = track->from + across;
     moved.to = track->to + across;
     const std::optional<Board> joined = withPieceJoinedRound(design, moved, at);
-    if (!joined || !keepsJoined(design.board, *joined))
+    if (!joined || !keepsJoined(design.board, *joined, design.library))
         return std::nullopt;
     const Board merged = withPiecesMerged(*joined, design.library);
     if (moveHold(design.board, merged, design) != TrackHold::None)
