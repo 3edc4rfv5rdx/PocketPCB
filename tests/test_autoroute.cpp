@@ -1034,6 +1034,51 @@ private slots:
         QCOMPARE(*kept, intoArea);
     }
 
+    // The pad of Y, shut in by a ring laid by hand, finds no way to its area.
+    // The track of S then cuts off the corner that line went to: there is
+    // another line now, not one more.
+    void aLineToACornerCutOffIsCountedOnce()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Bottom;
+        const QString y = QStringLiteral("Y");
+        const QString s = QStringLiteral("S");
+        design.board.placements = {placement(mm(22.86, 15.24), y, QString()),
+                                   placement(mm(26.67, 2.54), QString(), s),
+                                   placement(mm(26.67, 17.78), QString(), s)};
+        design.board.tracks = ringOfB(BoardSide::Bottom, 20.32);
+        for (Track &track : design.board.tracks)
+            track.autorouted = false;
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = y;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(10, 4), mm(29.5, 4), mm(29.5, 8), mm(10, 8)};
+        design.board.zones.append(zone);
+        const QList<RatsnestLine> before =
+            ratsnest(design.board, design.library, zoneFills(design));
+        QCOMPARE(before.size(), 2);
+        int most = 0;
+        const AutorouteResult result = autorouted(
+            design, {},
+            [&most](int done, int) {
+                most = std::max(most, done);
+                return true;
+            },
+            WireLinks::None);
+        QCOMPARE(result.total, 2);
+        QCOMPARE(result.unrouted, 1);
+        Design after = design;
+        after.board = result.board;
+        const QList<RatsnestLine> left = ratsnest(after.board, design.library, zoneFills(after));
+        QCOMPARE(left.size(), 1);
+        QVERIFY(!before.contains(left.first()));
+        QCOMPARE(most, 1);
+    }
+
     // Pads of G joined by the fill of a G area alone, and a connection of S
     // across the area on a board with copper on the bottom: its track cuts
     // the fill in two, and what is left unrouted is counted as the board

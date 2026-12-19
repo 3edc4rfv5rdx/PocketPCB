@@ -1749,26 +1749,23 @@ QList<RatsnestLine> waitingOn(const Router &router, const Board &board, const De
 }
 
 // Each connection still to lay on 'working' laid once, in the order of nextLine(),
-// without taking any up: the board, and how many found no way.
+// without taking any up: the board, and how many it leaves to lay.
 std::pair<Board, int> laidOnce(const Design &working, const QSet<QString> &nets, WireLinks links,
                                const std::function<bool()> &keepGoing)
 {
     Router router(working, links, keepGoing);
     QList<RatsnestLine> failed;
     for (;;) {
-        QList<RatsnestLine> lines;
-        for (const RatsnestLine &line :
-             waitingOn(router, router.board(), working, nets, router.fills())) {
-            if (!failed.contains(line))
-                lines.append(line);
-        }
+        QList<RatsnestLine> lines =
+            waitingOn(router, router.board(), working, nets, router.fills());
+        const int unrouted = int(lines.size());
+        lines.removeIf([&failed](const RatsnestLine &line) { return failed.contains(line); });
         if (lines.isEmpty() || !keepGoing())
-            break;
+            return {router.board(), unrouted};
         const RatsnestLine line = nextLine(lines);
         if (!router.route(line))
             failed.append(line);
     }
-    return {router.board(), int(failed.size())};
 }
 
 // What the copper of 'board' not on 'before' costs, as the router counts
@@ -1893,30 +1890,28 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     std::optional<Router> router;
     router.emplace(working, links, keepGoing);
     AutorouteResult result;
+    // The lines that found no way since the last one taken up for, not to be
+    // searched for again: how many are unrouted they do not say, as one to an
+    // area is gone once a track cuts the corner off it goes to, or the area
+    // is joined from elsewhere.
     QList<RatsnestLine> failed;
-    const QList<RatsnestLine> none;
-    // The connections still to be laid, but for those in 'skipped'.
-    const auto waiting = [&](const QList<RatsnestLine> &skipped) {
-        QList<RatsnestLine> lines;
-        for (const RatsnestLine &line :
-             ratsnest(router->board(), design.library, router->fills(), design.project)) {
-            if ((nets.isEmpty() || nets.contains(line.net)) && !skipped.contains(line)
-                && router->onBoard(line.from) && router->onBoard(line.to))
-                lines.append(line);
-        }
-        return lines;
+    // The connections still to be laid.
+    const auto waiting = [&]() {
+        return waitingOn(*router, router->board(), design, nets, router->fills());
     };
-    total = int(waiting(none).size());
+    total = int(waiting().size());
     result.total = total;
     QHash<QString, int> rippedFor;
     int ripUps = 0;
-    // The board with the fewest connections that found no way when all were
-    // tried: taking others up may first leave more, then fewer.
+    // The board with the fewest connections unrouted when all were tried:
+    // taking others up may first leave more, then fewer.
     std::optional<Board> best;
-    int bestFailed = 0;
+    int bestUnrouted = 0;
     for (;;) {
-        const QList<RatsnestLine> lines = waiting(failed);
-        done = std::max(0, total - int(lines.size()) - int(failed.size()));
+        const QList<RatsnestLine> unrouted = waiting();
+        QList<RatsnestLine> lines = unrouted;
+        lines.removeIf([&failed](const RatsnestLine &line) { return failed.contains(line); });
+        done = std::max(0, total - int(unrouted.size()));
         if (!keepGoing()) {
             result.stopped = true;
             break;
@@ -1924,13 +1919,14 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
         if (lines.isEmpty()) {
             // All tried: the best so far is kept, and one that found no way
             // is laid by taking up others.
-            if (!best || int(failed.size()) < bestFailed) {
+            if (!best || int(unrouted.size()) < bestUnrouted) {
                 best = router->board();
-                bestFailed = int(failed.size());
+                bestUnrouted = int(unrouted.size());
             }
             bool laid = false;
             for (const RatsnestLine &line : std::as_const(failed)) {
-                if (rippedFor.value(lineKey(line)) >= RIP_UPS_PER_LINE
+                if (!unrouted.contains(line)
+                    || rippedFor.value(lineKey(line)) >= RIP_UPS_PER_LINE
                     || ripUps >= RIP_UPS_PER_CONNECTION * total)
                     continue;
                 ++rippedFor[lineKey(line)];
@@ -1962,14 +1958,13 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     }
     // The best board, should taking others up have left more at the end, or
     // a stop more, some not tried yet: what is left unrouted now counts.
-    const int left = result.stopped ? int(waiting(none).size()) : int(failed.size());
-    if (best && left > bestFailed) {
+    if (best && int(waiting().size()) > bestUnrouted) {
         working.board = *best;
         router.emplace(working, links, keepGoing);
     }
     // The wire links laid tried again without.
     if (links != WireLinks::None && !result.stopped) {
-        const int unrouted = int(waiting(none).size());
+        const int unrouted = int(waiting().size());
         const Board fewer =
             withFewerLinks(design, router->board(), unrouted, nets, links, keepGoing)
                 .first;
