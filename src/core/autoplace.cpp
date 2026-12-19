@@ -427,6 +427,14 @@ struct PartPlace
     int quarter = 0;
 };
 
+// Half the width and the height of 'pad' on a board where its part is turned
+// by 'quarter', in millimetres.
+QPointF padHalf(const Pad &pad, int quarter)
+{
+    const QPointF half(nmToMm(pad.sizeX) / 2, nmToMm(pad.sizeY) / 2);
+    return quarter % 2 != 0 ? half.transposed() : half;
+}
+
 // A part to place, seen at each of its four turns.
 struct Item
 {
@@ -452,16 +460,14 @@ struct Item
     Point atFromGrid[QUARTERS];
     QRectF rect[QUARTERS];
     std::vector<QPointF> pads[QUARTERS];
-    // How near a ratsnest line of another net may pass each pad's middle
-    // before a track along it would run into the pad.
-    std::vector<double> padReach;
+    // padHalf() of each pad.
+    std::vector<QPointF> padHalves[QUARTERS];
     // The net of each pad, -1 for none, and the nets it has, each once.
     std::vector<int> padNets;
     std::vector<int> nets;
-    // In millimetres, by pad: half its larger side, and the clearance its
-    // net's class asks (copperClearance()); the pads that ask more than the
-    // rules, which are kept apart by themselves (Placer::padsApart()).
-    std::vector<double> padRadius;
+    // In millimetres, by pad: the clearance its net's class asks
+    // (copperClearance()); the pads that ask more than the rules, which are
+    // kept apart by themselves (Placer::padsApart()).
     std::vector<double> padClearance;
     std::vector<int> strictPads;
     // It stood on the board, chosen to be placed again: where it stood, kept
@@ -509,18 +515,12 @@ public:
         m_trackReach = m_clearance + nmToMm(rules.defaultTrackWidth) / 2;
         m_escapeRoom =
             m_margin + ESCAPE_TRACKS * nmToMm(rules.defaultTrackWidth + rules.clearance);
-        const auto padReach = [this](const Pad &pad) {
-            return nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2 + m_trackReach;
-        };
         // The clearance copper of 'net' keeps, in millimetres: its class's,
         // as DRC asks between two nets (TrackClasses::clearanceBetween()
         // is the larger of the two), and never less than the rules'.
         const TrackClasses classes(design);
         const auto copperClearance = [&classes, &rules](const QString &net) {
             return nmToMm(std::max(rules.clearance, classes.clearance(net)));
-        };
-        const auto addCopper = [this](const QPointF &at, double radius, double clearance) {
-            m_copper.push_back({at, radius, clearance});
         };
 
         QHash<ObjectId, QString> parts;
@@ -550,13 +550,14 @@ public:
                 continue;
             const Footprint *footprint = m_library.findFootprint(placement.footprint);
             const QRectF rect = placementBodyRect(placement, m_library);
+            const int quarter = (placement.rotation / 90) % QUARTERS;
             if (rect.intersects(m_bounds)) {
                 m_fixedBodies.push_back(rect);
                 m_rects.push_back(rect.adjusted(-half, -half, half, half));
                 for (const Pad &pad : footprint != nullptr ? footprint->pads : QList<Pad>()) {
-                    addCopper(toMm(placedPadPoint(placement, pad.at)),
-                              nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2,
-                              copperClearance(placement.padNets.value(pad.number)));
+                    m_copper.push_back({toMm(placedPadPoint(placement, pad.at)),
+                                        padHalf(pad, quarter),
+                                        copperClearance(placement.padNets.value(pad.number))});
                 }
             }
             if (footprint == nullptr)
@@ -570,7 +571,7 @@ public:
                 const int net = netIndex(placement.padNets.value(pad.number));
                 if (net >= 0)
                     m_fixedPads[net].push_back(at);
-                m_obstaclePads.push_back({at, padReach(pad), net});
+                m_obstaclePads.push_back({at, padHalf(pad, quarter), net});
             }
         }
         for (const MountingHole &hole : board.holes) {
@@ -578,17 +579,19 @@ public:
             const QPointF at = toMm(hole.at);
             m_rects.push_back(QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius)));
             m_fixedBodies.push_back(m_rects.back().adjusted(half, half, -half, -half));
-            addCopper(at, nmToMm(holeOuterDiameter(hole)) / 2, copperClearance(hole.net));
+            const double ring = nmToMm(holeOuterDiameter(hole)) / 2;
+            m_copper.push_back({at, QPointF(ring, ring), copperClearance(hole.net)});
             const int net = netIndex(hole.net);
             if (net >= 0)
                 m_fixedPads[net].push_back(at);
-            m_obstaclePads.push_back({at, nmToMm(holeOuterDiameter(hole)) / 2 + m_trackReach, net});
+            m_obstaclePads.push_back({at, QPointF(ring, ring), net});
         }
         for (const Via &via : board.vias) {
             const double radius = nmToMm(via.size) / 2 + m_clearance;
             const QPointF at = toMm(via.at);
             m_rects.push_back(QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius)));
-            addCopper(at, nmToMm(via.size) / 2, copperClearance(via.net));
+            const double ring = nmToMm(via.size) / 2;
+            m_copper.push_back({at, QPointF(ring, ring), copperClearance(via.net)});
         }
         for (const Track &track : board.tracks)
             m_lines.push_back({QLineF(toMm(track.from), toMm(track.to)), nmToMm(track.width) / 2,
@@ -628,8 +631,10 @@ public:
                 const QPointF gridMm = toMm(grid);
                 item.atFromGrid[q] = Point() - grid;
                 item.rect[q] = placementBodyRect(turned, m_library).translated(-gridMm);
-                for (const Pad &pad : footprint.pads)
+                for (const Pad &pad : footprint.pads) {
                     item.pads[q].push_back(toMm(placedPadPoint(turned, pad.at)) - gridMm);
+                    item.padHalves[q].push_back(padHalf(pad, q));
+                }
             }
             item.large = item.rect[0].width() * item.rect[0].height() >= LARGE_PART;
             for (const Pad &pad : footprint.pads) {
@@ -637,10 +642,8 @@ public:
                 const double clearance = copperClearance(placement.padNets.value(pad.number));
                 if (clearance > m_clearance)
                     item.strictPads.push_back(int(item.padNets.size()));
-                item.padRadius.push_back(nmToMm(std::max(pad.sizeX, pad.sizeY)) / 2);
                 item.padClearance.push_back(clearance);
                 item.padNets.push_back(net);
-                item.padReach.push_back(padReach(pad));
                 if (net >= 0 && std::find(item.nets.begin(), item.nets.end(), net) == item.nets.end())
                     item.nets.push_back(net);
             }
@@ -799,18 +802,19 @@ private:
         double clearance = 0;
     };
     // Copper that stays round a point: a pad, a via, a hole's ring, as a
-    // square of 'radius' about it, and the clearance of its net.
+    // rectangle reaching 'half' to each side of it, and the clearance of its
+    // net.
     struct Copper
     {
         QPointF at;
-        double radius = 0;
+        QPointF half;
         double clearance = 0;
     };
     // A pad of what stays, on 'net' or on none (-1).
     struct FixedPad
     {
         QPointF at;
-        double reach = 0;
+        QPointF half;
         int net = -1;
     };
 
@@ -838,11 +842,21 @@ private:
         return CROSSING_COST * std::min(m_weights[net], m_weights[other]);
     }
 
-    static int hits(const std::vector<QLineF> &edges, const QPointF &at, double reach)
+    // How many of 'edges' a track along would run into the pad at 'at'
+    // reaching 'half' to each side: they pass too near its middle, or the
+    // middle line of a long one.
+    int hits(const std::vector<QLineF> &edges, const QPointF &at, const QPointF &half) const
     {
+        const double reach = std::min(half.x(), half.y()) + m_trackReach;
+        const QPointF along(std::max(0.0, half.x() - half.y()),
+                            std::max(0.0, half.y() - half.x()));
         int count = 0;
-        for (const QLineF &edge : edges)
-            count += pointLineDistance(at, edge) < reach ? 1 : 0;
+        for (const QLineF &edge : edges) {
+            const double distance = along.isNull()
+                                        ? pointLineDistance(at, edge)
+                                        : linesDistance(QLineF(at - along, at + along), edge);
+            count += distance < reach ? 1 : 0;
+        }
         return count;
     }
 
@@ -855,7 +869,7 @@ private:
         int count = 0;
         for (const FixedPad &pad : m_obstaclePads) {
             if (pad.net != net)
-                count += hits(edges, pad.at, pad.reach);
+                count += hits(edges, pad.at, pad.half);
         }
         for (int item = 0; item < int(m_items.size()); ++item) {
             const PartPlace *place = placeOf(item, moves);
@@ -873,7 +887,8 @@ private:
         int count = 0;
         for (std::size_t p = 0; p < part.padNets.size(); ++p) {
             if (part.padNets[p] != net)
-                count += hits(edges, at + part.pads[place.quarter][p], part.padReach[p]);
+                count += hits(edges, at + part.pads[place.quarter][p],
+                              part.padHalves[place.quarter][p]);
         }
         return count;
     }
@@ -948,13 +963,13 @@ private:
         return gave;
     }
 
-    // The square of copper of pad 'pad' of 'item' at 'place'.
-    QRectF padSquare(int item, const PartPlace &place, int pad) const
+    // The rectangle of copper of pad 'pad' of 'item' at 'place'.
+    QRectF padRectAt(int item, const PartPlace &place, int pad) const
     {
         const Item &part = m_items[item];
         const QPointF at = toMm(place.grid) + part.pads[place.quarter][pad];
-        const double radius = part.padRadius[pad];
-        return QRectF(at - QPointF(radius, radius), at + QPointF(radius, radius));
+        const QPointF half = part.padHalves[place.quarter][pad];
+        return QRectF(at - half, at + half);
     }
 
     // Two parts to place keep the least gap between them, and each pad
@@ -977,13 +992,13 @@ private:
         const Item &part = m_items[item];
         const Item &neighbour = m_items[other];
         for (const int pad : part.strictPads) {
-            const QRectF square = padSquare(item, place, pad);
+            const QRectF copper = padRectAt(item, place, pad);
             for (int p = 0; p < int(neighbour.padNets.size()); ++p) {
                 if (part.padNets[pad] >= 0 && part.padNets[pad] == neighbour.padNets[p])
                     continue;
                 const double room = std::max(part.padClearance[pad], neighbour.padClearance[p]);
-                if (square.adjusted(-room, -room, room, room)
-                        .intersects(padSquare(other, otherPlace, p)))
+                if (copper.adjusted(-room, -room, room, room)
+                        .intersects(padRectAt(other, otherPlace, p)))
                     return false;
             }
         }
@@ -1033,9 +1048,9 @@ private:
                         return false;
                 }
                 for (const Copper &other : m_copper) {
-                    const double room = other.radius + std::max(other.clearance, clearance);
-                    if (copper.intersects(QRectF(other.at - QPointF(room, room),
-                                                 other.at + QPointF(room, room))))
+                    const double apart = std::max(other.clearance, clearance);
+                    const QPointF room = other.half + QPointF(apart, apart);
+                    if (copper.intersects(QRectF(other.at - room, other.at + room)))
                         return false;
                 }
                 return true;
@@ -1043,7 +1058,7 @@ private:
             if (!keepsOff(rect, m_clearance))
                 return false;
             for (const int pad : m_items[item].strictPads) {
-                if (!keepsOff(padSquare(item, moved, pad), m_items[item].padClearance[pad]))
+                if (!keepsOff(padRectAt(item, moved, pad), m_items[item].padClearance[pad]))
                     return false;
             }
             for (int other = 0; other < int(m_items.size()); ++other) {

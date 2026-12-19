@@ -663,6 +663,40 @@ private slots:
                  mmToNm(77.47));
     }
 
+    // A long pad of a part that stays keeps the others off by its own shape,
+    // as it is turned: beside one 2 by 14 mm down the left of a board 12 by
+    // 16 mm there is room for a part, though not 7 mm from its middle.
+    void fitsBesideALongPad()
+    {
+        for (const bool turned : {false, true}) {
+            Design design = emptyBoard();
+            design.board.outline = rectangleOutline(Point(), mmToNm(12), mmToNm(16));
+            Footprint strip;
+            Pad pad;
+            pad.number = QStringLiteral("1");
+            pad.shape = PadShape::Rect;
+            pad.sizeX = mmToNm(turned ? 14 : 2);
+            pad.sizeY = mmToNm(turned ? 2 : 14);
+            pad.layers = PadLayers::Front;
+            strip.pads.append(pad);
+            design.library.footprints.insert(QStringLiteral("strip"), strip);
+            addPart(design, QStringLiteral("X1"), QStringLiteral("res"), mm(3, 8),
+                    QStringLiteral("A"), QString());
+            design.board.placements.last().footprint = QStringLiteral("strip");
+            design.board.placements.last().rotation = turned ? 90 : 0;
+            design.board.placements.last().locked = true;
+            addPart(design, QStringLiteral("R1"), QStringLiteral("res"), mm(60.96, 5.08),
+                    QStringLiteral("B"), QStringLiteral("C"));
+            const AutoplaceResult result = autoplaced(design, {});
+            QCOMPARE(result.placed, 1);
+            QVERIFY(partsApart(result.board, design.library));
+            Design placed = design;
+            placed.board = result.board;
+            for (const DrcProblem &problem : drcProblems(placed))
+                QVERIFY(problem.kind != DrcKind::Clearance && problem.kind != DrcKind::Short);
+        }
+    }
+
     // On a very fine grid the search of a place stays bounded: a part too
     // large for the board soon goes beside it, the other onto the grid.
     void aVeryFineGridIsNoTrouble()
