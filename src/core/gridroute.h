@@ -91,6 +91,11 @@ struct GridRouteRules
     std::function<bool()> keepGoing;
 };
 
+// How many places a search on the grid of 'rules' has, each node with each
+// direction of the step into it, the steps since a jump apart: as many for
+// maxExpanded and a search without jumps finds a way wherever there is one.
+int gridPlaces(const GridRouteRules &rules);
+
 // How many nodes the search looks on from between two questions of
 // GridRouteRules::keepGoing.
 constexpr int GRID_KEEP_GOING_EVERY = 1024;

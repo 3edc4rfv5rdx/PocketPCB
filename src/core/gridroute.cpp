@@ -174,6 +174,17 @@ private:
         const auto found = best_.find(key);
         if (found != best_.end() && found->second.cost <= cost)
             return;
+        // Nor when the same place was reached as cheaply farther from the last
+        // jump, from where a way can do all it can from here. Not so where a
+        // jump has just landed: landedLayerCost counts there.
+        if (state.sinceJump > 0) {
+            State farther = state;
+            while (++farther.sinceJump <= rules_.jumpSpacing) {
+                const auto there = best_.find(stateKey(farther));
+                if (there != best_.end() && there->second.cost <= cost)
+                    return;
+            }
+        }
         best_[key] = Reached{cost, from};
         open_.push(Entry{cost + estimate(state.node), cost, order_++, key});
     }
@@ -246,6 +257,13 @@ QList<GridNode> gridRoute(const GridRouteRules &rules, const QList<GridNode> &st
                           const QList<GridNode> &goals)
 {
     return Search(rules).run(starts, goals);
+}
+
+int gridPlaces(const GridRouteRules &rules)
+{
+    const qint64 places = qint64(std::max(rules.columns, 0)) * std::max(rules.rows, 0)
+                          * std::max(rules.layers, 0) * (DIRECTIONS + 1);
+    return int(std::min<qint64>(places, std::numeric_limits<int>::max()));
 }
 
 std::vector<int> gridDistances(const GridRouteRules &rules, const QList<GridNode> &places)

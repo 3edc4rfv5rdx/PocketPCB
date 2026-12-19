@@ -994,6 +994,8 @@ bool Router::route(const RatsnestLine &line)
     rules.columns = grid.columns();
     rules.rows = grid.rows();
     rules.layers = sides * int(widths.size());
+    // A large board or a fine grid has more places than the usual limit.
+    rules.maxExpanded = std::max(rules.maxExpanded, gridPlaces(rules));
     rules.diagonal = true;
     rules.straightCost = STRAIGHT_COST;
     rules.diagonalCost = DIAGONAL_COST;

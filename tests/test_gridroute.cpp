@@ -399,6 +399,28 @@ private slots:
         QCOMPARE(path.size(), 6);
     }
 
+    // gridPlaces() is limit enough for the longest way: here to and fro
+    // through every row, past walls open at one end in turn.
+    void theNumberOfPlacesIsLimitEnough()
+    {
+        GridRouteRules rules;
+        rules.columns = 40;
+        rules.rows = 41;
+        rules.diagonal = true;
+        rules.stepCost = [](const GridNode &, const GridNode &to) {
+            const bool wall = to.row % 2 == 1 && to.column != (to.row % 4 == 1 ? 39 : 0);
+            return wall ? -1 : 0;
+        };
+        rules.maxExpanded = 200;
+        QVERIFY(gridRoute(rules, {node(0, 0)}, {node(39, 40)}).isEmpty());
+        QCOMPARE(gridPlaces(rules), 40 * 41 * 9);
+        rules.maxExpanded = gridPlaces(rules);
+        const QList<GridNode> path = gridRoute(rules, {node(0, 0)}, {node(39, 40)});
+        QVERIFY(!path.isEmpty());
+        QVERIFY(isConnected(path, true));
+        QVERIFY(path.size() > 20 * 38);
+    }
+
     // A search that has to look further than 'maxExpanded' gives up.
     void givesUp()
     {
