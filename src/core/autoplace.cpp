@@ -4,6 +4,7 @@
 #include "boardedit.h"
 #include "bom.h"
 #include "channels.h"
+#include "drc.h"
 #include "grid.h"
 #include "outline.h"
 #include "paint.h"
@@ -2041,7 +2042,8 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
     result.board = design.board;
     if (movable.isEmpty() || outlinePolygon(design.board).isEmpty())
         return result;
-    // The tracks of the parts placed go, as when they are taken off.
+    // The tracks of all of them make room, as when they are taken off; those
+    // of the parts that do not move come back (withTracksOfKept()).
     Design cleared = design;
     cleared.board = withoutTracks(design.board, tracksOfPads(design.board, design.library, movable));
 
@@ -2125,6 +2127,60 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
     return result;
 }
 
+// 'placed', made of the board of 'design' by moving the parts 'moved' and
+// taking up the tracks of these and of others, with the tracks of the others
+// back: the runs (tracksOfPads()) that end on no part moved, but for those
+// too near a part moved, as DRC finds them.
+Board withTracksOfKept(const Design &design, const Board &placed, const QSet<ObjectId> &moved)
+{
+    if (moved.isEmpty())
+        return design.board;
+    const QSet<ObjectId> gone = tracksOfPads(design.board, design.library, moved);
+    Design whole = design;
+    whole.board = placed;
+    whole.board.tracks = design.board.tracks;
+    whole.board.vias = design.board.vias;
+    whole.board = withoutTracks(whole.board, gone);
+    QSet<ObjectId> back;
+    for (const Track &track : std::as_const(whole.board.tracks))
+        back.insert(track.id);
+    for (const Via &via : std::as_const(whole.board.vias))
+        back.insert(via.id);
+    for (const Track &track : placed.tracks)
+        back.remove(track.id);
+    for (const Via &via : placed.vias)
+        back.remove(via.id);
+    if (back.isEmpty())
+        return whole.board;
+
+    // Found also where the project does not check the clearance.
+    whole.project.rules.clearanceLevel = CheckLevel::Error;
+    QSet<ObjectId> tooNear;
+    for (const DrcProblem &problem : drcProblems(whole)) {
+        if ((problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance)
+            || problem.items.size() != 2)
+            continue;
+        const ObjectId a = problem.items.first().id;
+        const ObjectId b = problem.items.last().id;
+        if (moved.contains(a) && back.contains(b))
+            tooNear.insert(b);
+        else if (moved.contains(b) && back.contains(a))
+            tooNear.insert(a);
+    }
+    // A run goes whole, for a via of it as for a track.
+    QSet<ObjectId> runs;
+    for (const Track &track : std::as_const(whole.board.tracks)) {
+        const bool atVia = std::any_of(
+            whole.board.vias.cbegin(), whole.board.vias.cend(), [&](const Via &via) {
+                return tooNear.contains(via.id) && (via.at == track.from || via.at == track.to);
+            });
+        if (back.contains(track.id) && !runs.contains(track.id)
+            && (atVia || tooNear.contains(track.id)))
+            runs.unite(trackRun(design.board, design.library, track.id));
+    }
+    return withoutTracks(whole.board, (runs & back) | tooNear);
+}
+
 } // namespace
 
 AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
@@ -2133,17 +2189,19 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
 {
     const QSet<ObjectId> movable = partsToPlace(design, chosen);
     AutoplaceResult result = bestPlacing(design, movable, progress, work);
-    // Not of those left beside the board or kept where they stood.
-    Design done = design;
-    done.board = result.board;
-    QSet<ObjectId> placed = movable - partsToPlace(done, {});
+    QSet<ObjectId> moved = movable;
     for (int i = 0; i < int(design.board.placements.size()); ++i) {
         const Placement &before = design.board.placements.at(i);
         const Placement &after = result.board.placements.at(i);
         if (after.at == before.at && after.rotation == before.rotation)
-            placed.remove(before.id);
+            moved.remove(before.id);
     }
-    result.board = withTextsClear(result.board, design.library, placed);
+    result.board = withTracksOfKept(design, result.board, moved);
+    // The texts not of those left beside the board or kept where they stood.
+    Design done = design;
+    done.board = result.board;
+    result.board =
+        withTextsClear(result.board, design.library, moved - partsToPlace(done, {}));
     return result;
 }
 

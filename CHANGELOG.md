@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoplace keeps the tracks of the chosen parts it does not move
 - E: Stopping Autoplace leaves every chosen part on the board, also when another part was put on its place
 - E: Autoplace no longer puts a part over a chosen one that found no new place and stayed where it was
 ## v0.34.718 (2026-12-18)

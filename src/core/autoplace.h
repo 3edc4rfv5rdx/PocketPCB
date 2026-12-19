@@ -35,8 +35,10 @@ namespace ppcb {
 // that stay, the holes, tracks, vias and wire links; between copper of two
 // nets, at least the clearance their classes ask, as DRC does, each pad by
 // the class of its own net. A part turns by quarters and keeps its side;
-// its pad 1 lands on the board's grid. The tracks of the parts placed are
-// taken up (tracksOfPads()). The outline is never changed.
+// its pad 1 lands on the board's grid. The tracks of the parts moved are
+// taken up (tracksOfPads()), and those of the parts that were to be placed
+// but keep their place only where a part placed comes too near them. The
+// outline is never changed.
 
 // The placements 'design' places: every one not locked that does not lie
 // wholly inside the outline, and those of 'chosen' that are not locked.

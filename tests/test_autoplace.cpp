@@ -498,6 +498,53 @@ private slots:
         }
     }
 
+    // A part that keeps its place keeps its tracks, all of them when nothing
+    // moves; when others are placed, those too near one of them go.
+    void tracksOfKeptStay()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(17));
+        Footprint large = design.library.footprints.value(QStringLiteral("fp"));
+        large.pads[0].at = mm(-7, -7);
+        large.pads[1].at = mm(7, 7);
+        design.library.footprints.insert(QStringLiteral("large"), large);
+        const QSet<ObjectId> chosen{addPart(design, QStringLiteral("U1"), QStringLiteral("res"),
+                                            mm(8.5, 8.5), QStringLiteral("X"),
+                                            QStringLiteral("Y"))};
+        design.board.placements.last().footprint = QStringLiteral("large");
+        // One under the part, one across the rest of the board.
+        const auto addTrack = [&design](const QString &net, const Point &from, const Point &to) {
+            Track track;
+            track.id = newObjectId();
+            track.net = net;
+            track.width = mmToNm(0.5);
+            track.from = from;
+            track.to = to;
+            design.board.tracks.append(track);
+            return track.id;
+        };
+        const ObjectId under = addTrack(QStringLiteral("X"), mm(1.5, 1.5), mm(5, 1.5));
+        addTrack(QStringLiteral("Y"), mm(15.5, 15.5), mm(38, 8.5));
+        QCOMPARE(autoplaced(design, chosen).board, design.board);
+        QCOMPARE(autoplaced(design, chosen, [](int, int) { return false; }).board, design.board);
+
+        for (int i = 0; i < 4; ++i)
+            addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                    mm(60.96, 5.08 * i), QStringLiteral("N%1").arg(i),
+                    QStringLiteral("N%1").arg(i + 1));
+        // Off, the check of the project does not say what is too near.
+        design.project.rules.clearanceLevel = CheckLevel::Off;
+        Design placed = design;
+        const AutoplaceResult result = autoplaced(design, chosen);
+        placed.board = result.board;
+        placed.project.rules.clearanceLevel = CheckLevel::Error;
+        QCOMPARE(result.placed, 4);
+        QVERIFY(std::any_of(placed.board.tracks.cbegin(), placed.board.tracks.cend(),
+                            [&under](const Track &track) { return track.id == under; }));
+        for (const DrcProblem &problem : drcProblems(placed))
+            QVERIFY(problem.kind != DrcKind::Short && problem.kind != DrcKind::Clearance);
+    }
+
     // What has no room is packed beside the board again.
     void leftWithoutRoom()
     {
