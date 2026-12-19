@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoroute leaves the tracks laid before exactly as they are, and Spread tracks merges no pieces elsewhere
 - E: Autoroute leads a connection into the copper area of its net, by a via where that is shorter, not only to one of its pads
 - E: Autoroute lays a connection that passes by the clearance of its own class where a wider class was in the way
 - E: Autoroute and Delete track stubs no longer delete tracks and vias that end in a copper area of their net
