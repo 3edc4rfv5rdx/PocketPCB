@@ -1408,6 +1408,50 @@ private slots:
         QCOMPARE(withTracksSpread(held, design, MM), held);
     }
 
+    // A piece is not spread where that changes one that is kept, and pieces
+    // in one line that the spread does not touch stay apart; nor is one the
+    // autorouter laid made one with one laid by hand.
+    void theSpreadLeavesOtherTracksAsTheyAre()
+    {
+        Board board = boardWithPart();
+        const auto track = [&board](const Point &from, const Point &to, const QString &net) {
+            Track result;
+            result.id = newObjectId();
+            result.net = net;
+            result.width = MM / 2;
+            result.from = from;
+            result.to = to;
+            board.tracks.append(result);
+            return result.id;
+        };
+        const QString a = QStringLiteral("A");
+        const QString d = QStringLiteral("D");
+        const ObjectId byHand = track(mm(-5, 0), mm(-5, 10), a);
+        const ObjectId across = track(mm(-5, 10), mm(5, 10), a);
+        const ObjectId down = track(mm(5, 10), mm(5, 20), a);
+        track(mm(-3, 11), mm(3, 11), QStringLiteral("C"));
+        const ObjectId first = track(mm(-20, 40), mm(0, 40), d);
+        const ObjectId second = track(mm(0, 40), mm(20, 40), d);
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+
+        const Board spread = withTracksSpread(board, design, MM, {across});
+        QVERIFY(!(*findById(spread.tracks, byHand) == *findById(board.tracks, byHand)));
+        for (const ObjectId &id : {first, second}) {
+            const Track *now = findById(spread.tracks, id);
+            QVERIFY(now != nullptr);
+            QCOMPARE(*now, *findById(board.tracks, id));
+        }
+        QCOMPARE(withTracksSpread(board, design, MM, {across, down}, {}, {byHand}), board);
+
+        // A drag makes the two of D one, unless only one is the autorouter's.
+        Board drawn = board;
+        QCOMPARE(withTrackPieceMoved(drawn, library(), across, mm(0, -2), MM).tracks.size(), 5);
+        for (Track &piece : drawn.tracks)
+            piece.autorouted = piece.id == second;
+        QCOMPARE(withTrackPieceMoved(drawn, library(), across, mm(0, -2), MM).tracks.size(), 6);
+    }
+
     // A piece of A with a track of C 1 mm above it would have more room 2 mm
     // lower, but for a corner on the middle of pad 2, of net B, in one case
     // and a mounting hole in the other: it stays.

@@ -1879,10 +1879,14 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
             router.emplace(working, links, keepGoing);
         }
     }
-    // The tracks laid put in the middle of the room they run in.
+    // The tracks laid put in the middle of the room they run in, those there
+    // before left as they are.
+    QSet<ObjectId> there;
+    for (const Track &track : design.board.tracks)
+        there.insert(track.id);
     QSet<ObjectId> laid;
     for (const Track &track : router->board().tracks) {
-        if (findById(design.board.tracks, track.id) == nullptr)
+        if (!there.contains(track.id))
             laid.insert(track.id);
     }
     // None laid, none spread: an empty set would spread every track there is.
@@ -1891,7 +1895,7 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     result.board = laid.isEmpty() || result.stopped
                        ? router->board()
                        : withTracksSpread(router->board(), design, router->step(), laid,
-                                          keepGoing);
+                                          keepGoing, there);
     if (stop)
         result.stopped = true;
     // The links laid named, and those laid before links had names.

@@ -631,6 +631,38 @@ private slots:
         }
     }
 
+    // Every track there was before is there after as it was: one of A laid by
+    // hand from its pad to a free end, which the way goes on from, and two
+    // pieces of D in one line away from it.
+    void tracksThereBeforeStayAsTheyWere()
+    {
+        Design design = twoParts();
+        Track piece = wall(BoardSide::Top);
+        piece.net = QStringLiteral("A");
+        piece.from = mm(7.62, 15.24);
+        piece.to = mm(7.62, 20.32);
+        Track left = wall(BoardSide::Top);
+        left.net = QStringLiteral("D");
+        left.from = mm(5.08, 27.94);
+        left.to = mm(12.7, 27.94);
+        Track right = left;
+        right.id = newObjectId();
+        right.from = left.to;
+        right.to = mm(25.4, 27.94);
+        Track near = wall(BoardSide::Top);
+        near.from = mm(10.16, 22.86);
+        near.to = mm(22.86, 22.86);
+        design.board.tracks = {piece, left, right, near};
+        design.board.copper = CopperSides::Top;
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        for (const Track &track : std::as_const(design.board.tracks)) {
+            const Track *now = findById(result.board.tracks, track.id);
+            QVERIFY(now != nullptr);
+            QCOMPARE(*now, track);
+        }
+    }
+
     // Two tracks of B the autorouter laid leave 2 mm between them. A passes
     // there by the clearance of its own class, though not by the widest of
     // the project, which the grid keeps: it is laid, and B stays.

@@ -1248,8 +1248,12 @@ bool goesOnStraight(const Track &a, const Track &b, const Point &at)
 
 // 'board' with no piece twice, and with every two pieces of one track that
 // go on straight from each other, alone at their point with no pad, no via
-// and no track going through there, made one.
-Board withPiecesMerged(const Board &board, const Library &library)
+// and no track going through there, made one. A piece the autorouter laid
+// and one laid by hand stay two, as it may take up its own alone; of two in
+// one place the one laid by hand is kept. 'may', when set, says which two
+// pieces may be made one at all.
+Board withPiecesMerged(const Board &board, const Library &library,
+                       const std::function<bool(const Track &, const Track &)> &may = {})
 {
     Board result = board;
     // Only tracks change here, so the pads stay as they are.
@@ -1260,8 +1264,12 @@ Board withPiecesMerged(const Board &board, const Library &library)
             const Track &a = tracks.at(i);
             const Track &b = tracks.at(j);
             if (a.side == b.side && a.net == b.net
-                && ((a.from == b.from && a.to == b.to) || (a.from == b.to && a.to == b.from)))
+                && ((a.from == b.from && a.to == b.to) || (a.from == b.to && a.to == b.from))
+                && (!may || may(a, b))) {
+                if (a.autorouted && !b.autorouted)
+                    tracks[i] = b;
                 tracks.removeAt(j);
+            }
         }
     }
     for (bool merged = true; merged;) {
@@ -1276,7 +1284,8 @@ Board withPiecesMerged(const Board &board, const Library &library)
                 const Track &other = *others.first();
                 const Point far = atTo ? track.from : track.to;
                 const Point otherFar = other.from == end ? other.to : other.from;
-                if (!goesOnStraight(track, other, end)
+                if (!goesOnStraight(track, other, end) || track.autorouted != other.autorouted
+                    || (may && !may(track, other))
                     || trackThrough(result, track.side, track.net, end) != nullptr)
                     continue;
                 const ObjectId otherId = other.id;
@@ -1454,10 +1463,10 @@ Point pieceAcross(const Track &track, const Point &delta, Coord gridStep)
     return delta;
 }
 
-} // namespace
-
-Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
-                          const Point &delta, Coord gridStep)
+// withTrackPieceMoved() with the pieces that go on straight from each other
+// not made one yet.
+Board pieceMoved(const Board &board, const Library &library, const ObjectId &id,
+                 const Point &delta, Coord gridStep)
 {
     const Track *found = findById(board.tracks, id);
     if (found == nullptr)
@@ -1580,7 +1589,16 @@ Board withTrackPieceMoved(const Board &board, const Library &library, const Obje
     // must still be; else the piece is not moved, as that would be left
     // hanging.
     const Board laid = withPiecesReplaced(board, id, {moved}, gone, added);
-    return keepsJoined(board, laid) ? withPiecesMerged(laid, library) : board;
+    return keepsJoined(board, laid) ? laid : board;
+}
+
+} // namespace
+
+Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
+                          const Point &delta, Coord gridStep)
+{
+    const Board laid = pieceMoved(board, library, id, delta, gridStep);
+    return laid == board ? board : withPiecesMerged(laid, library);
 }
 
 // Two gaps this much apart, in millimetres, are the same one measured twice.
@@ -1866,7 +1884,8 @@ bool touchesOwnNet(const Board &board, const Track &track)
 } // namespace
 
 Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
-                       const QSet<ObjectId> &ids, const std::function<bool()> &keepGoing)
+                       const QSet<ObjectId> &ids, const std::function<bool()> &keepGoing,
+                       const QSet<ObjectId> &kept)
 {
     const Library &library = design.library;
     const QList<PadPoint> pads = padPoints(board, library);
@@ -1888,6 +1907,24 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
             least = std::min({least, room.copper, room.edge});
         }
         return least;
+    };
+    // 'piece' moved by 'delta' on 'before', made one with the pieces it and
+    // those beside it go on straight to now, and no others; 'before' when a
+    // piece of 'kept' would change.
+    const auto movedBy = [&](const Board &before, const ObjectId &piece, const Point &delta) {
+        const Board laid = pieceMoved(before, library, piece, delta, gridStep);
+        for (const Track &track : before.tracks) {
+            if (!kept.contains(track.id))
+                continue;
+            const Track *now = findById(laid.tracks, track.id);
+            if (now == nullptr || !(*now == track))
+                return before;
+        }
+        const QSet<ObjectId> changed = changedTracks(before, laid);
+        return withPiecesMerged(laid, library, [&](const Track &a, const Track &b) {
+            return !kept.contains(a.id) && !kept.contains(b.id)
+                   && (changed.contains(a.id) || changed.contains(b.id));
+        });
     };
     Board result = board;
     for (int pass = 0; pass < SPREAD_PASSES; ++pass) {
@@ -1931,8 +1968,8 @@ Board withTracksSpread(const Board &board, const Design &design, Coord gridStep,
             for (const int sign : {1, -1}) {
                 for (int cells = 1; cells <= SPREAD_CELLS; ++cells) {
                     const Coord by = sign * cells;
-                    const Board candidate = withTrackPieceMoved(
-                        result, library, id, Point{cell.x * by, cell.y * by}, gridStep);
+                    const Board candidate =
+                        movedBy(result, id, Point{cell.x * by, cell.y * by});
                     // Held back by a hole too, and by a pad of another net it
                     // would end on, which shortingTracks() takes for its own.
                     if (changedTracks(result, candidate).isEmpty()
