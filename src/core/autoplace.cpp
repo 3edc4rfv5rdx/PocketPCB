@@ -1209,10 +1209,12 @@ private:
         }
     }
 
-    // A part of a channel: an item, or one that stays (item -1).
+    // A part of a channel: an item, or one that stays (item -1), on the
+    // board or 'away' beside it, where it stands for nothing.
     struct Member
     {
         int item = -1;
+        bool away = false;
         QPointF middle;
         int quarter = 0;
     };
@@ -1220,7 +1222,8 @@ private:
     using Circuit = std::vector<std::vector<Member>>;
 
     // Takes the repeated circuits that have parts to place, with those of
-    // their parts that stay on the board.
+    // their parts that stay; without the channels that stay beside the board
+    // whole, and none of a single channel then.
     void joinChannels(const Design &design, const QList<Channels> &repeated)
     {
         QHash<ObjectId, int> items;
@@ -1241,26 +1244,35 @@ private:
         };
         for (const Channels &found : repeated) {
             Circuit circuit;
-            bool moves = false;
             for (const QList<ObjectId> &ids : found.channels) {
                 std::vector<Member> channel;
                 for (const ObjectId &id : ids) {
                     Member member;
                     member.item = items.value(id, -1);
-                    if (member.item >= 0) {
-                        Item &item = m_items[member.item];
-                        item.circuit = int(m_circuits.size());
-                        item.channel = int(circuit.size());
-                        item.member = int(channel.size());
-                        moves = true;
-                    } else {
+                    if (member.item < 0) {
                         const Placement &placement = *placements.value(id);
-                        member.middle = placementBodyRect(placement, m_library).center();
+                        const QRectF rect = placementBodyRect(placement, m_library);
+                        member.away = !rect.intersects(m_bounds);
+                        member.middle = rect.center();
                         member.quarter = (placement.rotation / 90) % QUARTERS;
                     }
                     channel.push_back(member);
                 }
-                circuit.push_back(channel);
+                if (!std::all_of(channel.begin(), channel.end(),
+                                 [](const Member &member) { return member.away; }))
+                    circuit.push_back(channel);
+            }
+            bool moves = false;
+            for (std::size_t c = 0; c < circuit.size() && circuit.size() > 1; ++c) {
+                for (std::size_t m = 0; m < circuit[c].size(); ++m) {
+                    if (circuit[c][m].item < 0)
+                        continue;
+                    Item &item = m_items[circuit[c][m].item];
+                    item.circuit = int(m_circuits.size());
+                    item.channel = int(c);
+                    item.member = int(m);
+                    moves = true;
+                }
             }
             if (moves)
                 m_circuits.push_back(circuit);
@@ -1282,6 +1294,8 @@ private:
             int quarter = 0;
         };
         const auto standOf = [&](const Member &member) {
+            if (member.away)
+                return Stand();
             if (member.item < 0)
                 return Stand{true, member.middle, member.quarter};
             const PartPlace *place = placeOf(member.item, moves);
@@ -1386,7 +1400,7 @@ private:
             return -1;
         const Circuit &circuit = m_circuits[own.circuit];
         const auto stands = [this](const Member &member) {
-            return member.item < 0 || m_active[member.item];
+            return !member.away && (member.item < 0 || m_active[member.item]);
         };
         if (std::any_of(circuit[own.channel].begin(), circuit[own.channel].end(), stands))
             return -1;
@@ -1485,6 +1499,9 @@ private:
         std::vector<Move> moves;
         for (std::size_t m = 0; m < circuit[model].size(); ++m) {
             const int own = circuit[m_items[item].channel][m].item;
+            // One of its own that is away stays there.
+            if (own < 0)
+                continue;
             const auto [middle, quarter] = standOf(circuit[model][m]);
             moves.push_back(Move{own, PartPlace{snapped(middle + shift
                                                         - m_items[own].rect[quarter].center()),
@@ -1505,7 +1522,7 @@ private:
         int quarter = 0;
         for (const Member *member : {&circuit[own.channel].front(), &circuit[model].front(),
                                      &circuit[model][own.member]}) {
-            if (member->item >= 0 && !m_active[member->item])
+            if (member->away || (member->item >= 0 && !m_active[member->item]))
                 return {};
             middles.push_back(member->item < 0
                                   ? member->middle

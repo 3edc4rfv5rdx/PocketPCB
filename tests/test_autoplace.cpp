@@ -400,6 +400,42 @@ private slots:
         }
     }
 
+    // A locked channel beside the board is no model for the others: they are
+    // placed as without it.
+    void aChannelBesideTheBoardIsNoModel()
+    {
+        Design design = emptyBoard();
+        const auto addChannel = [&design](const QString &name, double x, double dx, double dy) {
+            const QString kinds[] = {QStringLiteral("res"), QStringLiteral("one"),
+                                     QStringLiteral("two")};
+            for (int i = 0; i < 3; ++i)
+                addPart(design, kinds[i] + name, kinds[i], mm(x + dx * i, dy * i),
+                        i == 0 ? QStringLiteral("GND") : name + QString::number(i),
+                        name + QString::number(i + 1));
+        };
+        addChannel(QStringLiteral("a"), 100, 0, 10);
+        addChannel(QStringLiteral("b"), 120, 0, 10);
+        const Design without = design;
+        addChannel(QStringLiteral("c"), 150, 7.62, 7.62);
+        for (int i = 6; i < 9; ++i)
+            design.board.placements[i].locked = true;
+        const QList<Channels> found = repeatedChannels(design);
+        QCOMPARE(found.size(), 1);
+        QCOMPARE(found.first().channels.size(), 3);
+        // With no trials: those see the locked parts too.
+        const TrialWork none{0, 0};
+        const AutoplaceResult result = autoplaced(design, {}, {}, none);
+        const AutoplaceResult expected = autoplaced(without, {}, {}, none);
+        QCOMPARE(result.placed, 6);
+        for (int i = 0; i < 6; ++i) {
+            QCOMPARE(result.board.placements.at(i).at, expected.board.placements.at(i).at);
+            QCOMPARE(result.board.placements.at(i).rotation,
+                     expected.board.placements.at(i).rotation);
+        }
+        for (int i = 6; i < 9; ++i)
+            QCOMPARE(result.board.placements.at(i).at, design.board.placements.at(i).at);
+    }
+
     // On a board not much bigger, a large part tied to nothing finds
     // room beside the small ones joined to each other, whether it stood on
     // the board or not, and nothing lies over it.
