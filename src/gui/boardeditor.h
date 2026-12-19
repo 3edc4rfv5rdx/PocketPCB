@@ -106,6 +106,7 @@ public:
         Autoplace,
         Autoroute,
         MoveTrack,
+        MoveVia,
         SpreadTracks,
         AddBend,
         ReplaceLinks,
@@ -706,13 +707,19 @@ private:
     // its start (0) or its end (1); -1 for the piece.
     ObjectId m_dragTrack;
     int m_dragTrackCorner = -1;
+    // A via taken: dragged alone, the tracks on it following
+    // (withViaMovedClear()), from 'm_dragAnchor'.
+    ObjectId m_dragVia;
+    // A piece of track or a via is taken.
+    bool dragsCopper() const { return !m_dragTrack.isNull() || !m_dragVia.isNull(); }
     // The board with the piece or the corner taken where 'at' puts it, as
     // far as nothing holds it back (withTrackPieceMovedClear()).
     Board trackDragged(const QPointF &at, TrackHold *held) const;
-    // What to tell when a drag of track is held back by 'hold', not None.
-    static QString trackHoldMessage(TrackHold hold);
-    // The reasons a drag of track was held back already told since the
-    // press.
+    // What to tell when a drag of track, or of a via with 'ofVia', is held
+    // back by 'hold', not None.
+    static QString holdMessage(TrackHold hold, bool ofVia);
+    // The reasons a drag of track or of a via was held back already told
+    // since the press.
     QList<TrackHold> m_trackHoldsTold;
     Point m_dragAnchor;
     ObjectId m_dragTaken;

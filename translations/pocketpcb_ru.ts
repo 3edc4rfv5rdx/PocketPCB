@@ -2591,6 +2591,10 @@
         <translation>Сдвинуть дорожку</translation>
     </message>
     <message>
+        <source>Move via</source>
+        <translation>Сдвинуть переходное отверстие</translation>
+    </message>
+    <message>
         <source>Spread tracks</source>
         <translation>Раздвинуть дорожки</translation>
     </message>
@@ -2629,6 +2633,30 @@
     <message>
         <source>The track cannot go further this way</source>
         <translation>Дорожка не может пройти дальше в эту сторону</translation>
+    </message>
+    <message>
+        <source>The via or its track would come too near another net</source>
+        <translation>Переходное отверстие или его дорожка подошли бы слишком близко к другой цепи</translation>
+    </message>
+    <message>
+        <source>The via or its track would come too near a hole</source>
+        <translation>Переходное отверстие или его дорожка подошли бы слишком близко к отверстию</translation>
+    </message>
+    <message>
+        <source>The via or its track would come too near the edge of the board</source>
+        <translation>Переходное отверстие или его дорожка подошли бы слишком близко к краю платы</translation>
+    </message>
+    <message>
+        <source>The via or its track would go into a keep-out area</source>
+        <translation>Переходное отверстие или его дорожка зашли бы в запретную зону</translation>
+    </message>
+    <message>
+        <source>The solder of the SMD pad would run off into the via</source>
+        <translation>Припой SMD-площадки утёк бы в переходное отверстие</translation>
+    </message>
+    <message>
+        <source>The via cannot go further this way</source>
+        <translation>Переходное отверстие не может пройти дальше в эту сторону</translation>
     </message>
     <message>
         <source>Track width</source>

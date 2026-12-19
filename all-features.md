@@ -277,6 +277,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - A via (V) and a change of side without one (S) on the go
 - A wire link in the middle of a track
 - Dragging pieces and corners, stopping at foreign copper, holes, the edge of the board and keep-out areas; a piece pulled past an obstacle goes behind it if there is room, and its ends go round foreign copper
+- Dragging a via, the tracks on both sides following it
 - Adding a bend to a track where it was clicked
 - Selecting a piece, a whole track, all the copper joined to it; changing width and side
 - Spreading tracks to the middle of the free space

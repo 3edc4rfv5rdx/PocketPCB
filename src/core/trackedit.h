@@ -251,10 +251,11 @@ QList<Point> straightBends(const Board &board, const Library &library);
 // as it is.
 Board withTrackPieceMoved(const Board &board, const Library &library, const ObjectId &id,
                           const Point &delta, Coord gridStep);
-// Why a drag of track stopped short of where the mouse is: copper of another
-// net, a hole, the edge of the board or of a slot, a keep-out area, or no way
-// to lay it further.
-enum class TrackHold { None, Short, Hole, Edge, Area, Blocked };
+// Why a drag of track or of a via stopped short of where the mouse is: copper
+// of another net, a hole, the edge of the board or of a slot, a keep-out area,
+// for a via an SMD pad, whose solder would run off into its hole, or no way to
+// lay it further.
+enum class TrackHold { None, Short, Hole, Edge, Area, SmdPad, Blocked };
 // The tracks of 'after' that are new or whose ends differ from 'before'.
 QSet<ObjectId> changedTracks(const Board &before, const Board &after);
 // What holds back the change of tracks from 'before' to 'after': the first
@@ -263,7 +264,8 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after);
 // or of a slot, or into a keep-out area of its side. What it was too near to
 // there already, and is no nearer to now, does not count, so that a track can
 // be dragged out of there. Unlike for shortingTracks(), a pad of another net
-// is not its own for ending on it.
+// is not its own for ending on it. A via moved is held back so too, on either
+// side, and by a hole its own would run into, and by an SMD pad of its net.
 TrackHold moveHold(const Board &before, const Board &after, const Design &design);
 // withTrackPieceMoved() of the board of 'design' a grid step across at a
 // time, up to 'delta': the last move that changes the board and that nothing
@@ -285,6 +287,18 @@ std::optional<Board> withTrackPieceMovedRound(const Design &design, const Object
 Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool atTo,
                                 const Point &to, bool anyAngle, Coord gridStep,
                                 TrackHold *held);
+// The via 'id' moved to 'to', the tracks of its net ending on it or going
+// through its middle following it as withTracksFollowingPads() has them follow
+// a pad. A piece ending on the middle of one of those is made longer or
+// shorter along its way to meet it again. The board as it is when the via is
+// there already, or when something it joins would be left unjoined.
+Board withViaMoved(const Board &board, const Library &library, const ObjectId &id,
+                   const Point &to);
+// withViaMoved() of the board of 'design' to 'to' when nothing holds it back
+// there (moveHold()), whatever is in between; else to the grid points on the
+// way there, as withTrackCornerMovedClear() goes.
+Board withViaMovedClear(const Design &design, const ObjectId &id, const Point &to,
+                        Coord gridStep, TrackHold *held);
 // 'board' with its pieces of track 'ids' (every one when empty) moved across
 // themselves (withTrackPieceMoved()), a cell of 'gridStep' at a time and a
 // few cells at most, wherever that leaves them more room to the copper of

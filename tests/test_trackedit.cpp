@@ -1729,6 +1729,103 @@ private slots:
         QVERIFY(linkAt(board, QPointF(5, 0), 0).isNull());
     }
 
+    // A via dragged takes its tracks along on both sides, and stops where the
+    // rules hold it.
+    void viasAreDraggedWithTheirTracks()
+    {
+        const auto track = [](const Point &from, const Point &to, BoardSide side) {
+            Track result;
+            result.id = newObjectId();
+            result.net = QStringLiteral("B");
+            result.width = MM / 2;
+            result.side = side;
+            result.from = from;
+            result.to = to;
+            return result;
+        };
+        const auto endsAt = [](const Board &board, BoardSide side, const Point &at) {
+            return int(
+                std::count_if(board.tracks.cbegin(), board.tracks.cend(), [&](const Track &t) {
+                    return t.side == side && (t.from == at || t.to == at);
+                }));
+        };
+        Via via;
+        via.id = newObjectId();
+        via.net = QStringLiteral("B");
+        via.at = mm(20, 0);
+        via.size = MM;
+        via.drill = MM / 2;
+        const Track top = track(mm(5, 0), mm(20, 0), BoardSide::Top);
+        const Track bottom = track(mm(20, 0), mm(20, 10), BoardSide::Bottom);
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board = boardWithPart();
+        design.board.vias = {via};
+        design.board.tracks = {top, bottom};
+        TrackHold held = TrackHold::Short;
+        const Board moved = withViaMovedClear(design, via.id, mm(22, 3), MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(moved.vias.first().at, mm(22, 3));
+        QCOMPARE(endsAt(moved, BoardSide::Top, mm(22, 3)), 1);
+        QCOMPARE(endsAt(moved, BoardSide::Top, mm(5, 0)), 1);
+        QCOMPARE(endsAt(moved, BoardSide::Bottom, mm(22, 3)), 1);
+        QCOMPARE(endsAt(moved, BoardSide::Bottom, mm(20, 10)), 1);
+
+        // A track going through it is led through it still.
+        design.board.tracks = {track(mm(5, 0), mm(30, 0), BoardSide::Top), bottom};
+        const Board through = withViaMovedClear(design, via.id, mm(20, -3), MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(endsAt(through, BoardSide::Top, mm(20, -3)), 2);
+        QCOMPARE(endsAt(through, BoardSide::Top, mm(30, 0)), 1);
+
+        // A branch on the middle of its track is led on to it.
+        design.board.tracks = {track(mm(20, 0), mm(40, 0), BoardSide::Top),
+                               track(mm(21, 10), mm(21, 0), BoardSide::Top)};
+        const Board branched = withViaMovedClear(design, via.id, mm(20, 2), MM, &held);
+        QCOMPARE(branched.vias.first().at, mm(20, 2));
+        QVERIFY(std::all_of(branched.tracks.cbegin(), branched.tracks.cend(), [&](const Track &t) {
+            return joinedCopper(branched, design.library, via.id).contains(t.id);
+        }));
+
+        // It stops short of a track of another net it would stand on, and
+        // stands past it where there is room.
+        Track foreign = track(mm(15, 5), mm(40, 5), BoardSide::Top);
+        foreign.net = QStringLiteral("C");
+        design.board.tracks = {bottom, foreign};
+        const Board stopped = withViaMovedClear(design, via.id, mm(20, 5), MM, &held);
+        QVERIFY(held == TrackHold::Short);
+        QCOMPARE(stopped.vias.first().at.x, 20 * MM);
+        QVERIFY(stopped.vias.first().at.y > 0 && stopped.vias.first().at.y < 5 * MM);
+        const Board past = withViaMovedClear(design, via.id, mm(20, 8), MM, &held);
+        QVERIFY(held == TrackHold::None);
+        QCOMPARE(past.vias.first().at, mm(20, 8));
+
+        // Pad 2 at (5, 0) is an SMD one of its own net, 2 mm wide.
+        design.board.tracks = {top};
+        const Board beside = withViaMovedClear(design, via.id, mm(5, 0), MM, &held);
+        QVERIFY(held == TrackHold::SmdPad);
+        QVERIFY(beside.vias.first().at.x > 6 * MM);
+        QVERIFY(beside.vias.first().at.x < 9 * MM);
+
+        // Its hole keeps off that of another via of its net.
+        Via other = via;
+        other.id = newObjectId();
+        other.at = mm(23, 0);
+        design.board.tracks = {};
+        design.board.vias = {via, other};
+        const Board apart = withViaMovedClear(design, via.id, mm(23, 0), MM, &held);
+        QVERIFY(held == TrackHold::Hole);
+        QCOMPARE(apart.vias.first().at, mm(22, 0));
+
+        // On the middle of a pad it alone joins, it stays.
+        via.at = mm(5, 0);
+        design.board.vias = {via};
+        design.board.tracks = {track(mm(5, 0), mm(5, 10), BoardSide::Bottom)};
+        const Board kept = withViaMovedClear(design, via.id, mm(9, 0), MM, &held);
+        QVERIFY(held == TrackHold::Blocked);
+        QVERIFY(kept == design.board || kept.vias.first().at.x < 7 * MM);
+    }
+
     void tracksTakeTheClassOfTheirNet()
     {
         Design design = newDesign(QStringLiteral("t"));

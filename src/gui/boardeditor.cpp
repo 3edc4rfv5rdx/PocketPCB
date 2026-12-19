@@ -169,6 +169,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Autoroute");
     case Action::MoveTrack:
         return tr("Move track");
+    case Action::MoveVia:
+        return tr("Move via");
     case Action::SpreadTracks:
         return tr("Spread tracks");
     case Action::AddBend:
@@ -1103,8 +1105,27 @@ void BoardEditor::deleteTrackStubs()
     emit changed();
 }
 
-QString BoardEditor::trackHoldMessage(TrackHold hold)
+QString BoardEditor::holdMessage(TrackHold hold, bool ofVia)
 {
+    if (ofVia) {
+        // What is too near may be the via or a track on it.
+        switch (hold) {
+        case TrackHold::Short:
+            return tr("The via or its track would come too near another net");
+        case TrackHold::Hole:
+            return tr("The via or its track would come too near a hole");
+        case TrackHold::Edge:
+            return tr("The via or its track would come too near the edge of the board");
+        case TrackHold::Area:
+            return tr("The via or its track would go into a keep-out area");
+        case TrackHold::SmdPad:
+            return tr("The solder of the SMD pad would run off into the via");
+        case TrackHold::None:
+        case TrackHold::Blocked:
+            break;
+        }
+        return tr("The via cannot go further this way");
+    }
     switch (hold) {
     case TrackHold::Short:
         return tr("The track would come too near another net");
@@ -1115,6 +1136,7 @@ QString BoardEditor::trackHoldMessage(TrackHold hold)
     case TrackHold::Area:
         return tr("The track would go into a keep-out area");
     case TrackHold::None:
+    case TrackHold::SmdPad:
     case TrackHold::Blocked:
         break;
     }
@@ -1613,7 +1635,7 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
     const ObjectId hole =
         findById(design.board.holes, hit) != nullptr ? hit : ObjectId();
     const ObjectId copper = isCopper(design.board, hit) ? hit : ObjectId();
-    // Vias are chosen, not dragged; a piece of track is dragged alone.
+    // A piece of track or a via is dragged alone.
     if (!copper.isNull()) {
         m_chosenText = PlacementText();
         // With Shift, all the copper joined to it.
@@ -1640,6 +1662,11 @@ bool BoardEditor::pressChoosable(const QPointF &at, bool adding, bool joined)
                     && !cornerNeighbour(design.board, design.library, copper, atTo).isNull())
                     m_dragTrackCorner = atTo ? 1 : 0;
             }
+        }
+        const Via *via = findById(design.board.vias, copper);
+        if (!adding && !joined && via != nullptr) {
+            m_dragVia = copper;
+            m_dragAnchor = via->at;
         }
         // A wire link is dragged whole, with what else is chosen, by the
         // end taken or the one nearer its wire taken, which lands on the
@@ -1688,6 +1715,9 @@ Board BoardEditor::draggedBoard(const QPointF &at, TrackHold *held) const
         return withPlacementTextMoved(board, m_chosenText, delta);
     if (!m_dragTrack.isNull())
         return trackDragged(at, held);
+    if (!m_dragVia.isNull())
+        return withViaMovedClear(m_document->design(), m_dragVia, m_dragAnchor + delta,
+                                 m_canvas->gridStep(), held);
     Board moved = withPlacementsMoved(board, chosenPlacements(), delta);
     moved = withHolesMoved(moved, chosenHoles(), delta);
     moved = withBoardTextsMoved(moved, chosenTexts(), delta);
@@ -1891,7 +1921,7 @@ void BoardEditor::move(const QPointF &at)
 {
     if (!m_active)
         return;
-    const bool takes = m_dragPlacements || m_dragText || !m_dragTrack.isNull();
+    const bool takes = m_dragPlacements || m_dragText || dragsCopper();
     if (!m_pressed || (!takes && !m_pressEmpty && m_dragCorner < 0 && m_dragSide < 0))
         return;
     if (!m_dragging) {
@@ -1914,7 +1944,7 @@ void BoardEditor::move(const QPointF &at)
             const QSet<ObjectId> zones = chosenZones();
             const bool zonesGo =
                 !zones.isEmpty() && !areZonesLocked(m_document->design().board, zones);
-            if (!m_dragText && m_dragTrack.isNull() && !outlineGoes && !placementsGo && !holesGo
+            if (!m_dragText && !dragsCopper() && !outlineGoes && !placementsGo && !holesGo
                 && !linksChosen() && chosenTexts().isEmpty() && !zonesGo) {
                 if (!m_lockTold) {
                     flashLocked();
@@ -1927,7 +1957,7 @@ void BoardEditor::move(const QPointF &at)
                 return;
             }
             // The locked ones chosen stay behind.
-            if (!m_dragText && m_dragTrack.isNull())
+            if (!m_dragText && !dragsCopper())
                 flashLocked();
             m_dragging = true;
         } else if (m_dragZone.isNull() && isOutlineLocked()) {
@@ -1964,10 +1994,10 @@ void BoardEditor::move(const QPointF &at)
         m_lastAt = at;
         TrackHold held = TrackHold::None;
         const Board moved = draggedBoard(at, &held);
-        // Why a track stops short of the mouse, each reason once a drag.
+        // Why a track or a via stops short of the mouse, each reason once a drag.
         if (held != TrackHold::None && !m_trackHoldsTold.contains(held)) {
             m_trackHoldsTold.append(held);
-            emit message(trackHoldMessage(held));
+            emit message(holdMessage(held, !m_dragVia.isNull()));
         }
         if (!m_movedBoard || *m_movedBoard != moved) {
             m_movedBoard = moved;
@@ -2012,19 +2042,23 @@ void BoardEditor::release(const QPointF &at)
         emit changed();
         return;
     }
-    if (m_movedBoard && !m_dragTrack.isNull()) {
+    if (m_movedBoard && dragsCopper()) {
         // What the preview shows, which stopped clear of what holds it; the
         // check guards against the two rules drifting apart.
         const Board moved = *m_movedBoard;
         const Design &design = m_document->design();
-        const QSet<ObjectId> touched = changedTracks(design.board, moved);
-        const ObjectId taken = m_dragTrack;
+        const bool ofVia = !m_dragVia.isNull();
+        const ObjectId taken = ofVia ? m_dragVia : m_dragTrack;
+        QSet<ObjectId> touched = changedTracks(design.board, moved);
+        if (ofVia)
+            touched.insert(taken);
         dropDrag();
         const TrackHold held = moveHold(design.board, moved, design);
         if (held != TrackHold::None)
-            emit message(trackHoldMessage(held));
+            emit message(holdMessage(held, ofVia));
         else if (moved != design.board)
-            applyBoard(Action::MoveTrack, withTracksByHand(moved, touched), {taken});
+            applyBoard(ofVia ? Action::MoveVia : Action::MoveTrack,
+                       withTracksByHand(moved, touched), {taken});
         emit changed();
         return;
     }
@@ -3179,6 +3213,7 @@ void BoardEditor::dropDrag()
     m_dragPlacements = false;
     m_dragText = false;
     m_dragTrack = ObjectId();
+    m_dragVia = ObjectId();
     m_dragTrackCorner = -1;
     m_trackHoldsTold.clear();
     m_movedBoard.reset();

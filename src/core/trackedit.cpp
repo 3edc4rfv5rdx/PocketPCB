@@ -756,16 +756,11 @@ Relaid relaid(const Track &track, bool fromMoved, const Point &near, const Track
     return result;
 }
 
-} // namespace
-
-Board withTracksFollowingPads(const Board &before, const Board &after, const Library &library,
-                              const QSet<ObjectId> &carried)
+// 'after' with the tracks that ended on the pads 'was' laid on to where those
+// are 'now', the same pads in the same order; see withTracksFollowingPads().
+Board withTracksFollowing(const QList<NetPad> &was, const QList<NetPad> &now, const Board &after,
+                          const QSet<ObjectId> &carried)
 {
-    // The same pads in the same order, as only their places changed.
-    const QList<NetPad> was = netPads(before, library);
-    const QList<NetPad> now = netPads(after, library);
-    if (was.size() != now.size())
-        return after;
     const auto followed = [&was, &now](const Track &track, const Point &end) {
         std::optional<Point> moved;
         for (int i = 0; i < was.size(); ++i) {
@@ -839,6 +834,17 @@ Board withTracksFollowingPads(const Board &before, const Board &after, const Lib
         result.tracks.append(pieces.value(t));
     result.tracks.removeIf([](const Track &track) { return track.from == track.to; });
     return result;
+}
+
+} // namespace
+
+Board withTracksFollowingPads(const Board &before, const Board &after, const Library &library,
+                              const QSet<ObjectId> &carried)
+{
+    // The same pads in the same order, as only their places changed.
+    const QList<NetPad> was = netPads(before, library);
+    const QList<NetPad> now = netPads(after, library);
+    return was.size() == now.size() ? withTracksFollowing(was, now, after, carried) : after;
 }
 
 Board withPartsFlipped(const Board &board, const Library &library, const QSet<ObjectId> &ids,
@@ -1629,8 +1635,98 @@ QSet<ObjectId> changedTracks(const Board &before, const Board &after)
     return changed;
 }
 
+namespace {
+
+// moveHold() for the vias of 'after' that stood elsewhere in 'before'.
+TrackHold viasHold(const Board &before, const Board &after, const Design &design)
+{
+    const Rules &rules = design.project.rules;
+    for (const Via &via : after.vias) {
+        const Via *was = findById(before.vias, via.id);
+        if (was == nullptr || was->at == via.at)
+            continue;
+        const CopperShape shape = CopperShape::round(via.at, via.size);
+        const CopperShape wasShape = CopperShape::round(was->at, was->size);
+        // Nearer to 'copper' than 'wanted' millimetres, and than it was.
+        const auto tooNear = [&](const CopperShape &copper, double wanted) {
+            const double apart = copperApart(shape, copper);
+            return apart < wanted && copperApart(wasShape, copper) > apart + SAME_GAP_MM;
+        };
+        const TrackClasses classes(design);
+        const auto shorts = [&](const CopperShape &copper, const QString &net) {
+            return net != via.net
+                   && tooNear(copper, nmToMm(classes.clearanceBetween(via.net, net)));
+        };
+        for (const Track &track : after.tracks) {
+            if (shorts(CopperShape::line(toMm(track.from), toMm(track.to),
+                                         nmToMm(track.width) / 2),
+                       track.net))
+                return TrackHold::Short;
+        }
+        for (const Via &other : after.vias) {
+            if (shorts(CopperShape::round(other.at, other.size), other.net))
+                return TrackHold::Short;
+        }
+        for (const PadPoint &pad : padPoints(after, design.library)) {
+            if (shorts(pad.copper, pad.net))
+                return TrackHold::Short;
+            // Copper on one side only, as the autorouter tells an SMD pad.
+            if (pad.net == via.net && pad.top != pad.bottom && tooNear(pad.copper, SAME_GAP_MM))
+                return TrackHold::SmdPad;
+        }
+        for (const MountingHole &hole : after.holes) {
+            const bool ringed = hole.ring > 0 && holePadOn(after, hole, BoardSide::Top)
+                                && holePadOn(after, hole, BoardSide::Bottom);
+            if (!ringed
+                && tooNear(CopperShape::round(hole.at, drilledDiameter(hole.drill, rules)),
+                           nmToMm(rules.clearance)))
+                return TrackHold::Hole;
+        }
+        // Its hole into another, of its own net too.
+        Board others = after;
+        others.vias.removeIf([&via](const Via &other) { return other.id == via.id; });
+        const Coord drill = drilledDiameter(via.drill, rules);
+        for (const DrillHole &hole : drillHoles(others, design.library, rules)) {
+            if (holesMeet(DrillHole{via.at, drill, true}, hole)
+                && !holesMeet(DrillHole{was->at, drill, true}, hole))
+                return TrackHold::Hole;
+        }
+        const QPainterPath outline = boardEdgePath(after);
+        for (const QPolygonF &edge : boardEdgeLines(after)) {
+            // Off the board, less than any distance, as for a track.
+            const auto toEdge = [&](const CopperShape &round, const Point &at) {
+                if (!outline.contains(toMm(at)))
+                    return std::numeric_limits<double>::lowest();
+                double apart = std::numeric_limits<double>::max();
+                for (int i = 0; i + 1 < edge.size(); ++i)
+                    apart = std::min(apart, copperApart(round, CopperShape::line(
+                                                                   edge.at(i), edge.at(i + 1), 0)));
+                return apart;
+            };
+            const double apart = toEdge(shape, via.at);
+            if (apart < nmToMm(rules.edgeClearance)
+                && toEdge(wasShape, was->at) > apart + SAME_GAP_MM)
+                return TrackHold::Edge;
+        }
+        const auto inArea = [&after](const CopperShape &round) {
+            return std::any_of(after.zones.cbegin(), after.zones.cend(), [&](const Zone &zone) {
+                return zone.kind == ZoneKind::KeepOut
+                       && copperInArea(toPolygon(zone.points), round).has_value();
+            });
+        };
+        if (inArea(shape) && !inArea(wasShape))
+            return TrackHold::Area;
+    }
+    return TrackHold::None;
+}
+
+} // namespace
+
 TrackHold moveHold(const Board &before, const Board &after, const Design &design)
 {
+    const TrackHold ofVias = viasHold(before, after, design);
+    if (ofVias != TrackHold::None)
+        return ofVias;
     // The tracks of 'before' laid otherwise in 'after', or gone.
     QList<Track> were;
     for (const Track &track : before.tracks) {
@@ -1822,6 +1918,151 @@ Board withTrackCornerMovedClear(const Design &design, const ObjectId &id, bool a
         [&](int k) {
             return withTrackCornerMoved(design.board, design.library, id, atTo,
                                         corner + gridPart(d, k, count, gridStep), anyAngle);
+        },
+        held);
+}
+
+namespace {
+
+// Whether the pads, tracks and vias of 'net' joined to each other in 'before'
+// still are in 'after', where only tracks and vias differ; those gone from it
+// do not count.
+bool keepsNetJoined(const Board &before, const Board &after, const Library &library,
+                    const QString &net)
+{
+    QList<NetPad> pads = netPads(before, library);
+    pads.removeIf([&net](const NetPad &pad) { return pad.net != net; });
+    // What each pad, by its index, and each track and via is joined in.
+    const auto groups = [&pads, &net](Board board) {
+        board.tracks.removeIf([&net](const Track &track) { return track.net != net; });
+        board.vias.removeIf([&net](const Via &via) { return via.net != net; });
+        board.links.removeIf([&net](const WireLink &link) { return link.net != net; });
+        const QList<int> roots = copperRoots(board, pads);
+        QHash<ObjectId, int> ofCopper;
+        int i = int(pads.size());
+        for (const Track &track : std::as_const(board.tracks))
+            ofCopper.insert(track.id, roots.at(i++));
+        for (const Via &via : std::as_const(board.vias))
+            ofCopper.insert(via.id, roots.at(i++));
+        return std::make_pair(roots.mid(0, pads.size()), ofCopper);
+    };
+    const auto was = groups(before);
+    const auto now = groups(after);
+    // The group in 'after' of each group of 'before'.
+    QHash<int, int> became;
+    const auto together = [&became](int group, int there) {
+        const auto it = became.constFind(group);
+        if (it != became.cend())
+            return it.value() == there;
+        became.insert(group, there);
+        return true;
+    };
+    for (int p = 0; p < pads.size(); ++p) {
+        if (!together(was.first.at(p), now.first.at(p)))
+            return false;
+    }
+    for (auto it = was.second.cbegin(); it != was.second.cend(); ++it) {
+        const auto there = now.second.constFind(it.key());
+        if (there != now.second.cend() && !together(it.value(), there.value()))
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
+Board withViaMoved(const Board &board, const Library &library, const ObjectId &id, const Point &to)
+{
+    const Via *via = findById(board.vias, id);
+    if (via == nullptr || via->at == to)
+        return board;
+    const Point from = via->at;
+    const QString net = via->net;
+    // A track going through it is cut in two there, for both to follow.
+    Board cut = board;
+    for (int t = 0; t < board.tracks.size(); ++t) {
+        const Track &track = board.tracks.at(t);
+        if (track.net != net || !onMiddle(track, from))
+            continue;
+        Track rest = track;
+        rest.id = newObjectId();
+        rest.from = from;
+        cut.tracks[t].to = from;
+        cut.tracks.append(rest);
+    }
+    Board moved = cut;
+    for (Via &each : moved.vias) {
+        if (each.id == id)
+            each.at = to;
+    }
+    // The via as one more pad of the board, the only one to move.
+    QList<NetPad> was = netPads(board, library);
+    NetPad pad;
+    pad.at = from;
+    pad.sizeX = pad.sizeY = via->size;
+    pad.net = net;
+    was.append(pad);
+    QList<NetPad> now = was;
+    now.last().at = to;
+    Board laid = withTracksFollowing(was, now, moved, {});
+
+    // The pieces that ended on the middle of what is laid otherwise now.
+    const QSet<ObjectId> changed = changedTracks(cut, laid);
+    for (int t = 0; t < laid.tracks.size(); ++t) {
+        const Track stem = laid.tracks.at(t);
+        if (stem.net != net || changed.contains(stem.id))
+            continue;
+        const auto alike = [&stem](const Track &track) {
+            return track.id != stem.id && track.side == stem.side && track.net == stem.net;
+        };
+        QList<Track> pieces;
+        for (const Track &piece : std::as_const(laid.tracks)) {
+            if (alike(piece) && changed.contains(piece.id))
+                pieces.append(piece);
+        }
+        Track led = stem;
+        for (const bool stemTo : {false, true}) {
+            const Point end = stemTo ? stem.to : stem.from;
+            const bool wasOn = std::any_of(
+                cut.tracks.cbegin(), cut.tracks.cend(), [&](const Track &track) {
+                    return alike(track) && onMiddle(track, end);
+                });
+            const bool isOn = std::any_of(
+                laid.tracks.cbegin(), laid.tracks.cend(), [&](const Track &track) {
+                    return alike(track) && onLine(track, end);
+                });
+            if (!wasOn || isOn)
+                continue;
+            const std::optional<Track> onto = ledOnto(led, stemTo, pieces);
+            if (!onto)
+                return board;
+            led = *onto;
+        }
+        laid.tracks[t] = led;
+    }
+    const Board merged = withPiecesMerged(laid, library);
+    return keepsNetJoined(cut, merged, library, net) ? merged : board;
+}
+
+Board withViaMovedClear(const Design &design, const ObjectId &id, const Point &to,
+                        Coord gridStep, TrackHold *held)
+{
+    const Via *via = findById(design.board.vias, id);
+    if (held != nullptr)
+        *held = TrackHold::None;
+    if (via == nullptr || via->at == to)
+        return design.board;
+    const Board there = withViaMoved(design.board, design.library, id, to);
+    if (there != design.board && moveHold(design.board, there, design) == TrackHold::None)
+        return there;
+    const Point from = via->at;
+    const Point d = to - from;
+    const int count = gridSteps(d, gridStep);
+    return lastClearStep(
+        design, count,
+        [&](int k) {
+            return withViaMoved(design.board, design.library, id,
+                                from + gridPart(d, k, count, gridStep));
         },
         held);
 }
