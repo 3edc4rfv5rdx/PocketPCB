@@ -45,7 +45,8 @@ const double LEADER_LINE_WIDTH = 0.3;
 const double INSULATED_LINK_WIDTH = 0.6;
 const double INSULATED_LINK_LINE = 0.15;
 const double ORIGIN_MARK_SIZE = 0.8;
-// The pad number takes this share of the pad's smaller side.
+// The pad number takes this share of the pad's smaller side, but is no
+// higher than a designator (PLACEHOLDER_TEXT_HEIGHT).
 const double PAD_TEXT_SHARE = 0.45;
 // The lines of the letters are this share of the height of capitals wide.
 const double STROKE_WIDTH_SHARE = 0.12;
@@ -752,7 +753,8 @@ void paintPad(QPainter &painter, const Pad &pad, const HoleColors &holes,
         painter.drawPath(holePath(rect.center(), toMm(holeReach(pad)), nmToMm(pad.hole)));
     }
     if (!pad.number.isEmpty()) {
-        drawText(painter, rect.center(), pad.number, smaller * PAD_TEXT_SHARE, TextAlign::Center,
+        const double height = std::min(smaller * PAD_TEXT_SHARE, PLACEHOLDER_TEXT_HEIGHT);
+        drawText(painter, rect.center(), pad.number, height, TextAlign::Center,
                  pad.hole > 0 ? holes.text : paintcolor::padText(), upright);
     }
 }

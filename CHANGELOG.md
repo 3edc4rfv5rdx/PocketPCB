@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The number of a large pad is no higher than a designator
 - F: Pad labels on the screen only no longer take the places of printed texts when texts are moved apart
 - N: A pin set right on thick wires takes their class by itself
 - F: Texts moved apart stand closer to their own part and away from the others
