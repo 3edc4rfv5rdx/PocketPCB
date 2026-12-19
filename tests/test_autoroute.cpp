@@ -87,11 +87,12 @@ QList<Track> newTracks(const Board &before, const Board &board)
 }
 
 // A ring of tracks of net B the autorouter laid on 'side' round the pad of
-// twoParts() at 'x' of its row, shutting it in.
-QList<Track> ringOfB(BoardSide side, double x)
+// twoParts() at 'x' of its row, shutting it in: 'reach' to the left and to
+// the right of it.
+QList<Track> ringOfB(BoardSide side, double x, double reach = 1.62)
 {
-    const QList<Point> ring = {mm(x - 1.62, 13.64), mm(x + 1.62, 13.64), mm(x + 1.62, 16.84),
-                               mm(x - 1.62, 16.84)};
+    const QList<Point> ring = {mm(x - reach, 13.64), mm(x + reach, 13.64),
+                               mm(x + reach, 16.84), mm(x - reach, 16.84)};
     QList<Track> tracks;
     for (int i = 0; i < ring.size(); ++i) {
         Track piece;
@@ -660,6 +661,59 @@ private slots:
             const Track *now = findById(result.board.tracks, track.id);
             QVERIFY(now != nullptr);
             QCOMPARE(*now, track);
+        }
+    }
+
+    // A pad of A 0.34 mm from the next one, of N, where the clearance is 0.5,
+    // both shut in by a ring of B: its track is as near to N as the pad is,
+    // and is laid by taking up the ring.
+    void aWayFromAPadNearAnotherIsLaidByTakingUp()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.project.netClasses.clear();
+        design.project.rules.clearance = mmToNm(0.5);
+        design.project.rules.defaultTrackWidth = mmToNm(2);
+        design.project.rules.trackWidths.clear();
+        design.library = library();
+        Footprint close = design.library.footprints.value(QStringLiteral("fp"));
+        close.pads[0].at = mm(-1.27, 0);
+        close.pads[1].at = mm(1.27, 0);
+        for (Pad &pad : close.pads)
+            pad.sizeX = pad.sizeY = mmToNm(2.2);
+        design.library.footprints.insert(QStringLiteral("close"), close);
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Top;
+        const QString a = QStringLiteral("A");
+        Placement left = placement(mm(11.43, 15.24), a, QStringLiteral("N"));
+        left.footprint = QStringLiteral("close");
+        design.board.placements = {left, placement(mm(30.48, 15.24), a, QString())};
+        design.board.tracks = ringOfB(BoardSide::Top, 11.43, 3.27);
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        QVERIFY(ratsnest(result.board, design.library).isEmpty());
+    }
+
+    // Tracks of C the autorouter laid too near the pad of Y are in nobody's
+    // way: taking up the ring of B round a pad of A leaves them.
+    void tracksTooNearSomethingElseAreNotTakenUp()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Bottom;
+        design.board.tracks = ringOfB(BoardSide::Bottom, 27.94);
+        QList<Track> ringOfC = ringOfB(BoardSide::Bottom, 33.57);
+        QSet<ObjectId> ids;
+        for (Track &track : ringOfC) {
+            track.net = QStringLiteral("C");
+            ids.insert(track.id);
+        }
+        design.board.tracks.append(ringOfC);
+        QVERIFY(!shortingTracks(design.board, design, ids).isEmpty());
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        for (const Track &track : std::as_const(ringOfC)) {
+            const Track *kept = findById(result.board.tracks, track.id);
+            QVERIFY(kept != nullptr);
+            QCOMPARE(*kept, track);
         }
     }
 

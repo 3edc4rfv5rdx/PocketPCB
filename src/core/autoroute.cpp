@@ -1483,18 +1483,29 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         }
     }
     // What of other nets the autorouter laid comes too near it: tracks, and
-    // vias near its tracks or its vias near their tracks.
+    // vias near its tracks or its vias near their tracks. What is too near
+    // something else is none of its business.
     QSet<ObjectId> others;
     for (const Track &track : current.tracks) {
         if (laid.contains(track.id) && track.net != line.net)
             others.insert(track.id);
     }
-    QSet<ObjectId> inTheWay = shortingTracks(with, working, others);
+    QSet<ObjectId> inTheWay;
     // The clearance between the way, of the line's net, and copper of 'net'.
     const TrackClasses classes(working);
     const auto clearance = [&classes, &line](const QString &net) {
         return nmToMm(classes.clearanceBetween(line.net, net));
     };
+    for (const Track &other : current.tracks) {
+        if (!others.contains(other.id))
+            continue;
+        for (const Track &track : with.tracks) {
+            if (way.contains(track.id) && track.side == other.side
+                && piecesApart(toMm(track.from), toMm(track.to), toMm(other.from), toMm(other.to))
+                       < nmToMm(track.width) / 2 + nmToMm(other.width) / 2 + clearance(other.net))
+                inTheWay.insert(other.id);
+        }
+    }
     for (const Via &via : current.vias) {
         if (!laid.contains(via.id) || via.net == line.net)
             continue;
@@ -1588,8 +1599,10 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         gone.isEmpty() ? taken.board
                        : withLooseEndsTrimmed(taken.board, working.library,
                                               autoroutedOf(taken.board, nets), zoneFills(taken));
-    if (!shortingTracks(after, working, way).isEmpty())
-        return std::nullopt;
+    // The tracks of the way keep their room: from all that was on the bare
+    // board as the router has it, which lets one leave a pad that itself
+    // stands nearer to the next than the clearance, and what came too near
+    // them of the rest is gone.
     for (const Via &via : wayVias) {
         for (const Via &other : after.vias) {
             if (viasMeet(via, other))
