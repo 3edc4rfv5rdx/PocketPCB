@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoplace no longer copies a locked circuit that lies beside the board
 - E: Autoplace uses the room beside long narrow pads
 - E: Autoplace no longer stalls on a very fine board grid
 - E: Of its placings Autoplace always keeps one with the fewest unrouted connections
