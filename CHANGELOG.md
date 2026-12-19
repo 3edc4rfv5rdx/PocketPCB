@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Spreading the tracks laid no longer cuts a copper area
 - E: Autoroute no longer gives up early on large boards and fine grids
 - E: Autoroute counts connections to copper areas right while it lays the rest
 - E: Autoroute changes sides at a through pad or a wire link's pad without a via, and drills no via into another hole
