@@ -56,6 +56,11 @@ struct AutorouteResult
     bool stopped = false;
 };
 
+// The vias, the wire links and the narrow places of 'result' counted: those
+// on its board that were not on 'before', the board before the first run when
+// there were several.
+void countLaid(AutorouteResult &result, const Board &before);
+
 // The board of 'design' with the connections of the nets 'nets' laid, of
 // every net when it is empty. Connections with a pad off the outline are
 // left. 'progress', when set, is asked before each connection with how many

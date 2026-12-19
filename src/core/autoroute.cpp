@@ -1870,6 +1870,23 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
 
 } // namespace
 
+void countLaid(AutorouteResult &result, const Board &before)
+{
+    const auto countNew = [](const auto &items, const auto &there) {
+        return int(std::count_if(items.cbegin(), items.cend(), [&there](const auto &item) {
+            return findById(there, item.id) == nullptr;
+        }));
+    };
+    result.vias = countNew(result.board.vias, before.vias);
+    result.links = countNew(result.board.links, before.links);
+    QList<Track> laid;
+    for (const Track &track : result.board.tracks) {
+        if (findById(before.tracks, track.id) == nullptr)
+            laid.append(track);
+    }
+    result.narrowPlaces = int(narrowPlaces(laid).size());
+}
+
 AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
                            const std::function<bool(int done, int total)> &progress,
                            WireLinks links)
@@ -2020,22 +2037,8 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     for (const RatsnestLine &line : unrouted)
         result.unroutedNets.insert(line.net);
     result.routed = std::max(0, total - result.unrouted);
-    // The vias and the links laid by this run: those it took up of an
-    // earlier one do not count against them.
-    result.vias = int(std::count_if(result.board.vias.cbegin(), result.board.vias.cend(),
-                                    [&design](const Via &via) {
-                                        return findById(design.board.vias, via.id) == nullptr;
-                                    }));
-    result.links = int(std::count_if(result.board.links.cbegin(), result.board.links.cend(),
-                                     [&design](const WireLink &link) {
-                                         return findById(design.board.links, link.id) == nullptr;
-                                     }));
-    QList<Track> laidNow;
-    for (const Track &track : result.board.tracks) {
-        if (findById(design.board.tracks, track.id) == nullptr)
-            laidNow.append(track);
-    }
-    result.narrowPlaces = int(narrowPlaces(laidNow).size());
+    // Those it took up of an earlier one do not count against them.
+    countLaid(result, design.board);
     return result;
 }
 

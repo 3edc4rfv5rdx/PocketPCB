@@ -3395,6 +3395,7 @@ void MainWindow::routeBoard(bool chosen)
         box.setValue(done);
         return goesOn(box);
     };
+    const Board before = m_document->design().board;
     AutorouteResult result = autorouted(m_document->design(), nets, progress);
     box.reset();
     m_boardEditor->applyRouted(result.board);
@@ -3420,7 +3421,7 @@ void MainWindow::routeBoard(bool chosen)
                    + reportRow(tr("Time"), durationText(time)));
     };
     // On a board of two sides what tracks and vias left may be laid again,
-    // asked first, with wire links; one step of its own, its counts added.
+    // asked first, with wire links; one step of its own, what both laid counted.
     if (!result.stopped && result.unrouted > 0
         && m_document->design().board.copper == CopperSides::Both) {
         const QString question = QStringLiteral("<p>%1?</p>").arg(
@@ -3438,9 +3439,7 @@ void MainWindow::routeBoard(bool chosen)
             result.unrouted = linked.unrouted;
             result.unroutedNets = linked.unroutedNets;
             result.routed = std::max(0, result.total - linked.unrouted);
-            result.vias += linked.vias;
-            result.links += linked.links;
-            result.narrowPlaces += linked.narrowPlaces;
+            countLaid(result, before);
             result.stopped = linked.stopped;
             spent += clock.elapsed();
         }

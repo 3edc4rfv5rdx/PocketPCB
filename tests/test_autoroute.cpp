@@ -421,6 +421,49 @@ private slots:
         }
     }
 
+    // After two runs what counts is on the last board and was not on the
+    // first: not a via the first run laid and the second took up.
+    void whatTwoRunsLaidIsCountedOnce()
+    {
+        const auto via = [](double x) {
+            Via result;
+            result.id = newObjectId();
+            result.at = mm(x, 5);
+            return result;
+        };
+        const auto narrow = [](double x) {
+            Track result = wall(BoardSide::Top);
+            result.necked = true;
+            result.from = mm(x, 10);
+            result.to = mm(x, 12);
+            return result;
+        };
+        Board first;
+        first.vias = {via(1)};
+        first.tracks = {narrow(1)};
+        Board middle = first;
+        middle.vias.append(via(5));
+        middle.tracks.append(narrow(5));
+        AutorouteResult result;
+        result.board = first;
+        result.board.vias.append(via(9));
+        result.board.tracks.append(narrow(9));
+        WireLink link;
+        link.id = newObjectId();
+        result.board.links = {link};
+        // As the first run counted.
+        AutorouteResult one;
+        one.board = middle;
+        countLaid(one, first);
+        QCOMPARE(one.vias, 1);
+        QCOMPARE(one.links, 0);
+        QCOMPARE(one.narrowPlaces, 1);
+        countLaid(result, first);
+        QCOMPARE(result.vias, 1);
+        QCOMPARE(result.links, 1);
+        QCOMPARE(result.narrowPlaces, 1);
+    }
+
     void aWallOnBothSidesIsNotCrossed()
     {
         Design design = twoParts();
