@@ -262,6 +262,19 @@ bool FillPiece::contains(const QPointF &at) const
     });
 }
 
+bool joinedByFill(const QList<ZoneFill> &fills, const QString &net, BoardSide side,
+                  const Point &at)
+{
+    return !net.isEmpty()
+           && std::any_of(fills.cbegin(), fills.cend(), [&](const ZoneFill &fill) {
+                  return fill.net == net && fill.side == side
+                         && std::any_of(fill.pieces.cbegin(), fill.pieces.cend(),
+                                        [&at](const FillPiece &piece) {
+                                            return piece.contains(toMm(at));
+                                        });
+              });
+}
+
 QList<FillPiece> fillPieces(const QPainterPath &copper)
 {
     const QList<QPolygonF> rings = copper.toSubpathPolygons();

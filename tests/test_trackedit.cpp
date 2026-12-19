@@ -1546,6 +1546,53 @@ private slots:
                  (QList<ObjectId>{corner, through}));
     }
 
+    // The end of a track and a via in the fill of an area of their net are
+    // joined: no stub, not trimmed. In that of another net they are loose.
+    void endsInAFillAreJoined()
+    {
+        Board board = boardWithPart();
+        Track track;
+        track.id = newObjectId();
+        track.side = BoardSide::Top;
+        track.net = QStringLiteral("A");
+        track.width = MM / 5;
+        track.from = mm(-5, 0);
+        track.to = mm(-5, 20);
+        board.tracks = {track};
+        // Down to the bottom by a via, into a fill there.
+        Track toVia = track;
+        toVia.id = newObjectId();
+        toVia.to = mm(-20, 0);
+        board.tracks.append(toVia);
+        Via via;
+        via.id = newObjectId();
+        via.at = mm(-20, 0);
+        via.net = QStringLiteral("A");
+        via.size = MM;
+        board.vias = {via};
+        const QSet<ObjectId> ids{track.id, toVia.id, via.id};
+        for (const QString &net : {QStringLiteral("A"), QStringLiteral("B")}) {
+            const auto fill = [&net](BoardSide side, const QRectF &rect) {
+                ZoneFill result;
+                result.side = side;
+                result.net = net;
+                result.pieces = {FillPiece{QPolygonF(rect), {}}};
+                return result;
+            };
+            const QList<ZoneFill> fills{fill(BoardSide::Top, QRectF(-10, 15, 10, 10)),
+                                        fill(BoardSide::Bottom, QRectF(-25, -5, 10, 10))};
+            const Board trimmed = withLooseEndsTrimmed(board, library(), ids, fills);
+            if (net == QStringLiteral("A")) {
+                QVERIFY(trackStubs(board, library(), fills).isEmpty());
+                QCOMPARE(trimmed, board);
+            } else {
+                QCOMPARE(trackStubs(board, library(), fills), QSet<ObjectId>{track.id});
+                QVERIFY(trimmed.tracks.isEmpty());
+                QVERIFY(trimmed.vias.isEmpty());
+            }
+        }
+    }
+
     // Loose ends cut back to a fork, or gone; a via with copper on one side
     // goes, and then what hung on it.
     void looseEndsAreTrimmed()

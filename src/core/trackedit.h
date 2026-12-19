@@ -2,6 +2,7 @@
 
 #include "coppershape.h"
 #include "project.h"
+#include "zonefill.h"
 
 #include <QHash>
 #include <QPointF>
@@ -104,18 +105,24 @@ ObjectId linkAt(const Board &board, const QPointF &at, double reach);
 // pads aside; null when there is none.
 ObjectId linkWireAt(const Board &board, const QPointF &at, double reach);
 // The pieces of track left over that join nothing: one with an end on no
-// copper of its side (a pad, a via, a wire link pad, another track), the
-// pieces left so when those go, and one lying wholly on the copper of one
-// pad with nothing else on its ends.
-QSet<ObjectId> trackStubs(const Board &board, const Library &library);
+// copper of its side (a pad, a via, a wire link pad, another track, or the
+// copper of its net in 'fills', zoneFills() of the board: joinedByFill()),
+// the pieces left so when those go, and one lying wholly on the copper of
+// one pad with nothing else on its ends.
+QSet<ObjectId> trackStubs(const Board &board, const Library &library,
+                          const QList<ZoneFill> &fills = {});
 // 'board' with the loose ends of its copper 'ids' taken away, one at a
 // time while there are any: a via with copper on one side only and on no
 // pad goes; a piece of track with an end on no copper of its side (a pad, a
 // via, another track) is cut back to the last point inside it where such
-// copper joins it, a fork, or goes when there is none. What taking up the
-// run of a connection (trackRun()) leaves at a fork is tidied so.
+// copper joins it, a fork, or goes when there is none. The copper of its net
+// in 'fills', zoneFills() of 'board', is such copper for both
+// (joinedByFill()). They are not made again as ends go: a piece a fill alone
+// holds stays, also when nothing else of its net reaches that fill. What
+// taking up the run of a connection (trackRun()) leaves at a fork is tidied
+// so.
 Board withLooseEndsTrimmed(const Board &board, const Library &library,
-                           const QSet<ObjectId> &ids);
+                           const QSet<ObjectId> &ids, const QList<ZoneFill> &fills = {});
 // Of the stubs (trackStubs()), those lying wholly on the copper of one pad
 // or within 'reach' millimetres of it.
 QSet<ObjectId> stubsOnPads(const Board &board, const Library &library, double reach);

@@ -1087,7 +1087,7 @@ void BoardEditor::deleteAllTracks()
 bool BoardEditor::hasTrackStubs() const
 {
     const Design &design = m_document->design();
-    return !trackStubs(design.board, design.library).isEmpty();
+    return !trackStubs(design.board, design.library, m_document->zoneFills()).isEmpty();
 }
 
 void BoardEditor::deleteTrackStubs()
@@ -1095,7 +1095,7 @@ void BoardEditor::deleteTrackStubs()
     if (!m_active || m_dragging)
         return;
     const Design &design = m_document->design();
-    const QSet<ObjectId> stubs = trackStubs(design.board, design.library);
+    const QSet<ObjectId> stubs = trackStubs(design.board, design.library, m_document->zoneFills());
     if (stubs.isEmpty())
         return;
     m_chosen.subtract(stubs);

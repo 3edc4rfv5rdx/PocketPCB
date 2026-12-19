@@ -1508,9 +1508,10 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         }
     }
     // What a run taken up leaves at a fork, tidied.
-    const Board taken = withoutTracks(with, gone);
-    const Board after =
-        withLooseEndsTrimmed(taken, working.library, autoroutedOf(taken, nets));
+    Design taken = working;
+    taken.board = withoutTracks(with, gone);
+    const Board after = withLooseEndsTrimmed(
+        taken.board, working.library, autoroutedOf(taken.board, nets), zoneFills(taken));
     if (!shortingTracks(after, working, way).isEmpty())
         return std::nullopt;
     for (const Via &via : wayVias) {
@@ -1635,7 +1636,8 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
             Design trial = working;
             trial.board = withoutTracks(best, gone);
             trial.board = withLooseEndsTrimmed(trial.board, working.library,
-                                               autoroutedOf(trial.board, nets));
+                                               autoroutedOf(trial.board, nets),
+                                               zoneFills(trial));
             // The connections of its net that came back, laid with no link.
             const PinGroups groups(working.project);
             const QList<RatsnestLine> before = ratsnest(best, working.library, {}, groups);

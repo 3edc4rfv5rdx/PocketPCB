@@ -288,7 +288,8 @@ const PadPoint *padHolding(const QList<PadPoint> &pads, const Track &track, doub
 
 } // namespace
 
-QSet<ObjectId> trackStubs(const Board &board, const Library &library)
+QSet<ObjectId> trackStubs(const Board &board, const Library &library,
+                          const QList<ZoneFill> &fills)
 {
     const QList<PadPoint> pads = padPoints(board, library);
     // Copper on a side the board has none on is not judged, nor joins.
@@ -308,7 +309,8 @@ QSet<ObjectId> trackStubs(const Board &board, const Library &library)
         more = false;
         for (const Track &track : left) {
             for (const Point &end : {track.from, track.to}) {
-                if (!onPad(track, end) && !endOnTrackCopper(vias, left, track, end)) {
+                if (!onPad(track, end) && !endOnTrackCopper(vias, left, track, end)
+                    && !joinedByFill(fills, track.net, track.side, end)) {
                     stubs.insert(track.id);
                     more = true;
                     break;
@@ -320,7 +322,9 @@ QSet<ObjectId> trackStubs(const Board &board, const Library &library)
     for (const Track &track : left) {
         if (padHolding(pads, track, 0) != nullptr
             && !endOnTrackCopper(vias, left, track, track.from)
-            && !endOnTrackCopper(vias, left, track, track.to))
+            && !endOnTrackCopper(vias, left, track, track.to)
+            && !joinedByFill(fills, track.net, track.side, track.from)
+            && !joinedByFill(fills, track.net, track.side, track.to))
             stubs.insert(track.id);
     }
     return stubs;
@@ -448,7 +452,7 @@ QSet<ObjectId> runOf(const Board &board, const QList<PadPoint> &pads, const Obje
 } // namespace
 
 Board withLooseEndsTrimmed(const Board &board, const Library &library,
-                           const QSet<ObjectId> &ids)
+                           const QSet<ObjectId> &ids, const QList<ZoneFill> &fills)
 {
     Board result = board;
     const QList<PadPoint> pads = padPoints(board, library);
@@ -468,8 +472,8 @@ Board withLooseEndsTrimmed(const Board &board, const Library &library,
             if (!ids.contains(via.id) || off.contains(via.id) || onPad(BoardSide::Top, via.at)
                 || onPad(BoardSide::Bottom, via.at))
                 continue;
-            bool top = false;
-            bool bottom = false;
+            bool top = joinedByFill(fills, via.net, BoardSide::Top, via.at);
+            bool bottom = joinedByFill(fills, via.net, BoardSide::Bottom, via.at);
             for (const Track &track : result.tracks) {
                 const QPointF at = toMm(via.at);
                 if (QLineF(nearestOnPiece(toMm(track.from), toMm(track.to), at), at).length()
@@ -489,7 +493,8 @@ Board withLooseEndsTrimmed(const Board &board, const Library &library,
                 continue;
             for (const bool fromEnd : {true, false}) {
                 const Point end = fromEnd ? track.from : track.to;
-                if (onPad(track.side, end) || endOnTrackCopper(result.vias, result.tracks, track, end))
+                if (onPad(track.side, end) || endOnTrackCopper(result.vias, result.tracks, track, end)
+                    || joinedByFill(fills, track.net, track.side, end))
                     continue;
                 // The joins inside the piece: ends of tracks of its side, vias.
                 std::optional<Point> nearest;

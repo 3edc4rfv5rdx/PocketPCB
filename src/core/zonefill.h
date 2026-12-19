@@ -51,6 +51,12 @@ struct ZoneFill
 // left, has none.
 QList<ZoneFill> zoneFills(const Design &design);
 
+// 'at' lies in the copper of 'fills' of the net 'net' on 'side': the end of a
+// track or a via of that net there is joined by it, as ratsnest() has it.
+// No fill of no net joins.
+bool joinedByFill(const QList<ZoneFill> &fills, const QString &net, BoardSide side,
+                  const Point &at);
+
 // zoneFills() made again only when the design has changed since.
 class ZoneFillCache
 {

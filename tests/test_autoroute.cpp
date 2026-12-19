@@ -86,6 +86,27 @@ QList<Track> newTracks(const Board &before, const Board &board)
     return tracks;
 }
 
+// A ring of tracks of net B the autorouter laid on 'side' round the pad of
+// twoParts() at 'x' of its row, shutting it in.
+QList<Track> ringOfB(BoardSide side, double x)
+{
+    const QList<Point> ring = {mm(x - 1.62, 13.64), mm(x + 1.62, 13.64), mm(x + 1.62, 16.84),
+                               mm(x - 1.62, 16.84)};
+    QList<Track> tracks;
+    for (int i = 0; i < ring.size(); ++i) {
+        Track piece;
+        piece.id = newObjectId();
+        piece.side = side;
+        piece.net = QStringLiteral("B");
+        piece.width = mmToNm(0.25);
+        piece.from = ring.at(i);
+        piece.to = ring.at((i + 1) % ring.size());
+        piece.autorouted = true;
+        tracks.append(piece);
+    }
+    return tracks;
+}
+
 // The board of twoParts() with copper on the top only, a wall of net W laid
 // by hand across it (wall()), and pad 1 of net A shut in by a ring of
 // tracks of net B the autorouter laid.
@@ -94,18 +115,7 @@ Design shutInByARing()
     Design design = twoParts();
     design.board.copper = CopperSides::Top;
     design.board.tracks = {wall(BoardSide::Top)};
-    const QList<Point> ring = {mm(6, 13.64), mm(9.24, 13.64), mm(9.24, 16.84), mm(6, 16.84)};
-    for (int i = 0; i < ring.size(); ++i) {
-        Track piece;
-        piece.id = newObjectId();
-        piece.side = BoardSide::Top;
-        piece.net = QStringLiteral("B");
-        piece.width = mmToNm(0.25);
-        piece.from = ring.at(i);
-        piece.to = ring.at((i + 1) % ring.size());
-        piece.autorouted = true;
-        design.board.tracks.append(piece);
-    }
+    design.board.tracks.append(ringOfB(BoardSide::Top, 7.62));
     return design;
 }
 
@@ -775,6 +785,56 @@ private slots:
         Design after = design;
         after.board = result.board;
         QVERIFY(ratsnest(after.board, design.library, zoneFills(after)).isEmpty());
+    }
+
+    // The same with the pad of Y shut in by a ring of B: taking the ring up,
+    // the track that ends in the area stays, joined by its fill.
+    void aTrackIntoAnAreaIsLaidByTakingUp()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Bottom;
+        design.board.tracks = ringOfB(BoardSide::Bottom, 33.02);
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = QStringLiteral("Y");
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 2), mm(10, 2), mm(10, 8), mm(2, 8)};
+        design.board.zones.append(zone);
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        Design after = design;
+        after.board = result.board;
+        QVERIFY(ratsnest(after.board, design.library, zoneFills(after)).isEmpty());
+    }
+
+    // A track the autorouter laid into an area before stays when tracks of
+    // another net are taken up, though nothing but the fill is at its end.
+    void aTrackInAnAreaStaysWhenOthersAreTakenUp()
+    {
+        Design design = twoParts();
+        design.board.copper = CopperSides::Bottom;
+        design.board.tracks = ringOfB(BoardSide::Bottom, 27.94);
+        Track intoArea = design.board.tracks.first();
+        intoArea.id = newObjectId();
+        intoArea.net = QStringLiteral("X");
+        intoArea.width = mmToNm(0.5);
+        intoArea.from = mm(12.7, 15.24);
+        intoArea.to = mm(12.7, 5.08);
+        design.board.tracks.append(intoArea);
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = QStringLiteral("X");
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 2), mm(16, 2), mm(16, 8), mm(2, 8)};
+        design.board.zones.append(zone);
+        QCOMPARE(ratsnest(design.board, design.library, zoneFills(design)).size(), 1);
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        const Track *kept = findById(result.board.tracks, intoArea.id);
+        QVERIFY(kept != nullptr);
+        QCOMPARE(*kept, intoArea);
     }
 
     // Pads of G joined by the fill of a G area alone, and a connection of S
