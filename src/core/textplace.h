@@ -20,8 +20,9 @@ enum class ClearTexts { Stay, ToTheirParts };
 // parts, and on the board. One that stands clear goes by 'clear'; another beside
 // its part, the nearer the better, inside its drawing only when there is no
 // room beside it. Where no place is clear it takes the one that covers
-// least; the labels that are
-// on the screen only give way to the texts of the silkscreen. Nothing else
+// least. The texts of the silkscreen are placed first, as if the labels that
+// are on the screen only were not there, then these round them, whether the
+// screen shows them now or not. Nothing else
 // moves. The same board gives the same places. 'goOn', when set, is asked on
 // the way; false stops the search at the best places found by then.
 Board withTextsClear(const Board &board, const Library &library, const QSet<ObjectId> &ids,

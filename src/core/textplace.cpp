@@ -122,7 +122,8 @@ Label labelOf(const Placement &placement, ComponentText text)
                  placementTextOnSilkscreen(placement, text).isEmpty()};
 }
 
-// What the texts of one side of the board keep off.
+// What the texts of one side of the board keep off while those of one pass
+// are placed (sideOf()).
 struct Side
 {
     std::vector<Label> texts;
@@ -131,11 +132,15 @@ struct Side
     std::vector<QRectF> bodies;
 };
 
-Side sideOf(const Board &board, const Library &library, BoardSide side, const QSet<ObjectId> &ids)
+// The texts of the placements 'ids' that the pass places, those of the
+// screen only or those of the silkscreen, are left out; so are all of the
+// screen only while those of the silkscreen are placed.
+Side sideOf(const Board &board, const Library &library, BoardSide side, const QSet<ObjectId> &ids,
+            bool screenOnly)
 {
     Side result;
-    const auto addText = [&result](const Label &label) {
-        if (!label.rect.isEmpty())
+    const auto addText = [&result, screenOnly](const Label &label) {
+        if (!label.rect.isEmpty() && (screenOnly || !label.screenOnly))
             result.texts.push_back(label);
     };
     for (const Placement &placement : board.placements) {
@@ -144,9 +149,10 @@ Side sideOf(const Board &board, const Library &library, BoardSide side, const QS
             continue;
         }
         result.bodies.push_back(placementBodyRect(placement, library));
-        if (!ids.contains(placement.id)) {
-            addText(labelOf(placement, ComponentText::Designator));
-            addText(labelOf(placement, ComponentText::Value));
+        for (const ComponentText which : {ComponentText::Designator, ComponentText::Value}) {
+            const Label label = labelOf(placement, which);
+            if (!ids.contains(placement.id) || label.screenOnly != screenOnly)
+                addText(label);
         }
         if (const Footprint *footprint = library.findFootprint(placement.footprint)) {
             for (const ContactLabelPlace &place : contactLabelPlaces(placement, *footprint))
@@ -378,24 +384,29 @@ Board withTextsClear(const Board &board, const Library &library, const QSet<Obje
     Board result = board;
     const QPainterPath edge = boardEdgePath(board);
     for (const BoardSide boardSide : {BoardSide::Top, BoardSide::Bottom}) {
-        const Side side = sideOf(board, library, boardSide, ids);
-        std::vector<Text> texts;
-        for (int i = 0; i < int(board.placements.size()); ++i) {
-            const Placement &placement = board.placements.at(i);
-            if (placement.side != boardSide || !ids.contains(placement.id))
-                continue;
-            for (const ComponentText which : {ComponentText::Designator, ComponentText::Value}) {
-                if (!placementTextShown(placement, which).isEmpty())
-                    texts.push_back(Text{i, which, placesOf(board, i, which, side, edge, clear),
-                                         0, {}});
+        // Those of the silkscreen first, as if the others were not there.
+        for (const bool screenOnly : {false, true}) {
+            const Side side = sideOf(result, library, boardSide, ids, screenOnly);
+            std::vector<Text> texts;
+            for (int i = 0; i < int(result.placements.size()); ++i) {
+                const Placement &placement = result.placements.at(i);
+                if (placement.side != boardSide || !ids.contains(placement.id))
+                    continue;
+                for (const ComponentText which :
+                     {ComponentText::Designator, ComponentText::Value}) {
+                    if (!placementTextShown(placement, which).isEmpty()
+                        && labelOf(placement, which).screenOnly == screenOnly)
+                        texts.push_back(Text{
+                            i, which, placesOf(result, i, which, side, edge, clear), 0, {}});
+                }
             }
-        }
-        choosePlaces(texts, clear, goOn);
-        for (const Text &text : texts) {
-            Placement &placement = result.placements[text.placement];
-            Point &at = text.which == ComponentText::Designator ? placement.refAt
-                                                                : placement.valueAt;
-            at = at + text.places[text.chosen].delta;
+            choosePlaces(texts, clear, goOn);
+            for (const Text &text : texts) {
+                Placement &placement = result.placements[text.placement];
+                Point &at = text.which == ComponentText::Designator ? placement.refAt
+                                                                    : placement.valueAt;
+                at = at + text.places[text.chosen].delta;
+            }
         }
     }
     return result;

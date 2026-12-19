@@ -168,6 +168,28 @@ private slots:
         QVERIFY(!textOf(clear, 0).intersects(textOf(clear, 0, ComponentText::Value)));
     }
 
+    // A label of a wire pad on the screen only takes no place from the
+    // designator: it goes where there is room beside it.
+    void aLabelOfTheScreenGivesWay()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 15), mm(0, -2));
+        Board labelled = board;
+        labelled.placements[0].padLabel = QStringLiteral("NN17");
+        labelled.placements[0].valueAt = mm(0, -2);
+        const Board stays = withTextsClear(labelled, library(), {r1});
+        QCOMPARE(stays.placements.at(0).refAt, mm(0, -2));
+        QVERIFY(!textOf(stays, 0).intersects(textOf(stays, 0, ComponentText::Value)));
+
+        // One to be moved goes where it would without the label.
+        board.placements[0].refAt = mm(2.54, 0);
+        labelled.placements[0].refAt = mm(2.54, 0);
+        const Board moved = withTextsClear(labelled, library(), {r1});
+        QCOMPARE(moved.placements.at(0).refAt,
+                 withTextsClear(board, library(), {r1}).placements.at(0).refAt);
+        QVERIFY(!textOf(moved, 0).intersects(textOf(moved, 0, ComponentText::Value)));
+    }
+
     // Where there is no room for all, it still ends, the same every time.
     void crowdedEndsAlike()
     {
