@@ -686,6 +686,7 @@ public:
             if (!seed()) {
                 if (fewest >= 0)
                     takeBest();
+                keepNotReached();
                 giveWay();
                 return false;
             }
@@ -759,9 +760,8 @@ public:
         for (int i = 0; i < int(m_items.size()); ++i) {
             const Item &item = m_items[i];
             const ObjectId id = m_design.board.placements.at(item.index).id;
-            // Kept where it stood, given no new place; or not reached yet,
-            // when no part put on the board has taken its place.
-            if (m_kept[i] || (!m_active[i] && item.stood && placeFree(i, item.original)))
+            // Kept where it stood, given no new place or not reached.
+            if (m_kept[i])
                 continue;
             if (!m_active[i]) {
                 left.insert(id);
@@ -883,17 +883,6 @@ private:
         return m_items[item].rect[place.quarter].translated(toMm(place.grid));
     }
 
-    // No part on the board comes too near 'item' at 'place' (partsApart()).
-    bool placeFree(int item, const PartPlace &place) const
-    {
-        for (int other = 0; other < int(m_items.size()); ++other) {
-            if (other != item && m_active[other]
-                && !partsApart(item, place, other, m_places[other]))
-                return false;
-        }
-        return true;
-    }
-
     // True when 'other', given a new place, comes too near 'item', kept
     // where it stood. Two parts kept stand as they did, however near.
     bool inTheWay(int other, int item) const
@@ -910,6 +899,19 @@ private:
                 return true;
         }
         return false;
+    }
+
+    // The parts that stood on the board and were not reached before a stop
+    // are kept where they stood.
+    void keepNotReached()
+    {
+        for (int item = 0; item < int(m_items.size()); ++item) {
+            if (m_active[item] || !m_items[item].stood)
+                continue;
+            m_places[item] = m_items[item].original;
+            m_active[item] = true;
+            m_kept[item] = true;
+        }
     }
 
     // The parts in the way of those kept where they stood give their new
@@ -2000,7 +2002,8 @@ private:
     // The place of each part in the order of this start (goesBefore()).
     std::vector<int> m_rank;
     // Where each part stands, whether it is on the board yet, and whether it
-    // was kept where it stood (Item::stood), given no new place.
+    // was kept where it stood (Item::stood), given no new place or not
+    // reached before a stop.
     std::vector<PartPlace> m_places;
     std::vector<bool> m_active;
     std::vector<bool> m_kept;

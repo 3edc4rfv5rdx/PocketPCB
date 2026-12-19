@@ -49,8 +49,7 @@ struct AutoplaceResult
     // The parts placed on the board, and those there was no room for,
     // packed beside it (withPlacementsPacked()). A part chosen on the board
     // that gets no new place, or that a stop comes before, keeps the one it
-    // had and is neither; a part placed over one that found no place gives
-    // way to it.
+    // had and is neither; a part placed over such a one gives way to it.
     int placed = 0;
     int left = 0;
     // Stopped by 'progress' before the end: the best placing tried by then

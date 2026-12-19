@@ -108,6 +108,19 @@ bool padsOnGrid(const Board &board, const Library &library, const QSet<ObjectId>
     return true;
 }
 
+// No part of 'board' lies over another.
+bool partsApart(const Board &board, const Library &library)
+{
+    for (const Placement &a : board.placements) {
+        for (const Placement &b : board.placements) {
+            if (a.id != b.id
+                && placementBodyRect(a, library).intersects(placementBodyRect(b, library)))
+                return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 class TestAutoplace : public QObject
@@ -445,19 +458,8 @@ private slots:
             if (third)
                 addPart(design, QStringLiteral("R3"), QStringLiteral("res"), mm(60.96, 5.08),
                         QStringLiteral("A"), QStringLiteral("B"));
-            const auto apart = [&design](const Board &board) {
-                for (const Placement &a : board.placements) {
-                    for (const Placement &b : board.placements) {
-                        if (a.id != b.id
-                            && placementBodyRect(a, design.library)
-                                   .intersects(placementBodyRect(b, design.library)))
-                            return false;
-                    }
-                }
-                return true;
-            };
             const AutoplaceResult result = autoplaced(design, chosen);
-            QVERIFY(apart(result.board));
+            QVERIFY(partsApart(result.board, design.library));
             QCOMPARE(result.placed, 0);
             QCOMPARE(result.left, third ? 1 : 0);
             for (const ObjectId &id : std::as_const(chosen))
@@ -466,8 +468,33 @@ private slots:
                 int asked = 0;
                 const AutoplaceResult stopped = autoplaced(
                     design, chosen, [&asked, most](int, int) { return ++asked < most; });
-                QVERIFY2(apart(stopped.board), qPrintable(QString::number(most)));
+                QVERIFY2(partsApart(stopped.board, design.library),
+                         qPrintable(QString::number(most)));
             }
+        }
+    }
+
+    // Wherever it is stopped, the parts chosen on the board are on it, one
+    // whose place another has taken too, and none is over another.
+    void aStopTakesNoChosenPartOffTheBoard()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(20), mmToNm(15));
+        QSet<ObjectId> chosen;
+        for (int i = 0; i < 5; ++i)
+            chosen.insert(addPart(design, QStringLiteral("R%1").arg(i + 1), QStringLiteral("res"),
+                                  mm(10.16, 2.54 + 2.54 * i), QStringLiteral("N%1").arg(i),
+                                  QStringLiteral("N%1").arg(i + 1)));
+        for (int most = 1; most <= 80; ++most) {
+            int asked = 0;
+            const AutoplaceResult result = autoplaced(
+                design, chosen, [&asked, most](int, int) { return ++asked < most; });
+            QVERIFY(result.stopped);
+            QCOMPARE(result.left, 0);
+            for (const ObjectId &id : std::as_const(chosen))
+                QVERIFY(QRectF(0, 0, 20, 15).contains(
+                    placementBodyRect(placementOf(result.board, id), design.library)));
+            QVERIFY2(partsApart(result.board, design.library), qPrintable(QString::number(most)));
         }
     }
 

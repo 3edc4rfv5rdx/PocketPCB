@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Stopping Autoplace leaves every chosen part on the board, also when another part was put on its place
 - E: Autoplace no longer puts a part over a chosen one that found no new place and stayed where it was
 ## v0.34.718 (2026-12-18)
 - E: The autorouter keeps the clearance where a track wider than its pad or via joins it
