@@ -1079,6 +1079,37 @@ private slots:
         QCOMPARE(most, 1);
     }
 
+    // Two halves of an area of G joined by a neck, and S led round the end of
+    // a wall of W beside the neck: putting S in the middle of its room does
+    // not close the neck.
+    void theSpreadDoesNotCutAnArea()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Bottom;
+        const QString g = QStringLiteral("G");
+        const QString s = QStringLiteral("S");
+        design.board.placements = {placement(mm(7.62, 2.54), QString(), s),
+                                   placement(mm(30.48, 2.54), s, QString()),
+                                   placement(mm(7.62, 20.32), g, QString()),
+                                   placement(mm(33.02, 20.32), QString(), g)};
+        Track tip = wall(BoardSide::Bottom);
+        tip.to = mm(20, 5.7);
+        design.board.tracks = {tip};
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = g;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 8), mm(38, 8), mm(38, 26), mm(26, 26), mm(26, 9.6), mm(14, 9.6),
+                       mm(14, 26), mm(2, 26)};
+        design.board.zones.append(zone);
+        QCOMPARE(ratsnest(design.board, design.library, zoneFills(design)).size(), 1);
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+    }
+
     // Pads of G joined by the fill of a G area alone, and a connection of S
     // across the area on a board with copper on the bottom: its track cuts
     // the fill in two, and what is left unrouted is counted as the board

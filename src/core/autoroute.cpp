@@ -1996,6 +1996,18 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
                                           keepGoing, there);
     if (stop)
         result.stopped = true;
+    // A piece moved may have closed a neck of an area of another net: spread
+    // only when that leaves no more to lay.
+    if (std::any_of(design.board.zones.cbegin(), design.board.zones.cend(),
+                    [](const Zone &zone) { return zone.kind == ZoneKind::Copper; })) {
+        const auto leftOn = [&](const Board &board) {
+            Design there = design;
+            there.board = board;
+            return waitingOn(*router, board, design, nets, zoneFills(there)).size();
+        };
+        if (result.board != router->board() && leftOn(result.board) > leftOn(router->board()))
+            result.board = router->board();
+    }
     // The links laid named, and those laid before links had names.
     result.board = withLinkDesignators(result.board, design.schematic);
     // What is left to lay, however it is drawn now, the areas filled round

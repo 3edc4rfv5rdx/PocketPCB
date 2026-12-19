@@ -21,7 +21,8 @@ namespace ppcb {
 // cannot pass or would go far round. Where a track of its class's width does not pass, one not of the
 // power class is narrowed for a short piece to a narrower width of the rules
 // (Track::necked). A step nearer to other copper than it need be costs more. The
-// tracks laid are then spread (withTracksSpread()), unless stopped; the
+// tracks laid are then spread (withTracksSpread()), unless stopped or that
+// cuts a copper area so that more is left to lay; the
 // tracks already there are kept as they are.
 
 // Where the autorouter may lay wire links.
