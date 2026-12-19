@@ -262,6 +262,39 @@ bool FillPiece::contains(const QPointF &at) const
     });
 }
 
+std::vector<char> FillPiece::containsRow(double y, const std::vector<double> &xs) const
+{
+    std::vector<char> inside(xs.size(), 0);
+    std::vector<double> crossings;
+    // The points within 'ring' set to 'value', an edge counted where
+    // QPolygonF::containsPoint() counts it: from its upper end to short of
+    // its lower one, and a point on it as past it.
+    const auto mark = [&](const QPolygonF &ring, char value) {
+        crossings.clear();
+        for (int i = 0; i < ring.size(); ++i) {
+            QPointF a = ring.at(i);
+            QPointF b = ring.at((i + 1) % ring.size());
+            if (qFuzzyCompare(a.y(), b.y()))
+                continue;
+            if (b.y() < a.y())
+                std::swap(a, b);
+            if (y >= a.y() && y < b.y())
+                crossings.push_back(a.x() + (b.x() - a.x()) / (b.y() - a.y()) * (y - a.y()));
+        }
+        std::sort(crossings.begin(), crossings.end());
+        for (std::size_t i = 0; i + 1 < crossings.size(); i += 2) {
+            const auto from = std::lower_bound(xs.begin(), xs.end(), crossings[i]);
+            const auto to = std::lower_bound(from, xs.end(), crossings[i + 1]);
+            std::fill(inside.begin() + (from - xs.begin()), inside.begin() + (to - xs.begin()),
+                      value);
+        }
+    };
+    mark(outer, 1);
+    for (const QPolygonF &hole : holes)
+        mark(hole, 0);
+    return inside;
+}
+
 bool joinedByFill(const QList<ZoneFill> &fills, const QString &net, BoardSide side,
                   const Point &at)
 {

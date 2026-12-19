@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <queue>
 #include <tuple>
 #include <unordered_map>
@@ -93,6 +94,8 @@ public:
     // layer counts for nothing: each column and row of the goals once.
     qint64 estimate(const GridNode &node) const
     {
+        if (rules_.goalEstimate)
+            return rules_.goalEstimate(node);
         qint64 best = -1;
         for (const auto &[column, row] : goalPlaces_) {
             const qint64 dx = std::abs(column - node.column);
@@ -122,7 +125,7 @@ public:
                 goalPlaces_.push_back({goal.column, goal.row});
             }
         }
-        if (goalKeys_.isEmpty())
+        if (goalKeys_.isEmpty() && !rules_.isGoal)
             return {};
         for (const GridNode &start : starts) {
             if (!contains(start))
@@ -140,7 +143,8 @@ public:
             if (cost > best_.at(key).cost)
                 continue; // reached cheaper since
             const State state = stateOf(key);
-            if (goalKeys_.contains(nodeKey(state.node)))
+            if (goalKeys_.contains(nodeKey(state.node))
+                || (rules_.isGoal && rules_.isGoal(state.node)))
                 return pathTo(key);
             if (rules_.keepGoing && expanded % GRID_KEEP_GOING_EVERY == 0
                 && !rules_.keepGoing())
@@ -239,6 +243,42 @@ QList<GridNode> gridRoute(const GridRouteRules &rules, const QList<GridNode> &st
                           const QList<GridNode> &goals)
 {
     return Search(rules).run(starts, goals);
+}
+
+std::vector<int> gridDistances(const GridRouteRules &rules, const QList<GridNode> &places)
+{
+    constexpr int FAR_OFF = std::numeric_limits<int>::max();
+    const int columns = std::max(rules.columns, 0);
+    const int rows = std::max(rules.rows, 0);
+    std::vector<int> away(std::size_t(columns) * rows, FAR_OFF);
+    for (const GridNode &place : places) {
+        if (place.column >= 0 && place.column < columns && place.row >= 0 && place.row < rows)
+            away[std::size_t(place.row) * columns + place.column] = 0;
+    }
+    // Once down and once up, each node from the four gone over before it.
+    const auto nearer = [&](int column, int row, int fromColumn, int fromRow, int cost) {
+        if (fromColumn < 0 || fromColumn >= columns || fromRow < 0 || fromRow >= rows)
+            return;
+        const int from = away[std::size_t(fromRow) * columns + fromColumn];
+        int &own = away[std::size_t(row) * columns + column];
+        if (from != FAR_OFF)
+            own = std::min(own, from + cost);
+    };
+    const auto sweep = [&](int column, int row, int back) {
+        nearer(column, row, column + back, row, rules.straightCost);
+        nearer(column, row, column, row + back, rules.straightCost);
+        nearer(column, row, column - 1, row + back, rules.diagonalCost);
+        nearer(column, row, column + 1, row + back, rules.diagonalCost);
+    };
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column)
+            sweep(column, row, -1);
+    }
+    for (int row = rows - 1; row >= 0; --row) {
+        for (int column = columns - 1; column >= 0; --column)
+            sweep(column, row, 1);
+    }
+    return away;
 }
 
 QList<GridNode> gridCorners(const QList<GridNode> &path)

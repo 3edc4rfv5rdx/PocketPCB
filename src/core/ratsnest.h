@@ -110,6 +110,13 @@ QList<int> copperGroups(const Board &board, const QList<NetPad> &pads);
 // The same group for each of 'pads', then for each track, then for each via
 // of 'board', in their order.
 QList<int> copperRoots(const Board &board, const QList<NetPad> &pads);
+// The same with what the pieces of 'fills' (zoneFills()) join too, and then
+// the group of each of these pieces, in their order: a piece joins the copper
+// of its net and side that lies in it, the middles of pads and vias and the
+// ends of tracks. One that joins none has for its group its own index in the
+// result.
+QList<int> copperRoots(const Board &board, const QList<NetPad> &pads,
+                       const QList<ZoneFill> &fills);
 // The tracks and the vias joined to the track or the via 'id' as
 // copperGroups() joins copper, through the pads of its net too: all that is
 // laid of its part of the net. Empty when there is no such track or via.

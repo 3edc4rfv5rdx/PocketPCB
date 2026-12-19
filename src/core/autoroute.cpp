@@ -353,7 +353,9 @@ public:
     // Wire links go where a track cannot, on the boards 'links' allows.
     // 'keepGoing', when set, is asked as a search goes on
     // (GridRouteRules::keepGoing): false stops it, the line finding no way.
-    Router(const Design &design, WireLinks links, const std::function<bool()> &keepGoing = {})
+    // 'fills', when given, stand for those of the board of 'design'.
+    Router(const Design &design, WireLinks links, const std::function<bool()> &keepGoing = {},
+           const std::optional<QList<ZoneFill>> &fills = {})
         : m_design(design)
         , m_classes(design)
         , m_board(design.board)
@@ -382,7 +384,7 @@ public:
         m_edgeRoom = nmToMm(rules.edgeClearance);
         m_outline = boardEdgePath(m_board);
         m_edgeLines = boardEdgeLines(m_board);
-        m_fills = zoneFills(design);
+        m_fills = fills ? *fills : zoneFills(design);
         buildGrid();
     }
 
@@ -418,26 +420,28 @@ public:
     bool route(const RatsnestLine &line);
 
 private:
-    // The fill and its piece an end of a line to an area lies on: of the
-    // net 'net', holding the corner 'corner' or having it for a corner.
-    std::optional<std::pair<BoardSide, FillPiece>> areaPiece(const Point &corner,
-                                                             const QString &net) const
+    // The piece of the fills an end of a line to an area lies on: of the net
+    // 'net', holding the corner 'corner' or having it for a corner. Its
+    // number among all the pieces of the fills, in their order; -1 for none.
+    int areaPiece(const Point &corner, const QString &net) const
     {
         constexpr double SAME_CORNER = 0.001;
         const QPointF at = toMm(corner);
+        int number = -1;
         for (const ZoneFill &fill : m_fills) {
-            if (fill.net != net)
-                continue;
             for (const FillPiece &piece : fill.pieces) {
+                ++number;
+                if (fill.net != net)
+                    continue;
                 const bool corner =
                     std::any_of(piece.outer.cbegin(), piece.outer.cend(), [&at](const QPointF &p) {
                         return QLineF(p, at).length() < SAME_CORNER;
                     });
                 if (corner || piece.contains(at))
-                    return std::pair{fill.side, piece};
+                    return number;
             }
         }
-        return std::nullopt;
+        return -1;
     }
 
     // The layer of 'side', -1 when the board has no copper there.
@@ -751,7 +755,13 @@ bool Router::route(const RatsnestLine &line)
         ofGroup ? copperAsWide(m_board, library, widths.first(), viaSize) : Board();
     const Board &joining = ofGroup ? wide : m_board;
     const QList<NetPad> pads = netPads(joining, library);
-    const QList<int> groups = copperRoots(joining, pads);
+    // Joined by the fills too, as the ratsnest has it. A group of pins has its
+    // own rule there, for pads alone: a way that ends in a fill beside them
+    // does not count for it.
+    const QList<ZoneFill> joiningFills = ofGroup ? QList<ZoneFill>() : m_fills;
+    const QList<int> groups = copperRoots(joining, pads, joiningFills);
+    const int firstPiece =
+        int(pads.size()) + int(joining.tracks.size()) + int(joining.vias.size());
     const auto padAt = [&pads, &line](const Point &at) {
         for (int i = 0; i < pads.size(); ++i) {
             if (pads.at(i).at == at && pads.at(i).net == line.net)
@@ -759,18 +769,20 @@ bool Router::route(const RatsnestLine &line)
         }
         return -1;
     };
-    const int from = padAt(line.from);
-    // A line between two pieces of an area starts on a piece too.
-    const std::optional<std::pair<BoardSide, FillPiece>> fromArea =
-        line.area && from < 0 ? areaPiece(line.from, line.net) : std::nullopt;
-    const std::optional<std::pair<BoardSide, FillPiece>> area =
-        line.area ? areaPiece(line.to, line.net) : std::nullopt;
-    const int to = line.area ? -1 : padAt(line.to);
-    if ((from < 0 && !fromArea) || (line.area ? !area : to < 0))
+    // The group of an end of the line: of a pad, or of a piece of an area,
+    // which 'to' of a line to one is, and 'from' of one between two pieces.
+    const auto groupAt = [&](const Point &at, bool onArea) {
+        const int pad = onArea ? -1 : padAt(at);
+        if (pad >= 0)
+            return groups.at(pad);
+        const int piece = line.area && !ofGroup ? areaPiece(at, line.net) : -1;
+        return piece >= 0 ? groups.at(firstPiece + piece) : -1;
+    };
+    const int fromGroup = groupAt(line.from, false);
+    const int toGroup = groupAt(line.to, line.area);
+    // Joined already, there is nothing to lay.
+    if (fromGroup < 0 || toGroup < 0 || fromGroup == toGroup)
         return false;
-    // An end on an area has no group: its piece is the start or the goal.
-    const int fromGroup = from >= 0 ? groups.at(from) : -1;
-    const int toGroup = to >= 0 ? groups.at(to) : -1;
     const int net = netIndex(line.net);
 
     // The copper of the two groups the line joins: the way may start from
@@ -837,44 +849,82 @@ bool Router::route(const RatsnestLine &line)
         for (int layer = 0; layer < m_grid->layers(); ++layer)
             take(group, via.at, layer, via.at, CopperShape::round(via.at, via.size));
     }
-    // A line to an area ends where the way first comes into its piece: the
-    // nodes of it a track may go through with one beside them outside it;
-    // and a line from one starts there.
-    const auto edgeOf = [&](const std::pair<BoardSide, FillPiece> &end, QList<GridNode> &nodes) {
-        const FillPiece &piece = end.second;
-        const int layer = layerOf(end.first);
+    // The fills joined to the two groups are such copper too, at every node
+    // in them: a way on their side comes in at an edge, one by a via or a
+    // link anywhere. The nodes of their edges go with the copper above; those
+    // inside, thousands in a large area, are kept apart.
+    struct AreaNodes
+    {
+        QList<GridNode> edge;
+        QList<GridNode> inside;
+    };
+    AreaNodes startArea;
+    AreaNodes goalArea;
+    const auto addArea = [&](const FillPiece &piece, int layer, AreaNodes &nodes) {
         const QRectF bounds = piece.outer.boundingRect();
-        const GridNode low = m_grid->nearest(
-            Point{mmToNm(bounds.left()), mmToNm(bounds.top())}, std::max(layer, 0));
-        const GridNode high = m_grid->nearest(
-            Point{mmToNm(bounds.right()), mmToNm(bounds.bottom())}, std::max(layer, 0));
-        const auto inside = [this, &piece](const GridNode &node) {
-            return m_grid->contains(node) && piece.contains(toMm(m_grid->point(node)));
+        GridNode low =
+            m_grid->nearest(Point{mmToNm(bounds.left()), mmToNm(bounds.top())}, layer);
+        GridNode high =
+            m_grid->nearest(Point{mmToNm(bounds.right()), mmToNm(bounds.bottom())}, layer);
+        low.column = std::max(low.column, 0);
+        low.row = std::max(low.row, 0);
+        high.column = std::min(high.column, m_grid->columns() - 1);
+        high.row = std::min(high.row, m_grid->rows() - 1);
+        if (low.column > high.column || low.row > high.row)
+            return;
+        std::vector<double> xs;
+        for (int column = low.column; column <= high.column; ++column)
+            xs.push_back(nmToMm(m_grid->point(GridNode{column, low.row, layer}).x));
+        std::vector<std::vector<char>> inside;
+        for (int row = low.row; row <= high.row; ++row)
+            inside.push_back(
+                piece.containsRow(nmToMm(m_grid->point(GridNode{low.column, row, layer}).y), xs));
+        const auto isInside = [&](int column, int row) {
+            return column >= low.column && column <= high.column && row >= low.row
+                   && row <= high.row
+                   && inside[std::size_t(row - low.row)][std::size_t(column - low.column)] != 0;
         };
-        for (int row = low.row; layer >= 0 && row <= high.row; ++row) {
+        for (int row = low.row; row <= high.row; ++row) {
             for (int column = low.column; column <= high.column; ++column) {
-                const GridNode node{column, row, layer};
-                if (!inside(node) || !m_grid->usable(node, net, levels.first())
-                    || own.contains(m_grid->key(node)))
+                if (!isInside(column, row))
                     continue;
                 bool edge = false;
                 for (int dr = -1; dr <= 1 && !edge; ++dr) {
                     for (int dc = -1; dc <= 1 && !edge; ++dc)
-                        edge = !inside(GridNode{column + dc, row + dr, layer});
+                        edge = !isInside(column + dc, row + dr);
                 }
-                if (!edge)
-                    continue;
-                nodes.append(node);
-                const Point at = m_grid->point(node);
-                own.insert(m_grid->key(node), OwnCopper{at, CopperShape::round(at, 0)});
+                (edge ? nodes.edge : nodes.inside).append(GridNode{column, row, layer});
             }
         }
     };
-    if (fromArea)
-        edgeOf(*fromArea, starts);
-    if (area)
-        edgeOf(*area, goals);
-    if ((area && goals.isEmpty()) || (fromArea && starts.isEmpty()))
+    int pieceGroup = firstPiece;
+    for (const ZoneFill &fill : joiningFills) {
+        for (const FillPiece &piece : fill.pieces) {
+            const int group = groups.at(pieceGroup++);
+            const int layer = layerOf(fill.side);
+            if (fill.net == line.net && layer >= 0 && (group == fromGroup || group == toGroup))
+                addArea(piece, layer, group == fromGroup ? startArea : goalArea);
+        }
+    }
+    // Each node for one of the two, where areas of both overlap: the edges
+    // first, so that neither is left without.
+    QSet<qint64> ofArea;
+    const auto onlyOnce = [&](QList<GridNode> &nodes) {
+        nodes.removeIf([&](const GridNode &node) {
+            const qint64 key = m_grid->key(node);
+            if (own.contains(key) || ofArea.contains(key))
+                return true;
+            ofArea.insert(key);
+            return false;
+        });
+    };
+    onlyOnce(startArea.edge);
+    onlyOnce(goalArea.edge);
+    onlyOnce(startArea.inside);
+    onlyOnce(goalArea.inside);
+    starts.append(startArea.edge);
+    goals.append(goalArea.edge);
+    if (starts.isEmpty() || goals.isEmpty())
         return false;
 
     // The search goes on a layer for each side and width: the layer of a
@@ -934,6 +984,9 @@ bool Router::route(const RatsnestLine &line)
         return result;
     };
     starts = everyWidth(starts);
+    // From inside an area a way goes by a via or a link alone, which the
+    // class's width takes.
+    starts.append(startArea.inside);
     starts.removeIf([&open](const GridNode &node) { return !open(node); });
     goals = everyWidth(goals);
     GridRouteRules rules;
@@ -946,6 +999,18 @@ bool Router::route(const RatsnestLine &line)
     rules.diagonalCost = DIAGONAL_COST;
     rules.bend45Cost = scaled(BEND45_COST);
     rules.bend90Cost = scaled(BEND90_COST);
+    const std::vector<int> away = gridDistances(rules, goals + goalArea.inside);
+    rules.goalEstimate = [&away, &rules](const GridNode &node) {
+        return qint64(away[std::size_t(node.row) * rules.columns + node.column]);
+    };
+    QSet<qint64> goalInside;
+    for (const GridNode &node : std::as_const(goalArea.inside))
+        goalInside.insert(grid.key(node));
+    if (!goalInside.isEmpty()) {
+        rules.isGoal = [&goalInside, &grid, onGrid](const GridNode &node) {
+            return goalInside.contains(grid.key(onGrid(node)));
+        };
+    }
     const int neckChangeCost = scaled(NECK_CHANGE_COST);
     const int viaCost = scaled(VIA_COST);
     // The bottom preferred: the top dear, the bottom any way along.
@@ -1228,9 +1293,13 @@ bool Router::route(const RatsnestLine &line)
         m_board.tracks.append(track);
         markTrack(track);
     };
+    // The point of copper an end of the way stands for: itself in an area.
+    const auto ownPoint = [&own, &grid, onGrid](const GridNode &node) {
+        const auto found = own.constFind(grid.key(onGrid(node)));
+        return found != own.constEnd() ? found->at : grid.point(onGrid(node));
+    };
     const QList<GridNode> corners = gridCorners(path);
-    layTrack(own.value(grid.key(onGrid(corners.first()))).at, grid.point(corners.first()),
-             corners.first());
+    layTrack(ownPoint(corners.first()), grid.point(corners.first()), corners.first());
     for (int i = 1; i < corners.size(); ++i) {
         const GridNode &a = corners.at(i - 1);
         const GridNode &b = corners.at(i);
@@ -1267,8 +1336,7 @@ bool Router::route(const RatsnestLine &line)
         m_board.vias.append(via);
         markVia(via);
     }
-    layTrack(grid.point(corners.last()), own.value(grid.key(onGrid(corners.last()))).at,
-             corners.last());
+    layTrack(grid.point(corners.last()), ownPoint(corners.last()), corners.last());
     // What was laid cuts the fills of the areas of other nets: made again,
     // so that what they no longer join is laid too.
     if (std::any_of(m_board.zones.cbegin(), m_board.zones.cend(), [&line](const Zone &zone) {
@@ -1374,7 +1442,8 @@ QSet<ObjectId> linkMeets(const Board &board, const WireLink &link, const TrackCl
 // again. A way in nobody's way is laid as it is: the grid, which keeps the
 // widest clearance of all classes from everything, refused it there. Tracks
 // laid by hand, and those of nets not asked for, are never taken up. The
-// board, or nothing when the line has no way even so.
+// board, or nothing when the line has no way even so, or the way joins
+// nothing: the line was joined since it failed, or ends in an area cut off.
 std::optional<Board> ripUp(const Design &working, const Board &current, const RatsnestLine &line,
                            const QSet<QString> &nets, WireLinks links,
                            const std::function<bool()> &keepGoing)
@@ -1382,7 +1451,12 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     const QSet<ObjectId> laid = autoroutedOf(current, nets);
     Design bare = working;
     bare.board = withoutTracks(current, laid);
-    Router probe(bare, links, keepGoing);
+    // The areas as the tracks put back leave them: in the fills of the bare
+    // board the way could end where those cut it off.
+    Design there = working;
+    there.board = current;
+    const QList<ZoneFill> fillsThere = zoneFills(there);
+    Router probe(bare, links, keepGoing, fillsThere);
     if (!probe.route(line))
         return std::nullopt;
     // The way found, put on the board as it is.
@@ -1473,13 +1547,6 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         if (wayMet)
             inTheWay.insert(other.id);
     }
-    if (inTheWay.isEmpty()) {
-        // Nothing of it, though, for a connection made since it failed.
-        Design there = working;
-        there.board = current;
-        if (!ratsnest(current, working.library, zoneFills(there), working.project).contains(line))
-            return std::nullopt;
-    }
     // Taken up whole: each track with its run, each via or wire link with the
     // runs of the tracks on it, of what the autorouter laid.
     QSet<ObjectId> gone;
@@ -1533,6 +1600,18 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         if (!linkMeets(after, link, classes).isEmpty())
             return std::nullopt;
     }
+    // One connection of the net fewer to lay, or the way is for nothing.
+    const auto waitingOfNet = [&](const Board &board, const QList<ZoneFill> &fills) {
+        const QList<RatsnestLine> lines =
+            ratsnest(board, working.library, fills, working.project);
+        return std::count_if(lines.cbegin(), lines.cend(), [&line](const RatsnestLine &other) {
+            return other.net == line.net;
+        });
+    };
+    Design done = working;
+    done.board = after;
+    if (waitingOfNet(after, zoneFills(done)) >= waitingOfNet(current, fillsThere))
+        return std::nullopt;
     return after;
 }
 
@@ -1649,9 +1728,13 @@ std::pair<Board, int> withFewerLinks(const Design &working, const Board &current
                                                zoneFills(trial));
             // The connections of its net that came back, laid with no link.
             const PinGroups groups(working.project);
-            const QList<RatsnestLine> before = ratsnest(best, working.library, {}, groups);
+            Design kept = working;
+            kept.board = best;
+            const QList<RatsnestLine> before =
+                ratsnest(best, working.library, zoneFills(kept), groups);
             bool laidAll = true;
-            for (const RatsnestLine &line : ratsnest(trial.board, working.library, {}, groups)) {
+            for (const RatsnestLine &line :
+                 ratsnest(trial.board, working.library, zoneFills(trial), groups)) {
                 if (line.net != link.net || before.contains(line))
                     continue;
                 if (const std::optional<Board> taken =

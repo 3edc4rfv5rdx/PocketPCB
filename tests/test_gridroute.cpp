@@ -4,6 +4,8 @@
 
 #include <QSet>
 
+#include <limits>
+
 using namespace ppcb;
 
 namespace {
@@ -117,6 +119,43 @@ private slots:
         const GridRouteRules rules = walled(4, 4, {});
         QCOMPARE(gridRoute(rules, {node(2, 2)}, {node(0, 0), node(2, 2)}),
                  QList<GridNode>{node(2, 2)});
+    }
+
+    // A goal that is asked for, not listed, is found as a listed one is.
+    void goalsByATest()
+    {
+        GridRouteRules rules = walled(12, 8, {node(5, 1), node(5, 2), node(5, 3)});
+        rules.diagonal = true;
+        const QList<GridNode> goals = {node(9, 2), node(10, 2), node(11, 7)};
+        const QList<GridNode> listed = gridRoute(rules, {node(1, 2)}, goals);
+        QVERIFY(!listed.isEmpty());
+        const std::vector<int> away = gridDistances(rules, goals);
+        rules.goalEstimate = [&away](const GridNode &at) {
+            return qint64(away[std::size_t(at.row) * 12 + at.column]);
+        };
+        rules.isGoal = [&goals](const GridNode &at) { return goals.contains(at); };
+        QCOMPARE(gridRoute(rules, {node(1, 2)}, {}), listed);
+    }
+
+    // The distance to the nearest place, in level and slanted steps.
+    void distancesToTheNearestPlace()
+    {
+        GridRouteRules rules = walled(9, 7, {});
+        const QList<GridNode> places = {node(1, 5), node(7, 2, 1), node(20, 3)};
+        const std::vector<int> away = gridDistances(rules, places);
+        for (int row = 0; row < 7; ++row) {
+            for (int column = 0; column < 9; ++column) {
+                int nearest = std::numeric_limits<int>::max();
+                for (const GridNode &place : {places.at(0), places.at(1)}) {
+                    const int dx = qAbs(place.column - column);
+                    const int dy = qAbs(place.row - row);
+                    nearest = qMin(nearest, qMin(dx, dy) * rules.diagonalCost
+                                                + (qMax(dx, dy) - qMin(dx, dy))
+                                                      * rules.straightCost);
+                }
+                QCOMPARE(away[std::size_t(row) * 9 + column], nearest);
+            }
+        }
     }
 
     // A bend costs, so the way turns once instead of going in steps.

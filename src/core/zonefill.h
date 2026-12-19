@@ -6,6 +6,8 @@
 #include <QPainterPath>
 #include <QPolygonF>
 
+#include <vector>
+
 namespace ppcb {
 
 // The copper of the copper areas (Zone) as it is made. Each area is cut to
@@ -31,6 +33,10 @@ struct FillPiece
     QPainterPath path() const;
     // 'at' (millimetres) lies in the copper of the piece.
     bool contains(const QPointF &at) const;
+    // contains() for each of the points at 'xs', ascending, of the row 'y'.
+    // Asked of a whole grid, it goes over the edges once a row, not once a
+    // point.
+    std::vector<char> containsRow(double y, const std::vector<double> &xs) const;
 };
 // The pieces of 'copper', a path of edges that neither cross nor overlap
 // (as QPainterPath::simplified() leaves them).

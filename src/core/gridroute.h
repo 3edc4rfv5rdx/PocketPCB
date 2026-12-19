@@ -3,6 +3,7 @@
 #include <QList>
 
 #include <functional>
+#include <vector>
 
 namespace ppcb {
 
@@ -72,6 +73,12 @@ struct GridRouteRules
     // How many steps a way takes after a jump before it may jump again, so
     // that what a jump leaves, such as the pads of a wire link, keeps apart.
     int jumpSpacing = 0;
+    // Goals besides those given, too many to list: whether 'node' is one.
+    std::function<bool(const GridNode &node)> isGoal;
+    // The least a way from 'node' to any goal, a listed one too, can cost,
+    // never more, or the way found may not be the cheapest (gridDistances()).
+    // Asked for instead of going over the goals listed; set when isGoal is.
+    std::function<qint64(const GridNode &node)> goalEstimate;
     // How many nodes the search looks on from before it gives up.
     int maxExpanded = 1000000;
     // Asked before the first node the search looks on from and then after
@@ -89,10 +96,17 @@ constexpr int GRID_KEEP_GOING_EVERY = 1024;
 // layer goes to one of the four (eight with 'diagonal') nodes around; a
 // change of layer stays at the column and row. Of ways that cost the same,
 // the same one each time. Empty when no way is found within
-// 'maxExpanded' nodes or there is no goal. Starts and goals off the grid
-// are left out.
+// 'maxExpanded' nodes or there is no goal, of 'goals' or of
+// GridRouteRules::isGoal. Starts and goals off the grid are left out.
 QList<GridNode> gridRoute(const GridRouteRules &rules, const QList<GridNode> &starts,
                           const QList<GridNode> &goals);
+
+// What a way with nothing in it costs from each node of the grid of 'rules',
+// by row and then column, to the nearest of 'places' in steps alone, their
+// layers counting for nothing: GridRouteRules::goalEstimate for them. Places
+// off the grid are left out; with none left every distance is the largest
+// int. For a grid with slanted steps.
+std::vector<int> gridDistances(const GridRouteRules &rules, const QList<GridNode> &places);
 
 // The nodes of the way 'path' where it starts, turns, changes layer (both
 // nodes of the change) and ends: what a wire or a track is drawn through.

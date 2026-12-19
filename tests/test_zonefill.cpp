@@ -48,6 +48,25 @@ class TestZoneFill : public QObject
     Q_OBJECT
 
 private slots:
+    // A row of points at once is told as each alone, on edges and corners too.
+    void aRowIsToldAsItsPoints()
+    {
+        const FillPiece piece{
+            QPolygonF({QPointF(0, 0), QPointF(10, 0), QPointF(10, 8), QPointF(5, 3), QPointF(0, 8),
+                       QPointF(0, 0)}),
+            {QPolygonF({QPointF(2, 1), QPointF(4, 1), QPointF(4, 2), QPointF(2, 2)}),
+             QPolygonF({QPointF(7, 2), QPointF(8, 3), QPointF(7, 4), QPointF(6, 3)})}};
+        std::vector<double> xs;
+        for (int i = -2; i <= 22; ++i)
+            xs.push_back(i * 0.5);
+        for (int row = -2; row <= 18; ++row) {
+            const double y = row * 0.5;
+            const std::vector<char> inside = piece.containsRow(y, xs);
+            for (std::size_t i = 0; i < xs.size(); ++i)
+                QCOMPARE(inside[i] != 0, piece.contains(QPointF(xs[i], y)));
+        }
+    }
+
     // Cut to the outline less the edge clearance.
     void areaKeepsOffTheEdge()
     {

@@ -204,6 +204,57 @@ QList<int> copperRoots(const Board &board, const QList<NetPad> &pads)
     return roots;
 }
 
+QList<int> copperRoots(const Board &board, const QList<NetPad> &pads,
+                       const QList<ZoneFill> &fills)
+{
+    QList<int> parent = copperRoots(board, pads);
+    const int padCount = int(pads.size());
+    const int trackCount = int(board.tracks.size());
+    const auto find = [&parent](int i) {
+        while (parent.at(i) != i) {
+            parent[i] = parent.at(parent.at(i));
+            i = parent.at(i);
+        }
+        return i;
+    };
+    for (const ZoneFill &fill : fills) {
+        for (const FillPiece &piece : fill.pieces) {
+            const int own = int(parent.size());
+            parent.append(own);
+            if (fill.net.isEmpty())
+                continue;
+            const auto take = [&](int node, const Point &at) {
+                if (!piece.contains(toMm(at)))
+                    return;
+                // The first thing in it gives the piece its group.
+                const int there = find(node);
+                const int group = find(own);
+                parent[group == own ? own : there] = group == own ? there : group;
+            };
+            for (int p = 0; p < padCount; ++p) {
+                const NetPad &pad = pads.at(p);
+                if (pad.net == fill.net && (fill.side == BoardSide::Top ? pad.top : pad.bottom))
+                    take(p, pad.at);
+            }
+            for (int t = 0; t < trackCount; ++t) {
+                const Track &track = board.tracks.at(t);
+                if (track.net == fill.net && track.side == fill.side) {
+                    take(padCount + t, track.from);
+                    take(padCount + t, track.to);
+                }
+            }
+            for (int v = 0; v < board.vias.size(); ++v) {
+                if (board.vias.at(v).net == fill.net)
+                    take(padCount + trackCount + v, board.vias.at(v).at);
+            }
+        }
+    }
+    QList<int> roots;
+    for (int i = 0; i < parent.size(); ++i)
+        roots.append(find(i));
+    return roots;
+}
+
 QList<int> copperGroups(const Board &board, const QList<NetPad> &pads)
 {
     return copperRoots(board, pads).mid(0, pads.size());
@@ -356,23 +407,11 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
                              const QList<ZoneFill> &fills, const PinGroups &groups)
 {
     // The centres of the pads of every net, in the order of the placements,
-    // and the group of copper of each: of the pads, the tracks and the vias.
+    // and the group of copper of each, by the pieces of the fills too, then of
+    // each piece: of one joining none the corner the line goes to is kept.
     const QList<NetPad> all = netPads(board, library);
-    QList<int> roots = copperRoots(board, all);
+    const QList<int> roots = copperRoots(board, all, fills);
     const int padCount = int(all.size());
-    const int trackCount = int(board.tracks.size());
-    // The groups joined by the pieces of the fills, a piece joining none
-    // standing alone, the corner of it the line goes to kept.
-    QList<int> parent(roots.size());
-    for (int i = 0; i < parent.size(); ++i)
-        parent[i] = i;
-    const auto find = [&parent](int i) {
-        while (parent.at(i) != i) {
-            parent[i] = parent.at(parent.at(i));
-            i = parent.at(i);
-        }
-        return i;
-    };
     struct AreaPoint
     {
         Point at;
@@ -380,43 +419,22 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
         int group = 0;
     };
     QList<AreaPoint> areaPoints;
-    // The pieces of the fills each pad lies in, by a number of each piece.
+    // The pieces of the fills each pad lies in, by the index of the piece in
+    // 'roots'.
     QList<QList<int>> piecesOfPad(padCount);
-    int pieceCount = 0;
+    int pieceNumber = padCount + int(board.tracks.size()) + int(board.vias.size()) - 1;
     for (const ZoneFill &fill : fills) {
-        if (fill.net.isEmpty())
-            continue;
         for (const FillPiece &piece : fill.pieces) {
-            const int pieceNumber = pieceCount++;
-            int joined = -1;
-            const auto take = [&](int node, const Point &at) {
-                if (!piece.contains(toMm(at)))
-                    return;
-                if (joined < 0)
-                    joined = find(roots.at(node));
-                else
-                    parent[find(roots.at(node))] = joined;
-            };
+            ++pieceNumber;
+            if (fill.net.isEmpty())
+                continue;
             for (int p = 0; p < padCount; ++p) {
                 const NetPad &pad = all.at(p);
                 if (pad.net == fill.net && (fill.side == BoardSide::Top ? pad.top : pad.bottom)
-                    && piece.contains(toMm(pad.at))) {
-                    take(p, pad.at);
+                    && piece.contains(toMm(pad.at)))
                     piecesOfPad[p].append(pieceNumber);
-                }
             }
-            for (int t = 0; t < trackCount; ++t) {
-                const Track &track = board.tracks.at(t);
-                if (track.net == fill.net && track.side == fill.side) {
-                    take(padCount + t, track.from);
-                    take(padCount + t, track.to);
-                }
-            }
-            for (int v = 0; v < board.vias.size(); ++v) {
-                if (board.vias.at(v).net == fill.net)
-                    take(padCount + trackCount + v, board.vias.at(v).at);
-            }
-            if (joined >= 0)
+            if (roots.at(pieceNumber) != pieceNumber)
                 continue;
             // The corner nearest to a pad of the net; none without pads.
             double best = std::numeric_limits<double>::max();
@@ -434,9 +452,8 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
             }
             if (best == std::numeric_limits<double>::max())
                 continue;
-            parent.append(int(parent.size()));
             areaPoints.append(AreaPoint{Point{mmToNm(corner.x()), mmToNm(corner.y())}, fill.net,
-                                        int(parent.size()) - 1});
+                                        pieceNumber});
         }
     }
     QHash<QString, QList<Point>> padsOfNet;
@@ -452,13 +469,13 @@ QList<RatsnestLine> ratsnest(const Board &board, const Library &library,
         if (!padsOfNet.contains(pad.net))
             netOrder.append(pad.net);
         padsOfNet[pad.net].append(pad.at);
-        groupsOfNet[pad.net].append(find(roots.at(i)));
+        groupsOfNet[pad.net].append(roots.at(i));
         areaOfNet[pad.net].append(false);
         padOfNet[pad.net].append(i);
     }
     for (const AreaPoint &point : std::as_const(areaPoints)) {
         padsOfNet[point.net].append(point.at);
-        groupsOfNet[point.net].append(find(point.group));
+        groupsOfNet[point.net].append(point.group);
         areaOfNet[point.net].append(true);
         padOfNet[point.net].append(-1);
     }

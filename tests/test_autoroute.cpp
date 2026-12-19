@@ -822,7 +822,52 @@ private slots:
         QVERIFY(ratsnest(after.board, design.library, zoneFills(after)).isEmpty());
     }
 
-    // The same with the pad of Y shut in by a ring of B: taking the ring up,
+    // An SMD pad of G on the top, over an area of G on the bottom: a via
+    // beside it into the area, not a track to the through pad of G the area
+    // joins 61 mm away; the same when the area joins nothing yet.
+    void anSmdPadGoesByAViaIntoTheAreaUnderIt_data()
+    {
+        QTest::addColumn<bool>("joined");
+        QTest::newRow("area of a far pad") << true;
+        QTest::newRow("area joined to nothing") << false;
+    }
+    void anSmdPadGoesByAViaIntoTheAreaUnderIt()
+    {
+        QFETCH(bool, joined);
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        Footprint smd = design.library.footprints.value(QStringLiteral("fp"));
+        for (Pad &pad : smd.pads) {
+            pad.hole = 0;
+            pad.layers = PadLayers::Front;
+            pad.shape = PadShape::Rect;
+        }
+        design.library.footprints.insert(QStringLiteral("smd"), smd);
+        design.board.outline = rectangleOutline(Point(), mmToNm(80), mmToNm(30));
+        const QString g = QStringLiteral("G");
+        Placement chip = placement(mm(10.16, 15.24), g, QString());
+        chip.footprint = QStringLiteral("smd");
+        design.board.placements = {chip};
+        if (joined)
+            design.board.placements.append(placement(mm(71.12, 15.24), g, QString()));
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = g;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 2), mm(78, 2), mm(78, 28), mm(2, 28)};
+        design.board.zones.append(zone);
+        QCOMPARE(ratsnest(design.board, design.library, zoneFills(design)).size(), 1);
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        QCOMPARE(int(result.board.vias.size()), 1);
+        double length = 0;
+        for (const Track &track : result.board.tracks)
+            length += QLineF(toMm(track.from), toMm(track.to)).length();
+        QVERIFY2(length < 5, qPrintable(QString::number(length)));
+    }
+
+    // An area of Y, its pad shut in by a ring of B: taking the ring up,
     // the track that ends in the area stays, joined by its fill.
     void aTrackIntoAnAreaIsLaidByTakingUp()
     {
