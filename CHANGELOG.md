@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoroute keeps wire links off mounting holes as they are drilled
 - E: Spreading and dragging tracks no longer take a corner off a pad it alone joins
 - E: The routing box counts the vias and narrow places on the board after both runs
 - E: Spreading the tracks laid no longer cuts a copper area
