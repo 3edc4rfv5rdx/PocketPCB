@@ -429,6 +429,48 @@ private slots:
                             .intersects(placementBodyRect(other, design.library)));
     }
 
+    // Two parts stand where the rules leave room for one, between them: both
+    // keep their places rather than have one over the other, and a third
+    // from beside the board finds no room. The same wherever it is stopped.
+    void noPartIsPutOverOneThatStays()
+    {
+        for (const bool third : {false, true}) {
+            Design design = emptyBoard();
+            design.board.outline = rectangleOutline(Point(), mmToNm(10), mmToNm(4.4));
+            QSet<ObjectId> chosen;
+            for (int i = 0; i < 2; ++i)
+                chosen.insert(addPart(design, QStringLiteral("R%1").arg(i + 1),
+                                      QStringLiteral("res"), mm(5.08, i == 0 ? 1.2 : 3.2),
+                                      QStringLiteral("A"), QStringLiteral("B")));
+            if (third)
+                addPart(design, QStringLiteral("R3"), QStringLiteral("res"), mm(60.96, 5.08),
+                        QStringLiteral("A"), QStringLiteral("B"));
+            const auto apart = [&design](const Board &board) {
+                for (const Placement &a : board.placements) {
+                    for (const Placement &b : board.placements) {
+                        if (a.id != b.id
+                            && placementBodyRect(a, design.library)
+                                   .intersects(placementBodyRect(b, design.library)))
+                            return false;
+                    }
+                }
+                return true;
+            };
+            const AutoplaceResult result = autoplaced(design, chosen);
+            QVERIFY(apart(result.board));
+            QCOMPARE(result.placed, 0);
+            QCOMPARE(result.left, third ? 1 : 0);
+            for (const ObjectId &id : std::as_const(chosen))
+                QCOMPARE(placementOf(result.board, id), placementOf(design.board, id));
+            for (int most = 1; most <= 60; ++most) {
+                int asked = 0;
+                const AutoplaceResult stopped = autoplaced(
+                    design, chosen, [&asked, most](int, int) { return ++asked < most; });
+                QVERIFY2(apart(stopped.board), qPrintable(QString::number(most)));
+            }
+        }
+    }
+
     // What has no room is packed beside the board again.
     void leftWithoutRoom()
     {

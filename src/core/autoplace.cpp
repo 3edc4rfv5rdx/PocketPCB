@@ -686,6 +686,7 @@ public:
             if (!seed()) {
                 if (fewest >= 0)
                     takeBest();
+                giveWay();
                 return false;
             }
             for (std::size_t i = 0; i < m_items.size(); ++i) {
@@ -701,11 +702,15 @@ public:
             }
         }
         takeBest();
+        // Those taken off by it look for another place, round the parts kept.
+        if (giveWay() && !seed())
+            return false;
         return anneal();
     }
 
     // How many parts found no room; one that had to stay where it stood with
-    // another over it counts as more than all the parts off the board.
+    // another over it (covered()) counts as more than all the parts off the
+    // board.
     int withoutRoom() const
     {
         int count = 0;
@@ -713,7 +718,7 @@ public:
             if (!m_active[item])
                 ++count;
             else if (m_kept[item])
-                count += placeFree(item, m_places[item]) ? 1 : 1 + int(m_items.size());
+                count += covered(item) ? 1 + int(m_items.size()) : 1;
         }
         return count;
     }
@@ -887,6 +892,50 @@ private:
                 return false;
         }
         return true;
+    }
+
+    // True when 'other', given a new place, comes too near 'item', kept
+    // where it stood. Two parts kept stand as they did, however near.
+    bool inTheWay(int other, int item) const
+    {
+        return m_kept[item] && m_active[other] && !m_kept[other]
+               && !partsApart(item, m_places[item], other, m_places[other]);
+    }
+
+    // Some part is in the way of 'item'.
+    bool covered(int item) const
+    {
+        for (int other = 0; other < int(m_items.size()); ++other) {
+            if (inTheWay(other, item))
+                return true;
+        }
+        return false;
+    }
+
+    // The parts in the way of those kept where they stood give their new
+    // places up: one that stood on the board goes back and is kept too, and
+    // may have others in its way in turn; any other is taken off the board.
+    // Each gives way once, so it ends. False when none was in the way.
+    bool giveWay()
+    {
+        bool gave = false;
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (int item = 0; item < int(m_items.size()); ++item) {
+                for (int other = 0; other < int(m_items.size()); ++other) {
+                    if (!inTheWay(other, item))
+                        continue;
+                    m_kept[other] = m_items[other].stood;
+                    m_active[other] = m_items[other].stood;
+                    m_places[other] = m_items[other].original;
+                    changed = true;
+                }
+            }
+            gave = gave || changed;
+        }
+        if (gave)
+            measureNets();
+        return gave;
     }
 
     // The square of copper of pad 'pad' of 'item' at 'place'.
@@ -1631,9 +1680,10 @@ private:
         return m_rank[item] < m_rank[other];
     }
 
-    // Each part put where it costs least, in the order of goesBefore();
-    // one without room at any point of the board's grid
-    // stays off it, or where it stood (Item::stood).
+    // Each part not on the board yet put where it costs least, in the order
+    // of goesBefore(); one without room at any point of the board's grid
+    // stays off it, or where it stood (Item::stood), though another may
+    // cover it there (giveWay()).
     bool seed()
     {
         // The grid points tried, no more than SEED_POINTS of them.
@@ -1657,7 +1707,7 @@ private:
         // the coarser one: a pocket narrower than its step may still hold it.
         std::vector<Point> finePoints;
 
-        std::vector<bool> tried(m_items.size(), false);
+        std::vector<bool> tried = m_active;
         std::vector<int> nets;
         std::vector<std::vector<QLineF>> edges;
         // Whether 'progress' stopped the search of a place.
