@@ -135,6 +135,9 @@ const qint64 TRIAL_SLOWER = 2;
 // pathological board cannot hang the program; a trial that reaches it
 // makes the result depend on how fast the machine is. In milliseconds.
 const qint64 TRIAL_SAFETY_MS = 60000;
+// The finest grid of the board a trial is routed on, in nanometres: on a
+// finer one the router's own (routeStep()) would fill the memory.
+const Coord TRIAL_LEAST_STEP = 200000;
 // The most grid points a part is tried at when it is first put on the
 // board, each at its four turns.
 const int SEED_POINTS = 2500;
@@ -2121,6 +2124,10 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
         }
         Design trial = cleared;
         trial.board = placed.board;
+        // The board's grid, or the least multiple of it that is coarse enough.
+        const Coord step = std::max<Coord>(design.project.boardGridStep, 1);
+        trial.project.boardGridStep =
+            std::max<Coord>((TRIAL_LEAST_STEP + step - 1) / step, 1) * step;
         QElapsedTimer clock;
         clock.start();
         const qint64 limit =
