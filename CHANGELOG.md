@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoroute changes sides at a through pad or a wire link's pad without a via, and drills no via into another hole
 - E: Autoroute takes up only the tracks in the way of the connection it lays
 - E: Autoroute leaves the tracks laid before exactly as they are, and Spread tracks merges no pieces elsewhere
 - E: Autoroute leads a connection into the copper area of its net, by a via where that is shorter, not only to one of its pads
