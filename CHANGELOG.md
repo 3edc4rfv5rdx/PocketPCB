@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.35.729 (2026-12-19)
 - F: Shorten connections says in a box, not in the status bar, why it does not start
 - N: A via can be dragged, the tracks on it following on both sides
 - F: The number of a large pad is no higher than a designator
