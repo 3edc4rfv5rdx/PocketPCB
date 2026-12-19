@@ -533,8 +533,8 @@ public:
         };
 
         // What stays: the room taken by parts reaching onto the board, and
-        // the pads of those wholly on it; the pads of parts beside it do
-        // not count until those are placed.
+        // their pads on it, also of one over its edge, such as a socket; the
+        // pads of parts beside it do not count until those are placed.
         const double half = m_gap / 2;
         for (int i = 0; i < board.placements.size(); ++i) {
             const Placement &placement = board.placements.at(i);
@@ -551,12 +551,15 @@ public:
                               copperClearance(placement.padNets.value(pad.number)));
                 }
             }
-            if (footprint == nullptr || !rectInside(m_polygon, m_sides, rect))
+            if (footprint == nullptr)
                 continue;
-            m_fixedMiddles.push_back(rect.center());
+            if (rectInside(m_polygon, m_sides, rect))
+                m_fixedMiddles.push_back(rect.center());
             for (const Pad &pad : footprint->pads) {
-                const int net = netIndex(placement.padNets.value(pad.number));
                 const QPointF at = toMm(placedPadPoint(placement, pad.at));
+                if (!m_polygon.containsPoint(at, Qt::OddEvenFill))
+                    continue;
+                const int net = netIndex(placement.padNets.value(pad.number));
                 if (net >= 0)
                     m_fixedPads[net].push_back(at);
                 m_obstaclePads.push_back({at, padReach(pad), net});

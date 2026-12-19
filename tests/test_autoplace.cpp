@@ -228,6 +228,24 @@ private slots:
         Q_UNUSED(b);
     }
 
+    // A locked part over the edge of the board, its pad on it, draws the
+    // parts joined to it.
+    void joinedToAPartOverTheEdgeNear()
+    {
+        Design design = emptyBoard();
+        addPart(design, QStringLiteral("X1"), QStringLiteral("res"), mm(0, 5.08), QString(),
+                QStringLiteral("A"));
+        design.board.placements.last().locked = true;
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(60.96, 5.08), QStringLiteral("A"), QStringLiteral("B"));
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 1);
+        // Its pad 1 from the pad of X1 on the board.
+        const QPointF pad = toMm(placementGridPoint(placementOf(result.board, id), design.library));
+        const double length = QLineF(pad, QPointF(2.54, 5.08)).length();
+        QVERIFY2(length < 10, qPrintable(QString::number(length)));
+    }
+
     // Parts of one footprint joined in a chain are turned alike, and each
     // stands in line with another.
     void partsStandInRows()
