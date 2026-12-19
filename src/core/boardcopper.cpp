@@ -3,6 +3,7 @@
 #include "paint.h"
 #include "project.h"
 #include "ratsnest.h"
+#include "trackedit.h"
 
 #include <QPainterPath>
 
@@ -133,6 +134,13 @@ QList<DrillHole> drillHoles(const Board &board, const Library &library, const Ru
     for (const MountingHole &hole : board.holes)
         add(hole.at, hole.drill, hole.plated);
     return holes;
+}
+
+bool holesMeet(const DrillHole &a, const DrillHole &b)
+{
+    return piecesApart(toMm(a.at - a.reach), toMm(a.at + a.reach), toMm(b.at - b.reach),
+                       toMm(b.at + b.reach))
+           < nmToMm(a.diameter + b.diameter) / 2;
 }
 
 QMap<Coord, int> drillCounts(const QList<DrillHole> &holes)

@@ -1057,9 +1057,63 @@ bool Router::route(const RatsnestLine &line)
             }
         }
     }
-    rules.layerCost = [&open, &grid, &onSmdPad, net, sides, viaLevel, neckChangeCost, viaCost,
-                       onGrid, thinner](const GridNode &at, int layer) {
+    // The nodes where the hole of a via would run into one there is, of its
+    // own net's too: copper of that does not keep it off.
+    const Coord viaDrill = netClass != nullptr ? netClass->viaDrill : boardRules.viaDrill;
+    const QList<DrillHole> holes = drillHoles(m_board, library, boardRules);
+    QSet<qint64> onHole;
+    for (const DrillHole &hole : holes) {
+        if (sides != 2)
+            break;
+        const DrillHole ofVia{Point(), drilledDiameter(viaDrill, boardRules), true};
+        const Coord around = (hole.diameter + ofVia.diameter) / 2;
+        const Point reach{qAbs(hole.reach.x) + around, qAbs(hole.reach.y) + around};
+        const GridNode low = grid.nearest(hole.at - reach, 0);
+        const GridNode high = grid.nearest(hole.at + reach, 0);
+        for (int row = low.row; row <= high.row; ++row) {
+            for (int column = low.column; column <= high.column; ++column) {
+                const GridNode node{column, row, 0};
+                DrillHole there = ofVia;
+                there.at = grid.point(node);
+                if (grid.contains(node) && holesMeet(there, hole))
+                    onHole.insert(grid.key(node));
+            }
+        }
+    }
+    // The nodes at the very middle of what joins both sides already: a pad
+    // through the board, of a part, a hole or a wire link, and a via, of its
+    // net and, for a group of pins, as big as its own. There a way goes to
+    // the other side for nothing, and no via is laid.
+    QSet<qint64> joinsSides;
+    const auto joinsAt = [&grid, &joinsSides](const Point &at) {
+        const GridNode node = grid.nearest(at, 0);
+        if (grid.contains(node) && grid.point(node) == at)
+            joinsSides.insert(grid.key(node));
+    };
+    for (const NetPad &pad : pads) {
+        if (pad.net == line.net && pad.top && pad.bottom)
+            joinsAt(pad.at);
+    }
+    for (const Via &via : joining.vias) {
+        if (via.net == line.net)
+            joinsAt(via.at);
+    }
+    // At the pad of a link of this way, just landed, as well.
+    rules.landedLayerCost = [&open, neckChangeCost, onGrid, thinner](const GridNode &at,
+                                                                     int layer) {
         const GridNode to{at.column, at.row, layer};
+        if (!open(to))
+            return -1;
+        if (onGrid(to).layer == onGrid(at).layer)
+            return neckChangeCost;
+        return thinner(to) == thinner(at) ? 0 : -1;
+    };
+    rules.layerCost = [&open, &grid, &onSmdPad, &onHole, &joinsSides,
+                       joined = rules.landedLayerCost, net, sides, viaLevel, neckChangeCost,
+                       viaCost, onGrid, thinner](const GridNode &at, int layer) {
+        const GridNode to{at.column, at.row, layer};
+        if (joinsSides.contains(grid.key(GridNode{at.column, at.row, 0})))
+            return joined(at, layer);
         // Another width on the same side, where the track of it passes.
         if (onGrid(to).layer == onGrid(at).layer)
             return open(to) ? neckChangeCost : -1;
@@ -1067,7 +1121,8 @@ bool Router::route(const RatsnestLine &line)
         // own copper at the node on both sides (the level of its size), and
         // the track going on from it, which may be wider, its own.
         if (thinner(at) != 0 || thinner(to) != 0 || !open(to)
-            || onSmdPad.contains(grid.key(GridNode{at.column, at.row, 0})))
+            || onSmdPad.contains(grid.key(GridNode{at.column, at.row, 0}))
+            || onHole.contains(grid.key(GridNode{at.column, at.row, 0})))
             return -1;
         for (int side = 0; side < sides; ++side) {
             if (!grid.usable(GridNode{at.column, at.row, side}, net, viaLevel))
@@ -1163,7 +1218,8 @@ bool Router::route(const RatsnestLine &line)
     };
     // A link's pad at 'at': the node open to the net, and the copper of
     // tracks and vias of other nets as far off as the pad and the clearance
-    // ask (endClear() looks at the pads, holes and links).
+    // ask (endClear() looks at the pads, holes and links); and its hole clear
+    // of those there are, of vias of its own net too.
     const auto padFits = [&](const GridNode &at) {
         // Through the board: open on the other side too, at the same width.
         if (!open(at) || (sides == 2 && !open(GridNode{at.column, at.row, at.layer ^ 1})))
@@ -1181,7 +1237,10 @@ bool Router::route(const RatsnestLine &line)
                        < nmToMm(via.size) / 2 + linkPad + gap(via.net))
                 return false;
         }
-        return true;
+        const DrillHole ofLink{grid.point(at), drilledDiameter(boardRules.linkDrill, boardRules),
+                               true};
+        return std::none_of(holes.cbegin(), holes.cend(),
+                            [&ofLink](const DrillHole &hole) { return holesMeet(ofLink, hole); });
     };
     QList<GridNode> path = gridRoute(rules, starts, goals);
     if ((path.size() < 2 || detoured(path, scaled(LINK_COST))) && m_links) {
@@ -1271,8 +1330,12 @@ bool Router::route(const RatsnestLine &line)
         const GridNode &a = path.at(i - 1);
         const GridNode &b = path.at(i);
         if (a.layer == b.layer
-            && std::max(std::abs(a.column - b.column), std::abs(a.row - b.row)) > 1)
+            && std::max(std::abs(a.column - b.column), std::abs(a.row - b.row)) > 1) {
             leaps.insert(grid.key(a), b);
+            // Its pads join the sides where they stand.
+            joinsSides.insert(grid.key(GridNode{a.column, a.row, 0}));
+            joinsSides.insert(grid.key(GridNode{b.column, b.row, 0}));
+        }
     }
 
     // The way as tracks and vias of the class of the net, from the middle of
@@ -1326,11 +1389,14 @@ bool Router::route(const RatsnestLine &line)
         // Another width on the same side: nothing to lay between.
         if (onGrid(a).layer == onGrid(b).layer)
             continue;
+        // Joined there already: no via.
+        if (joinsSides.contains(grid.key(GridNode{b.column, b.row, 0})))
+            continue;
         Via via;
         via.id = newObjectId();
         via.at = grid.point(b);
         via.net = line.net;
-        via.drill = netClass != nullptr ? netClass->viaDrill : boardRules.viaDrill;
+        via.drill = viaDrill;
         via.size = viaSize;
         via.autorouted = true;
         m_board.vias.append(via);
@@ -1471,6 +1537,11 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     QList<Via> wayVias;
     for (const Via &via : probe.board().vias) {
         if (findById(bare.board.vias, via.id) == nullptr) {
+            // One of its net the autorouter laid there before does for it.
+            if (std::any_of(current.vias.cbegin(), current.vias.cend(), [&via](const Via &other) {
+                    return other.at == via.at && other.net == via.net && other.size >= via.size;
+                }))
+                continue;
             with.vias.append(via);
             wayVias.append(via);
         }
@@ -1611,6 +1682,23 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     }
     for (const WireLink &link : wayLinks) {
         if (!linkMeets(after, link, classes).isEmpty())
+            return std::nullopt;
+    }
+    // No hole of the way runs into another, of its own net either: what the
+    // autorouter laid of it was not on the bare board.
+    Board wayAlone;
+    wayAlone.vias = wayVias;
+    wayAlone.links = wayLinks;
+    Board rest = after;
+    rest.vias.removeIf(
+        [&](const Via &via) { return findById(wayAlone.vias, via.id) != nullptr; });
+    rest.links.removeIf(
+        [&](const WireLink &link) { return findById(wayAlone.links, link.id) != nullptr; });
+    const Rules &rules = working.project.rules;
+    const QList<DrillHole> restHoles = drillHoles(rest, working.library, rules);
+    for (const DrillHole &hole : drillHoles(wayAlone, working.library, rules)) {
+        if (std::any_of(restHoles.cbegin(), restHoles.cend(),
+                        [&hole](const DrillHole &other) { return holesMeet(hole, other); }))
             return std::nullopt;
     }
     // One connection of the net fewer to lay, or the way is for nothing.

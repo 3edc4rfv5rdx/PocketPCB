@@ -104,6 +104,31 @@ private slots:
         }
     }
 
+    // Where a jump lands the layer is changed at the cost of landedLayerCost,
+    // and nowhere else.
+    void theLayerIsChangedWhereAJumpLands()
+    {
+        GridRouteRules rules = walled(12, 1, {node(4, 0), node(9, 0)});
+        rules.layers = 2;
+        const auto free = rules.stepCost;
+        // On layer 1 nothing but the right of the grid can be stepped on.
+        rules.stepCost = [free](const GridNode &from, const GridNode &to) {
+            return to.layer == 1 && to.column < 6 ? -1 : free(from, to);
+        };
+        rules.jumps = [](const GridNode &at) {
+            return QList<GridJump>{{GridNode{at.column + 3, at.row, at.layer}, 100}};
+        };
+        rules.jumpSpacing = 6;
+        QVERIFY(gridRoute(rules, {node(0, 0)}, {node(11, 0, 1)}).isEmpty());
+        rules.landedLayerCost = [](const GridNode &, int) { return 0; };
+        const QList<GridNode> path = gridRoute(rules, {node(0, 0)}, {node(11, 0, 1)});
+        QVERIFY(!path.isEmpty());
+        for (int i = 1; i < path.size(); ++i) {
+            if (path.at(i).layer != path.at(i - 1).layer)
+                QCOMPARE(path.at(i - 1).column - path.at(i - 2).column, 3);
+        }
+    }
+
     void straightOnAnEmptyGrid()
     {
         const GridRouteRules rules = walled(10, 5, {});

@@ -71,6 +71,8 @@ struct DrillHole
 // Every hole of the board, once each, with the diameter it is drilled with
 // (drilledDiameter()).
 QList<DrillHole> drillHoles(const Board &board, const Library &library, const Rules &rules);
+// The two holes run into each other.
+bool holesMeet(const DrillHole &a, const DrillHole &b);
 
 // How many round ones of 'holes' each diameter has, the diameters
 // ascending, and how many oval ones each diameter and length: the drill

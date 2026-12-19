@@ -62,6 +62,10 @@ struct GridRouteRules
     // same column and row; a negative value forbids it. Unset: the layer is
     // never changed.
     std::function<int(const GridNode &at, int layer)> layerCost;
+    // The same where a jump has just landed, its landing joining the layers
+    // itself; asked instead of layerCost there. For a grid with a jumpSpacing;
+    // unset: layerCost there too.
+    std::function<int(const GridNode &at, int layer)> landedLayerCost;
     // What a way that starts at 'start' costs before its first step, for a
     // start that goes on from something already there; a negative value
     // leaves the start out. Unset: nothing.

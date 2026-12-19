@@ -1,5 +1,6 @@
 #include "autoroute.h"
 
+#include "boardcopper.h"
 #include "coppershape.h"
 #include "drc.h"
 #include "outline.h"
@@ -388,6 +389,36 @@ private slots:
         QVERIFY(result.board.vias.isEmpty());
         for (const Track &track : newTracks(design.board, result.board))
             QVERIFY(track.side == BoardSide::Bottom);
+    }
+
+    // Walls on both sides, with no copper on the bottom to the left of them
+    // nor on the top to the right: a link leaps them and the way changes
+    // sides at its pad, with no via drilled into that.
+    void aWayChangesSidesAtThePadOfALink()
+    {
+        Design design = twoParts();
+        design.board.tracks = {wall(BoardSide::Top), wall(BoardSide::Bottom)};
+        Zone left;
+        left.id = newObjectId();
+        left.kind = ZoneKind::KeepOut;
+        left.sides = CopperSides::Bottom;
+        left.points = {mm(-1, -1), mm(16, -1), mm(16, 31), mm(-1, 31)};
+        Zone right = left;
+        right.id = newObjectId();
+        right.sides = CopperSides::Top;
+        right.points = {mm(24, -1), mm(41, -1), mm(41, 31), mm(24, 31)};
+        design.board.zones = {left, right};
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::Any);
+        QCOMPARE(result.unrouted, 0);
+        QCOMPARE(result.links, 1);
+        QCOMPARE(result.vias, 0);
+        QVERIFY(ratsnest(result.board, design.library).isEmpty());
+        const QList<DrillHole> holes =
+            drillHoles(result.board, design.library, design.project.rules);
+        for (int i = 0; i < holes.size(); ++i) {
+            for (int j = 0; j < i; ++j)
+                QVERIFY(!holesMeet(holes.at(i), holes.at(j)));
+        }
     }
 
     void aWallOnBothSidesIsNotCrossed()

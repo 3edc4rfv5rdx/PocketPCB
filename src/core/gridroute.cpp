@@ -206,12 +206,15 @@ private:
                     reach(State{jump.to, NO_DIRECTION, 0}, cost + jump.cost, key);
             }
         }
-        if (!rules_.layerCost)
+        // Every way starts as far from a jump as jumpSpacing asks.
+        const bool landed = rules_.landedLayerCost && rules_.jumpSpacing > 0 && state.sinceJump == 0;
+        const auto &layerCost = landed ? rules_.landedLayerCost : rules_.layerCost;
+        if (!layerCost)
             return;
         for (int layer = 0; layer < rules_.layers; ++layer) {
             if (layer == state.node.layer)
                 continue;
-            const qint64 change = rules_.layerCost(state.node, layer);
+            const qint64 change = layerCost(state.node, layer);
             if (change < 0)
                 continue;
             const GridNode next{state.node.column, state.node.row, layer};
