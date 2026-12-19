@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The routing box counts the vias and narrow places on the board after both runs
 - E: Spreading the tracks laid no longer cuts a copper area
 - E: Autoroute no longer gives up early on large boards and fine grids
 - E: Autoroute counts connections to copper areas right while it lays the rest
