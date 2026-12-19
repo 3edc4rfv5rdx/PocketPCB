@@ -75,6 +75,21 @@ private slots:
         QCOMPARE(withTextsClear(board, library(), {r1, r2}), board);
     }
 
+    // One that covers nothing stays also where another part is nearer than
+    // its own, unless it is asked to go to its part.
+    void aClearTextNearerToAnotherPart()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(10, 15), mm(8.5, 0));
+        const ObjectId r2 = addPart(board, QStringLiteral("R2"), mm(25, 15), mm(0, -2));
+        QCOMPARE(withTextsClear(board, library(), {r1, r2}), board);
+        const Board back =
+            withTextsClear(board, library(), {r1, r2}, ClearTexts::ToTheirParts);
+        QVERIFY(textOf(back, 0).intersects(
+            placementBodyRect(back.placements.at(0), library()).adjusted(-1, -1, 1, 1)));
+        QCOMPARE(back.placements.at(1), board.placements.at(1));
+    }
+
     // Of two designators one over the other, one moves; both are clear.
     void textsComeApart()
     {
@@ -150,11 +165,11 @@ private slots:
                 return goOn;
             };
         };
-        QCOMPARE(withTextsClear(board, library(), {r1}, ask(true)),
+        QCOMPARE(withTextsClear(board, library(), {r1}, ClearTexts::Stay, ask(true)),
                  withTextsClear(board, library(), {r1}));
         QVERIFY(asked > 1);
         asked = 0;
-        withTextsClear(board, library(), {r1}, ask(false));
+        withTextsClear(board, library(), {r1}, ClearTexts::Stay, ask(false));
         QCOMPARE(asked, 1);
     }
 };

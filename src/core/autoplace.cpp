@@ -2271,7 +2271,8 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
     Design done = design;
     done.board = result.board;
     result.board = withTextsClear(
-        result.board, design.library, moved - partsToPlace(done, {}), [&result, &progress] {
+        result.board, design.library, moved - partsToPlace(done, {}),
+        ClearTexts::ToTheirParts, [&result, &progress] {
             if (!result.stopped && progress && !progress(PROGRESS_WHOLE - 1, PROGRESS_WHOLE))
                 result.stopped = true;
             return !result.stopped;

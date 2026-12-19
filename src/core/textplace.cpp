@@ -173,7 +173,7 @@ Side sideOf(const Board &board, const Library &library, BoardSide side, const QS
 // The places of the text 'which' of placement 'index': the one it has
 // first, then the best of the others.
 std::vector<Place> placesOf(const Board &board, int index, ComponentText which, const Side &side,
-                            const QPainterPath &edge)
+                            const QPainterPath &edge, ClearTexts clear)
 {
     const Label label = labelOf(board.placements.at(index), which);
     const QRectF stood = label.rect;
@@ -199,11 +199,11 @@ std::vector<Place> placesOf(const Board &board, int index, ComponentText which, 
         }
         if (!edge.isEmpty() && !edge.contains(room))
             place.cost += OUTSIDE_COST;
-        if (astray)
+        if (astray && (!places.empty() || clear == ClearTexts::ToTheirParts))
             place.cost += ASTRAY_COST;
         // The one it has costs no more than what it covers, as the user or
         // the footprint chose it, unless it lies across the edge of its
-        // part.
+        // part, or is to go to it (ClearTexts).
         if (places.empty()) {
             const QRectF common = rect.intersected(body);
             if (!body.contains(rect)
@@ -282,10 +282,22 @@ void findNeighbours(std::vector<Text> &texts)
     }
 }
 
+// Leaves the texts that cost nothing where they stand no other place.
+void holdClear(std::vector<Text> &texts)
+{
+    for (int i = 0; i < int(texts.size()); ++i) {
+        if (costAt(texts, i, 0) < LEAST_GAIN)
+            texts[i].places.resize(1);
+    }
+}
+
 // Chooses the places of 'texts' together, until 'goOn' stops it.
-void choosePlaces(std::vector<Text> &texts, const std::function<bool()> &goOn)
+void choosePlaces(std::vector<Text> &texts, ClearTexts clearTexts,
+                  const std::function<bool()> &goOn)
 {
     findNeighbours(texts);
+    if (clearTexts == ClearTexts::Stay)
+        holdClear(texts);
     // Each in its turn takes its best place beside the others as they
     // stand, until none finds a better one.
     const auto settle = [&texts] {
@@ -356,7 +368,7 @@ void choosePlaces(std::vector<Text> &texts, const std::function<bool()> &goOn)
 } // namespace
 
 Board withTextsClear(const Board &board, const Library &library, const QSet<ObjectId> &ids,
-                     const std::function<bool()> &goOn)
+                     ClearTexts clear, const std::function<bool()> &goOn)
 {
     Board result = board;
     const QPainterPath edge = boardEdgePath(board);
@@ -369,10 +381,11 @@ Board withTextsClear(const Board &board, const Library &library, const QSet<Obje
                 continue;
             for (const ComponentText which : {ComponentText::Designator, ComponentText::Value}) {
                 if (!placementTextShown(placement, which).isEmpty())
-                    texts.push_back(Text{i, which, placesOf(board, i, which, side, edge), 0, {}});
+                    texts.push_back(Text{i, which, placesOf(board, i, which, side, edge, clear),
+                                         0, {}});
             }
         }
-        choosePlaces(texts, goOn);
+        choosePlaces(texts, clear, goOn);
         for (const Text &text : texts) {
             Placement &placement = result.placements[text.placement];
             Point &at = text.which == ComponentText::Designator ? placement.refAt
