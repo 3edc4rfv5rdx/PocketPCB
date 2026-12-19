@@ -1428,7 +1428,7 @@ private slots:
         track(corner, bend, a);
         track(mm(-14, 0), corner, a);
         track(bend, mm(5, 10), a);
-        track(Point{-3700000, 3 * MM}, Point{-3700000, 8 * MM}, QStringLiteral("C"));
+        track(Point{-3700000, 3 * MM}, Point{-3700000, 5 * MM}, QStringLiteral("C"));
         Design design = newDesign(QStringLiteral("t"));
         design.library = library();
         const QList<NetPad> pads = netPads(board, library());
