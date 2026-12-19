@@ -169,8 +169,7 @@ private:
         for (const MountingHole &hole : m_board.holes) {
             Shape shape;
             // A hole without a ring as large as it is drilled.
-            shape.copper = CopperShape::round(
-                hole.at, hole.ring > 0 ? holeOuterDiameter(hole) : drilled(hole.drill));
+            shape.copper = CopperShape::round(hole.at, holeExtent(hole, m_rules));
             if (hole.ring > 0) {
                 shape.item = DrcItem{DrcItem::Kind::HolePad, hole.id, QString(), hole.net};
                 shape.top = holePadOn(m_board, hole, BoardSide::Top);

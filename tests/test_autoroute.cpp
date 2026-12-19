@@ -464,6 +464,34 @@ private slots:
         QCOMPARE(result.narrowPlaces, 1);
     }
 
+    // A hole of 2.2 mm is drilled with 3.0 of the LUT's drills: a link lands
+    // as far from it as that asks, not from the hole as drawn.
+    void aLinkKeepsOffAHoleAsItIsDrilled()
+    {
+        Design design = twoParts();
+        design.project.rules = lutRules();
+        design.project.netClasses.clear();
+        MountingHole hole;
+        hole.id = newObjectId();
+        hole.at = mm(24.765, 15.24);
+        hole.drill = mmToNm(2.2);
+        QCOMPARE(holeExtent(hole, design.project.rules), mmToNm(3));
+        MountingHole ringed = hole;
+        ringed.ring = mmToNm(1);
+        QCOMPARE(holeExtent(ringed, design.project.rules), holeOuterDiameter(ringed));
+        design.board.holes = {hole};
+        design.board.copper = CopperSides::Top;
+        design.board.tracks = {wall(BoardSide::Top)};
+        const AutorouteResult result = autorouted(design);
+        QCOMPARE(result.unrouted, 0);
+        QCOMPARE(result.links, 1);
+        for (const WireLink &link : result.board.links) {
+            for (const Point &end : {link.from, link.to})
+                QVERIFY(QLineF(toMm(end), toMm(hole.at)).length() + 1e-6
+                        >= 1.5 + nmToMm(link.size) / 2 + nmToMm(design.project.rules.clearance));
+        }
+    }
+
     void aWallOnBothSidesIsNotCrossed()
     {
         Design design = twoParts();

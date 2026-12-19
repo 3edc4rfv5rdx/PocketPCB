@@ -1173,7 +1173,7 @@ bool Router::route(const RatsnestLine &line)
         }
         for (const MountingHole &hole : m_board.holes) {
             if (QLineF(end, toMm(hole.at)).length()
-                < nmToMm(holeOuterDiameter(hole)) / 2 + linkPad + holeGap)
+                < nmToMm(holeExtent(hole, linkRules)) / 2 + linkPad + holeGap)
                 return false;
         }
         for (const WireLink &link : m_board.links) {
@@ -1209,7 +1209,7 @@ bool Router::route(const RatsnestLine &line)
         }
         for (const MountingHole &hole : m_board.holes) {
             const QPointF at = toMm(hole.at);
-            if (apart(at, at) < nmToMm(holeOuterDiameter(hole)) / 2 + wireHalf + holeGap)
+            if (apart(at, at) < nmToMm(holeExtent(hole, linkRules)) / 2 + wireHalf + holeGap)
                 return false;
         }
         for (const WireLink &link : m_board.links) {

@@ -136,6 +136,11 @@ QList<DrillHole> drillHoles(const Board &board, const Library &library, const Ru
     return holes;
 }
 
+Coord holeExtent(const MountingHole &hole, const Rules &rules)
+{
+    return hole.ring > 0 ? holeOuterDiameter(hole) : drilledDiameter(hole.drill, rules);
+}
+
 bool holesMeet(const DrillHole &a, const DrillHole &b)
 {
     return piecesApart(toMm(a.at - a.reach), toMm(a.at + a.reach), toMm(b.at - b.reach),
