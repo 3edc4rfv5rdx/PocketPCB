@@ -1230,33 +1230,19 @@ void BoardEditor::replaceChosenLinks()
     }
     const Design &design = m_document->design();
     QSet<ObjectId> links;
-    QSet<QString> nets;
     for (const WireLink &link : design.board.links) {
-        if (m_chosen.contains(link.id)) {
+        if (m_chosen.contains(link.id))
             links.insert(link.id);
-            nets.insert(link.net);
-        }
     }
-    nets.remove(QString());
     if (links.isEmpty())
         return;
-    // The connections of those nets still to be made, before and after.
-    const auto unrouted = [&design, &nets](const Board &board) {
-        int count = 0;
-        for (const RatsnestLine &line :
-             ratsnest(board, design.library, {}, design.project))
-            count += nets.contains(line.net) ? 1 : 0;
-        return count;
-    };
-    Design without = design;
-    without.board = withoutTracks(design.board, links);
-    const AutorouteResult result = autorouted(without, nets, {}, WireLinks::None);
-    if (unrouted(result.board) > unrouted(design.board)) {
+    const std::optional<Board> board = withLinksAsTracks(design, links);
+    if (!board) {
         emit message(tr("There is no way for a track there"));
         return;
     }
     m_chosen.subtract(links);
-    applyBoard(Action::ReplaceLinks, result.board, {});
+    applyBoard(Action::ReplaceLinks, *board, {});
     emit changed();
 }
 

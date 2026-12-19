@@ -2042,4 +2042,33 @@ AutorouteResult autorouted(const Design &design, const QSet<QString> &nets,
     return result;
 }
 
+std::optional<Board> withLinksAsTracks(const Design &design, const QSet<ObjectId> &links)
+{
+    QSet<QString> nets;
+    for (const WireLink &link : design.board.links) {
+        if (links.contains(link.id))
+            nets.insert(link.net);
+    }
+    nets.remove(QString());
+    // The connections of those nets still to be made, before and after.
+    const auto unrouted = [&design, &nets](const Board &board) {
+        Design there = design;
+        there.board = board;
+        const QList<RatsnestLine> lines =
+            ratsnest(board, design.library, zoneFills(there), design.project);
+        return std::count_if(lines.cbegin(), lines.cend(), [&nets](const RatsnestLine &line) {
+            return nets.contains(line.net);
+        });
+    };
+    Design without = design;
+    without.board = withoutTracks(design.board, links);
+    // With no net to lay, not every net there is.
+    const Board board = nets.isEmpty()
+                            ? without.board
+                            : autorouted(without, nets, {}, WireLinks::None).board;
+    if (unrouted(board) > unrouted(design.board))
+        return std::nullopt;
+    return board;
+}
+
 } // namespace ppcb

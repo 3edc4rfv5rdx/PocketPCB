@@ -492,6 +492,53 @@ private slots:
         }
     }
 
+    // A link between two pads of G that an area of G joins too is taken away,
+    // and nothing is laid for it.
+    void aLinkInAnAreaOfItsNetIsTakenAway()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Bottom;
+        const QString g = QStringLiteral("G");
+        design.board.placements = {placement(mm(7.62, 15.24), g, QString()),
+                                   placement(mm(33.02, 15.24), QString(), g)};
+        WireLink link;
+        link.id = newObjectId();
+        link.net = g;
+        link.from = mm(5.08, 20.32);
+        link.to = mm(35.56, 20.32);
+        link.drill = design.project.rules.linkDrill;
+        link.size = design.project.rules.linkSize;
+        design.board.links = {link};
+        Track left = wall(BoardSide::Bottom);
+        left.net = g;
+        left.from = mm(5.08, 15.24);
+        left.to = link.from;
+        Track right = left;
+        right.id = newObjectId();
+        right.from = mm(35.56, 15.24);
+        right.to = link.to;
+        design.board.tracks = {left, right};
+        Zone zone;
+        zone.id = newObjectId();
+        zone.sides = CopperSides::Bottom;
+        zone.net = g;
+        zone.clearance = design.project.rules.clearance;
+        zone.points = {mm(2, 2), mm(38, 2), mm(38, 28), mm(2, 28)};
+        design.board.zones.append(zone);
+        const std::optional<Board> board = withLinksAsTracks(design, {link.id});
+        QVERIFY(board.has_value());
+        QVERIFY(board->links.isEmpty());
+        QCOMPARE(board->tracks, design.board.tracks);
+
+        // With no area, and the copper between them shut off by a wall, the
+        // link stays.
+        design.board.zones.clear();
+        design.board.tracks.append(wall(BoardSide::Bottom));
+        QVERIFY(!withLinksAsTracks(design, {link.id}).has_value());
+    }
+
     void aWallOnBothSidesIsNotCrossed()
     {
         Design design = twoParts();

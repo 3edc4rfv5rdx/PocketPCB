@@ -6,6 +6,7 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 namespace ppcb {
 
@@ -55,6 +56,12 @@ struct AutorouteResult
     // Stopped by 'progress' before all were tried.
     bool stopped = false;
 };
+
+// The board of 'design' with the wire links 'links' taken away and laid as
+// tracks and vias, where their copper, the fills of the areas too, does not
+// join their pads without; nothing when that leaves more connections of their
+// nets to lay than now.
+std::optional<Board> withLinksAsTracks(const Design &design, const QSet<ObjectId> &links);
 
 // The vias, the wire links and the narrow places of 'result' counted: those
 // on its board that were not on 'before', the board before the first run when
