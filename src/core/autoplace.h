@@ -79,6 +79,18 @@ struct TrialWork
     qint64 least = TRIAL_LEAST_WORK;
 };
 
+// What the placings of one run are chosen by, the first that differs: the
+// parts without room, the connections the trial left unrouted (none without
+// a trial: it does not see those of parts beside the board), and the wire
+// links, the vias and the measure above together.
+struct PlacingScore
+{
+    int withoutRoom = 0;
+    int unrouted = 0;
+    double rest = 0;
+};
+bool betterPlacing(const PlacingScore &a, const PlacingScore &b);
+
 // The board of 'design' with the parts partsToPlace() gives placed; the
 // board as it is when there are none or the outline is missing or wrong
 // (outlineProblem()). The texts of the parts placed are put clear

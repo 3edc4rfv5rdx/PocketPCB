@@ -24,6 +24,7 @@
 #include <deque>
 #include <limits>
 #include <random>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -122,12 +123,6 @@ const int PROGRESS_SHARE = 1000;
 // The whole: those shares, then one step for the texts. While these are
 // moved it is not full yet, or the box that shows it would close.
 const int PROGRESS_WHOLE = CANDIDATES * 2 * PROGRESS_SHARE + 1;
-// The least routed placing wins: what an unrouted connection counts, more
-// than anything else.
-const double UNROUTED_WEIGHT = 1000.0;
-// What a part left without room counts (Placer::withoutRoom()), more than
-// any routing: the trial does not see the connections of one off the board.
-const double NO_ROOM_WEIGHT = 1e6;
 // What a wire link or a via of the trial counts beside the cost of the placing
 // (Placer::cost()).
 const double LINK_OR_VIA_WEIGHT = 5.0;
@@ -732,10 +727,6 @@ public:
         }
         return count;
     }
-
-    // What the placing costs to choose it by: its parts without room, then
-    // cost().
-    double score() const { return withoutRoom() * NO_ROOM_WEIGHT + cost(); }
 
     // What the placing costs as it stands, in millimetres of ratsnest.
     double cost() const
@@ -2037,6 +2028,12 @@ private:
 
 } // namespace
 
+bool betterPlacing(const PlacingScore &a, const PlacingScore &b)
+{
+    return std::tie(a.withoutRoom, a.unrouted, a.rest)
+           < std::tie(b.withoutRoom, b.unrouted, b.rest);
+}
+
 QSet<ObjectId> partsToPlace(const Design &design, const QSet<ObjectId> &chosen)
 {
     QSet<ObjectId> parts;
@@ -2085,9 +2082,9 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
     // costs least wins.
     bool trials = true;
     bool found = false;
-    double bestScore = 0;
-    const auto consider = [&](const AutoplaceResult &placed, double score) {
-        if (found && score >= bestScore)
+    PlacingScore bestScore;
+    const auto consider = [&](const AutoplaceResult &placed, const PlacingScore &score) {
+        if (found && !betterPlacing(score, bestScore))
             return;
         found = true;
         bestScore = score;
@@ -2107,9 +2104,10 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
             return result;
         }
         const AutoplaceResult placed = placer.result();
+        PlacingScore score{placer.withoutRoom(), 0, placer.cost()};
         base += PROGRESS_SHARE;
         if (!trials) {
-            consider(placed, placer.score());
+            consider(placed, score);
             continue;
         }
         Design trial = cleared;
@@ -2139,14 +2137,14 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
             // big for trials.
             if (candidate == 0) {
                 trials = false;
-                consider(placed, placer.score());
+                consider(placed, score);
             }
             continue;
         }
         least = least < 0 ? done : std::min(least, done);
-        consider(placed, routed.unrouted * UNROUTED_WEIGHT
-                             + (routed.links + routed.vias) * LINK_OR_VIA_WEIGHT
-                             + placer.score());
+        score.unrouted = routed.unrouted;
+        score.rest += (routed.links + routed.vias) * LINK_OR_VIA_WEIGHT;
+        consider(placed, score);
     }
     return result;
 }

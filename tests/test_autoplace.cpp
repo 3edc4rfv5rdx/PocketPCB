@@ -794,6 +794,19 @@ private slots:
         QCOMPARE(placementOf(result.board, stays), placementOf(design.board, stays));
     }
 
+    // Of two placings the one with fewer parts without room wins, then the
+    // one with fewer connections unrouted, whatever the rest comes to.
+    void theBetterPlacing()
+    {
+        const PlacingScore placing{1, 2, 5000};
+        QVERIFY(betterPlacing({0, 9, 1e9}, placing));
+        QVERIFY(!betterPlacing(placing, {0, 9, 1e9}));
+        QVERIFY(betterPlacing({1, 1, 1e9}, placing));
+        QVERIFY(!betterPlacing(placing, {1, 1, 1e9}));
+        QVERIFY(betterPlacing({1, 2, 4999}, placing));
+        QVERIFY(!betterPlacing(placing, placing));
+    }
+
     // The same design gives the same board.
     void sameEveryTime()
     {
