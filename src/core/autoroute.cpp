@@ -1371,8 +1371,10 @@ QSet<ObjectId> linkMeets(const Board &board, const WireLink &link, const TrackCl
 // connections the autorouter laid of the nets 'nets' (autoroutedOf()) that
 // are in its way: it is laid on the board without them, and those its way
 // comes too near are taken up whole, from pad to pad or fork, to be laid
-// again. Tracks laid by hand, and those of nets not asked for, are never
-// taken up. The board, or nothing when the line has no way even so.
+// again. A way in nobody's way is laid as it is: the grid, which keeps the
+// widest clearance of all classes from everything, refused it there. Tracks
+// laid by hand, and those of nets not asked for, are never taken up. The
+// board, or nothing when the line has no way even so.
 std::optional<Board> ripUp(const Design &working, const Board &current, const RatsnestLine &line,
                            const QSet<QString> &nets, WireLinks links,
                            const std::function<bool()> &keepGoing)
@@ -1471,8 +1473,13 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
         if (wayMet)
             inTheWay.insert(other.id);
     }
-    if (inTheWay.isEmpty())
-        return std::nullopt;
+    if (inTheWay.isEmpty()) {
+        // Nothing of it, though, for a connection made since it failed.
+        Design there = working;
+        there.board = current;
+        if (!ratsnest(current, working.library, zoneFills(there), working.project).contains(line))
+            return std::nullopt;
+    }
     // Taken up whole: each track with its run, each via or wire link with the
     // runs of the tracks on it, of what the autorouter laid.
     QSet<ObjectId> gone;
@@ -1510,8 +1517,10 @@ std::optional<Board> ripUp(const Design &working, const Board &current, const Ra
     // What a run taken up leaves at a fork, tidied.
     Design taken = working;
     taken.board = withoutTracks(with, gone);
-    const Board after = withLooseEndsTrimmed(
-        taken.board, working.library, autoroutedOf(taken.board, nets), zoneFills(taken));
+    const Board after =
+        gone.isEmpty() ? taken.board
+                       : withLooseEndsTrimmed(taken.board, working.library,
+                                              autoroutedOf(taken.board, nets), zoneFills(taken));
     if (!shortingTracks(after, working, way).isEmpty())
         return std::nullopt;
     for (const Via &via : wayVias) {

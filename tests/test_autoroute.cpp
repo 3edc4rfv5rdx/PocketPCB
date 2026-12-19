@@ -631,6 +631,41 @@ private slots:
         }
     }
 
+    // Two tracks of B the autorouter laid leave 2 mm between them. A passes
+    // there by the clearance of its own class, though not by the widest of
+    // the project, which the grid keeps: it is laid, and B stays.
+    void aWayInNobodysWayIsLaid()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = library();
+        design.board.outline = rectangleOutline(Point(), mmToNm(40), mmToNm(30));
+        design.board.copper = CopperSides::Top;
+        const QString a = QStringLiteral("A");
+        design.board.placements = {placement(mm(5.08, 15.24), QString(), a),
+                                   placement(mm(30.48, 15.24), a, QString())};
+        NetClass wide = design.project.netClasses.first();
+        wide.name = QStringLiteral("wide");
+        wide.clearance = mmToNm(1);
+        design.project.netClasses.append(wide);
+        Track above = wall(BoardSide::Top);
+        above.net = QStringLiteral("B");
+        above.autorouted = true;
+        above.to = mm(20, 13.99);
+        Track below = above;
+        below.id = newObjectId();
+        below.from = mm(20, 16.49);
+        below.to = mm(20, 30);
+        design.board.tracks = {above, below};
+        const AutorouteResult result = autorouted(design, {}, {}, WireLinks::None);
+        QCOMPARE(result.unrouted, 0);
+        for (const Track &track : {above, below}) {
+            const Track *kept = findById(result.board.tracks, track.id);
+            QVERIFY(kept != nullptr);
+            QCOMPARE(*kept, track);
+        }
+        QCOMPARE(newTrackTooNear(design, result.board), QString());
+    }
+
     // Routing A alone leaves the ring of B that shuts it in, and says A is
     // unrouted, wherever it stops.
     // A has one place to change sides, between walls of W, and a via of B
