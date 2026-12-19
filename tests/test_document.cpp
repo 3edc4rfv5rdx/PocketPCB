@@ -106,6 +106,55 @@ private slots:
         QVERIFY(document.isModified());
     }
 
+    // A part set with a pin on a thick wire joins the group of its pins in
+    // the same step, and stays in it when moved off.
+    void aPinSetOnThickWiresJoinsTheirGroup()
+    {
+        const auto mm = [](int x, int y) { return Point{x * NM_PER_MM, y * NM_PER_MM}; };
+        Document document;
+        Design design = document.design();
+        Symbol symbol;
+        for (const int way : {-1, 1}) {
+            Pin pin;
+            pin.number = way < 0 ? QStringLiteral("1") : QStringLiteral("2");
+            pin.at = mm(5 * way, 0);
+            pin.side = way < 0 ? PinSide::Left : PinSide::Right;
+            symbol.pins.append(pin);
+        }
+        design.library.symbols.insert(QStringLiteral("two"), symbol);
+        Part part;
+        part.symbol = QStringLiteral("two");
+        design.library.parts.insert(QStringLiteral("two"), part);
+        Component component;
+        component.part = QStringLiteral("two");
+        QList<PinRef> pins;
+        for (const int x : {0, 20}) {
+            component.id = newObjectId();
+            component.at = mm(x, 0);
+            design.schematic.sheets[0].components.append(component);
+            pins.append(PinRef{component.id, x == 0 ? QStringLiteral("2") : QStringLiteral("1")});
+        }
+        Wire wire;
+        wire.id = newObjectId();
+        wire.points = {mm(5, 0), mm(15, 0)};
+        design.schematic.sheets[0].wires.append(wire);
+        design.project.pinGroups = {PinGroup{design.project.powerClass, pins}};
+        document.change(QStringLiteral("Wires"), design);
+        QCOMPARE(document.design().project.pinGroups.first().pins, pins);
+
+        Design added = document.design();
+        component.id = newObjectId();
+        component.at = mm(10, 5);
+        component.rotation = 90;
+        added.schematic.sheets[0].components.append(component);
+        document.change(QStringLiteral("Part"), added);
+        QList<PinRef> three = pins;
+        three.append(PinRef{component.id, QStringLiteral("1")});
+        QCOMPARE(document.design().project.pinGroups.first().pins, three);
+        document.undoStack()->undo();
+        QCOMPARE(document.design().project.pinGroups.first().pins, pins);
+    }
+
     void undoBringsBackTheSameContent()
     {
         Document document;

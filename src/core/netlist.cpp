@@ -913,4 +913,55 @@ QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int s
     return pieces;
 }
 
+Project withPinsOnPiecesGrouped(const Design &design)
+{
+    Project result = design.project;
+    if (result.pinGroups.isEmpty())
+        return result;
+    const QList<Net> all = nets(design.schematic, design.library, design.project);
+    QSet<ObjectId> components;
+    for (const Sheet &sheet : design.schematic.sheets) {
+        for (const Component &component : sheet.components)
+            components.insert(component.id);
+    }
+    const auto isGrouped = [&result](const PinRef &pin) {
+        return std::any_of(result.pinGroups.cbegin(), result.pinGroups.cend(),
+                           [&pin](const PinGroup &group) { return group.pins.contains(pin); });
+    };
+    // A pin comes in between those of the group, so its pieces stay as they
+    // are: once over the sheets is enough.
+    for (int g = 0; g < result.pinGroups.size(); ++g) {
+        const QList<PinRef> held = result.pinGroups.at(g).pins;
+        Design alone = design;
+        alone.project.pinGroups = {result.pinGroups.at(g)};
+        for (int s = 0; s < design.schematic.sheets.size(); ++s) {
+            const QList<QLineF> pieces = pinGroupPieces(all, alone, s);
+            if (pieces.isEmpty())
+                continue;
+            for (const SheetPin &pin : sheetPins(design.schematic.sheets.at(s), design.library)) {
+                const PinRef ref{pin.owner, pin.number};
+                // The pieces are cut at the pins: one on them is at an end.
+                const QPointF at = toMm(pin.at);
+                const bool onPiece =
+                    std::any_of(pieces.cbegin(), pieces.cend(), [&at](const QLineF &piece) {
+                        return piece.p1() == at || piece.p2() == at;
+                    });
+                if (!onPiece || !components.contains(pin.owner) || isGrouped(ref))
+                    continue;
+                // A pin whose own line lies along the wire touches it, but
+                // is not joined to it.
+                const bool joined = std::any_of(all.cbegin(), all.cend(), [&](const Net &net) {
+                    return netHasPin(net, ref.component, ref.number)
+                           && std::any_of(held.cbegin(), held.cend(), [&net](const PinRef &other) {
+                                  return netHasPin(net, other.component, other.number);
+                              });
+                });
+                if (joined)
+                    result.pinGroups[g].pins.append(ref);
+            }
+        }
+    }
+    return result;
+}
+
 } // namespace ppcb

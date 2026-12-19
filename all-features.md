@@ -204,7 +204,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - Nets panel: class, pins, filter
 - A temporary net name (TempN1) is shown in grey, with a hint on how to give a permanent one
 - Highlighting of the whole net and its name under the cursor
-- A class for part of a net: the selected wires are routed in another width
+- A class for part of a net: the selected wires are routed in another width; a pin set right on them goes along
 
 ### ERC
 - A check after every change while the panel is open; problems are circled on the sheet, errors in red, warnings in orange

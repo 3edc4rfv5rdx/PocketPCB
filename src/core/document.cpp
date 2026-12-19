@@ -1,6 +1,7 @@
 #include "document.h"
 
 #include "contacts.h"
+#include "netlist.h"
 #include "sheetedit.h"
 #include "wiring.h"
 
@@ -239,6 +240,10 @@ void Document::change(const QString &text, const Design &changed, int page,
 {
     // The file names are not the caller's to change.
     Design after = withSheetsKept(changed);
+    // Only the schematic and the groups themselves bring a pin into a group.
+    if (after.schematic != m_design.schematic
+        || after.project.pinGroups != m_design.project.pinGroups)
+        after.project = withPinsOnPiecesGrouped(after);
     after.project.schematicFile = m_design.project.schematicFile;
     after.project.boardFile = m_design.project.boardFile;
     if (after == m_design)

@@ -686,6 +686,45 @@ private slots:
         QVERIFY(pieces().isEmpty());
     }
 
+    // A pin right on the wire between the pins of a group comes into it and
+    // stays when moved off; one on a wire of its own, or in another group,
+    // is left as it is.
+    void aPinOnTheWiresOfAGroupComesIntoIt()
+    {
+        Design design = newDesign(QStringLiteral("t"));
+        design.library = twoPinLibrary();
+        Sheet &sheet = design.schematic.sheets[0];
+        sheet.components = {part(QStringLiteral("R1"), mm(0, 0)),
+                            part(QStringLiteral("R2"), mm(20, 0)),
+                            part(QStringLiteral("R3"), mm(10, 5))};
+        sheet.components[2].rotation = 90;
+        sheet.wires = {wire({mm(5, 0), mm(10, 0)}), wire({mm(10, 0), mm(15, 0)})};
+        const PinRef r1 = pinOf(sheet, 0, "2");
+        const PinRef r2 = pinOf(sheet, 1, "1");
+        const PinRef r3 = pinOf(sheet, 2, "1");
+        const QString power = design.project.powerClass;
+        QVERIFY(withPinsOnPiecesGrouped(design) == design.project);
+        // One pin in the group: no wire of it, so nothing comes in.
+        design.project.pinGroups = {PinGroup{power, {r1}}};
+        QVERIFY(withPinsOnPiecesGrouped(design) == design.project);
+
+        design.project.pinGroups = {PinGroup{power, {r1, r2}}};
+        Design grouped = design;
+        grouped.project = withPinsOnPiecesGrouped(design);
+        QCOMPARE(grouped.project.pinGroups, (QList<PinGroup>{PinGroup{power, {r1, r2, r3}}}));
+        QVERIFY(withPinsOnPiecesGrouped(grouped) == grouped.project);
+
+        Design other = design;
+        other.project.pinGroups.append(PinGroup{design.project.defaultClass, {r3}});
+        QVERIFY(withPinsOnPiecesGrouped(other) == other.project);
+
+        for (Design *moved : {&design, &grouped}) {
+            moved->schematic.sheets[0].components[2].at = mm(10, 10);
+            moved->schematic.sheets[0].wires.append(wire({mm(10, 5), mm(10, 0)}));
+            QVERIFY(withPinsOnPiecesGrouped(*moved) == moved->project);
+        }
+    }
+
     // A group spanning sheets: the wires to the label that leads to its pin
     // on the other sheet, not to the one leading only to a pin outside it.
     void theWiresOfAGroupReachOnlyLabelsLeadingToIt()

@@ -169,6 +169,12 @@ Project withPinGroup(const Project &project, const QList<Net> &nets, const QList
 // its corners, at the ends of the wires joined to it and at the pins on it.
 QList<QLineF> pinGroupPieces(const QList<Net> &nets, const Design &design, int sheet);
 
+// The project of 'design' with the pins that stand right on those pieces of
+// a group, joined to them and in no group, put in it, as the sheet shows
+// them: of a part set on a thick wire, say. Once in, a pin stays there when
+// its part is moved off the wire. One on a wire of its own is left out.
+Project withPinsOnPiecesGrouped(const Design &design);
+
 // True when the pin 'number' of the component 'component' is on 'net'.
 bool netHasPin(const Net &net, const ObjectId &component, const QString &number);
 

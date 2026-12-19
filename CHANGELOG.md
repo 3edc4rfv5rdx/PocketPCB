@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: A pin set right on thick wires takes their class by itself
 - F: Texts moved apart stand closer to their own part and away from the others
 - E: Move texts apart leaves a text that covers nothing where it is
 - E: The help says rightly which connectors Autoplace puts at the left and right edges
