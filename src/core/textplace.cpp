@@ -55,6 +55,8 @@ const int PLACES_KEPT = 60;
 const int TRIES_PER_TEXT = 2000;
 const double FIRST_TEMPERATURE = 30.0;
 const double LAST_TEMPERATURE = 0.1;
+// The tries between two questions to 'goOn'.
+const int ASK_EVERY = 1000;
 
 // A change smaller than this is no better.
 const double LEAST_GAIN = 1e-6;
@@ -106,6 +108,8 @@ struct Text
     ComponentText which = ComponentText::Designator;
     std::vector<Place> places;
     int chosen = 0;
+    // The texts some place of which meets some place of this one.
+    std::vector<int> neighbours;
 };
 
 Label labelOf(const Placement &placement, ComponentText text)
@@ -254,16 +258,34 @@ double costAt(const std::vector<Text> &texts, int index, int place)
 {
     const Place &at = texts[index].places[place];
     double cost = at.cost;
-    for (int other = 0; other < int(texts.size()); ++other) {
-        if (other != index)
-            cost += labelsCost(at.label, texts[other].places[texts[other].chosen].label);
-    }
+    for (const int other : texts[index].neighbours)
+        cost += labelsCost(at.label, texts[other].places[texts[other].chosen].label);
     return cost;
 }
 
-// Chooses the places of 'texts' together.
-void choosePlaces(std::vector<Text> &texts)
+// Finds Text::neighbours of all: the others never cost a text anything, and left
+// out they keep the work from growing with the square of the texts.
+void findNeighbours(std::vector<Text> &texts)
 {
+    std::vector<QRectF> reach;
+    for (const Text &text : texts) {
+        QRectF all;
+        for (const Place &place : text.places)
+            all = all.united(place.label.rect.adjusted(-TEXT_GAP, -TEXT_GAP, TEXT_GAP, TEXT_GAP));
+        reach.push_back(all);
+    }
+    for (int i = 0; i < int(texts.size()); ++i) {
+        for (int other = 0; other < int(texts.size()); ++other) {
+            if (other != i && reach[i].intersects(reach[other]))
+                texts[i].neighbours.push_back(other);
+        }
+    }
+}
+
+// Chooses the places of 'texts' together, until 'goOn' stops it.
+void choosePlaces(std::vector<Text> &texts, const std::function<bool()> &goOn)
+{
+    findNeighbours(texts);
     // Each in its turn takes its best place beside the others as they
     // stand, until none finds a better one.
     const auto settle = [&texts] {
@@ -299,11 +321,15 @@ void choosePlaces(std::vector<Text> &texts)
     const auto below = [&random](int n) {
         return std::uniform_int_distribution<int>(0, n - 1)(random);
     };
-    std::vector<Text> best = texts;
+    std::vector<int> best;
+    for (const Text &text : texts)
+        best.push_back(text.chosen);
     double change = 0;
     double bestChange = 0;
     const int tries = int(texts.size()) * TRIES_PER_TEXT;
     for (int t = 0; t < tries; ++t) {
+        if (t % ASK_EVERY == 0 && goOn && !goOn())
+            break;
         const double temperature =
             FIRST_TEMPERATURE
             * std::pow(LAST_TEMPERATURE / FIRST_TEMPERATURE, double(t) / tries);
@@ -318,16 +344,19 @@ void choosePlaces(std::vector<Text> &texts)
         change += delta;
         if (change < bestChange - LEAST_GAIN) {
             bestChange = change;
-            best = texts;
+            for (std::size_t k = 0; k < texts.size(); ++k)
+                best[k] = texts[k].chosen;
         }
     }
-    texts = best;
+    for (std::size_t k = 0; k < texts.size(); ++k)
+        texts[k].chosen = best[k];
     settle();
 }
 
 } // namespace
 
-Board withTextsClear(const Board &board, const Library &library, const QSet<ObjectId> &ids)
+Board withTextsClear(const Board &board, const Library &library, const QSet<ObjectId> &ids,
+                     const std::function<bool()> &goOn)
 {
     Board result = board;
     const QPainterPath edge = boardEdgePath(board);
@@ -340,10 +369,10 @@ Board withTextsClear(const Board &board, const Library &library, const QSet<Obje
                 continue;
             for (const ComponentText which : {ComponentText::Designator, ComponentText::Value}) {
                 if (!placementTextShown(placement, which).isEmpty())
-                    texts.push_back(Text{i, which, placesOf(board, i, which, side, edge), 0});
+                    texts.push_back(Text{i, which, placesOf(board, i, which, side, edge), 0, {}});
             }
         }
-        choosePlaces(texts);
+        choosePlaces(texts, goOn);
         for (const Text &text : texts) {
             Placement &placement = result.placements[text.placement];
             Point &at = text.which == ComponentText::Designator ? placement.refAt

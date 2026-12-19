@@ -119,6 +119,9 @@ const double MIDDLE_COST = 0.001;
 // far into the whole one of them and the trial routing of it go.
 const int CANDIDATES = 6;
 const int PROGRESS_SHARE = 1000;
+// The whole: those shares, then one step for the texts. While these are
+// moved it is not full yet, or the box that shows it would close.
+const int PROGRESS_WHOLE = CANDIDATES * 2 * PROGRESS_SHARE + 1;
 // The least routed placing wins: what an unrouted connection counts, more
 // than anything else.
 const double UNROUTED_WEIGHT = 1000.0;
@@ -1398,8 +1401,10 @@ private:
 
     // All channels of 'circuit', of which one stands (onlyWholeChannel()),
     // as that one in a row or a column, evenly, with the first of them at
-    // the cheapest of 'points'; none when they fit at none.
-    std::vector<Move> cheapestRow(int circuit, const std::vector<Point> &points) const
+    // the cheapest of 'points'; none when they fit at none, or when 'goOn',
+    // asked at each try, stops it.
+    std::vector<Move> cheapestRow(int circuit, const std::vector<Point> &points,
+                                  const std::function<bool()> &goOn) const
     {
         const Circuit &channels = m_circuits[circuit];
         int model = 0;
@@ -1423,6 +1428,8 @@ private:
                     > (column ? m_bounds.height() : m_bounds.width()))
                     break;
                 for (const Point &point : points) {
+                    if (!goOn())
+                        return {};
                     std::vector<Move> moves;
                     for (std::size_t c = 0; c < channels.size(); ++c) {
                         const Coord along = Coord(c) * pitch;
@@ -1719,21 +1726,24 @@ private:
         // Whether 'progress' stopped the search of a place.
         bool stopped = false;
         int asked = 0;
+        // Counts a try; asks 'progress' at every PROGRESS_EVERY of them, with
+        // 'done' of the whole: a fine grid on a big board takes long.
+        const auto goesOn = [&](int done) {
+            stopped = stopped || (++asked % PROGRESS_EVERY == 0 && !goOn(done));
+            return !stopped;
+        };
         // The cheapest of 'candidates' where 'item' fits, at any turn, or at
         // that of 'model' with all its channel as that one stands
         // (channelAs()); none when it fits at none, or when 'progress'
-        // stops it on the way, asked every PROGRESS_EVERY tries ('done' of
-        // the whole so far): a fine grid on a big board takes long.
+        // stops it on the way (goesOn()).
         const auto cheapest = [&](int item, const std::vector<Point> &candidates, int done,
                                   int model = -1) {
             double best = std::numeric_limits<double>::max();
             std::vector<Move> chosen;
             for (const Point &point : candidates) {
                 for (int q = 0; q < (model < 0 ? QUARTERS : 1); ++q) {
-                    if (++asked % PROGRESS_EVERY == 0 && !goOn(done)) {
-                        stopped = true;
+                    if (!goesOn(done))
                         return std::vector<Move>();
-                    }
                     const std::vector<Move> moves =
                         model < 0 ? std::vector<Move>{Move{item, PartPlace{point, q}}}
                                   : channelAs(item, model, point);
@@ -1823,7 +1833,10 @@ private:
             // The first channel of a circuit stands: all of them in a row or
             // a column, where that fits.
             if (onlyWholeChannel(item)) {
-                const std::vector<Move> row = cheapestRow(m_items[item].circuit, points);
+                const std::vector<Move> row = cheapestRow(
+                    m_items[item].circuit, points, [&] { return goesOn(done); });
+                if (stopped)
+                    return false;
                 if (!row.empty()) {
                     change(row, nets, edges);
                     commit(row, nets, edges);
@@ -2051,13 +2064,12 @@ AutoplaceResult bestPlacing(const Design &design, const QSet<ObjectId> &movable,
     cleared.board = withoutTracks(design.board, tracksOfPads(design.board, design.library, movable));
 
     // Each placing, then its trial routing, takes a share of the whole.
-    const int total = CANDIDATES * 2 * PROGRESS_SHARE;
     int base = 0;
-    const auto part = [&progress, &base, total](int done, int whole) {
+    const auto part = [&progress, &base](int done, int whole) {
         if (!progress)
             return true;
         const int share = whole > 0 ? int(qint64(done) * PROGRESS_SHARE / whole) : 0;
-        return progress(base + std::min(share, PROGRESS_SHARE), total);
+        return progress(base + std::min(share, PROGRESS_SHARE), PROGRESS_WHOLE);
     };
     // The placing the autorouter leaves least to do on wins, the first of
     // those alike; its trial tracks are not kept. With no trials the one that
@@ -2203,8 +2215,12 @@ AutoplaceResult autoplaced(const Design &design, const QSet<ObjectId> &chosen,
     // The texts not of those left beside the board or kept where they stood.
     Design done = design;
     done.board = result.board;
-    result.board =
-        withTextsClear(result.board, design.library, moved - partsToPlace(done, {}));
+    result.board = withTextsClear(
+        result.board, design.library, moved - partsToPlace(done, {}), [&result, &progress] {
+            if (!result.stopped && progress && !progress(PROGRESS_WHOLE - 1, PROGRESS_WHOLE))
+                result.stopped = true;
+            return !result.stopped;
+        });
     return result;
 }
 

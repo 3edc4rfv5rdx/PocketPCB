@@ -727,6 +727,52 @@ private slots:
         QCOMPARE(result.placed, 0);
     }
 
+    // A stop while the channels are tried in a row is heeded there: the
+    // first channel stands, and of the other nothing.
+    void aStopIsHeededWhileARowIsTried()
+    {
+        Design design = emptyBoard();
+        for (const QString &name : {QStringLiteral("a"), QStringLiteral("b")}) {
+            const QString kinds[] = {QStringLiteral("res"), QStringLiteral("one"),
+                                     QStringLiteral("two")};
+            for (int i = 0; i < 3; ++i)
+                addPart(design, kinds[i] + name, kinds[i], mm(100, 10 * i),
+                        i == 0 ? QStringLiteral("GND") : name + QString::number(i),
+                        name + QString::number(i + 1));
+        }
+        QCOMPARE(repeatedChannels(design).size(), 1);
+        // The questions asked with none, one and two parts put down: with
+        // two the third is sought a place, then all are tried in a row.
+        QList<int> told;
+        QList<int> questions;
+        autoplaced(design, {}, [&](int done, int) {
+            if (told.isEmpty() || told.last() != done) {
+                told.append(done);
+                questions.append(0);
+            }
+            ++questions.last();
+            return told.size() < 4;
+        });
+        QCOMPARE(int(told.size()), 4);
+        QVERIFY(questions.at(2) > questions.at(1) + 1);
+
+        const int stopAt = questions.at(0) + questions.at(1) + questions.at(1) + 2;
+        int asked = 0;
+        const AutoplaceResult result =
+            autoplaced(design, {}, [&](int, int) { return ++asked < stopAt; });
+        QVERIFY(result.stopped);
+        QCOMPARE(asked, stopAt);
+        QCOMPARE(result.placed, 3);
+        QCOMPARE(result.left, 3);
+        for (int first : {0, 3}) {
+            const bool stands =
+                onBoard(result.board, design.library, design.board.placements.at(first).id);
+            for (int i = first; i < first + 3; ++i)
+                QCOMPARE(onBoard(result.board, design.library, design.board.placements.at(i).id),
+                         stands);
+        }
+    }
+
     // The tracks of a part placed again go; the other part keeps its place.
     void tracksOfPlacedGo()
     {

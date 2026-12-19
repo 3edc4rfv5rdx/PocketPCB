@@ -135,6 +135,28 @@ private slots:
         const Board clear = withTextsClear(board, library(), ids);
         QCOMPARE(withTextsClear(board, library(), ids), clear);
     }
+
+    // The search asks on the way, which changes nothing, and heeds a stop:
+    // on a board too small for any text it goes on to its end.
+    void aStopIsHeeded()
+    {
+        Board board = emptyBoard();
+        board.outline = rectangleOutline(Point(), mmToNm(1), mmToNm(1));
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(0.5, 0.5), mm(0, -2));
+        int asked = 0;
+        const auto ask = [&asked](bool goOn) {
+            return [&asked, goOn] {
+                ++asked;
+                return goOn;
+            };
+        };
+        QCOMPARE(withTextsClear(board, library(), {r1}, ask(true)),
+                 withTextsClear(board, library(), {r1}));
+        QVERIFY(asked > 1);
+        asked = 0;
+        withTextsClear(board, library(), {r1}, ask(false));
+        QCOMPARE(asked, 1);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestTextPlace)
