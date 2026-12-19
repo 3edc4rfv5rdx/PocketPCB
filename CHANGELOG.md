@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Move texts apart leaves a text that covers nothing where it is
 - E: The help says rightly which connectors Autoplace puts at the left and right edges
 - E: Autoplace no longer copies a locked circuit that lies beside the board
 - E: Autoplace uses the room beside long narrow pads
