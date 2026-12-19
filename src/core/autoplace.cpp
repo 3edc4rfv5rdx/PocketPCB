@@ -138,6 +138,11 @@ const qint64 TRIAL_SAFETY_MS = 60000;
 // The most grid points a part is tried at when it is first put on the
 // board, each at its four turns.
 const int SEED_POINTS = 2500;
+// Where it fits at none of them, it is tried at every point of the board's
+// grid, but of a grid finer than FINE_STEP, in nanometres, at no more than
+// FINE_POINTS points: their number must not hang on a number in the file.
+const Coord FINE_STEP = 635000;
+const int FINE_POINTS = 50000;
 const int QUARTERS = 4;
 // Steps of the annealing for each part placed, and the most in all.
 const int STEPS_PER_PART = 4500;
@@ -1687,7 +1692,7 @@ private:
     }
 
     // Each part not on the board yet put where it costs least, in the order
-    // of goesBefore(); one without room at any point of the board's grid
+    // of goesBefore(); one without room at any point tried (FINE_POINTS)
     // stays off it, or where it stood (Item::stood), though another may
     // cover it there (giveWay()).
     bool seed()
@@ -1709,8 +1714,12 @@ private:
             return points;
         };
         const std::vector<Point> points = gridPoints(step);
-        // Every point of the board's grid, made when a part finds no room on
-        // the coarser one: a pocket narrower than its step may still hold it.
+        // Every point of the board's grid (FINE_POINTS), made when a part
+        // finds no room on the coarser one: a pocket narrower than its step
+        // may still hold it.
+        Coord fineStep = m_step;
+        while (fineStep < FINE_STEP && count(fineStep) > FINE_POINTS)
+            fineStep += m_step;
         std::vector<Point> finePoints;
 
         std::vector<bool> tried = m_active;
@@ -1806,9 +1815,9 @@ private:
             }
             tried[item] = true;
             std::vector<Move> chosen = cheapest(item, points, done);
-            if (chosen.empty() && !stopped && step > m_step) {
+            if (chosen.empty() && !stopped && step > fineStep) {
                 if (finePoints.empty())
-                    finePoints = gridPoints(m_step);
+                    finePoints = gridPoints(fineStep);
                 chosen = cheapest(item, finePoints, done);
             }
             if (stopped)

@@ -663,6 +663,30 @@ private slots:
                  mmToNm(77.47));
     }
 
+    // On a very fine grid the search of a place stays bounded: a part too
+    // large for the board soon goes beside it, the other onto the grid.
+    void aVeryFineGridIsNoTrouble()
+    {
+        Design design = emptyBoard();
+        design.board.outline = rectangleOutline(Point(), mmToNm(100), mmToNm(80));
+        design.project.boardGridStep = mmToNm(0.01);
+        Footprint large = design.library.footprints.value(QStringLiteral("fp"));
+        large.pads[0].at = mm(-60, 0);
+        large.pads[1].at = mm(60, 0);
+        design.library.footprints.insert(QStringLiteral("large"), large);
+        const ObjectId id = addPart(design, QStringLiteral("R1"), QStringLiteral("res"),
+                                    mm(150, 5), QStringLiteral("A"), QStringLiteral("B"));
+        addPart(design, QStringLiteral("R2"), QStringLiteral("res"), mm(200, 25),
+                QStringLiteral("C"), QStringLiteral("D"));
+        design.board.placements.last().footprint = QStringLiteral("large");
+        const AutoplaceResult result = autoplaced(design, {});
+        QCOMPARE(result.placed, 1);
+        QCOMPARE(result.left, 1);
+        QVERIFY(QRectF(0, 0, 100, 80)
+                    .contains(placementBodyRect(placementOf(result.board, id), design.library)));
+        QVERIFY(padsOnGrid(result.board, design.library, {id}, design.project.boardGridStep));
+    }
+
     // Each pad keeps the clearance of its own net's class: a part with one
     // pad on a net of a wide clearance may stand with its other pad nearer
     // a track. On a board 10 by 5 mm with a track down its right side,
