@@ -944,6 +944,14 @@ private slots:
         poll.stop();
         QVERIFY2(shown.contains(QStringLiteral("Update the board from the schematic first")),
                  qPrintable(shown));
+
+        // Shorten connections on its own says so in a box too.
+        shown.clear();
+        poll.start();
+        window.findChild<QAction *>(QStringLiteral("actionShorten"))->trigger();
+        poll.stop();
+        QVERIFY2(shown.contains(QStringLiteral("Update the board from the schematic first")),
+                 qPrintable(shown));
     }
 
     void aVersionCopyIsShownForReading()
@@ -970,22 +978,27 @@ private slots:
         QVERIFY2(copy.windowTitle().contains(QStringLiteral("1")), qPrintable(copy.windowTitle()));
         QCOMPARE(AppSettings::recentProjects(), recent);
         // Placing, shortening the connections and routing are refused at
-        // once: no box with what they would have done.
+        // once: no box with what they would have done. Shortening says why
+        // in a box, the others in the status bar.
         copy.showPage(copy.designItem()->boardPage());
         QVERIFY(copy.boardEditor()->isActive());
         for (const QString &action :
              {QStringLiteral("actionAutoplace"), QStringLiteral("actionShorten"),
               QStringLiteral("actionTextsApart"), QStringLiteral("actionAutoroute")}) {
-            bool boxShown = false;
-            QTimer::singleShot(0, [&boxShown] {
+            QString boxText;
+            QTimer::singleShot(0, [&boxText] {
                 if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
-                    boxShown = true;
+                    boxText = box->text();
                     box->close();
                 }
             });
             copy.findChild<QAction *>(action)->trigger();
             QCoreApplication::processEvents();
-            QVERIFY2(!boxShown, qPrintable(action));
+            if (action == QStringLiteral("actionShorten")) {
+                QCOMPARE(boxText, Document::readOnlyMessage() + QLatin1Char('.'));
+                continue;
+            }
+            QVERIFY2(boxText.isEmpty(), qPrintable(action));
             QCOMPARE(copy.statusText(), Document::readOnlyMessage());
         }
         // What is made from it goes into the project's own output folder.

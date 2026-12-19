@@ -1339,6 +1339,10 @@
         <translation>Спершу оновіть плату за схемою</translation>
     </message>
     <message>
+        <source>Update board</source>
+        <translation>Оновити плату</translation>
+    </message>
+    <message>
         <source>Gates swapped</source>
         <translation>Переставлено вентилів</translation>
     </message>

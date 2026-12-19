@@ -3223,13 +3223,21 @@ void MainWindow::shortenConnections()
 {
     if (!m_boardEditor->isActive())
         return;
+    // Why it does not start is told in a box, as what it did is.
     if (m_document->isReadOnly()) {
-        showStatus(Document::readOnlyMessage());
+        QMessageBox::warning(this, shortenTitle(),
+                             Document::readOnlyMessage() + QLatin1Char('.'));
         return;
     }
     const std::optional<Shortened> done = shortenedConnections();
     if (!done) {
-        showStatus(updateBoardFirstMessage());
+        QMessageBox box(QMessageBox::Warning, shortenTitle(),
+                        updateBoardFirstMessage() + QLatin1Char('.'), QMessageBox::Cancel, this);
+        QPushButton *update = box.addButton(tr("Update board"), QMessageBox::AcceptRole);
+        box.setDefaultButton(update);
+        box.exec();
+        if (box.clickedButton() == update)
+            updateBoardFromSchematic();
         return;
     }
     showStatus(shortenedText(*done));
