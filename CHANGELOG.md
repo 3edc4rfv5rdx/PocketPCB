@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Of its placings Autoplace always keeps one with the fewest unrouted connections
 - E: Autoplace begins at once on boards with many parts alike
 - E: Stop is heeded while Autoplace lays out repeated circuits and moves the texts
 - E: Replace with track takes away a wire link whose pads a copper area joins
