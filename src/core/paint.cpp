@@ -2109,6 +2109,18 @@ QRectF placementTextRect(const Placement &placement, ComponentText text)
                       TextAlign::Center);
 }
 
+QRectF placementTextInk(const Placement &placement, ComponentText text)
+{
+    QRectF rect = placementTextRect(placement, text);
+    double deepest = 0;
+    const StrokeText laid = strokeText(placementTextShown(placement, text));
+    for (const QPolygonF &stroke : laid.strokes)
+        deepest = std::max(deepest, stroke.boundingRect().bottom());
+    if (!rect.isEmpty() && deepest < DESCENT_SHARE)
+        rect.setBottom(rect.bottom() - (DESCENT_SHARE - deepest) * PLACEHOLDER_TEXT_HEIGHT);
+    return rect;
+}
+
 Point linkTextPoint(const WireLink &link)
 {
     const QPointF place = linkTextPlace(link);

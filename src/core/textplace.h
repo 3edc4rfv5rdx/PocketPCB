@@ -10,8 +10,8 @@
 namespace ppcb {
 
 // What becomes of a text that covers nothing: it stays where it is, also
-// to make room for none, or goes to its own part when it stands nearer to
-// another, or when that makes room.
+// to make room for none, or goes to its own part when another is about
+// as near to it or nearer, or when that makes room.
 enum class ClearTexts { Stay, ToTheirParts };
 
 // 'board' with the texts of the placements 'ids', the designators and the

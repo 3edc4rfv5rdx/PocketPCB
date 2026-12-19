@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <vector>
@@ -28,11 +29,13 @@ const double AREA_COST = 5.0;
 
 // Moved from where it stood; put inside the drawing of its part, where the
 // part hides it: only when no place beside it is clear; beside another part
-// nearer than its own; and each millimetre from its part and along its side
-// from the middle.
+// no further than its own, less and less up to ASTRAY_MARGIN millimetres
+// further; and each millimetre from its part and along its side from the
+// middle.
 const double MOVED_COST = 2.0;
 const double INSIDE_COST = 22.0;
-const double ASTRAY_COST = 10.0;
+const double ASTRAY_COST = 12.0;
+const double ASTRAY_MARGIN = 0.5;
 const double AWAY_COST = 2.0;
 const double ALONG_COST = 0.3;
 
@@ -44,8 +47,9 @@ const double ACROSS_SHARE = 0.25;
 const double TEXT_GAP = 0.2;
 
 // The places tried: these distances from the part, in millimetres, every
-// STEP along its sides and inside it.
-const double GAPS[] = {0.3, 0.9, 1.8, 3.0};
+// STEP along its sides and inside it. The least is over TEXT_GAP, for the
+// pads at the edge of the part.
+const double GAPS[] = {0.25, 0.4, 0.6, 0.9, 1.3, 1.8, 2.4, 3.0};
 const double STEP = 0.635;
 
 // The best places of each text that are tried together with those of the
@@ -114,7 +118,7 @@ struct Text
 
 Label labelOf(const Placement &placement, ComponentText text)
 {
-    return Label{placementTextRect(placement, text),
+    return Label{placementTextInk(placement, text),
                  placementTextOnSilkscreen(placement, text).isEmpty()};
 }
 
@@ -190,17 +194,18 @@ std::vector<Place> placesOf(const Board &board, int index, ComponentText which, 
         for (const QRectF &pad : side.pads)
             place.cost += coverCost(room, pad, PAD_COST);
         const double own = gapBetween(rect, body);
-        bool astray = false;
+        double nearest = std::numeric_limits<double>::max();
         for (int other = 0; other < int(side.bodies.size()); ++other) {
             if (other == index || side.bodies[other].isEmpty())
                 continue;
             place.cost += coverCost(rect, side.bodies[other], PART_COST);
-            astray = astray || gapBetween(rect, side.bodies[other]) < own;
+            nearest = std::min(nearest, gapBetween(rect, side.bodies[other]));
         }
         if (!edge.isEmpty() && !edge.contains(room))
             place.cost += OUTSIDE_COST;
-        if (astray && (!places.empty() || clear == ClearTexts::ToTheirParts))
-            place.cost += ASTRAY_COST;
+        if (!places.empty() || clear == ClearTexts::ToTheirParts)
+            place.cost += ASTRAY_COST
+                          * std::clamp((own + ASTRAY_MARGIN - nearest) / ASTRAY_MARGIN, 0.0, 1.0);
         // The one it has costs no more than what it covers, as the user or
         // the footprint chose it, unless it lies across the edge of its
         // part, or is to go to it (ClearTexts).

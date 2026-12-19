@@ -270,7 +270,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - As a separate command and after automatic placement, with a report
 
 ### Moving texts apart
-- Designators, values and pad labels taken off one another, the pads and other parts, of the chosen parts or of the whole board
+- Designators, values and pad labels taken off one another, the pads and other parts, close by their own part, of the chosen parts or of the whole board
 
 ### Routing by hand
 - Tracks with 45° corners or at any angle, width by the net class

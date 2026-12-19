@@ -351,12 +351,12 @@ private slots:
         const AutoplaceResult result = autoplaced(design, {});
         QCOMPARE(result.placed, 6);
         for (const Placement &one : result.board.placements) {
-            const QRectF text = placementTextRect(one, ComponentText::Designator);
+            const QRectF text = placementTextInk(one, ComponentText::Designator);
             QVERIFY(boardRect().contains(text));
             for (const Placement &other : result.board.placements) {
                 if (other.id == one.id)
                     continue;
-                QVERIFY(!text.intersects(placementTextRect(other, ComponentText::Designator)));
+                QVERIFY(!text.intersects(placementTextInk(other, ComponentText::Designator)));
                 QVERIFY(!text.intersects(placementBodyRect(other, design.library)));
             }
         }

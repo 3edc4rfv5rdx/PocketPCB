@@ -56,7 +56,7 @@ ObjectId addPart(Board &board, const QString &designator, const Point &at, const
 
 QRectF textOf(const Board &board, int index, ComponentText text = ComponentText::Designator)
 {
-    return placementTextRect(board.placements.at(index), text);
+    return placementTextInk(board.placements.at(index), text);
 }
 
 } // namespace
@@ -88,6 +88,35 @@ private slots:
         QVERIFY(textOf(back, 0).intersects(
             placementBodyRect(back.placements.at(0), library()).adjusted(-1, -1, 1, 1)));
         QCOMPARE(back.placements.at(1), board.placements.at(1));
+    }
+
+    // A text moved stands close by its part, as near as its letters go.
+    void aTextMovedStandsCloseBy()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(20, 15), mm(2.54, 0));
+        const Board clear = withTextsClear(board, library(), {r1});
+        const QRectF body = placementBodyRect(clear.placements.at(0), library());
+        QVERIFY(!textOf(clear, 0).intersects(body));
+        QVERIFY(textOf(clear, 0).intersects(body.adjusted(-0.27, -0.27, 0.27, 0.27)));
+    }
+
+    // Between two parts a text goes where it is plain whose it is: 0.3 mm
+    // from its own and 0.5 mm from the other is not.
+    void aTextBetweenTwoPartsGoesToItsOwn()
+    {
+        Board board = emptyBoard();
+        const ObjectId r1 = addPart(board, QStringLiteral("R1"), mm(8, 15), Point());
+        const double width = textOf(board, 0).width();
+        const double edge = placementBodyRect(board.placements.at(0), library()).right();
+        board.placements[0].refAt = mm(edge + 0.3 + width / 2 - 8, 0);
+        const double half = edge - 8;
+        addPart(board, QStringLiteral("R2"), mm(edge + 0.3 + width + 0.5 + half, 15), mm(0, -2));
+        const Board clear = withTextsClear(board, library(), {r1}, ClearTexts::ToTheirParts);
+        QVERIFY(!textOf(clear, 0).intersects(
+            placementBodyRect(clear.placements.at(1), library()).adjusted(-0.7, -0.7, 0.7, 0.7)));
+        QVERIFY(textOf(clear, 0).intersects(
+            placementBodyRect(clear.placements.at(0), library()).adjusted(-0.3, -0.3, 0.3, 0.3)));
     }
 
     // Of two designators one over the other, one moves; both are clear.
