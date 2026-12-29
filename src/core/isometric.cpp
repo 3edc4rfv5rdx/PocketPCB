@@ -97,7 +97,9 @@ const double PLANE_TOLERANCE = 1e-6;
 // Which of the convex solids 'a' and 'b' is painted first, so that the
 // nearer covers the farther, when the plane of a face of one has the other
 // wholly beyond it: -1 for 'a' first, 1 for 'b' first, 0 when no face
-// tells. 'eyeOutside(face)' says whether the viewer is beyond the plane of
+// tells, or two tell against each other: such solids cannot cover one
+// another, and an order between them could close a ring with a third.
+// 'eyeOutside(face)' says whether the viewer is beyond the plane of
 // 'face', on the side its normal points to.
 template <typename EyeOutside>
 int paintOrder(const QList<SolidFace> &a, const QList<SolidFace> &b, EyeOutside eyeOutside)
@@ -117,15 +119,19 @@ int paintOrder(const QList<SolidFace> &a, const QList<SolidFace> &b, EyeOutside 
         return true;
     };
     // The one beyond a face is nearer when the viewer is beyond it too.
+    bool aFirst = false;
+    bool bFirst = false;
     for (const SolidFace &face : a) {
         if (beyond(face, b))
-            return eyeOutside(face) ? -1 : 1;
+            (eyeOutside(face) ? aFirst : bFirst) = true;
     }
     for (const SolidFace &face : b) {
         if (beyond(face, a))
-            return eyeOutside(face) ? 1 : -1;
+            (eyeOutside(face) ? bFirst : aFirst) = true;
     }
-    return 0;
+    if (aFirst == bFirst)
+        return 0;
+    return aFirst ? -1 : 1;
 }
 
 // 'items', in the order they are painted, with the members of each group

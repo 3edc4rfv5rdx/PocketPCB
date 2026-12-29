@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: The metal tab of a TO-220 is no longer painted over its plastic in the picture of the footprint editor
 - F: The metal tab of the TO-220 bodies shows its screw hole
 - I: A new build number no longer compiles the whole core again
 ## v0.35.729 (2026-12-19)
