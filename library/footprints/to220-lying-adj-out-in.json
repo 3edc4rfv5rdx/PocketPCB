@@ -15,6 +15,7 @@
   "valueAt": [0, 12.6],
   "bodies": [
     {"shape": "box", "size": [10.2, 9.2], "height": 4.5, "color": "#272727", "middle": [0, 2.56]},
-    {"shape": "box", "size": [10.2, 6.4], "height": 1.3, "color": "#b4b4b4", "middle": [0, -5.24]}
+    {"shape": "box", "size": [10.2, 6.4], "height": 1.3, "color": "#b4b4b4", "middle": [0, -5.24]},
+    {"shape": "upright", "size": [3.3, 3.3], "height": 0.05, "raised": 1.3, "color": "#272727", "middle": [0, -5.64]}
   ]
 }

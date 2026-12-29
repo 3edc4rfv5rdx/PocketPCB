@@ -107,6 +107,15 @@ Body resistorEnd(double length, double thickness, double raised, double x, const
     return end;
 }
 
+// The screw hole of a standing metal tab, drawn as a dark film on one of
+// its faces, 'y' across.
+Body tabHole(double y, const char *color)
+{
+    Body hole = bodyOf(BodyShape::Lying, 3.3, 0.05, 3.3, 11.15, color, 0, y);
+    hole.across = true;
+    return hole;
+}
+
 } // namespace
 
 // PadPanel
@@ -359,7 +368,8 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
         // The plastic in front, the metal tab behind it, higher.
         {QStringLiteral("TO-220"),
          {bodyOf(BodyShape::Box, 10.2, 3.3, 9.2, 0, black, 0, 0.65),
-          bodyOf(BodyShape::Box, 10.2, 1.3, 15.6, 0, metal, 0, -1.65)}},
+          bodyOf(BodyShape::Box, 10.2, 1.3, 15.6, 0, metal, 0, -1.65),
+          tabHole(-2.325, black), tabHole(-0.975, black)}},
         {QStringLiteral("DIP"), {bodyOf(BodyShape::Box, 0, 0, 3.5, 0.5, black)}},
         // Thick ends, a thinner middle on the same axis.
         {tr("Resistor 0.25 W"),
