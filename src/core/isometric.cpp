@@ -840,9 +840,12 @@ QList<QList<SolidFace>> leadSolids(const Footprint &footprint)
     return solids;
 }
 
-QList<SolidFace> footprintFaces(const Footprint &footprint)
+namespace {
+
+// The piece of board a footprint stands on: it reaches round the pads, the
+// drawing and the body.
+QRectF footprintBoard(const Footprint &footprint)
 {
-    // The board reaches round the pads, the drawing and the body.
     QSet<int> all;
     for (int i = 0; i < footprint.pads.size(); ++i)
         all.insert(i);
@@ -856,6 +859,31 @@ QList<SolidFace> footprintFaces(const Footprint &footprint)
     if (extent.isNull())
         extent = QRectF(-BOARD_MARGIN, -BOARD_MARGIN, 2 * BOARD_MARGIN, 2 * BOARD_MARGIN);
     extent.adjust(-BOARD_MARGIN, -BOARD_MARGIN, BOARD_MARGIN, BOARD_MARGIN);
+    return extent;
+}
+
+} // namespace
+
+Design footprintDesign(const Footprint &footprint)
+{
+    const QString name = QStringLiteral("preview");
+    Design design = newDesign(name);
+    design.library.footprints.insert(name, footprint);
+    const QRectF extent = footprintBoard(footprint);
+    for (const QPointF &corner : {extent.topLeft(), extent.topRight(), extent.bottomRight(),
+                                  extent.bottomLeft()})
+        design.board.outline.append(OutlineCorner{{mmToNm(corner.x()), mmToNm(corner.y())}});
+    Placement placement;
+    placement.id = ObjectId{1};
+    placement.footprint = name;
+    placement.showRef = false;
+    design.board.placements.append(placement);
+    return design;
+}
+
+QList<SolidFace> footprintFaces(const Footprint &footprint)
+{
+    const QRectF extent = footprintBoard(footprint);
 
     QList<SolidFace> faces = boxFaces(extent, -BOARD_THICKNESS, 0, paintcolor::maskTop());
     for (const Pad &pad : footprint.pads) {

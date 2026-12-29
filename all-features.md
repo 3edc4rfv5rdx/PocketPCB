@@ -122,7 +122,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - A 3D body made of pieces: box, cylinder standing and lying, cone, dome; size, height, colour
 - Pieces of the body are dragged on the drawing, the whole body is raised at once; a table of 160 colours
 - Ready-made bodies: TO-92, TO-220, DIP, resistor, electrolytic capacitor, LED
-- A 3D picture of the body on a piece of board
+- A 3D picture of the body on a piece of board; a click opens it large in a window, to turn and zoom
 
 ### Symbol
 - Pins on the 2.54 mm grid: number, name, side, length

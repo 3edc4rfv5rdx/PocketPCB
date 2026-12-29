@@ -1,5 +1,8 @@
 #include "footprinteditor.h"
 
+#include "board3dview.h"
+#include "document.h"
+
 #include "itempanels.h"
 
 #include "format.h"
@@ -10,13 +13,16 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPointer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -68,6 +74,22 @@ public:
         setMinimumHeight(PREVIEW_HEIGHT);
     }
 
+    // A click opens the part in a window of its own, titled 'title', to be
+    // turned and zoomed as the board is in its 3D view.
+    void setEnlargeable(const QString &title)
+    {
+        m_title = title;
+        setCursor(Qt::PointingHandCursor);
+    }
+
+    // Draws the picture anew, here and in the window.
+    void redraw()
+    {
+        update();
+        if (m_large != nullptr)
+            showInWindow();
+    }
+
 protected:
     void paintEvent(QPaintEvent *event) override
     {
@@ -77,9 +99,54 @@ protected:
         paintIsometric(painter, footprintFaces(m_editor->footprint()), QRectF(rect()));
     }
 
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (m_title.isEmpty() || event->button() != Qt::LeftButton
+            || !rect().contains(event->position().toPoint()))
+            return;
+        if (m_large == nullptr) {
+            // Not modal: the fields stay at hand, the picture following them.
+            m_large = new QDialog(this);
+            m_large->setObjectName(QStringLiteral("bodyPreviewWindow"));
+            m_large->setAttribute(Qt::WA_DeleteOnClose);
+            m_large->setWindowTitle(m_title);
+            QVBoxLayout *layout = new QVBoxLayout(m_large);
+            layout->setContentsMargins(0, 0, 0, 0);
+            // The view takes a project: one made of this footprint alone,
+            // gone with the view.
+            Document *document = new Document;
+            Board3dView *view = new Board3dView(document, m_large);
+            document->setParent(view);
+            layout->addWidget(view);
+            m_large->resize(LARGE_WIDTH, LARGE_HEIGHT);
+            showInWindow();
+        }
+        m_large->show();
+        m_large->raise();
+        m_large->activateWindow();
+    }
+
+    // The window goes with the panel: it would show a footprint not in sight.
+    void hideEvent(QHideEvent *event) override
+    {
+        QWidget::hideEvent(event);
+        if (m_large != nullptr && !event->spontaneous())
+            m_large->close();
+    }
+
 private:
+    void showInWindow()
+    {
+        m_large->findChild<Document *>()->change(QString(),
+                                                 footprintDesign(m_editor->footprint()));
+    }
+
     static constexpr int PREVIEW_HEIGHT = 160;
+    static constexpr int LARGE_WIDTH = 900;
+    static constexpr int LARGE_HEIGHT = 650;
     const FootprintEditor *m_editor;
+    QString m_title;
+    QPointer<QDialog> m_large;
 };
 
 // A piece of a ready-made body, its sizes in millimetres; 'color' taken
@@ -463,6 +530,8 @@ BodyPanel::BodyPanel(FootprintEditor *editor, QWidget *parent)
     wrapFormLabels(form);
     m_preview = new BodyPreview(editor, this);
     m_preview->setObjectName(QStringLiteral("bodyPreview"));
+    static_cast<BodyPreview *>(m_preview)->setEnlargeable(tr("3D view"));
+    m_preview->setToolTip(tr("Click to enlarge"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->addWidget(heading);
     layout->addLayout(form);
@@ -616,7 +685,7 @@ void BodyPanel::refresh(bool force)
     m_color->setIcon(body != nullptr ? QIcon(colorSwatch(QColor(body->color), BODY_BUTTON_SWATCH))
                                      : QIcon());
     m_color->setToolTip(body != nullptr ? body->color.toUpper() : QString());
-    m_preview->update();
+    static_cast<BodyPreview *>(m_preview)->redraw();
 }
 
 void BodyPanel::commit(const QList<Body> &bodies, int piece)

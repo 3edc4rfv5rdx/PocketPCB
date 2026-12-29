@@ -90,6 +90,9 @@ QList<QList<SolidFace>> leadSolids(const Footprint &footprint);
 // board, its pads on the side of the part, and its body and leads if it
 // has a body.
 QList<SolidFace> footprintFaces(const Footprint &footprint);
+// A project of one piece of board, as footprintFaces() draws it, with
+// 'footprint' alone on it: for the views that take a whole project.
+Design footprintDesign(const Footprint &footprint);
 
 // Paints the faces that face the viewer, the far ones first, each shaded by
 // how it turns to the light, fitted into 'target' (the painter's units).

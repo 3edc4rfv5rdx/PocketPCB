@@ -3773,6 +3773,14 @@
 <context>
     <name>ppcb::BodyPanel</name>
     <message>
+        <source>3D view</source>
+        <translation>3D-вид</translation>
+    </message>
+    <message>
+        <source>Click to enlarge</source>
+        <translation>Щёлкните, чтобы увеличить</translation>
+    </message>
+    <message>
         <source>None</source>
         <translation>Нет</translation>
     </message>
