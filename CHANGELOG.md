@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- I: A retaken library editor screenshot and a new one of its 3D view window
 - I: New screenshots of the schematic, the board, the 3D view and the library editor
 - E: The metal tab of a TO-220 is no longer painted over its plastic in the picture of the footprint editor
 - N: A click on the 3D picture of a body in the footprint editor opens it large in a window, to turn and zoom as the board in its 3D view

@@ -10,6 +10,7 @@ Written in C++ with Qt 6. Linux first; the code is kept portable. Text is drawn 
 
 <p>
 <img src="screenshots/library-editor.png" alt="Library editor" width="49%">
+<img src="screenshots/library-3d.png" alt="A footprint in the 3D view window of the library editor" width="49%">
 <img src="screenshots/rules.png" alt="Project rules" width="49%">
 </p>
 
