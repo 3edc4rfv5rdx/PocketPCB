@@ -56,3 +56,7 @@ Windows: every pushed tag `v*` is built on GitHub Actions (`.github/workflows/wi
 ## License
 
 GPL-3.0-or-later, see [`LICENSE`](LICENSE). The Newstroke font (`src/core/strokefont_data.cpp`) is taken from KiCad, GPL-2.0-or-later, by Vladimir Uryvaev and the KiCad developers, after the Hershey fonts.
+
+## Author
+
+[3edc4rfv5rdx.pages.dev](https://3edc4rfv5rdx.pages.dev) · <3edc4rfv5rdx@gmail.com>
