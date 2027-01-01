@@ -567,7 +567,8 @@ std::optional<Board> withPieceJoinedRound(const Design &design, const Track &mov
     }
     region.adjust(-REGION_MARGIN_MM, -REGION_MARGIN_MM, REGION_MARGIN_MM, REGION_MARGIN_MM);
     const Surroundings surroundings(design, moved, run, {before->end, after->end});
-    DetourGrid grid(surroundings, moved.from, routeStep(design.project), region);
+    DetourGrid grid(surroundings, moved.from, routeStep(design.project, region, 1),
+                    region);
 
     // The clear stretch of the piece round its node nearest to 'at'.
     const int last = int(way->length / grid.step());

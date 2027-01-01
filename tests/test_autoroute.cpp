@@ -638,6 +638,20 @@ private slots:
         }
     }
 
+    // On a very fine grid of the board, down to the finest a file can hold,
+    // the grid of the tracks stays bounded, and the connection is laid.
+    void aVeryFineGridIsNoTrouble()
+    {
+        Design design = twoParts();
+        for (const Coord step : {mmToNm(0.01), Coord(1)}) {
+            design.project.boardGridStep = step;
+            const AutorouteResult result = autorouted(design);
+            QCOMPARE(result.unrouted, 0);
+            QVERIFY(newTracksJoined(design.board, result.board, design.library));
+            QCOMPARE(newTrackTooNear(design, result.board), QString());
+        }
+    }
+
     // A bare link keeps from under a part when a short way round finds one
     // clear of it: a part with pads 6 mm apart stands across the wall on
     // the straight way.

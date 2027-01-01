@@ -136,7 +136,7 @@ const qint64 TRIAL_SLOWER = 2;
 // makes the result depend on how fast the machine is. In milliseconds.
 const qint64 TRIAL_SAFETY_MS = 60000;
 // The finest grid of the board a trial is routed on, in nanometres: on a
-// finer one the router's own (routeStep()) would fill the memory.
+// finer one the trials would take too long.
 const Coord TRIAL_LEAST_STEP = 200000;
 // The most grid points a part is tried at when it is first put on the
 // board, each at its four turns.

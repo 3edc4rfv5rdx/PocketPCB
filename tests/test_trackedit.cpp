@@ -676,6 +676,15 @@ private slots:
         }));
         QVERIFY(shortingTracks(*round, design, changedTracks(design.board, *round)).isEmpty());
 
+        // The same on the finest grid a file can hold: the grid of the ways
+        // stays bounded.
+        design.project.boardGridStep = 1;
+        const std::optional<Board> onFine = dragged({across}, mm(-8, 0), mouse);
+        design.project.boardGridStep = MM;
+        QVERIFY(onFine.has_value());
+        QVERIFY(whole(*onFine));
+        QVERIFY(shortingTracks(*onFine, design, changedTracks(design.board, *onFine)).isEmpty());
+
         // From an end off the grid of the piece: on to it at the board's
         // angles (ADD/tofix24.md finding 6).
         const Point offGrid{MM / 5, -MM / 10};

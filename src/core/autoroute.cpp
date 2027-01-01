@@ -529,18 +529,18 @@ private:
 void Router::buildGrid()
 {
     const Library &library = m_design.library;
-    const Coord step = routeStep(m_design.project);
-    m_step = step;
     QRectF bounds = m_board.outline.isEmpty() ? boardBounds(m_board, library)
                                               : m_outline.boundingRect();
     if (m_board.outline.isEmpty()) {
         const double margin = nmToMm(NO_OUTLINE_MARGIN);
         bounds.adjust(-margin, -margin, margin, margin);
     }
+    const int layers = m_board.copper == CopperSides::Both ? 2 : 1;
+    const Coord step = routeStep(m_design.project, bounds, layers * int(m_widths.size()));
+    m_step = step;
     const Point origin{floorTo(mmToNm(bounds.left()), step), floorTo(mmToNm(bounds.top()), step)};
     const int columns = int((mmToNm(bounds.right()) - origin.x) / step) + 2;
     const int rows = int((mmToNm(bounds.bottom()) - origin.y) / step) + 2;
-    const int layers = m_board.copper == CopperSides::Both ? 2 : 1;
     m_singleSide = m_board.copper == CopperSides::Bottom ? BoardSide::Bottom : BoardSide::Top;
     QList<double> halfWidths;
     for (const Coord width : std::as_const(m_widths))

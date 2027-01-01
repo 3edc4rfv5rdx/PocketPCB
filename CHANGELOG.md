@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- E: Autoroute and dragging a track round what is in its way no longer fill the memory on a very fine board grid
 - I: README links the author's site and email
 ## v0.36.734 (2026-12-29)
 - I: A retaken library editor screenshot and a new one of its 3D view window
