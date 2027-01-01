@@ -42,6 +42,8 @@ const QColor BACKGROUND(48, 48, 52);
 // the cursor, in pixels.
 const QSize TIP_RESISTOR(320, 72);
 const QPoint TIP_OFFSET(16, 16);
+// How long the cursor rests before the tip comes, in milliseconds.
+const int TIP_DELAY_MS = 500;
 
 } // namespace
 
@@ -108,6 +110,9 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     setFocusPolicy(Qt::StrongFocus);
     // The tip of the bands follows the cursor.
     setMouseTracking(true);
+    m_tipTimer.setSingleShot(true);
+    m_tipTimer.setInterval(TIP_DELAY_MS);
+    connect(&m_tipTimer, &QTimer::timeout, this, &Board3dView::showBandsTipAtCursor);
     // All the room under the tabs, as the canvas it stands in for takes.
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     const auto button = [this](const QString &text, const QString &tip) {
@@ -283,8 +288,7 @@ void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
     const QList<int> bands =
         placement != nullptr ? placementBands(*placement, design.library) : QList<int>();
     if (bands.isEmpty()) {
-        if (m_bandsTip != nullptr)
-            m_bandsTip->hide();
+        hideBandsTip();
         return;
     }
     if (m_bandsTip == nullptr)
@@ -292,16 +296,28 @@ void Board3dView::showBandsTip(const QPointF &point, const QPoint &global)
     m_bandsTip->showBands(placement->designator, bands);
     m_bandsTip->move(global + TIP_OFFSET);
     m_bandsTip->show();
+    m_tipPlacement = placement->id;
+}
+
+void Board3dView::hideBandsTip()
+{
+    m_tipTimer.stop();
+    if (m_bandsTip != nullptr)
+        m_bandsTip->hide();
 }
 
 void Board3dView::updateBandsTip()
 {
-    if (m_bandsTip == nullptr || !m_bandsTip->isVisible())
-        return;
+    if (m_bandsTip != nullptr && m_bandsTip->isVisible())
+        showBandsTipAtCursor();
+}
+
+void Board3dView::showBandsTipAtCursor()
+{
     const QPoint global = QCursor::pos();
     const QPoint local = mapFromGlobal(global);
     if (m_dragFrom || !isVisible() || !rect().contains(local) || childAt(local) != nullptr) {
-        m_bandsTip->hide();
+        hideBandsTip();
         return;
     }
     showBandsTip(QPointF(local), global);
@@ -309,29 +325,26 @@ void Board3dView::updateBandsTip()
 
 bool Board3dView::eventFilter(QObject *watched, QEvent *event)
 {
-    if (event->type() == QEvent::Enter && m_bandsTip != nullptr)
-        m_bandsTip->hide();
+    if (event->type() == QEvent::Enter)
+        hideBandsTip();
     return QWidget::eventFilter(watched, event);
 }
 
 void Board3dView::hideEvent(QHideEvent *event)
 {
-    if (m_bandsTip != nullptr)
-        m_bandsTip->hide();
+    hideBandsTip();
     QWidget::hideEvent(event);
 }
 
 void Board3dView::leaveEvent(QEvent *event)
 {
-    if (m_bandsTip != nullptr)
-        m_bandsTip->hide();
+    hideBandsTip();
     QWidget::leaveEvent(event);
 }
 
 void Board3dView::mousePressEvent(QMouseEvent *event)
 {
-    if (m_bandsTip != nullptr)
-        m_bandsTip->hide();
+    hideBandsTip();
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton
         || event->button() == Qt::RightButton) {
         m_dragFrom = event->position();
@@ -343,7 +356,14 @@ void Board3dView::mousePressEvent(QMouseEvent *event)
 void Board3dView::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_dragFrom) {
-        showBandsTip(event->position(), event->globalPosition().toPoint());
+        // Over the same resistor it goes along; else the cursor is to rest.
+        if (m_bandsTip != nullptr && m_bandsTip->isVisible()
+            && m_hits.placementAt(event->position()) == m_tipPlacement) {
+            showBandsTip(event->position(), event->globalPosition().toPoint());
+            return;
+        }
+        hideBandsTip();
+        m_tipTimer.start();
         return;
     }
     const QPointF moved = event->position() - *m_dragFrom;

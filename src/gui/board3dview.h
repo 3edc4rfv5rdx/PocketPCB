@@ -4,6 +4,7 @@
 
 #include <QList>
 #include <QPointF>
+#include <QTimer>
 #include <QWidget>
 
 #include <optional>
@@ -74,10 +75,14 @@ private:
     // Shows the tip of the bands of the resistor under 'point', at
     // 'global'; hides it without one.
     void showBandsTip(const QPointF &point, const QPoint &global);
-    // The tip of the bands told again for where the cursor rests now, after
-    // the view or the project changed under it and was painted: hidden
-    // while it is off the view, over one of its buttons, or dragging.
+    // Hides it, and it does not come until the cursor rests again.
+    void hideBandsTip();
+    // The tip of the bands, while shown, told again after the view or the
+    // project changed under the cursor and was painted.
     void updateBandsTip();
+    // Shows it for where the cursor is now: hidden while that is off the
+    // view, over one of its buttons, or dragging.
+    void showBandsTipAtCursor();
     // Shows the view anew, the button of its height pressed.
     void viewChanged();
     // Zooms by 'steps' steps, the point 'about' of the widget staying where
@@ -102,6 +107,10 @@ private:
     bool m_bandsTipStale = false;
     // The tip of the bands; created when first shown.
     BandsTip *m_bandsTip = nullptr;
+    // The resistor it was last shown for.
+    ObjectId m_tipPlacement;
+    // Runs while the cursor rests, before the tip comes.
+    QTimer m_tipTimer;
 };
 
 } // namespace ppcb

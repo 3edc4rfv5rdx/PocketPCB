@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- F: The tip of a resistor's bands in the 3D view comes after the cursor rests on it for half a second
 - F: The cathode ring of the round diodes of the library stands off the end of the body, a narrow piece of its colour beyond it
 - N: The body of a lying capacitor or TO-220 can be mirrored to the other side of its pads (Shift+M), the pins staying where they are
 - E: Autoroute and dragging a track round what is in its way no longer fill the memory on a very fine board grid
