@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+## v0.37.739 (2027-01-01)
 - N: The 3D view shows the leads of parts and wire links soldered on the other side of the board
 - N: Hide parts in the 3D view shows the bare board with its silkscreen
 - F: The tip of a resistor's bands in the 3D view comes after the cursor rests on it for half a second
