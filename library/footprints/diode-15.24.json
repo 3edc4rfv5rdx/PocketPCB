@@ -14,7 +14,8 @@
   "refAt": [0, -3.6],
   "valueAt": [0, 3.6],
   "bodies": [
-    {"shape": "lying", "size": [8.145, 5.3], "height": 5.3, "raised": 0.5, "color": "#272727", "middle": [-0.677, 0]},
-    {"shape": "lying", "size": [1.355, 5.3], "height": 5.3, "raised": 0.5, "color": "#c8c8c8", "middle": [4.072, 0], "across": true}
+    {"shape": "lying", "size": [7.464, 5.3], "height": 5.3, "raised": 0.5, "color": "#272727", "middle": [-1.017, 0]},
+    {"shape": "lying", "size": [1.355, 5.3], "height": 5.3, "raised": 0.5, "color": "#c8c8c8", "middle": [3.392, 0], "across": true},
+    {"shape": "lying", "size": [0.68, 5.3], "height": 5.3, "raised": 0.5, "color": "#272727", "middle": [4.41, 0], "across": true}
   ]
 }
