@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: The 3D view shows the leads of parts and wire links soldered on the other side of the board
 - N: Hide parts in the 3D view shows the bare board with its silkscreen
 - F: The tip of a resistor's bands in the 3D view comes after the cursor rests on it for half a second
 - F: The cathode ring of the round diodes of the library stands off the end of the body, a narrow piece of its colour beyond it

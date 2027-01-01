@@ -546,6 +546,68 @@ private slots:
         QVERIFY(hits.placementAt(QPointF(0.5, 0.5)).isNull());
     }
 
+    // Under a part on the top its leads through the board are soldered: seen
+    // from below, and only there. A screw's hole, a surface pad, a footprint
+    // without a body and a bare board have no solder.
+    void leadsAreSolderedOnTheOtherSide()
+    {
+        Design design;
+        const Coord mm = 1000000;
+        for (const Point &at : {Point{0, 0}, Point{40 * mm, 0}, Point{40 * mm, 30 * mm},
+                                Point{0, 30 * mm}})
+            design.board.outline.append(OutlineCorner{at, 0});
+        Footprint footprint;
+        Pad pad;
+        pad.number = QStringLiteral("1");
+        pad.sizeX = pad.sizeY = 2 * mm;
+        pad.hole = mm;
+        footprint.pads = {pad};
+        Body body;
+        body.shape = BodyShape::Box;
+        body.sizeX = body.sizeY = 8 * mm;
+        body.height = 4 * mm;
+        body.color = QStringLiteral("#d02020");
+        footprint.bodies = {body};
+        Placement placement;
+        placement.id = newObjectId();
+        placement.footprint = QStringLiteral("fp");
+        placement.at = Point{20 * mm, 15 * mm};
+        design.board.placements = {placement};
+        // How many faces on the side seen from below are drawn.
+        const auto below = [&design](const Footprint &used, bool bare) {
+            design.library.footprints.insert(QStringLiteral("fp"), used);
+            BoardView view;
+            view.tilt = -ISOMETRIC_TILT;
+            view.bare = bare;
+            QImage image(300, 240, QImage::Format_RGB32);
+            QPainter painter(&image);
+            Board3dHits hits;
+            paintBoard3d(painter, design, {}, view, QRectF(0, 0, 300, 240), 1, QPointF(), &hits);
+            return hits.faces.size();
+        };
+        QVERIFY(below(footprint, false) > 0);
+        QCOMPARE(below(footprint, true), 0);
+        Footprint screw = footprint;
+        screw.pads[0].number.clear();
+        QCOMPARE(below(screw, false), 0);
+        Footprint surface = footprint;
+        surface.pads[0].hole = 0;
+        surface.pads[0].layers = PadLayers::Front;
+        QCOMPARE(below(surface, false), 0);
+        Footprint bodiless = footprint;
+        bodiless.bodies.clear();
+        QCOMPARE(below(bodiless, false), 0);
+        // A wire link on the top is soldered at both its ends.
+        design.board.placements.clear();
+        WireLink link;
+        link.from = Point{10 * mm, 15 * mm};
+        link.to = Point{20 * mm, 15 * mm};
+        link.size = 2 * mm;
+        link.drill = mm;
+        design.board.links = {link};
+        QVERIFY(below(footprint, false) > 0);
+    }
+
     // A tall part behind a low one is painted first, though its middle,
     // high up, is nearer the viewer than the low one's.
     void aTallPartBehindALowOneIsPaintedFirst()

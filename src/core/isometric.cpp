@@ -3,6 +3,7 @@
 #include "boardcopper.h"
 #include "footprintedit.h"
 #include "paint.h"
+#include "ratsnest.h"
 #include "reference.h"
 
 #include <QHash>
@@ -976,6 +977,13 @@ const double TIN_LIFT = 0.02;
 const double SILKSCREEN_LIFT = 0.03;
 // A wire link: straight up from its pads, across this high over the board.
 const double LINK_HEIGHT = 0.3;
+// A lead soldered: a cone of solder over this share of its pad's shorter
+// side, this share of that high but no higher than the most, and the end of
+// the lead standing out of it, in millimetres.
+const double SOLDER_WIDTH_SHARE = 0.9;
+const double SOLDER_HEIGHT_SHARE = 0.45;
+const double SOLDER_MOST_HEIGHT = 1.2;
+const double LEAD_END = 0.5;
 // The across, down and way to the viewer of an isometric picture, in its
 // space (projected()).
 const Point3 PICTURE_ACROSS{1 / std::sqrt(2.0), -1 / std::sqrt(2.0), 0};
@@ -1426,6 +1434,46 @@ private:
                && dot(face.normal, minus(m_eye, face.corners.first())) > 1e-9;
     }
 
+    // The solder of a lead 'wire' thick at 'at' on 'side', on a pad 'pad'
+    // across, and the end of the lead out of it; none without copper there.
+    void addSolder(const QPointF &at, double pad, double wire, BoardSide side)
+    {
+        if (!copperOn(m_design.board.copper, side))
+            return;
+        const double width = std::max(pad * SOLDER_WIDTH_SHARE, wire);
+        const double height = std::min(pad * SOLDER_HEIGHT_SHARE, SOLDER_MOST_HEIGHT);
+        const QRectF plan(at - QPointF(width / 2, width / 2), QSizeF(width, width));
+        for (QList<SolidFace> faces :
+             {coneFaces(plan, 0, height, wire, TIN_COLOR),
+              rodFaces(Point3{at.x(), at.y(), height}, Point3{at.x(), at.y(), height + LEAD_END},
+                       wire, BARE_WIRE_COLOR)}) {
+            if (side == BoardSide::Bottom) {
+                for (SolidFace &face : faces) {
+                    face.normal.z = -face.normal.z;
+                    for (Point3 &corner : face.corners)
+                        corner.z = -BOARD_THICKNESS - corner.z;
+                }
+            }
+            (side == m_near ? m_nearSolids : m_far).append(seenSolid(faces));
+        }
+    }
+    // The solder of the leads of 'placement' on 'footprint', on the side
+    // away from it: the pads leadSolids() leads come from.
+    void addSolder(const Placement &placement, const Footprint &footprint)
+    {
+        if (footprint.bodies.isEmpty())
+            return;
+        const BoardSide side =
+            placement.side == BoardSide::Top ? BoardSide::Bottom : BoardSide::Top;
+        for (const Pad &pad : footprint.pads) {
+            if (pad.hole > 0 && !pad.number.isEmpty()
+                && copperOn(padCopperSides(pad.layers, placement.side), side))
+                addSolder(toMm(placedPadPoint(placement, pad.at)),
+                          nmToMm(std::min(pad.sizeX, pad.sizeY)), nmToMm(pad.hole) * LEAD_SHARE,
+                          side);
+        }
+    }
+
     void makeSolids()
     {
         const Board &board = m_design.board;
@@ -1436,6 +1484,7 @@ private:
                 continue;
             const Footprint footprint =
                 placement.bodyMirrored ? withBodyTurnedOver(*found) : *found;
+            addSolder(placement, footprint);
             // The body and each straight piece of its leads, a convex
             // solid each.
             QList<QList<SolidFace>> solids = leadSolids(footprint);
@@ -1462,6 +1511,8 @@ private:
             const double wire = nmToMm(WIRE_LINK_WIRE);
             const QPointF from = toMm(link.from);
             const QPointF to = toMm(link.to);
+            for (const QPointF &end : {from, to})
+                addSolder(end, nmToMm(link.size), wire, BoardSide::Bottom);
             // A round wire up from each pad and across, bent round as the
             // leads of parts are; each straight piece a convex solid of its
             // own.

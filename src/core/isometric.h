@@ -108,7 +108,8 @@ constexpr double ISOMETRIC_TILT = 35.264389682754654;
 // is how footprintFaces() is seen); 'tilt' degrees over it, 0 from the
 // side, 90 straight from above, its Y down the picture then, -90 straight
 // from below; below it the bottom side is the one seen. 'bare' leaves out
-// what is soldered onto it, the parts with their leads and the wire links.
+// what is soldered onto it, the parts with their leads, the wire links
+// and the solder.
 struct BoardView
 {
     double turn = 45;
@@ -121,7 +122,9 @@ struct BoardView
 // its tracks and the fills of its copper areas ('fills', zoneFills()) under
 // the solder mask, its pads tinned and
 // its silkscreen; the bodies of the parts (bodySolids()), those of the other
-// side showing past the board's edge; the wires of wire links over the top.
+// side showing past the board's edge; the wires of wire links over the top;
+// the solder of the leads and wires through the board on the side away from
+// them, the ends of the leads out of it.
 // In perspective, from where an isometric drawing is seen: what is farther
 // is smaller. Fitted into 'target', then made 'zoom' times as large about its
 // middle and moved by 'pan', in the painter's units.
