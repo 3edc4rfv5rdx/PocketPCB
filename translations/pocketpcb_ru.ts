@@ -4321,6 +4321,14 @@
 <context>
     <name>ppcb::Board3dView</name>
     <message>
+        <source>Hide parts</source>
+        <translation>Спрятать детали</translation>
+    </message>
+    <message>
+        <source>Shows the bare board with its silkscreen</source>
+        <translation>Показывает голую плату с шелкографией</translation>
+    </message>
+    <message>
         <source>Turns the top side to you</source>
         <translation>Поворачивает плату к тебе верхом</translation>
     </message>

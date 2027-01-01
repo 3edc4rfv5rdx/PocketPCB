@@ -155,16 +155,20 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     QToolButton *fitButton = button(tr("Fit"), tr("Fits the board into the window"));
     QToolButton *actualButton =
         button(QStringLiteral("1:1"), tr("Shows the middle of the board at its real size"));
+    QToolButton *bareButton =
+        button(tr("Hide parts"), tr("Shows the bare board with its silkscreen"));
+    bareButton->setCheckable(true);
     // On the right, out of the board's way, a row for each: the ways it is
-    // seen, the sides, the turns, the fits; as wide as each other.
+    // seen, the sides, the turns, the fits, the parts hidden; as wide as each
+    // other.
     setStyleSheet(overlayButtonStyle(palette().color(QPalette::Highlight),
                                      palette().color(QPalette::HighlightedText)));
     QGridLayout *layout = new QGridLayout(this);
     layout->setContentsMargins(BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN, BUTTONS_MARGIN);
     layout->setColumnStretch(0, 1);
-    layout->setRowStretch(4, 1);
+    layout->setRowStretch(5, 1);
     for (QToolButton *each : {cornerButton, topButton, sideButton, m_topSideButton, m_bottomButton,
-                              left, right, fitButton, actualButton})
+                              left, right, fitButton, actualButton, bareButton})
         each->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     // Six columns: three buttons in a row take two each, two take three.
     layout->addWidget(cornerButton, 0, 1, 1, 2);
@@ -176,10 +180,15 @@ Board3dView::Board3dView(Document *document, QWidget *parent)
     layout->addWidget(right, 2, 4, 1, 3);
     layout->addWidget(fitButton, 3, 1, 1, 3);
     layout->addWidget(actualButton, 3, 4, 1, 3);
+    layout->addWidget(bareButton, 4, 4, 1, 3);
     connect(left, &QToolButton::clicked, this, [this] { turn(-1); });
     connect(right, &QToolButton::clicked, this, [this] { turn(1); });
     connect(fitButton, &QToolButton::clicked, this, &Board3dView::fit);
     connect(actualButton, &QToolButton::clicked, this, &Board3dView::showActualSize);
+    connect(bareButton, &QToolButton::toggled, this, [this](bool on) {
+        m_view.bare = on;
+        viewChanged();
+    });
     connect(m_document, &Document::designChanged, this, [this] {
         update();
         m_bandsTipStale = true;

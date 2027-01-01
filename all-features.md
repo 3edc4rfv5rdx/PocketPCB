@@ -346,6 +346,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 - The board with cut-outs, holes, tracks, pads, silkscreen, bodies, part leads and wire links
 - Free rotation with the mouse, both sides; ready views: corner, top, side; a quarter turn
 - Real size 1:1
+- The bare board with its silkscreen, parts and wire links hidden
 - Colour bands of resistors by their value; enlarged under the cursor, with the value and tolerance
 - A body colour of its own for a single part
 - Updates as edits are made

@@ -1087,6 +1087,11 @@ public:
         m_edgeLines = boardEdgeLines(board);
         makeSolids();
         placeEye();
+        // After the eye: a bare board stays as large, in the same place.
+        if (view.bare) {
+            m_far.clear();
+            m_nearSolids.clear();
+        }
     }
 
     // The rectangle of everything drawn, before it is fitted; null when

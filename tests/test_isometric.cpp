@@ -458,6 +458,13 @@ private slots:
                 QVERIFY(!hasColor(bottom, false));
             }
         }
+        // The bare board has neither, and is as large.
+        BoardView bare;
+        bare.bare = true;
+        QVERIFY(!hasColor(painted(bare), false));
+        QVERIFY(!hasColor(painted(bare), true));
+        QCOMPARE(board3dActualZoom(design, bare, QRectF(0, 0, 300, 240), 4),
+                 board3dActualZoom(design, BoardView(), QRectF(0, 0, 300, 240), 4));
         // From the side both show, one over the board and one under it.
         for (const double turn : {0.0, 90.0, 180.0, 270.0}) {
             const QImage side = painted(seenFrom(turn, 0, false));

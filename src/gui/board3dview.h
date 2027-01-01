@@ -25,7 +25,7 @@ class Document;
 // drawn large, its designator, value, tolerance and the colours by name. Rows of buttons on the right put the
 // viewer at a corner, straight over it or at its side, over or under it
 // (those of where he is pressed), turn it a quarter, fit it (as a double
-// click does) and show it at its real size.
+// click does), show it at its real size and hide its parts.
 // What it shows follows every change of the project; how it is seen is not
 // kept anywhere.
 class Board3dView : public QWidget
