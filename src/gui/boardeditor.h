@@ -70,6 +70,7 @@ public:
         MoveParts,
         RotateParts,
         FlipParts,
+        MirrorBodies,
         MovePartText,
         MoveLinkText,
         MoveLinks,
@@ -367,6 +368,12 @@ public:
     // dragged, they flip about the point of the one taken, and the drag
     // goes on.
     void flipChosen();
+    // The bodies of the placements chosen put on the other side of their
+    // rows of pads as one step (withBodiesMirrored()), also while they are
+    // dragged, the drag going on. Locked ones stay.
+    void mirrorChosenBodies();
+    // One of the placements chosen has a body that may be.
+    bool canMirrorChosenBodies() const;
     // Tells in the status bar of the placements 'ids' of 'board' that stand
     // on the wrong side of a board with copper on one side
     // (partsOnWrongSide()).

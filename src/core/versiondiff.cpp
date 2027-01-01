@@ -446,6 +446,8 @@ QList<DesignDifference> boardDifferences(const Board &before, const Board &after
             row.side = now.side;
             rows.append(row);
         }
+        if (now.bodyMirrored != old->bodyMirrored)
+            rows.append(difference(DifferenceKind::PlacementMirrored, now.designator, {now.id}));
     }
     for (const Placement &old : before.placements) {
         if (!isPlacements.contains(old.id))
@@ -501,6 +503,7 @@ DifferenceGroup differenceGroup(DifferenceKind kind)
     case DifferenceKind::PlacementMoved:
     case DifferenceKind::PlacementTurned:
     case DifferenceKind::PlacementFlipped:
+    case DifferenceKind::PlacementMirrored:
     case DifferenceKind::TracksAdded:
     case DifferenceKind::TracksRemoved:
     case DifferenceKind::ViasAdded:

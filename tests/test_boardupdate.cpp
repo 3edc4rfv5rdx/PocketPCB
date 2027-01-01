@@ -235,6 +235,19 @@ private slots:
         QCOMPARE(kept.at, mm(77, 33));
     }
 
+    // A body mirrored on a footprint that no longer takes it is put back:
+    // its pins would come in the wrong order.
+    void aMirroredBodyIsPutBackWhereItCannotBe()
+    {
+        Design design = twoResistors();
+        design.board = boardUpdatedFromSchematic(design).board;
+        design.board.placements[0].bodyMirrored = true;
+        const BoardUpdate update = boardUpdatedFromSchematic(design);
+        QVERIFY(!update.board.placements.at(0).bodyMirrored);
+        QCOMPARE(update.changes.size(), 1);
+        QVERIFY(update.changes.first().kind == BoardChangeKind::Footprint);
+    }
+
     void tracksGoOnToANewFootprint()
     {
         Design design = twoResistors();

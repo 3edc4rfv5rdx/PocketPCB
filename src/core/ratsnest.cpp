@@ -17,8 +17,7 @@ namespace ppcb {
 
 Point placedPadPoint(const Placement &placement, const Point &padAt)
 {
-    return placedPoint(placement.at, placement.rotation, placement.side == BoardSide::Bottom,
-                       padAt);
+    return placedPoint(placement.at, placement.rotation, isPlacedMirrored(placement), padAt);
 }
 
 bool operator==(const RatsnestLine &a, const RatsnestLine &b)

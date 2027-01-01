@@ -788,6 +788,13 @@ void MainWindow::createMenus()
         if (m_boardEditor->isActive())
             m_boardEditor->flipChosen();
     });
+    // The key mirrors top to bottom on the sheet, whose action is off here.
+    QAction *mirrorBodyAction =
+        editMenu->addAction(BoardEditor::actionName(BoardEditor::Action::MirrorBodies));
+    mirrorBodyAction->setObjectName(QStringLiteral("actionMirrorBody"));
+    mirrorBodyAction->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_M));
+    connect(mirrorBodyAction, &QAction::triggered, m_boardEditor,
+            &BoardEditor::mirrorChosenBodies);
     QAction *deleteAction =
         addEditAction(SheetEditor::actionName(SheetEditor::Action::Delete), "actionDelete",
                       QKeySequence::Delete, &SheetEditor::deleteSelection);
@@ -1484,6 +1491,7 @@ void MainWindow::showBoardMenu(const QPoint &globalPos)
     case BoardEditor::MenuTarget::Placement: {
         add("actionRotate");
         add("actionFlip");
+        add("actionMirrorBody");
         addLock();
         const bool shown = m_boardEditor->chosenValuesShown();
         // A wire pad has no value: its label stands there, on the
@@ -2890,6 +2898,9 @@ void MainWindow::updateTools()
     QAction *flip = findChild<QAction *>(QStringLiteral("actionFlip"));
     flip->setEnabled(board);
     flip->setVisible(board);
+    QAction *mirrorBody = findChild<QAction *>(QStringLiteral("actionMirrorBody"));
+    mirrorBody->setEnabled(board && m_boardEditor->canMirrorChosenBodies());
+    mirrorBody->setVisible(board);
     findChild<QAction *>(QStringLiteral("actionDelete"))->setEnabled(sheet || board);
     if (QAction *updateBoardTool = findChild<QAction *>(QStringLiteral("actionUpdateBoardTool"))) {
         updateBoardTool->setVisible(board);

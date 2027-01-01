@@ -2311,6 +2311,10 @@
         <translation>На другую сторону</translation>
     </message>
     <message>
+        <source>Mirror body</source>
+        <translation>Отразить корпус</translation>
+    </message>
+    <message>
         <source>The copper ring would come too near copper of another net</source>
         <translation>Медный поясок подошёл бы слишком близко к меди другой цепи</translation>
     </message>
@@ -3232,6 +3236,10 @@
     <message>
         <source>%1 moved to the other side</source>
         <translation>Деталь %1 перенесена на другую сторону</translation>
+    </message>
+    <message>
+        <source>%1 body mirrored</source>
+        <translation>Корпус детали %1 отражён</translation>
     </message>
     <message>
         <source>Tracks laid</source>

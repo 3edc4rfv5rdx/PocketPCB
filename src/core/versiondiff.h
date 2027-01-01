@@ -37,6 +37,8 @@ enum class DifferenceKind {
     PlacementTurned,
     // It went to the other side: now on 'side'.
     PlacementFlipped,
+    // Its body went to the other side of its pads.
+    PlacementMirrored,
     // 'count' of them were laid, or taken up.
     TracksAdded,
     TracksRemoved,

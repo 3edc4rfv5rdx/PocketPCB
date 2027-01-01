@@ -244,6 +244,7 @@ What the program can do now. As of 2026-12-17, after v0.33.703 (with changes not
 
 ### Placing by hand
 - Dragging on the grid, rotation by 90°, moving to the other side, locking
+- Mirroring the body of a part lying on the board to the other side of its pads, the pins staying in place
 - The first pad goes on the grid
 - What is locked is shown in yellow and flashes red on an attempt to move it
 - A part on the wrong side of a single-sided board is noted in the status bar

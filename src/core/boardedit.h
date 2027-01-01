@@ -69,6 +69,19 @@ Board withPlacementsRotated(const Board &board, const QSet<ObjectId> &ids, const
 // mirrored with it. Locked ones stay. Flipping twice gives the board back.
 Board withPlacementsFlipped(const Board &board, const Library &library, const QSet<ObjectId> &ids,
                             const Point &center);
+// True when the body of a part on 'footprint' may lie on either side of its
+// pads: its numbered pads, all with holes, stand in one row, and the
+// silkscreen drawing of its body lies beside the row, as of a capacitor or
+// a TO-220 lying on the board, so that its leads may be bent the other way.
+// A part standing over its pads would have its pins in the wrong order.
+bool canBodyBeMirrored(const Footprint &footprint);
+// The same for one of the placements 'ids' at least.
+bool canBodiesBeMirrored(const Board &board, const Library &library, const QSet<ObjectId> &ids);
+// The bodies of the placements 'ids' that may be (canBodyBeMirrored()) put
+// on the other side of their rows of pads, their texts with them, the
+// numbered pads staying where they are. Locked ones stay. Mirroring twice
+// gives the board back.
+Board withBodiesMirrored(const Board &board, const Library &library, const QSet<ObjectId> &ids);
 // The text, or both, moved by 'delta' away from where it stands; its placement or
 // link stays.
 Board withPlacementTextMoved(const Board &board, const PlacementText &text, const Point &delta);

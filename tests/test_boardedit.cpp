@@ -240,6 +240,75 @@ private slots:
         QCOMPARE(withPlacementsFlipped(board, library(), {r2}, mm(0, 0)), board);
     }
 
+    // The body of a part lying beside its pads goes to their other side, its
+    // screw hole and its texts with it, the pins where they were, however
+    // it is turned and on either side; twice gives the board back. A locked
+    // part stays, and one over its pads, in two rows or of surface pads.
+    void aLyingBodyIsMirroredOverItsPads()
+    {
+        Library lying = library();
+        Footprint &footprint = lying.footprints[QStringLiteral("fp")];
+        for (Pad &pad : footprint.pads)
+            pad.at.y = 2 * MM;
+        Pad screw = footprint.pads.first();
+        screw.number.clear();
+        screw.at = mm(0, 10);
+        footprint.pads.append(screw);
+        Graphic body;
+        body.kind = GraphicKind::Rect;
+        body.a = mm(-5, 4);
+        body.b = mm(5, 14);
+        Graphic plus;
+        plus.kind = GraphicKind::Text;
+        plus.text = QStringLiteral("+");
+        plus.height = MM;
+        plus.a = mm(-7, 2);
+        footprint.graphics = {body, plus};
+        QVERIFY(canBodyBeMirrored(footprint));
+
+        Board board = twoPlacements();
+        const ObjectId r2 = board.placements.at(1).id;
+        for (const BoardSide side : {BoardSide::Top, BoardSide::Bottom}) {
+            for (const int rotation : {0, 90, 180, 270}) {
+                board.placements[1].side = side;
+                board.placements[1].rotation = rotation;
+                const Board mirrored = withBodiesMirrored(board, lying, {r2});
+                const Placement &was = board.placements.at(1);
+                const Placement &now = mirrored.placements.at(1);
+                QVERIFY(now.bodyMirrored);
+                QCOMPARE(mirrored.placements.at(0), board.placements.at(0));
+                for (int i = 0; i < 2; ++i)
+                    QCOMPARE(placedPadPoint(now, footprint.pads.at(i).at),
+                             placedPadPoint(was, footprint.pads.at(i).at));
+                // The screw hole as far off the row on its other side.
+                QCOMPARE(placedPadPoint(now, screw.at), placedPadPoint(was, mm(0, -6)));
+                // The value, 3 mm below the point on the board, mirrored too.
+                const bool level = rotation % 180 == 0;
+                const Point row = placedPadPoint(was, mm(0, 2));
+                const Point text = was.at + was.valueAt;
+                QCOMPARE(now.at + now.valueAt, level ? Point({text.x, 2 * row.y - text.y})
+                                                     : Point({2 * row.x - text.x, text.y}));
+                QCOMPARE(withBodiesMirrored(mirrored, lying, {r2}), board);
+            }
+        }
+        board.placements[1].locked = true;
+        QCOMPARE(withBodiesMirrored(board, lying, {r2}), board);
+        board.placements[1].locked = false;
+
+        Footprint standing = footprint;
+        standing.graphics[0].a = mm(-5, 1);
+        QVERIFY(!canBodyBeMirrored(standing));
+        Footprint twoRows = footprint;
+        twoRows.pads[2].number = QStringLiteral("3");
+        QVERIFY(!canBodyBeMirrored(twoRows));
+        Footprint surface = footprint;
+        surface.pads[0].hole = 0;
+        QVERIFY(!canBodyBeMirrored(surface));
+        lying.footprints[QStringLiteral("fp")] = standing;
+        QCOMPARE(withBodiesMirrored(board, lying, {r2}), board);
+        QVERIFY(!canBodiesBeMirrored(board, lying, {r2}));
+    }
+
     // R1's designator, at (0, -3), moved up to (0, -8): with its line, the
     // silkscreen joins the bottom of the text to the part's point.
     void aTextWithItsLineIsJoinedToThePart()

@@ -999,12 +999,45 @@ struct Solid
     Point3 high;
 };
 
-// A footprint's point 'p' on the board as 'placement' puts it: turned over
-// left to right and under the board on the bottom side, turned and moved.
+// 'footprint' with its body turned over, as it lies with its leads bent the
+// other way (Placement::bodyMirrored): what was at the board is on top. A
+// mark lying on a piece, such as the hole of a metal tab, lies on what is
+// the top of that piece now.
+Footprint withBodyTurnedOver(const Footprint &footprint)
+{
+    // The thickest mark.
+    constexpr Coord MARK = NM_PER_MM / 10;
+    const auto thickness = [&footprint](const Body &body) {
+        return mmToNm(bodyThickness(footprint, body));
+    };
+    Coord top = 0;
+    for (const Body &body : footprint.bodies) {
+        if (thickness(body) > MARK)
+            top = std::max(top, body.raised + thickness(body));
+    }
+    Footprint result = footprint;
+    for (Body &body : result.bodies) {
+        const Coord thick = thickness(body);
+        const auto under = std::find_if(
+            footprint.bodies.cbegin(), footprint.bodies.cend(), [&](const Body &other) {
+                return thick <= MARK && thickness(other) > MARK
+                       && other.raised + thickness(other) == body.raised
+                       && bodyPlan(footprint, other).contains(bodyPlan(footprint, body).center());
+            });
+        body.raised = under != footprint.bodies.cend()
+                          ? top - under->raised
+                          : std::max<Coord>(top - body.raised - thick, 0);
+    }
+    return result;
+}
+
+// A footprint's point 'p' on the board as 'placement' puts it: flipped left
+// to right when isPlacedMirrored(), under the board on the bottom side,
+// turned and moved.
 Point3 placedPoint3(const Placement &placement, const Point3 &p, bool normal)
 {
     const bool bottom = placement.side == BoardSide::Bottom;
-    double x = bottom ? -p.x : p.x;
+    double x = isPlacedMirrored(placement) ? -p.x : p.x;
     double y = p.y;
     // A quarter turn clockwise on the board, where Y grows downwards.
     for (int turn = 0; turn < placement.rotation / 90; ++turn) {
@@ -1393,14 +1426,16 @@ private:
         const Board &board = m_design.board;
         for (int p = 0; p < board.placements.size(); ++p) {
             const Placement &placement = board.placements.at(p);
-            const Footprint *footprint = m_design.library.findFootprint(placement.footprint);
-            if (footprint == nullptr)
+            const Footprint *found = m_design.library.findFootprint(placement.footprint);
+            if (found == nullptr)
                 continue;
+            const Footprint footprint =
+                placement.bodyMirrored ? withBodyTurnedOver(*found) : *found;
             // The body and each straight piece of its leads, a convex
             // solid each.
-            QList<QList<SolidFace>> solids = leadSolids(*footprint);
+            QList<QList<SolidFace>> solids = leadSolids(footprint);
             const qsizetype leads = solids.size();
-            solids.append(bodySolids(withBodyColor(*footprint, placement.bodyColor),
+            solids.append(bodySolids(withBodyColor(footprint, placement.bodyColor),
                                      placementBands(placement, m_design.library)));
             for (qsizetype i = 0; i < solids.size(); ++i) {
                 QList<SolidFace> &faces = solids[i];

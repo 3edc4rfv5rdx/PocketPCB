@@ -782,13 +782,13 @@ QTransform componentTransform(const Component &component)
     return transform;
 }
 
-// The same for a footprint on the board; one on the bottom side is flipped.
+// The same for a footprint on the board, flipped when isPlacedMirrored().
 QTransform placementTransform(const Placement &placement)
 {
     QTransform transform;
     transform.translate(nmToMm(placement.at.x), nmToMm(placement.at.y));
     transform.rotate(placement.rotation);
-    if (placement.side == BoardSide::Bottom)
+    if (isPlacedMirrored(placement))
         transform.scale(-1, 1);
     return transform;
 }
@@ -1285,8 +1285,24 @@ void paintPlacementSilkscreen(QPainter &painter, const Library &library,
     if (footprint != nullptr) {
         painter.save();
         painter.setTransform(placementTransform(placement), true);
-        for (const Graphic &graphic : footprint->graphics)
-            paintGraphic(painter, graphic, color);
+        for (const Graphic &graphic : footprint->graphics) {
+            if (!placement.bodyMirrored || graphic.kind != GraphicKind::Text) {
+                paintGraphic(painter, graphic, color);
+                continue;
+            }
+            // A text reads as on any part of its side: flipped back about
+            // its point, over the same place.
+            Graphic text = graphic;
+            if (graphic.align != TextAlign::Center)
+                text.align =
+                    graphic.align == TextAlign::Left ? TextAlign::Right : TextAlign::Left;
+            text.a = Point();
+            painter.save();
+            painter.translate(toMm(graphic.a));
+            painter.scale(-1, 1);
+            paintGraphic(painter, text, color);
+            painter.restore();
+        }
         painter.restore();
         if (placement.contactLabelsOnSilkscreen)
             paintContactLabels(painter, placement, *footprint, color);

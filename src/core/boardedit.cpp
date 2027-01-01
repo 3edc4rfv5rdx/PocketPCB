@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace ppcb {
 
@@ -195,6 +196,97 @@ Board withPlacementsFlipped(const Board &board, const Library &library, const QS
         upsideDown.valueAt.y = -was.valueAt.y;
         if (padsMoved(was, upsideDown) < padsMoved(was, placement))
             placement = upsideDown;
+    }
+    return result;
+}
+
+namespace {
+
+// The row the numbered pads of a footprint stand in, along X or along Y,
+// and a pad of it.
+struct PadRow
+{
+    bool alongX = true;
+    Point at;
+};
+
+// The row of 'footprint'; none when its numbered pads are fewer than two or
+// stand otherwise, or one has no hole.
+std::optional<PadRow> padRow(const Footprint &footprint)
+{
+    QList<Point> at;
+    for (const Pad &pad : footprint.pads) {
+        if (pad.number.isEmpty())
+            continue;
+        if (pad.hole <= 0)
+            return std::nullopt;
+        at.append(pad.at);
+    }
+    const auto all = [&at](Coord Point::*same) {
+        return std::all_of(at.cbegin(), at.cend(),
+                           [&](const Point &p) { return p.*same == at.first().*same; });
+    };
+    if (at.isEmpty() || all(&Point::x) == all(&Point::y))
+        return std::nullopt;
+    return PadRow{all(&Point::y), at.first()};
+}
+
+} // namespace
+
+bool canBodyBeMirrored(const Footprint &footprint)
+{
+    const std::optional<PadRow> row = padRow(footprint);
+    if (!row)
+        return false;
+    // The marks, such as the "+" beside a pad, are not the body.
+    Footprint drawn = footprint;
+    drawn.graphics.removeIf([](const Graphic &g) { return g.kind == GraphicKind::Text; });
+    const QRectF body = footprintBodyBounds(drawn);
+    if (body.isNull())
+        return false;
+    const QPointF at = toMm(row->at);
+    return row->alongX ? body.top() > at.y() || body.bottom() < at.y()
+                       : body.left() > at.x() || body.right() < at.x();
+}
+
+bool canBodiesBeMirrored(const Board &board, const Library &library, const QSet<ObjectId> &ids)
+{
+    return std::any_of(
+        board.placements.cbegin(), board.placements.cend(), [&](const Placement &placement) {
+            const Footprint *footprint = library.findFootprint(placement.footprint);
+            return ids.contains(placement.id) && footprint != nullptr
+                   && canBodyBeMirrored(*footprint);
+        });
+}
+
+Board withBodiesMirrored(const Board &board, const Library &library, const QSet<ObjectId> &ids)
+{
+    Board result = board;
+    for (Placement &placement : result.placements) {
+        const Footprint *footprint = library.findFootprint(placement.footprint);
+        if (!ids.contains(placement.id) || placement.locked || footprint == nullptr
+            || !canBodyBeMirrored(*footprint))
+            continue;
+        const PadRow row = *padRow(*footprint);
+        const Placement was = placement;
+        placement.bodyMirrored = !was.bodyMirrored;
+        // Flipped left to right, a row along X needs half a turn too.
+        if (row.alongX)
+            placement.rotation = (was.rotation + HALF_TURN) % FULL_TURN;
+        const Point pad = placedPadPoint(was, row.at);
+        placement.at = was.at + (pad - placedPadPoint(placement, row.at));
+        // The texts over the line of the row on the board.
+        const bool level = row.alongX == (was.rotation % HALF_TURN == 0);
+        const auto across = [&](const Point &text) {
+            Point at = was.at + text;
+            if (level)
+                at.y = 2 * pad.y - at.y;
+            else
+                at.x = 2 * pad.x - at.x;
+            return at - placement.at;
+        };
+        placement.refAt = across(was.refAt);
+        placement.valueAt = across(was.valueAt);
     }
     return result;
 }

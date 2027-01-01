@@ -37,7 +37,8 @@ public:
         for (int i = 0; i < int(m_board.placements.size()); ++i) {
             const Placement &placement = m_board.placements.at(i);
             m_kinds.append(parts.value(placement.component) + QLatin1Char('\n')
-                           + placement.footprint);
+                           + placement.footprint
+                           + (placement.bodyMirrored ? QStringLiteral("\nmirrored") : QString()));
             for (auto pad = placement.padNets.cbegin(); pad != placement.padNets.cend(); ++pad)
                 m_nets[pad.value()].append(std::make_pair(i, pad.key()));
         }

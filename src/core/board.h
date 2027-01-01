@@ -87,6 +87,10 @@ struct Placement
     Point at;
     int rotation = 0;
     BoardSide side = BoardSide::Top;
+    // Its body lies on the other side of its row of pads, the leads bent the
+    // other way (withBodiesMirrored()): the footprint is flipped left to
+    // right once more before it is turned (isPlacedMirrored()).
+    bool bodyMirrored = false;
     // Where the designator and the value are drawn, relative to 'at', and
     // whether they go to the silkscreen.
     Point refAt;
@@ -126,6 +130,13 @@ struct Placement
     // (contactLabelPlaces()).
     QMap<QString, QString> contactLabels;
 };
+
+// True when the footprint is flipped left to right before it is turned: on
+// the bottom side, or its body mirrored, but not for both.
+inline bool isPlacedMirrored(const Placement &placement)
+{
+    return (placement.side == BoardSide::Bottom) != placement.bodyMirrored;
+}
 
 // One straight piece of a track, with round ends. An empty net: not
 // connected to anything of the schematic.

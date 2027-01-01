@@ -103,6 +103,8 @@ QString BoardEditor::actionName(Action action)
         return tr("Rotate parts");
     case Action::FlipParts:
         return tr("Flip to other side");
+    case Action::MirrorBodies:
+        return tr("Mirror body");
     case Action::MovePartText:
         return tr("Move part text");
     case Action::MoveLinkText:
@@ -1009,6 +1011,36 @@ void BoardEditor::flipChosen()
                                      center),
                QSet<ObjectId>(ids).unite(texts));
     warnWrongSide(flipped, ids);
+}
+
+bool BoardEditor::canMirrorChosenBodies() const
+{
+    const Design &design = m_document->design();
+    return canBodiesBeMirrored(design.board, design.library, chosenPlacements());
+}
+
+void BoardEditor::mirrorChosenBodies()
+{
+    const QSet<ObjectId> ids = chosenPlacements();
+    if (!canMirrorChosenBodies() || (m_dragging && (!m_dragPlacements || m_dragWhole)))
+        return;
+    const Design &design = m_document->design();
+    const Board &board = m_dragging ? m_dragBase : design.board;
+    flashLocked();
+    if (arePlacementsLocked(board, ids)) {
+        emit message(partLockedMessage());
+        return;
+    }
+    const Board mirrored = withBodiesMirrored(board, design.library, ids);
+    if (!m_dragging) {
+        applyBoard(Action::MirrorBodies, mirrored, ids);
+        return;
+    }
+    m_dragBase = mirrored;
+    if (const Placement *taken = findById(m_dragBase.placements, m_dragTaken))
+        m_dragAnchor = placementGridPoint(*taken, design.library);
+    m_movedBoard = draggedBoard(m_lastAt);
+    emit changed();
 }
 
 void BoardEditor::warnWrongSide(const Board &board, const QSet<ObjectId> &ids)

@@ -3,6 +3,7 @@
 > N=new feature, E=error fix, F=fine-tune, R=refactor, I=infrastructure
 
 ## Unreleased
+- N: The body of a lying capacitor or TO-220 can be mirrored to the other side of its pads (Shift+M), the pins staying where they are
 - E: Autoroute and dragging a track round what is in its way no longer fill the memory on a very fine board grid
 - I: README links the author's site and email
 ## v0.36.734 (2026-12-29)

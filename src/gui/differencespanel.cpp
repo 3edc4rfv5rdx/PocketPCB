@@ -164,6 +164,8 @@ QString DifferencesPanel::differenceText(const DesignDifference &difference)
     case DifferenceKind::PlacementFlipped:
         return tr("%1 moved to the other side").arg(difference.name) + QStringLiteral(": ")
                + BoardEditor::sideName(difference.side);
+    case DifferenceKind::PlacementMirrored:
+        return tr("%1 body mirrored").arg(difference.name);
     case DifferenceKind::TracksAdded:
         return tr("Tracks laid") + count;
     case DifferenceKind::TracksRemoved:

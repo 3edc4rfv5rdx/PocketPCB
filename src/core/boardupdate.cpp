@@ -214,7 +214,20 @@ BoardUpdate boardUpdatedFromSchematic(const Design &design)
                                        component->value});
             placement.value = component->value;
         }
-        if (placement.footprint != component->footprint) {
+        // A body mirrored on a footprint that does not take it would have its
+        // pins in the wrong order: put back before the footprint changes.
+        const bool unmirrored = placement.bodyMirrored && !canBodyBeMirrored(footprint);
+        if (unmirrored) {
+            Board one;
+            one.placements = {placement};
+            one.placements.first().locked = false;
+            Placement back =
+                withBodiesMirrored(one, library, {placement.id}).placements.first();
+            back.locked = placement.locked;
+            back.bodyMirrored = false;
+            placement = back;
+        }
+        if (placement.footprint != component->footprint || unmirrored) {
             changes.append(BoardChange{BoardChangeKind::Footprint, name, placement.footprint,
                                        component->footprint});
             placement.footprint = component->footprint;

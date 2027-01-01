@@ -657,6 +657,10 @@ choice.</p>
     side, tracks on pads through the board stay on them, and tracks on pads that went to the other side are
     deleted. On a board with copper on one side, the status bar tells of a part that lands on the wrong side:
     one with leads on the side of the copper, one of surface pads away from it.</li>
+  <li><kbd>Shift+M</kbd> (<b>Mirror body</b>), also while dragging, lays the body of a part lying on the board, a capacitor or
+    a TO-220, on the other side of its row of pads, as with its leads bent the other way: the pins and the tracks stay
+    where they are. A TO-220 then has its metal on top, for a heatsink over it, not under it; its screw hole moves with
+    the body. It is off for parts standing over their pads, whose pins would come in the wrong order.</li>
   <li>Designators and values are dragged on their own, or both together after a <kbd>Shift</kbd>+click on either
     (with one chosen, <kbd>Ctrl</kbd>+click adds the other or takes one away); a chosen text shows a line to its part.</li>
   <li>A wire pad is labelled with where its wire goes: the off-board pin it stands on in the schematic (SA1.2); one
@@ -671,7 +675,7 @@ choice.</p>
     beside the pads, out from the row, and show light orange on the screen; <b>Contact labels on silkscreen</b> in the
     menu of the connectors chosen puts them onto the silkscreen.</li>
   <li>View or the menu of the empty board &gt; <b>Hide pad labels</b> hides the light orange labels from the screen; those on the silkscreen stay.</li>
-  <li>The menu of a part: Rotate, Flip to other side, Lock or Unlock, Show or Hide value, <b>Line to part</b> (a bold silkscreen line
+  <li>The menu of a part: Rotate, Flip to other side, Mirror body, Lock or Unlock, Show or Hide value, <b>Line to part</b> (a bold silkscreen line
     from the part to its texts), <b>Body colour</b>, Show on schematic, Delete.</li>
   <li><b>Body colour</b> gives the parts chosen a colour of their own in the 3D view, a green LED among red ones; metal and
     other pieces keep theirs. <b>From the footprint</b> takes it off.</li>
@@ -983,7 +987,7 @@ choice.</p>
   <tr><td><kbd>Esc</kbd></td><td>Stop what is going on, drop the choice</td></tr>
   <tr><td><kbd>Ctrl+A</kbd></td><td>Choose all</td></tr>
   <tr><td><kbd>R</kbd>, <kbd>M</kbd>, <kbd>Del</kbd></td><td>Rotate, mirror (measure on the board), delete</td></tr>
-  <tr><td><kbd>Shift+M</kbd></td><td>Mirror vertically</td></tr>
+  <tr><td><kbd>Shift+M</kbd></td><td>Mirror vertically (on the board: mirror the body of a lying part)</td></tr>
   <tr><td><kbd>F</kbd></td><td>Flip parts to the other side of the board</td></tr>
   <tr><td><kbd>W</kbd>, <kbd>B</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>X</kbd></td><td>Wire, bus, label, power symbol, no-connect</td></tr>
   <tr><td><kbd>Space</kbd></td><td>Turn the corner of a wire; put the slanted piece of a track first or last</td></tr>

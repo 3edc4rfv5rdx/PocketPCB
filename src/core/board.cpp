@@ -62,6 +62,7 @@ const char KEY_LOCKED[] = "locked";
 const char KEY_SHOW_LABEL[] = "showLabel";
 const char KEY_CONTACT_LABELS[] = "contactLabelsOnSilkscreen";
 const char KEY_BODY_COLOR[] = "bodyColor";
+const char KEY_BODY_MIRRORED[] = "bodyMirrored";
 const char KEY_AUTOROUTED[] = "auto";
 const char KEY_NECKED[] = "necked";
 const char KEY_REF_LINE[] = "refLine";
@@ -184,6 +185,8 @@ QJsonObject placementToJson(const Placement &placement)
     // Written only when on.
     if (placement.contactLabelsOnSilkscreen)
         object.insert(QLatin1String(KEY_CONTACT_LABELS), true);
+    if (placement.bodyMirrored)
+        object.insert(QLatin1String(KEY_BODY_MIRRORED), true);
     if (!placement.bodyColor.isEmpty())
         object.insert(QLatin1String(KEY_BODY_COLOR), placement.bodyColor);
     object.insert(QLatin1String(KEY_NETS), nets);
@@ -229,6 +232,8 @@ Placement placementFromJson(const QJsonObject &object, const QString &where, Rea
         placement.showLabel = reader.boolean(object, KEY_SHOW_LABEL, where);
     if (object.contains(QLatin1String(KEY_CONTACT_LABELS)))
         placement.contactLabelsOnSilkscreen = reader.boolean(object, KEY_CONTACT_LABELS, where);
+    if (object.contains(QLatin1String(KEY_BODY_MIRRORED)))
+        placement.bodyMirrored = reader.boolean(object, KEY_BODY_MIRRORED, where);
     // Optional: the footprint's when absent.
     if (object.contains(QLatin1String(KEY_BODY_COLOR)))
         placement.bodyColor = colorFromJson(object, KEY_BODY_COLOR, where, reader);
@@ -507,7 +512,8 @@ bool operator==(const Placement &a, const Placement &b)
 {
     return a.id == b.id && a.component == b.component && a.footprint == b.footprint
            && a.designator == b.designator && a.value == b.value && a.at == b.at
-           && a.rotation == b.rotation && a.side == b.side && a.refAt == b.refAt
+           && a.rotation == b.rotation && a.side == b.side
+           && a.bodyMirrored == b.bodyMirrored && a.refAt == b.refAt
            && a.valueAt == b.valueAt && a.showRef == b.showRef && a.showValue == b.showValue
            && a.refLine == b.refLine && a.valueLine == b.valueLine && a.locked == b.locked
            && a.showLabel == b.showLabel
